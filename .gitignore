@@ -1,0 +1,14 @@
+# .NET build output
+bin/
+obj/
+*.user
+.vs/
+.idea/
+TestResults/
+
+# Mutation output
+reports/
+StrykerOutput/
+
+# OS
+.DS_Store
