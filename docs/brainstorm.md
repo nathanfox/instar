@@ -540,7 +540,7 @@ Local SDK: 10.0.401.
 
 ## 9. Open questions for you
 
-1. Which PoCs to build. **All PoCs (0–4) done 2026-12-07. Next: a synthesis across them, including the C# decision.** Recommended order: 0 → 1 → 2 → 3, with 4 able to run at any time, since it's independent and cheap.
+1. Which PoCs to build. **All PoCs (0–4) done 2026-12-07. The synthesis is in [synthesis.md](synthesis.md).** Recommended order: 0 → 1 → 2 → 3, with 4 able to run at any time, since it's independent and cheap.
 2. ~~Is C# in scope early?~~ **Yes** (2026-12-07), which adds PoC 0 and a C# decision to PoC 3.
 3. ~~PoC 4 budget~~: it runs on `claude -p` with the user's existing login, not the paid API (2026-12-07).
 4. ~~GitHub~~: done, private repo `nathanfox/instar` (2026-12-07).
