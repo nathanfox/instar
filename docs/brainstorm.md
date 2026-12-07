@@ -464,6 +464,17 @@ Each PoC lives in its own throwaway folder `poc/<name>/` and targets .NET 10, sc
   - Report how many of the 10 `equiv` sites and how many duplicates IL-level and JIT-level comparison find, with **zero** false equivalents.
 - **Decision rule:** if coverage reaches 70% and junk stays at or under 20%, keep IL as the U2 fallback; otherwise use it for evaluation only.
 - **C# decision (now central):** score IL mutants on the PoC 0 C# benchmark against Stryker.NET's scorecard. If IL comes within about 10 points of Stryker's site coverage with no more wrong verdicts, C# support can come from IL plus the shared host. Otherwise Instar needs a Roslyn front end, or should hand C# to Stryker.NET and focus on F#.
+- **Status: done (2026-12-07).** See [poc/il-lab/README.md](../poc/il-lab/README.md).
+  - **Approach:** IL schemata, run through the PoC 1 warm host rather than per-mutant DLLs. A startup hook supplies the switch assembly.
+  - **Coverage:** 82% of F# sites and 83% of C# sites.
+  - **Junk:** 63% (F#) and 44% (C#) of raw candidates are filtered automatically. At most 15% and 5% of the kept mutants are junk.
+  - **Unrealistic mutants:** 5 (units of measure, a literal pattern, `nameof`, list-pattern internals).
+  - **TCE:**
+    - **Design:** JIT-level TCE works on the release runtime. It needs the original and its clones in one process and one assembly, because addresses aren't stable across processes and `JitDisasmDiffable` hides them.
+    - **Results:** it found 1 of the 20 marked `equiv` sites (`v + 0`), 9 duplicates and 5 dead C# branches, with **zero false equivalents**.
+  - **Decision (F#):** keep IL as the U2 fallback. PoC 2's source schemata stay primary: 92% coverage and no wrong verdicts, against 82% and 5.
+  - **Decision (C#):** IL is 13.7 points below Stryker.NET, with 7 wrong verdicts against 0, so C# shouldn't come from IL. Hand C# to Stryker.NET, or build a Roslyn front end later.
+  - **Benchmark gaps found:** `abs` removal, a negation that survives on symmetric test data, and a marker that can't tell `First`→`Last` from `First`→`FirstOrDefault`.
 
 ### 4. `poc/ai-judge`: LLM equivalence judge, mutant proposals and declared mutants (M7 + M6)
 
@@ -517,7 +528,7 @@ Local SDK: 10.0.401.
 
 ## 9. Open questions for you
 
-1. Which PoCs to build. **PoC 0, 1 and 2 done 2026-12-07; PoC 3 is next.** Recommended order: 0 → 1 → 2 → 3, with 4 able to run at any time, since it's independent and cheap.
+1. Which PoCs to build. **PoC 0, 1, 2 and 3 done 2026-12-07; PoC 4 is next.** Recommended order: 0 → 1 → 2 → 3, with 4 able to run at any time, since it's independent and cheap.
 2. ~~Is C# in scope early?~~ **Yes** (2026-12-07), which adds PoC 0 and a C# decision to PoC 3.
 3. ~~PoC 4 budget~~: it runs on `claude -p` with the user's existing login, not the paid API (2026-12-07).
 4. ~~GitHub~~: done, private repo `nathanfox/instar` (2026-12-07).
