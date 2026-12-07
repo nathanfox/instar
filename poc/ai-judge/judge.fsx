@@ -89,6 +89,9 @@ let promptFor (s: JsonNode) =
     let replacement = s.["replacement"].GetValue<string>()
     let lines = File.ReadAllLines(Path.Combine(bench, file)) |> stripComments
     let before = lines.[line - 1]
+    // sites.json must still match the source: a moved line would show the judge the wrong mutant.
+    if col + original.Length > before.Length || before.Substring(col, original.Length) <> original then
+        failwithf "site %d: `%s` is not at %s:%d:%d any more" (s.["site"].GetValue<int>()) original file line (col + 1)
     let after = before.Substring(0, col) + replacement + before.Substring(col + original.Length)
     let terms = s.["tests"].AsArray() |> Seq.map (fun t -> t.GetValue<string>()) |> List.ofSeq
 
@@ -133,6 +136,9 @@ if dryRun then exit 0
 
 let version = (let p = Process.Start(ProcessStartInfo("claude", "--version", RedirectStandardOutput = true)) in p.StandardOutput.ReadToEnd().Trim())
 let callsFile = Path.Combine(outDir, "calls.jsonl")
+// A rerun into the same folder must not add to an earlier run's calls (score.fsx would count them twice).
+if File.Exists callsFile then failwithf "%s already exists; use a new --out folder" callsFile
+let mutable failedJobs = 0
 let lockObj = obj ()
 
 let jobs = [ for (model, run) in runs do for s in sites -> model, run, s.["site"].GetValue<int>() ]
@@ -161,8 +167,11 @@ let work (model: string, run: int, site: int) =
             with e -> eprintfn "site %d %s run %d attempt %d: %s %s" site model run attempt e.Message (stdout.Substring(0, min 300 stdout.Length))
         match result with
         | Some r -> lock lockObj (fun () -> File.AppendAllText(callsFile, r.ToJsonString() + "\n"); printf ".")
-        | None -> lock lockObj (fun () -> printf "x")
+        | None -> lock lockObj (fun () -> failedJobs <- failedJobs + 1; printf "x")
     }
 
 jobs |> List.map work |> fun js -> Async.Parallel(js, maxDegreeOfParallelism = 4) |> Async.RunSynchronously |> ignore
 printfn "\ndone: %s" callsFile
+if failedJobs > 0 then
+    eprintfn "%d calls failed after 3 attempts; their sites are missing from calls.jsonl" failedJobs
+    exit 1

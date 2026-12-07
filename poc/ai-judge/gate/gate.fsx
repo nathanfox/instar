@@ -57,7 +57,11 @@ match args.[0] with
                 if not (status.ContainsKey id) || rank s < rank status.[id] then status.[id] <- s
     let mutable failures = 0
     for (file, line, kinds) in declarations do
-        let ms = mutants |> Seq.filter (fun m -> declaredFor m = Some(file, line, kinds)) |> List.ofSeq
+        // Each declaration's own mutants, even when another declaration covers the same line.
+        let ms =
+            mutants
+            |> Seq.filter (fun m -> m.["file"].GetValue<string>() = file && m.["line"].GetValue<int>() = line && (kinds.Contains "*" || kinds.Contains(kindOf m)))
+            |> List.ofSeq
         let alive = ms |> List.filter (fun m -> status.GetValueOrDefault(string (m.["id"].GetValue<int>()), "missing") <> "Killed")
         let verdict = if ms.IsEmpty then "FAIL (no mutant)" elif alive.IsEmpty then "pass" else "FAIL"
         if verdict <> "pass" then failures <- failures + 1

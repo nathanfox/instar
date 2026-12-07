@@ -150,6 +150,29 @@ the 7 planted gaps as must-kill, plus 5 control sites the tests do kill. `gate.s
 
 See [bench/README.md](../../bench/README.md). `sites.json` keeps the markers as they were when the judge ran.
 
+## Changes after code review (2026-12-07)
+
+A high-effort review led to ten robustness fixes. None of the cases arose in the published run, and rechecking
+reproduced it. The judge's score is byte-identical. The gate again fails on exactly the 7 planted gaps. The checker
+gives every proposal the same status, except the two new-gap proposals, which the strengthened benchmark tests now
+kill.
+
+- **Gate.**
+  - Build, generation and host failures exit 2; a surviving declared mutant exits 1. A broken setup no longer looks
+    like a test gap.
+  - Reports left in a reused output folder are deleted before the run.
+  - Each declaration collects its own mutants, even when two declarations cover the same line.
+- **Checker.**
+  - Builds and test runs time out. A hanging mutant counts as killed.
+  - An aborted FCS check is reported as `check-aborted`, not as type-correct.
+  - Anchoring and replacing happen in the code part of the line, before any `//@` marker, which the model never
+    saw.
+- **Judge and proposals.**
+  - `judge.fsx` refuses to append to an existing `calls.jsonl`, exits 1 if a call fails three times, and checks
+    that each site in `sites.json` still matches the source.
+  - `score.fsx` counts a site as stable only if every run has a verdict for it.
+  - `propose.fsx` retries like the judge, reads stderr concurrently, and saves after each file.
+
 ## Limits of this PoC
 
 - 18 judged sites and 32 proposals is a small sample. The precision figures rest on 5 to 16 "equivalent" verdicts

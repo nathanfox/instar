@@ -45,9 +45,14 @@ for m in models do
     let cs = calls |> Array.filter (fun c -> c.["model"].GetValue<string>() = m)
     let runs = cs |> Array.map (fun c -> c.["run"].GetValue<int>()) |> Array.distinct
     if runs.Length > 1 then
-        let unstable = cs |> Array.groupBy site |> Array.filter (fun (_, g) -> (g |> Array.map isEq |> Array.distinct).Length > 1) |> Array.map fst
-        w (sprintf "- %s, %d runs: %d of %d sites stable%s" m runs.Length (sites.Count - unstable.Length) sites.Count
-               (if unstable.Length = 0 then "" else sprintf " (unstable: site %s)" (String.Join(", ", unstable))))
+        let bySite = cs |> Array.groupBy site |> Map.ofArray
+        // Only sites with a verdict from every run can be called stable.
+        let complete = sites |> Map.filter (fun id _ -> bySite.ContainsKey id && bySite.[id].Length = runs.Length) |> Map.keys |> Array.ofSeq
+        let unstable = complete |> Array.filter (fun id -> (bySite.[id] |> Array.map isEq |> Array.distinct).Length > 1)
+        let missing = sites.Count - complete.Length
+        w (sprintf "- %s, %d runs: %d of %d sites stable%s%s" m runs.Length (complete.Length - unstable.Length) sites.Count
+               (if unstable.Length = 0 then "" else sprintf " (unstable: site %s)" (String.Join(", ", unstable)))
+               (if missing = 0 then "" else sprintf "; %d sites lack a verdict from some run" missing))
 
 w ""
 w "False \"equivalent\" verdicts (a survivor the judge would hide):"
