@@ -16,9 +16,9 @@ let descending (xs: int list) = List.sortDescending xs //@ *=killed
 let page (n: int) (size: int) (xs: 'a list) =
     xs |> List.skip (n * size) |> List.truncate size //@ *=killed
 
-/// IDs are unique in every test, so tryFind and tryFindBack are equivalent here.
+/// tryFind and tryFindBack are equivalent given unique IDs, as in every test; duplicate IDs tell them apart.
 let findById (id: int) (items: (int * string) list) =
-    items |> List.tryFind (fun (i, _) -> i = id) //@ modulefn=equiv; *=killed
+    items |> List.tryFind (fun (i, _) -> i = id) //@ modulefn=equiv-given; *=killed
 
 let countWhere (pred: int -> bool) (xs: int list) = xs |> Seq.filter pred |> Seq.length //@ *=killed
 let total (xs: float array) = Array.sum xs //@ *=killed

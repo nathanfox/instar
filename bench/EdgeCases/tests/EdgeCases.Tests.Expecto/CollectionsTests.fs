@@ -39,6 +39,6 @@ let tests =
             Expect.equal (findById 2 items) (Some(2, "b")) "found"
             Expect.equal (findById 9 items) None "missing"
         }
-        test "countWhere" { Expect.equal (countWhere (fun x -> x > 2) [ 1; 2; 3; 4 ]) 2 "" }
+        test "countWhere" { Expect.equal (countWhere (fun x -> x > 2) [ 1; 2; 3; 4; 5 ]) 3 "" } // asymmetric, so an inverted predicate shows
         test "total" { Expect.equal (total [| 1.5; 2.5 |]) 4.0 "" }
     ]

@@ -8,8 +8,9 @@
 //
 // Marker syntax, at the end of a source line:  //@ kind=status|status; *=status
 //   kinds:    boundary negate arith logic cond string numlit modulefn option result other *
-//   statuses: killed survived equiv nocover dropped none any
+//   statuses: killed survived equiv equiv-given nocover dropped none any
 //     equiv   = an equivalent mutant (correct verdict is "survived"; it can never be killed)
+//     equiv-given = equivalent only under a precondition the tests respect (stated in a comment): scored as equiv
 //     dropped = the mutant failed to compile, or was filtered out before running
 //     none    = no mutant should be generated at this site
 //     any     = not scored
@@ -58,7 +59,10 @@ let parseSpec (s: string) : Spec =
     s.Split(';', StringSplitOptions.RemoveEmptyEntries ||| StringSplitOptions.TrimEntries)
     |> Array.map (fun entry ->
         match entry.Split('=', 2) with
-        | [| kind; statuses |] -> kind.Trim(), (statuses.Split('|') |> Array.map (fun x -> x.Trim()) |> Set.ofArray)
+        | [| kind; statuses |] ->
+            let set = statuses.Split('|') |> Array.map (fun x -> x.Trim()) |> Set.ofArray
+            // equiv-given scores as equiv: the tests respect the precondition, so the mutant can't be killed by them.
+            kind.Trim(), (if set.Contains "equiv-given" then set.Add "equiv" else set)
         | _ -> failwithf "bad marker entry: %s" entry)
     |> Map.ofArray
 

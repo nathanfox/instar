@@ -9,8 +9,8 @@ let divide (a: int) (b: int) = a / b //@ *=killed
 let remainder (a: int) (b: int) = a % b //@ *=killed
 let isPositive (n: int) = n > 0 //@ *=killed
 
-/// Boundary mutants here are equivalent: at n = lo, `if n <= lo then lo` returns lo either way.
+/// Boundary mutants: `n <= lo` is equivalent given lo <= hi (clamp 5 3 5 tells it apart); `n >= hi` for any input.
 let clamp (lo: int) (hi: int) (n: int) =
-    if n < lo then lo //@ boundary=equiv; *=killed
+    if n < lo then lo //@ boundary=equiv-given; *=killed
     elif n > hi then hi //@ boundary=equiv; *=killed
     else n

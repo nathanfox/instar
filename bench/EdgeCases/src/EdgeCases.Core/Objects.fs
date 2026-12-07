@@ -49,7 +49,7 @@ type Point =
 
     member p.ManhattanDistance = abs p.X + abs p.Y //@ *=killed
 
-/// Swapping ToUpperInvariant for ToLowerInvariant in GetHashCode is equivalent.
+/// Swapping ToUpperInvariant for ToLowerInvariant in GetHashCode keeps the equality contract; only the hash value changes.
 [<CustomEquality; NoComparison>]
 type CaseInsensitive =
     { Value: string }
@@ -60,4 +60,4 @@ type CaseInsensitive =
         | _ -> false //@ *=killed
 
     override this.GetHashCode() =
-        this.Value.ToUpperInvariant().GetHashCode() //@ modulefn=equiv; *=killed
+        this.Value.ToUpperInvariant().GetHashCode() //@ modulefn=equiv-given; *=killed

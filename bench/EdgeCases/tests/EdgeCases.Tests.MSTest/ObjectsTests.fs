@@ -29,6 +29,8 @@ type ObjectsTests() =
     member _.``object expression``() =
         let c = circle 2.0
         Assert.AreEqual(4.0 * Math.PI, c.Area, 1e-9)
+        // At r = 2 area and circumference coincide (4 pi), so check a second radius too.
+        Assert.AreEqual(9.0 * Math.PI, (circle 3.0).Area, 1e-9)
         Assert.AreEqual("circle", c.Name)
 
     [<TestMethod>]

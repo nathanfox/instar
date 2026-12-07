@@ -2,9 +2,9 @@
 /// Shows whether a tool's runner handles property tests and their random inputs.
 module EdgeCases.Core.Properties
 
-/// For ints, elements equal to x can't be told apart, so `y <= x` is equivalent to `y < x`.
+/// Given sorted input, ints equal to x can't be told apart, so `y <= x` is equivalent to `y < x` (unsorted input differs).
 let insertSorted (x: int) (xs: int list) =
-    let smaller, larger = xs |> List.partition (fun y -> y < x) //@ boundary=equiv; *=killed
+    let smaller, larger = xs |> List.partition (fun y -> y < x) //@ boundary=equiv-given; *=killed
     smaller @ [ x ] @ larger //@ *=killed
 
 let dedupe (xs: int list) = xs |> List.distinct //@ *=killed

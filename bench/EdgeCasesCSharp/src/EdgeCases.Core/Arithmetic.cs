@@ -13,9 +13,9 @@ public static class Arithmetic
     public static int Remainder(int a, int b) => a % b; //@ *=killed
     public static bool IsPositive(int n) => n > 0; //@ *=killed
 
-    // Boundary mutants are equivalent: at n == lo, `n <= lo ? lo` returns lo either way.
+    // Boundary mutants: `n <= lo` is equivalent given lo <= hi (Clamp(5, 3, 5) tells it apart); `n >= hi` for any input.
     public static int Clamp(int lo, int hi, int n) =>
-        n < lo ? lo //@ boundary=equiv; *=killed
+        n < lo ? lo //@ boundary=equiv-given; *=killed
         : n > hi ? hi //@ boundary=equiv; *=killed
         : n;
 }

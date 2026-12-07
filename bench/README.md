@@ -26,3 +26,32 @@ Each fix makes the tests or markers say what was intended, without moving any ma
   `text`, so the marker reads `modulefn(FirstOrDefault)=survived; *=killed`.
 
 All committed scorecards were rescored with the extended `compare.fsx`: none changed.
+
+PoC 4 (the AI judge and mutant proposals) found two more kinds of problem:
+
+- **`equiv` markers that hold only under a precondition the code doesn't enforce.** The judges found an input
+  that kills each of them, and running the inputs confirmed it:
+
+  | Site | Precondition | Counterexample |
+  |---|---|---|
+  | F# `clamp` and C# `Clamp`, the `n < lo` mutant | `lo <= hi` | `clamp 5 3 5` |
+  | F# generic `clampTo`, both boundary mutants | no signed zeros | `clampTo 0.0 1.0 -0.0` |
+  | F# `insertSorted` | sorted input | `insertSorted 1 [1; 0]` |
+  | F# `findById` | unique IDs | duplicate IDs |
+  | F# `GetHashCode` swap | only the equality contract is observed | `{ Value = "a" }.GetHashCode()` |
+
+  These sites are now marked `equiv-given`, with the precondition in the comment above. `compare.fsx` scores
+  `equiv-given` like `equiv`, because the tests respect the precondition. The marker still records that a test
+  breaking the precondition would kill the mutant.
+
+  On the same reasoning, the C# `await Task.Yield();` removals are `equiv-given` too: without the yield, the task
+  can complete synchronously, which a caller could see through `IsCompleted`.
+- **Two test-data coincidences.**
+  - `circle 2.0` is the one radius where area equals circumference, so area → circumference survived. The test now
+    also checks `circle 3.0`.
+  - `countWhere (fun x -> x > 2) [1; 2; 3; 4]` has two elements on each side of the predicate, so inverting it
+    survived. The data is now `[1; 2; 3; 4; 5]`.
+
+  Rechecked: the checker now reports both proposals killed.
+
+No marked line moved, every committed scorecard rescored identically, and all 146 F# tests pass.

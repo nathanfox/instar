@@ -55,6 +55,7 @@ by `;`, with `*` as the fallback kind.
 | `killed` | a test should fail (timeouts and crashes count as killed) |
 | `survived` | a planted gap: the tests should miss this mutant |
 | `equiv` | an equivalent mutant: it can't change behaviour, so it survives |
+| `equiv-given` | equivalent only under a precondition the code doesn't enforce but every test respects (stated in a comment above, e.g. `lo <= hi`); scored as `equiv` |
 | `nocover` | no test runs this code |
 | `dropped` | the mutant doesn't compile (or a type-aware tool doesn't generate it) |
 | `none` | no mutant should be generated here (constants, quotations, inactive `#if` branches) |

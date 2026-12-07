@@ -140,13 +140,15 @@ the 7 planted gaps as must-kill, plus 5 control sites the tests do kill. `gate.s
     order a survivor list, but must not drop entries from it.
 - **The brainstorm's budget was "about 70 calls"; this used 94** (90 judge, 4 proposal).
 
-## Findings for the benchmark
+## Findings for the benchmark (fixed since)
 
-- **The `equiv` markers conflate two things.** Six of the 11 are "equivalent given a precondition the code doesn't
-  enforce". A tool that reasons about all inputs, like these judges, will call them killable, and it's right. The
-  markers could distinguish the two, say `equiv` and `equiv-given`, with the precondition stated.
-- **Two more test gaps.** `circle 2.0` makes area equal circumference, and `countWhere`'s test data is symmetric
-  around the predicate. Their lines are marked `*=killed`, which is false for these domain mutants.
+- **The `equiv` markers conflated two things.** Six of the 11 were "equivalent given a precondition the code doesn't
+  enforce". A tool that reasons about all inputs, like these judges, calls them killable, and it's right. They're
+  now marked `equiv-given`, with the precondition stated. Three C# sites got the same treatment.
+- **Two more test gaps.** `circle 2.0` made area equal circumference, and `countWhere`'s test data was symmetric
+  around the predicate. Both tests are stronger now, and both proposals are killed when rechecked.
+
+See [bench/README.md](../../bench/README.md). `sites.json` keeps the markers as they were when the judge ran.
 
 ## Limits of this PoC
 

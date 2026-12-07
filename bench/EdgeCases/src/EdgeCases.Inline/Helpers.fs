@@ -6,10 +6,10 @@ module EdgeCases.Inline.Helpers
 
 let inline square (x: ^T) = x * x //@ *=killed
 
-/// Boundary mutants are equivalent (returning lo when x = lo is the same value).
+/// Boundary mutants are equivalent given lo <= hi and no signed zeros (clampTo 0.0 1.0 -0.0 returns -0.0, the mutant 0.0).
 let inline clampTo (lo: ^T) (hi: ^T) (x: ^T) =
-    if x < lo then lo //@ boundary=equiv; *=killed
-    elif x > hi then hi //@ boundary=equiv; *=killed
+    if x < lo then lo //@ boundary=equiv-given; *=killed
+    elif x > hi then hi //@ boundary=equiv-given; *=killed
     else x
 
 /// Not inline: the control case for the two functions above.
