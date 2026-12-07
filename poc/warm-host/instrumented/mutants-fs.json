@@ -1,0 +1,234 @@
+[
+ {
+  "id": 1,
+  "file": "src/EdgeCases.Core/Arithmetic.fs",
+  "lineContains": "let add",
+  "original": "a + b",
+  "replacement": "a - b",
+  "mutator": "Arithmetic"
+ },
+ {
+  "id": 2,
+  "file": "src/EdgeCases.Core/Arithmetic.fs",
+  "lineContains": "let subtract",
+  "original": "a - b",
+  "replacement": "a + b",
+  "mutator": "Arithmetic"
+ },
+ {
+  "id": 3,
+  "file": "src/EdgeCases.Core/Arithmetic.fs",
+  "lineContains": "let multiply",
+  "original": "a * b",
+  "replacement": "a / b",
+  "mutator": "Arithmetic"
+ },
+ {
+  "id": 4,
+  "file": "src/EdgeCases.Core/Arithmetic.fs",
+  "lineContains": "let divide",
+  "original": "a / b",
+  "replacement": "a * b",
+  "mutator": "Arithmetic"
+ },
+ {
+  "id": 5,
+  "file": "src/EdgeCases.Core/Arithmetic.fs",
+  "lineContains": "let remainder",
+  "original": "a % b",
+  "replacement": "a * b",
+  "mutator": "Arithmetic"
+ },
+ {
+  "id": 6,
+  "file": "src/EdgeCases.Core/Arithmetic.fs",
+  "lineContains": "let isPositive",
+  "original": "n > 0",
+  "replacement": "n >= 0",
+  "mutator": "Equality"
+ },
+ {
+  "id": 7,
+  "file": "src/EdgeCases.Core/Arithmetic.fs",
+  "lineContains": "let isPositive",
+  "original": "n > 0",
+  "replacement": "n < 0",
+  "mutator": "Equality"
+ },
+ {
+  "id": 8,
+  "file": "src/EdgeCases.Core/Arithmetic.fs",
+  "lineContains": "if n < lo",
+  "original": "n < lo",
+  "replacement": "n <= lo",
+  "mutator": "Equality"
+ },
+ {
+  "id": 9,
+  "file": "src/EdgeCases.Core/Arithmetic.fs",
+  "lineContains": "if n < lo",
+  "original": "n < lo",
+  "replacement": "n > lo",
+  "mutator": "Equality"
+ },
+ {
+  "id": 10,
+  "file": "src/EdgeCases.Core/Arithmetic.fs",
+  "lineContains": "elif n > hi",
+  "original": "n > hi",
+  "replacement": "n >= hi",
+  "mutator": "Equality"
+ },
+ {
+  "id": 11,
+  "file": "src/EdgeCases.Core/Arithmetic.fs",
+  "lineContains": "elif n > hi",
+  "original": "n > hi",
+  "replacement": "n < hi",
+  "mutator": "Equality"
+ },
+ {
+  "id": 20,
+  "file": "src/EdgeCases.Core/Init.fs",
+  "lineContains": "squaresTable =",
+  "original": "i * i",
+  "replacement": "i + i",
+  "mutator": "Arithmetic"
+ },
+ {
+  "id": 21,
+  "file": "src/EdgeCases.Core/Init.fs",
+  "lineContains": "let defaultLimit",
+  "original": "10 * 5",
+  "replacement": "10 / 5",
+  "mutator": "Arithmetic"
+ },
+ {
+  "id": 22,
+  "file": "src/EdgeCases.Core/Init.fs",
+  "lineContains": "let withinLimit",
+  "original": "n <= defaultLimit",
+  "replacement": "n < defaultLimit",
+  "mutator": "Equality"
+ },
+ {
+  "id": 23,
+  "file": "src/EdgeCases.Core/Init.fs",
+  "lineContains": "let withinLimit",
+  "original": "n <= defaultLimit",
+  "replacement": "n > defaultLimit",
+  "mutator": "Equality"
+ },
+ {
+  "id": 24,
+  "file": "src/EdgeCases.Core/Init.fs",
+  "lineContains": "counter <- counter + 1",
+  "original": "counter + 1",
+  "replacement": "counter - 1",
+  "mutator": "Arithmetic"
+ },
+ {
+  "id": 30,
+  "file": "src/EdgeCases.Core/Loops.fs",
+  "lineContains": "if n <= 1 then 1",
+  "original": "n <= 1",
+  "replacement": "n < 1",
+  "mutator": "Equality"
+ },
+ {
+  "id": 31,
+  "file": "src/EdgeCases.Core/Loops.fs",
+  "lineContains": "if n <= 1 then 1",
+  "original": "n <= 1",
+  "replacement": "n > 1",
+  "mutator": "Equality"
+ },
+ {
+  "id": 32,
+  "file": "src/EdgeCases.Core/Loops.fs",
+  "lineContains": "if n <= 1 then 1",
+  "original": "n * factorial",
+  "replacement": "n / factorial",
+  "mutator": "Arithmetic"
+ },
+ {
+  "id": 33,
+  "file": "src/EdgeCases.Core/Loops.fs",
+  "lineContains": "if n <= 1 then 1",
+  "original": "n - 1",
+  "replacement": "n + 1",
+  "mutator": "Arithmetic"
+ },
+ {
+  "id": 34,
+  "file": "src/EdgeCases.Core/Loops.fs",
+  "lineContains": "let rec isEven",
+  "original": "n = 0",
+  "replacement": "n <> 0",
+  "mutator": "Equality"
+ },
+ {
+  "id": 35,
+  "file": "src/EdgeCases.Core/Loops.fs",
+  "lineContains": "let rec isEven",
+  "original": "n - 1",
+  "replacement": "n + 1",
+  "mutator": "Arithmetic"
+ },
+ {
+  "id": 36,
+  "file": "src/EdgeCases.Core/Loops.fs",
+  "lineContains": "and isOdd",
+  "original": "n = 0",
+  "replacement": "n <> 0",
+  "mutator": "Equality"
+ },
+ {
+  "id": 37,
+  "file": "src/EdgeCases.Core/Loops.fs",
+  "lineContains": "and isOdd",
+  "original": "n - 1",
+  "replacement": "n + 1",
+  "mutator": "Arithmetic"
+ },
+ {
+  "id": 38,
+  "file": "src/EdgeCases.Core/Loops.fs",
+  "lineContains": "while rest > 0",
+  "original": "rest > 0",
+  "replacement": "rest >= 0",
+  "mutator": "Equality"
+ },
+ {
+  "id": 39,
+  "file": "src/EdgeCases.Core/Loops.fs",
+  "lineContains": "sum <- sum",
+  "original": "sum + rest % 10",
+  "replacement": "sum - rest % 10",
+  "mutator": "Arithmetic"
+ },
+ {
+  "id": 40,
+  "file": "src/EdgeCases.Core/Loops.fs",
+  "lineContains": "rest <- rest / 10",
+  "original": "rest / 10",
+  "replacement": "rest * 10",
+  "mutator": "Arithmetic"
+ },
+ {
+  "id": 41,
+  "file": "src/EdgeCases.Core/Loops.fs",
+  "lineContains": "s <- s + i",
+  "original": "s + i",
+  "replacement": "s - i",
+  "mutator": "Arithmetic"
+ },
+ {
+  "id": 42,
+  "file": "src/EdgeCases.Core/Loops.fs",
+  "lineContains": "for i = chars.Length",
+  "original": "chars.Length - 1",
+  "replacement": "chars.Length + 1",
+  "mutator": "Arithmetic"
+ }
+]

@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Runs the PoC 1 matrix: every test project of every fixture, warm and cold, with the research repo's LoadTracer
+# startup hook recording assembly loads. Then scores the warm and cold reports with tools/compare/compare.fsx.
+# Run ./make-fixtures.sh first.
+set -uo pipefail
+HERE="$(cd "$(dirname "$0")" && pwd)"
+RESEARCH="${RESEARCH:-$HERE/../../../fsharp-mutate-research}"
+OUT="$HERE/results/$(date +%Y%m%d-%H%M%S)"
+mkdir -p "$OUT/raw"
+TRACER_DIR="$HERE/fixtures/LoadTracer"
+dotnet build "$RESEARCH/tools/investigate/LoadTracer" -c Release -o "$TRACER_DIR" -nologo -v q > /dev/null
+dotnet build "$HERE/Host" -c Release -nologo -v q > /dev/null
+HOST="$HERE/Host/bin/Release/net10.0/Host.dll"
+
+run() { # fixture, test project, manifest, original source root
+  local dll="$HERE/fixtures/$1/tests/$2/bin/Debug/net10.0/$2.dll"
+  echo "== $1 / $2"
+  dotnet "$HOST" --tests "$dll" --manifest "$HERE/instrumented/mutants-$3.json" --source "$4" \
+    --out "$OUT/raw/$1" --load-tracer "$TRACER_DIR/LoadTracer.dll" | grep -E '^(baseline|covered|warm baseline|warm  #|cold  #)' \
+    | grep -v -E '^(warm|cold)  #.*(Killed|Survived) ' || true
+}
+
+for t in Expecto XunitV3 NUnit MSTest FsCheck; do run fs "EdgeCases.Tests.$t" fs "$RESEARCH/samples/EdgeCases"; done
+for t in Inventory.Tests Inventory.Tests.NUnit; do run paket "$t" paket "$RESEARCH/samples/EdgeCasesPaket"; done
+for t in XunitV3 NUnit MSTest TUnit CsCheck; do run cs "EdgeCases.Tests.$t" cs "$HERE/../../bench/EdgeCasesCSharp"; done
+
+# Score: only the instrumented files count, so every other marked file is excluded.
+score() { # fixture, source root, mode, files kept
+  local src=$2 keep=$4 args=() excl=()
+  for f in "$OUT/raw/$1"/*."$3".json; do args+=(--stryker "$f"); done
+  while IFS= read -r f; do
+    rel="${f#$src/}"; [[ " $keep " == *" $rel "* ]] || excl+=(--exclude "$rel")
+  done < <(grep -rl '//@' "$src/src")
+  dotnet fsi "$HERE/../../tools/compare/compare.fsx" --source "$src" "${args[@]}" ${excl[@]+"${excl[@]}"} --out "$OUT/scorecard-$1-$3.md" > /dev/null
+  echo "$1 $3: $(grep -E '^\| (Correct|Equivalent|False kills|False survivors|Reported no-coverage)' "$OUT/scorecard-$1-$3.md" | sed 's/^| //; s/ | /=/; s/ |$//' | tr '\n' ';')"
+}
+for mode in warm cold; do
+  score fs "$RESEARCH/samples/EdgeCases" $mode "src/EdgeCases.Core/Arithmetic.fs src/EdgeCases.Core/Init.fs src/EdgeCases.Core/Loops.fs"
+  score paket "$RESEARCH/samples/EdgeCasesPaket" $mode "src/Inventory/Stock.fs"
+  score cs "$HERE/../../bench/EdgeCasesCSharp" $mode "src/EdgeCases.Core/Arithmetic.cs"
+done
+echo "results: $OUT"

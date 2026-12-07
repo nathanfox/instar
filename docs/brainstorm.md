@@ -419,6 +419,14 @@ Each PoC lives in its own throwaway folder `poc/<name>/` and targets .NET 10, sc
   - Measured per-mutant overhead: warm host vs process per mutant.
 - **C# check:** the same host, unchanged, gives correct verdicts on a hand-instrumented C# file from PoC 0 under at least xUnit v3 and NUnit.
 - **Kill criterion:** if repeated `runTests` is unreliable for any framework, record which one. Process per mutant then becomes the baseline and its cost is the number to beat.
+- **Status: done (2026-12-07); every criterion met.** See [poc/warm-host/README.md](../poc/warm-host/README.md).
+  - **Scope:** 12 test projects: F# under Expecto, xUnit v3, NUnit, MSTest and FsCheck; Paket under Expecto and NUnit; C# under xUnit v3, NUnit, MSTest, TUnit and CsCheck.
+  - **Verdicts:** 0 false kills and 0 false survivors, warm and cold. `Arithmetic` verdicts are identical under every framework.
+  - **Once-per-process:** detected (`lazy` and a module value) and run in a fresh process. Stack overflows and the infinite loop are handled by restarting the server.
+  - **FSharp.Core:** exactly one copy, from the test bin folder, in all 102 traced F# processes.
+  - **Overhead:** median per mutant is 2–46 ms warm against 154–572 ms cold.
+  - **Kill criterion:** not triggered. Servers advertise `multiRequestSupport: false`, but sequential `runTests` requests work under every framework.
+  - **Lesson:** `MtpServerProcess.ProcessId` is 0 after exit. Killing "pid 0" as a process tree sends `SIGSTOP` to the host's own process group, which caused an intermittent freeze. Keep the launched `Process` handle; never kill by an id that might be 0.
 
 ### 2. `poc/typed-schemata`: FCS-driven schemata generator (M1)
 
@@ -498,7 +506,7 @@ Local SDK: 10.0.401.
 
 ## 9. Open questions for you
 
-1. Which PoCs to build. **PoC 0 done 2026-12-07; PoC 1 is next.** Recommended order: 0 → 1 → 2 → 3, with 4 able to run at any time, since it's independent and cheap.
+1. Which PoCs to build. **PoC 0 and PoC 1 done 2026-12-07; PoC 2 is next.** Recommended order: 0 → 1 → 2 → 3, with 4 able to run at any time, since it's independent and cheap.
 2. ~~Is C# in scope early?~~ **Yes** (2026-12-07), which adds PoC 0 and a C# decision to PoC 3.
 3. ~~PoC 4 budget~~: it runs on `claude -p` with the user's existing login, not the paid API (2026-12-07).
 4. ~~GitHub~~: done, private repo `nathanfox/instar` (2026-12-07).

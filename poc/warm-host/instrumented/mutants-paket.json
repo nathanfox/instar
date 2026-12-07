@@ -1,0 +1,34 @@
+[
+ {
+  "id": 60,
+  "file": "src/Inventory/Stock.fs",
+  "lineContains": "let needsReorder",
+  "original": "i.OnHand <= i.Reorder",
+  "replacement": "i.OnHand < i.Reorder",
+  "mutator": "Equality"
+ },
+ {
+  "id": 61,
+  "file": "src/Inventory/Stock.fs",
+  "lineContains": "let needsReorder",
+  "original": "i.OnHand <= i.Reorder",
+  "replacement": "i.OnHand > i.Reorder",
+  "mutator": "Equality"
+ },
+ {
+  "id": 62,
+  "file": "src/Inventory/Stock.fs",
+  "lineContains": "let restock",
+  "original": "i.OnHand + qty",
+  "replacement": "i.OnHand - qty",
+  "mutator": "Arithmetic"
+ },
+ {
+  "id": 63,
+  "file": "src/Inventory/Stock.fs",
+  "lineContains": "let totalUnits",
+  "original": "i.OnHand * 1",
+  "replacement": "i.OnHand / 1",
+  "mutator": "Arithmetic"
+ }
+]

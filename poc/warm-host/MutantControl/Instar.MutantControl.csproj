@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Injected into every mutated project. It must not depend on FSharp.Core or anything else that
+       could load a second copy of a user dependency into the test process. -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <RootNamespace>Instar</RootNamespace>
+  </PropertyGroup>
+</Project>

@@ -1,0 +1,90 @@
+[
+ {
+  "id": 101,
+  "file": "src/EdgeCases.Core/Arithmetic.cs",
+  "lineContains": "int Add(",
+  "original": "a + b",
+  "replacement": "a - b",
+  "mutator": "Arithmetic"
+ },
+ {
+  "id": 102,
+  "file": "src/EdgeCases.Core/Arithmetic.cs",
+  "lineContains": "int Subtract(",
+  "original": "a - b",
+  "replacement": "a + b",
+  "mutator": "Arithmetic"
+ },
+ {
+  "id": 103,
+  "file": "src/EdgeCases.Core/Arithmetic.cs",
+  "lineContains": "int Multiply(",
+  "original": "a * b",
+  "replacement": "a / b",
+  "mutator": "Arithmetic"
+ },
+ {
+  "id": 104,
+  "file": "src/EdgeCases.Core/Arithmetic.cs",
+  "lineContains": "int Divide(",
+  "original": "a / b",
+  "replacement": "a * b",
+  "mutator": "Arithmetic"
+ },
+ {
+  "id": 105,
+  "file": "src/EdgeCases.Core/Arithmetic.cs",
+  "lineContains": "int Remainder(",
+  "original": "a % b",
+  "replacement": "a * b",
+  "mutator": "Arithmetic"
+ },
+ {
+  "id": 106,
+  "file": "src/EdgeCases.Core/Arithmetic.cs",
+  "lineContains": "bool IsPositive(",
+  "original": "n > 0",
+  "replacement": "n >= 0",
+  "mutator": "Equality"
+ },
+ {
+  "id": 107,
+  "file": "src/EdgeCases.Core/Arithmetic.cs",
+  "lineContains": "bool IsPositive(",
+  "original": "n > 0",
+  "replacement": "n < 0",
+  "mutator": "Equality"
+ },
+ {
+  "id": 108,
+  "file": "src/EdgeCases.Core/Arithmetic.cs",
+  "lineContains": "n < lo ? lo",
+  "original": "n < lo",
+  "replacement": "n <= lo",
+  "mutator": "Equality"
+ },
+ {
+  "id": 109,
+  "file": "src/EdgeCases.Core/Arithmetic.cs",
+  "lineContains": "n < lo ? lo",
+  "original": "n < lo",
+  "replacement": "n > lo",
+  "mutator": "Equality"
+ },
+ {
+  "id": 110,
+  "file": "src/EdgeCases.Core/Arithmetic.cs",
+  "lineContains": ": n > hi ? hi",
+  "original": "n > hi",
+  "replacement": "n >= hi",
+  "mutator": "Equality"
+ },
+ {
+  "id": 111,
+  "file": "src/EdgeCases.Core/Arithmetic.cs",
+  "lineContains": ": n > hi ? hi",
+  "original": "n > hi",
+  "replacement": "n < hi",
+  "mutator": "Equality"
+ }
+]
