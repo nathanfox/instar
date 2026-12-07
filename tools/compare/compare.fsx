@@ -14,8 +14,9 @@
 //     dropped = the mutant failed to compile, or was filtered out before running
 //     none    = no mutant should be generated at this site
 //     any     = not scored
-// A mutant matches its line's spec for its kind, falling back to `*`. A key `kind(text)` is narrower: it applies only
-// to mutants of that kind whose mutator name or replacement contains `text`, and is checked first.
+// A mutant matches its line's spec for its kind, falling back to `*`. A key `kind(text)` is narrower, and checked first:
+// it applies only to mutants of that kind that introduce `text` (the first replacement token that differs from the
+// original, or the target after `->`/` to ` in a mutator name), matched as a whole token or dotted segment.
 //   //@ modulefn(FirstOrDefault)=survived; *=killed   -> First->FirstOrDefault should survive, First->Last be killed
 
 open System
@@ -55,15 +56,35 @@ type Site =
 
 let markerRx = Regex(@"//@\s*(.+?)\s*$")
 
+let knownKinds =
+    set [ "boundary"; "negate"; "arith"; "logic"; "cond"; "string"; "numlit"; "modulefn"; "option"; "result"; "other"
+          "statement"; "block"; "checked"; "update"; "assign"; "init"; "nullcoal"; "regex"; "stringmethod" ]
+
+let knownStatuses = set [ "killed"; "survived"; "equiv"; "equiv-given"; "nocover"; "dropped"; "none"; "any" ]
+
+/// Parses `kind=status|status; kind(text)=status; *=status`. A narrow key's text may contain `=` (`negate(>=)`), so
+/// the key ends at its closing parenthesis; it may not contain `;`. Unknown kinds and statuses are errors.
 let parseSpec (s: string) : Spec =
     s.Split(';', StringSplitOptions.RemoveEmptyEntries ||| StringSplitOptions.TrimEntries)
     |> Array.map (fun entry ->
-        match entry.Split('=', 2) with
-        | [| kind; statuses |] ->
-            let set = statuses.Split('|') |> Array.map (fun x -> x.Trim()) |> Set.ofArray
-            // equiv-given scores as equiv: the tests respect the precondition, so the mutant can't be killed by them.
-            kind.Trim(), (if set.Contains "equiv-given" then set.Add "equiv" else set)
-        | _ -> failwithf "bad marker entry: %s" entry)
+        let open' = entry.IndexOf '('
+        let eq = entry.IndexOf '='
+        let keyEnd =
+            if open' >= 0 && (eq < 0 || open' < eq) then
+                let close = entry.IndexOf(')', open')
+                if close < 0 then failwithf "bad marker entry (no closing parenthesis): %s" entry
+                close + 1
+            else eq
+        if keyEnd < 0 || keyEnd >= entry.Length || entry.[keyEnd] <> '=' then failwithf "bad marker entry: %s" entry
+        let key = entry.Substring(0, keyEnd)
+        let kind = if open' >= 0 && open' < keyEnd then key.Substring(0, open') else key
+        if kind <> "*" && not (knownKinds.Contains kind) || (kind = "*" && key <> "*") then
+            failwithf "bad marker kind '%s' in: %s" key entry
+        let set = entry.Substring(keyEnd + 1).Split('|') |> Array.map (fun x -> x.Trim()) |> Set.ofArray
+        for st in set do
+            if not (knownStatuses.Contains st) then failwithf "bad marker status '%s' in: %s" st entry
+        // equiv-given scores as equiv: the tests respect the precondition, so the mutant can't be killed by them.
+        key, (if set.Contains "equiv-given" then set.Add "equiv" else set))
     |> Map.ofArray
 
 let relPath (full: string) =
@@ -99,10 +120,14 @@ let sites =
           for i in 0 .. lines.Length - 1 do
               let m = markerRx.Match lines.[i]
               if m.Success then
+                  let spec =
+                      try parseSpec m.Groups.[1].Value
+                      with e -> failwithf "%s:%d: %s" (relPath f) (i + 1) e.Message
+
                   { File = relPath f
                     Line = i + 1
                     Text = lines.[i].Substring(0, m.Index).Trim()
-                    Spec = parseSpec m.Groups.[1].Value } ]
+                    Spec = spec } ]
 
 let siteIndex = sites |> List.map (fun s -> (s.File, s.Line), s) |> dict
 
@@ -173,6 +198,25 @@ let classifyByText (original: string) (replacement: string) =
         | Some(x, _) when x = "not" -> Some "cond"
         | _ -> None
 
+/// See Mutant.Introduced.
+let introduced (name: string) (original: string) (replacement: string) =
+    if not (String.IsNullOrWhiteSpace replacement) then
+        let a, b = tokens original, tokens replacement
+        match Seq.zip a b |> Seq.tryFind (fun (x, y) -> x <> y) with
+        | Some(_, y) -> y
+        | None when b.Length > a.Length -> b.[a.Length]
+        | None -> ""
+    else
+        let cut =
+            [ name.LastIndexOf "->", 2; name.LastIndexOf " to ", 4 ] |> List.filter (fun (i, _) -> i >= 0) |> List.sortByDescending fst
+        match cut with
+        | (i, len) :: _ -> name.Substring(i + len).Trim().TrimEnd(')').Split([| ' '; '(' |]).[0]
+        | [] -> ""
+
+/// A narrow key's text matches the introduced token as a whole: the token itself or one of its dotted segments.
+let introduces (text: string) (introducedToken: string) =
+    introducedToken = text || introducedToken.Split('.') |> Array.contains text
+
 let classifyByName (name: string) =
     let n = name.ToLowerInvariant()
 
@@ -214,9 +258,10 @@ type Mutant =
       Kind: string
       Status: string // killed survived nocover dropped ignored
       Description: string
-      /// What a `kind(text)` marker key is matched against: the mutator name and the replacement, never the
-      /// original source text (which can contain the marker comment itself).
-      MatchText: string }
+      /// What the mutant introduces, which a `kind(text)` marker key is matched against: the first token where the
+      /// replacement differs from the original, or for a mutant without replacement text the target named after
+      /// `->` or ` to ` in its mutator name. Never the unchanged source around it.
+      Introduced: string }
 
 let normaliseStatus (s: string) =
     match s.ToLowerInvariant().Replace(" ", "") with
@@ -250,7 +295,7 @@ let readStryker (path: string) =
               // the line where its text first differs from the original, not on the line where the span starts.
               let replacementRaw =
                   match m.TryGetProperty "replacement" with
-                  | true, r -> r.GetString()
+                  | true, r -> r.GetString() |> Option.ofObj |> Option.defaultValue ""
                   | _ -> ""
 
               // Columns past the end of a line (tabs, CRLF or BOM differences in the stored source) clamp to the
@@ -276,16 +321,13 @@ let readStryker (path: string) =
                   let rest = from (lineAt sl) sc
                   if sl = el then rest.Substring(0, min (max 0 (ec - sc)) rest.Length) else rest
 
-              let replacement =
-                  match m.TryGetProperty "replacement" with
-                  | true, r -> r.GetString()
-                  | _ -> ""
+              let replacement = replacementRaw
 
               let name = m.GetProperty("mutatorName").GetString()
 
               // An empty replacement (an IL-level mutant has no source text of its own) is classified by name alone.
               let kind =
-                  (if replacement = "" then None else classifyByText original replacement)
+                  (if String.IsNullOrWhiteSpace replacement then None else classifyByText original replacement)
                   |> Option.defaultWith (fun () -> classifyByName name)
 
               { File = file
@@ -293,7 +335,7 @@ let readStryker (path: string) =
                 Kind = kind
                 Status = normaliseStatus (m.GetProperty("status").GetString())
                 Description = sprintf "%s: `%s` -> `%s`" name (original.Trim()) (replacement.Trim())
-                MatchText = name + " " + replacement } ]
+                Introduced = introduced name original replacement } ]
 
 let sabotaFileRx = Regex(@"mutating (\S+): \d+ candidates")
 // Any upper-case status after the arrow (KILLED, SURVIVED, BUILD FAILED, TIMEOUT...); normaliseStatus maps it.
@@ -321,7 +363,7 @@ let readSabota (path: string) =
                     Kind = classifyByName name
                     Status = normaliseStatus mm.Groups.[3].Value
                     Description = name
-                    MatchText = name } ]
+                    Introduced = introduced name "" "" } ]
 
 /// Merge reports from several runs over the same code (e.g. one run per test project).
 /// The same mutant is identified by file, line, description and its order on that line;
@@ -377,14 +419,21 @@ type Outcome =
     | Unmarked
     | InSignatureFile
 
-let expectedFor (site: Site) (kind: string) (description: string) =
+/// The text of a narrow key `kind(text)`, if `key` is one for `kind`.
+let narrowText (kind: string) (key: string) =
+    if key.StartsWith(kind + "(") && key.EndsWith ")" then Some(key.Substring(kind.Length + 1, key.Length - kind.Length - 2))
+    else None
+
+let expectedFor (site: Site) (kind: string) (introducedToken: string) =
+    // The most specific narrow key wins: the longest text the mutant introduces.
     let narrow =
         site.Spec
-        |> Map.tryPick (fun key statuses ->
-            if key.StartsWith(kind + "(") && key.EndsWith ")" then
-                let text = key.Substring(kind.Length + 1, key.Length - kind.Length - 2)
-                if description.Contains text then Some statuses else None
-            else None)
+        |> Map.toList
+        |> List.choose (fun (key, statuses) ->
+            narrowText kind key |> Option.filter (fun t -> introduces t introducedToken) |> Option.map (fun t -> t, statuses))
+        |> List.sortByDescending (fun (t, _) -> t.Length)
+        |> List.tryHead
+        |> Option.map snd
 
     match narrow with
     | Some s -> s
@@ -400,7 +449,7 @@ let judge (m: Mutant) =
         match siteIndex.TryGetValue((m.File, m.Line)) with
         | false, _ -> Unmarked
         | true, site ->
-            let expected = expectedFor site m.Kind m.MatchText
+            let expected = expectedFor site m.Kind m.Introduced
 
             if expected.Contains "any" then Unscored
             elif expected.Contains m.Status then Correct
@@ -429,6 +478,17 @@ let siteNeedsMutant (s: Site) =
     | None -> s.Spec |> Map.exists (fun _ statuses -> expectsRun statuses)
 
 let mutatedSites = mutants |> List.map (fun m -> m.File, m.Line) |> Set.ofList
+
+/// Narrow keys expecting a run that no reported mutant matched: the specific mutant the marker exists for never ran.
+let unmatchedNarrowKeys =
+    [ for site in sites do
+          for KeyValue(key, statuses) in site.Spec do
+              let paren = key.IndexOf '('
+              if paren > 0 && not (statuses.Contains "none" || statuses.Contains "dropped" || statuses.Contains "any") then
+                  let kind = key.Substring(0, paren)
+                  let text = (narrowText kind key).Value
+                  let hit = mutants |> List.exists (fun m -> m.File = site.File && m.Line = site.Line && m.Kind = kind && introduces text m.Introduced)
+                  if not hit then yield site, key ]
 
 let missedSites =
     sites |> List.filter (fun s -> siteNeedsMutant s && not (mutatedSites.Contains(s.File, s.Line)))
@@ -470,6 +530,8 @@ w (sprintf "| Mutants where none were expected | %d |" (count UnexpectedMutant j
 w (sprintf "| Dropped (compile error) where a run was expected | %d |" (count DroppedExpectedRun judged))
 w (sprintf "| Mutants in .fsi files | %d |" (count InSignatureFile judged))
 w (sprintf "| Mutants on unmarked lines | %d |" (count Unmarked judged))
+if not unmatchedNarrowKeys.IsEmpty then
+    w (sprintf "| Narrow marker keys no mutant matched | %d |" unmatchedNarrowKeys.Length)
 w ""
 w "## By file"
 w ""
@@ -519,6 +581,14 @@ if not missedSites.IsEmpty then
 
     for s in missedSites do
         w (sprintf "- `%s:%d`: `%s`" s.File s.Line s.Text)
+
+if not unmatchedNarrowKeys.IsEmpty then
+    w ""
+    w "## Narrow marker keys no mutant matched"
+    w ""
+
+    for s, key in unmatchedNarrowKeys do
+        w (sprintf "- `%s:%d` `%s`: `%s`" s.File s.Line key s.Text)
 
 section "Mutants on unmarked lines (not scored)" [ Unmarked ]
 
