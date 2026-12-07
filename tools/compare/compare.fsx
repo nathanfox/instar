@@ -29,6 +29,12 @@ let argValue name =
     |> Array.tryFindIndex ((=) name)
     |> Option.bind (fun i -> if i + 1 < args.Length then Some args.[i + 1] else None)
 
+/// All values for a flag that may be repeated (one report per test project, for example).
+let argValues name =
+    [ for i in 0 .. args.Length - 2 do
+          if args.[i] = name then
+              yield args.[i + 1] ]
+
 let sourceRoot =
     match argValue "--source" with
     | Some s -> Path.GetFullPath s
@@ -58,22 +64,28 @@ let relPath (full: string) =
     Path.GetRelativePath(sourceRoot, full).Replace('\\', '/')
 
 /// Files to leave out of scoring entirely (e.g. files only tested by a suite the tool couldn't run).
-let excluded =
-    [ for i in 0 .. args.Length - 2 do
-          if args.[i] = "--exclude" then
-              yield args.[i + 1] ]
+let excluded = argValues "--exclude"
 
-let isExcluded (path: string) =
-    excluded |> List.exists (fun e -> path.Replace('\\', '/').Contains e)
+/// Matches a path relative to sourceRoot by whole segments: `--exclude src/A/Types.fs`, `--exclude Types.fs` or
+/// `--exclude src/A` match `src/A/Types.fs`; `--exclude A` doesn't match `src/AB/x.fs`, and nothing in the
+/// directories above sourceRoot can match.
+let isExcluded (rel: string) =
+    let p = "/" + rel.Replace('\\', '/')
+    excluded
+    |> List.exists (fun e ->
+        let e = e.Replace('\\', '/').Trim('/')
+        p.EndsWith("/" + e) || p.Contains("/" + e + "/"))
 
-let sourceFiles =
+/// Every source file under sourceRoot, before exclusion (reports are resolved against this list).
+let allSourceFiles =
     Directory.EnumerateFiles(sourceRoot, "*.*", SearchOption.AllDirectories)
     |> Seq.filter (fun f ->
-        let p = f.Replace('\\', '/')
+        let p = "/" + relPath f
         (p.EndsWith ".fs" || p.EndsWith ".fsi" || p.EndsWith ".cs")
         && not (p.Contains "/bin/" || p.Contains "/obj/" || p.Contains "/tests/"))
-    |> Seq.filter (isExcluded >> not)
     |> Seq.toList
+
+let sourceFiles = allSourceFiles |> List.filter (relPath >> isExcluded >> not)
 
 let sites =
     [ for f in sourceFiles do
@@ -88,23 +100,19 @@ let sites =
 
 let siteIndex = sites |> List.map (fun s -> (s.File, s.Line), s) |> dict
 
-let lineText (file: string) (line: int) =
-    let full = Path.Combine(sourceRoot, file)
-    if File.Exists full then
-        let lines = File.ReadAllLines full
-        if line >= 1 && line <= lines.Length then lines.[line - 1].Trim() else ""
-    else
-        ""
-
-/// Map a path from a tool report onto a file under sourceRoot (by longest matching suffix).
+/// Map a path from a tool report onto a file under sourceRoot: the longest relative path the reported path ends
+/// with. Resolution uses every file, excluded or not, so a mutant in an excluded file can't land on another
+/// file of the same name; exclusion is applied afterwards. A bare file name resolves only if it is unique.
 let resolveFile (reported: string) =
     let r = reported.Replace('\\', '/')
-    let candidates = sourceFiles |> List.map relPath
-    candidates
-    |> List.filter (fun c -> r.EndsWith("/" + c) || r = c || c.EndsWith("/" + Path.GetFileName r) && Path.GetFileName r = Path.GetFileName c)
-    |> List.sortByDescending (fun c -> if r.EndsWith c then c.Length * 2 else c.Length)
-    |> List.tryHead
-    |> Option.defaultValue r
+    let candidates = allSourceFiles |> List.map relPath
+
+    match candidates |> List.filter (fun c -> r = c || r.EndsWith("/" + c)) |> List.sortByDescending String.length with
+    | best :: _ -> best
+    | [] ->
+        match candidates |> List.filter (fun c -> Path.GetFileName c = Path.GetFileName r) with
+        | [ unique ] -> unique
+        | _ -> r
 
 // ---------- mutant classification ----------
 
@@ -177,6 +185,9 @@ let classifyByName (name: string) =
     elif n.Contains "bitwise" then "arith"
     elif n.Contains "negate" then "cond"
     elif n.Contains "logical mutation" then "logic"
+    elif n.StartsWith "someto" || n.StartsWith "noneto" || n.EndsWith "tosome" || n.EndsWith "tonone" then "option"
+    elif n.StartsWith "okto" || n.StartsWith "errorto" || n.EndsWith "took" || n.EndsWith "toerror" then "result"
+    elif n = "truetofalse" || n = "falsetotrue" then "cond"
     elif n.Contains "orequal" && (n.StartsWith "lesstoless" || n.StartsWith "greatertogreater" || n.StartsWith "lessorequaltoless" || n.StartsWith "greaterorequaltogreater") then "boundary"
     elif n.Contains "equality" || (n.Contains "less" && n.Contains "greater") then "negate"
     elif n.Contains "arith" || n.Contains "plus" || n.Contains "minus" || n.Contains "times" || n.Contains "divide" || n.Contains "modulo" then "arith"
@@ -206,7 +217,9 @@ let normaliseStatus (s: string) =
     | "survived" -> "survived"
     | "nocoverage" -> "nocover"
     | "compileerror"
-    | "buildfailed" -> "dropped"
+    | "buildfailed"
+    | "ignored" // filtered out by the tool before running (Stryker's "Ignored")
+    | "pending" -> "dropped"
     | other -> other
 
 let readStryker (path: string) =
@@ -231,12 +244,17 @@ let readStryker (path: string) =
                   | true, r -> r.GetString()
                   | _ -> ""
 
+              // Columns past the end of a line (tabs, CRLF or BOM differences in the stored source) clamp to the
+              // line end instead of throwing.
+              let lineAt l = if l >= 1 && l <= source.Length then source.[l - 1] else ""
+              let from (line: string) (col: int) = line.Substring(min (max 0 (col - 1)) line.Length)
+
               let changedLine =
-                  if sl < el && el <= source.Length then
+                  if sl >= 1 && sl < el && el <= source.Length then
                       let span =
-                          [ yield source.[sl - 1].Substring(min (sc - 1) source.[sl - 1].Length)
+                          [ yield from (lineAt sl) sc
                             for l in sl + 1 .. el - 1 -> source.[l - 1]
-                            yield source.[el - 1].Substring(0, min (ec - 1) source.[el - 1].Length) ]
+                            yield (lineAt el).Substring(0, min (max 0 (ec - 1)) (lineAt el).Length) ]
                           |> String.concat "\n"
 
                       let n = min span.Length replacementRaw.Length
@@ -246,13 +264,8 @@ let readStryker (path: string) =
                       sl
 
               let original =
-                  if sl = el && sl <= source.Length then
-                      let line = source.[sl - 1]
-                      line.Substring(sc - 1, max 0 (min (ec - sc) (line.Length - sc + 1)))
-                  elif sl <= source.Length then
-                      source.[sl - 1].Substring(sc - 1)
-                  else
-                      ""
+                  let rest = from (lineAt sl) sc
+                  if sl = el then rest.Substring(0, min (max 0 (ec - sc)) rest.Length) else rest
 
               let replacement =
                   match m.TryGetProperty "replacement" with
@@ -271,7 +284,8 @@ let readStryker (path: string) =
                 Description = sprintf "%s: `%s` -> `%s`" name (original.Trim()) (replacement.Trim()) } ]
 
 let sabotaFileRx = Regex(@"mutating (\S+): \d+ candidates")
-let sabotaMutantRx = Regex(@"\[\d+/\d+\]\s+ln\.\s+(\d+)\s+testing\s+(\S+)\s+->\s+(KILLED|SURVIVED|BUILD FAILED)")
+// Any upper-case status after the arrow (KILLED, SURVIVED, BUILD FAILED, TIMEOUT...); normaliseStatus maps it.
+let sabotaMutantRx = Regex(@"\[\d+/\d+\]\s+ln\.\s+(\d+)\s+testing\s+(\S+)\s+->\s+([A-Z][A-Z ]*[A-Z])")
 
 let readSabota (path: string) =
     let mutable current = ""
@@ -284,6 +298,9 @@ let readSabota (path: string) =
           else
               let mm = sabotaMutantRx.Match line
 
+              if not mm.Success && Regex.IsMatch(line, @"\bln\.\s+\d+\s+testing\b") then
+                  eprintfn "warning: unparsed Sabota mutant line: %s" line
+
               if mm.Success then
                   let name = mm.Groups.[2].Value
 
@@ -292,12 +309,6 @@ let readSabota (path: string) =
                     Kind = classifyByName name
                     Status = normaliseStatus mm.Groups.[3].Value
                     Description = name } ]
-
-/// All values for a flag that may be repeated (one report per test project, for example).
-let argValues name =
-    [ for i in 0 .. args.Length - 2 do
-          if args.[i] = name then
-              yield args.[i + 1] ]
 
 /// Merge reports from several runs over the same code (e.g. one run per test project).
 /// The same mutant is identified by file, line, description and its order on that line;
@@ -325,6 +336,9 @@ let mutants =
     let runs =
         (argValues "--stryker" |> List.map readStryker) @ (argValues "--sabota" |> List.map readSabota)
 
+    if not (argValues "--stryker").IsEmpty && not (argValues "--sabota").IsEmpty then
+        failwith "score one tool per scorecard: don't mix --stryker and --sabota"
+
     let merged =
         match runs with
         | [] -> failwith "at least one --stryker <report.json> or --sabota <console.txt> is required"
@@ -340,6 +354,8 @@ type Outcome =
     | Equivalent
     | FalseKill
     | FalseSurvivor
+    | UnexpectedKill // killed where the marker expects no-coverage or a drop
+    | OtherWrong
     | WrongNoCover
     | UnexpectedNoCover
     | UnexpectedMutant
@@ -368,18 +384,25 @@ let judge (m: Mutant) =
             elif expected = set [ "none" ] || (expected.Contains "none" && expected.Count = 1) then UnexpectedMutant
             elif m.Status = "dropped" then DroppedExpectedRun
             elif m.Status = "killed" && (expected.Contains "survived" || expected.Contains "equiv") then FalseKill
+            elif m.Status = "killed" then UnexpectedKill
             elif m.Status = "survived" && expected.Contains "killed" then FalseSurvivor
             elif m.Status = "nocover" && expected.Contains "killed" then WrongNoCover
             elif m.Status = "nocover" then UnexpectedNoCover
             elif expected.Contains "none" then UnexpectedMutant
-            else FalseSurvivor
+            elif m.Status = "survived" then FalseSurvivor
+            else OtherWrong
 
 let judged = mutants |> List.map (fun m -> m, judge m)
 
-/// A site expects at least one mutant unless its `*` spec allows none/dropped/any.
+/// A site expects at least one mutant unless its `*` spec allows none/dropped/any. A marker without `*`
+/// (`statement=equiv`, `string=none`) expects one only if some entry does.
 let siteNeedsMutant (s: Site) =
-    let star = s.Spec.TryFind "*" |> Option.defaultValue Set.empty
-    not (star.Contains "none" || star.Contains "dropped" || star.Contains "any")
+    let expectsRun (statuses: Set<string>) =
+        not (statuses.Contains "none" || statuses.Contains "dropped" || statuses.Contains "any")
+
+    match s.Spec.TryFind "*" with
+    | Some star -> expectsRun star
+    | None -> s.Spec |> Map.exists (fun _ statuses -> expectsRun statuses)
 
 let mutatedSites = mutants |> List.map (fun m -> m.File, m.Line) |> Set.ofList
 
@@ -415,6 +438,8 @@ w (sprintf "| Correct verdicts | %d |" (count Correct judged))
 w (sprintf "| Equivalent mutants (survived, as expected) | %d |" (count Equivalent judged))
 w (sprintf "| False kills | %d |" (count FalseKill judged))
 w (sprintf "| False survivors | %d |" (count FalseSurvivor judged))
+w (sprintf "| Killed where no-coverage or a drop was expected | %d |" (count UnexpectedKill judged))
+w (sprintf "| Other wrong verdicts | %d |" (count OtherWrong judged))
 w (sprintf "| Reported no-coverage, but tests run it | %d |" (count WrongNoCover judged))
 w (sprintf "| Other unexpected no-coverage | %d |" (count UnexpectedNoCover judged))
 w (sprintf "| Mutants where none were expected | %d |" (count UnexpectedMutant judged))
@@ -444,7 +469,8 @@ for file in sites |> List.map (fun s -> s.File) |> List.distinct |> List.sort do
             (count FalseKill fileJudged)
             (count FalseSurvivor fileJudged)
             (count WrongNoCover fileJudged)
-            (count UnexpectedMutant fileJudged + count UnexpectedNoCover fileJudged + count DroppedExpectedRun fileJudged)
+            (count UnexpectedMutant fileJudged + count UnexpectedNoCover fileJudged + count DroppedExpectedRun fileJudged
+             + count UnexpectedKill fileJudged + count OtherWrong fileJudged)
             (count Unmarked fileJudged)
     )
 
@@ -459,7 +485,7 @@ let section title (outcomes: Outcome list) =
         for m, o in rows |> List.sortBy (fun (m, _) -> m.File, m.Line) do
             w (sprintf "- `%s:%d` (%A, kind `%s`, status `%s`): %s" m.File m.Line o m.Kind m.Status m.Description)
 
-section "Wrong verdicts" [ FalseKill; FalseSurvivor; WrongNoCover; UnexpectedNoCover; DroppedExpectedRun ]
+section "Wrong verdicts" [ FalseKill; FalseSurvivor; UnexpectedKill; OtherWrong; WrongNoCover; UnexpectedNoCover; DroppedExpectedRun ]
 section "Mutants where none were expected" [ UnexpectedMutant; InSignatureFile ]
 
 if not missedSites.IsEmpty then
