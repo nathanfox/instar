@@ -1,0 +1,16 @@
+<Project>
+  <!--
+    Instar PoC 2: injected into every project with
+      dotnet build -p:CustomAfterMicrosoftCommonTargets=<this file> -p:InstarOutDir=<generator out> -p:InstarMutantControl=<dll>
+    No user file is edited. Every project gets the switch reference (inline mutants are copied into callers, and
+    test processes need the dll at run time); projects with mutants also import their generated glue.
+  -->
+  <ItemGroup Condition="'$(InstarOutDir)' != ''">
+    <Reference Include="Instar.MutantControl">
+      <HintPath>$(InstarMutantControl)</HintPath>
+      <Private>true</Private>
+    </Reference>
+  </ItemGroup>
+  <Import Project="$(InstarOutDir)/projects/$(MSBuildProjectName).targets"
+          Condition="'$(InstarOutDir)' != '' and Exists('$(InstarOutDir)/projects/$(MSBuildProjectName).targets')" />
+</Project>

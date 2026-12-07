@@ -440,6 +440,17 @@ Each PoC lives in its own throwaway folder `poc/<name>/` and targets .NET 10, sc
   - Zero wrong verdicts from `compare.fsx`.
   - Works in place on EdgeCases (central package management, `Directory.Build.props`, multi-targeting) and on EdgeCasesPaket.
   - The instrumented compile takes no more than 2× a plain build.
+- **Status: done (2026-12-07); every criterion met.** See [poc/typed-schemata/README.md](../poc/typed-schemata/README.md).
+  - **Site coverage:** 92% of sites (149 of 162). The misses are mutators the PoC didn't include: numeric literals, list operators, method calls.
+  - **Verdicts:** 0 wrong verdicts on EdgeCases (215 correct plus 10 equivalent) and on EdgeCasesPaket. No mutant at a `none` site; every `dropped` marker honoured.
+  - **Inline:** all 4 `Helpers.fs` inline sites are switchable in calling assemblies.
+  - **Build:** one in-place build with a single rollback round, 1.1× a plain build. Project loading and type-checking add 2.4 s.
+  - **Splicing:** operators become generated `inline` custom operators whose leading character keeps F#'s precedence, so operand text never moves.
+  - **Traps found:**
+    - `open Checked` shadows `+`, so a naive switch silently drops overflow checks.
+    - `X.fsi` pairs with `X.fs` by path.
+    - Coercion to `seq` happens only at direct function application.
+    - A mutated public `inline` function fails in its callers' assemblies.
 
 ### 3. `poc/il-lab`: IL mutation, PDB mapping and TCE (M2 + M3)
 
@@ -506,7 +517,7 @@ Local SDK: 10.0.401.
 
 ## 9. Open questions for you
 
-1. Which PoCs to build. **PoC 0 and PoC 1 done 2026-12-07; PoC 2 is next.** Recommended order: 0 → 1 → 2 → 3, with 4 able to run at any time, since it's independent and cheap.
+1. Which PoCs to build. **PoC 0, 1 and 2 done 2026-12-07; PoC 3 is next.** Recommended order: 0 → 1 → 2 → 3, with 4 able to run at any time, since it's independent and cheap.
 2. ~~Is C# in scope early?~~ **Yes** (2026-12-07), which adds PoC 0 and a C# decision to PoC 3.
 3. ~~PoC 4 budget~~: it runs on `claude -p` with the user's existing login, not the paid API (2026-12-07).
 4. ~~GitHub~~: done, private repo `nathanfox/instar` (2026-12-07).

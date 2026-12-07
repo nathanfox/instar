@@ -13,7 +13,10 @@ using Microsoft.Testing.Platform.ServerMode.Client;
 
 namespace Instar.WarmHost;
 
-internal sealed record Mutant(int Id, string File, string LineContains, string Original, string Replacement, string Mutator);
+// PoC 1 manifests locate a mutant by LineContains + Original; generated manifests (PoC 2) give exact positions
+// (1-based, end column exclusive) and may carry a final Status, e.g. CompileError for mutants removed by rollback.
+internal sealed record Mutant(int Id, string File, string? LineContains, string Original, string Replacement, string Mutator,
+    int? Line = null, int? Column = null, int? EndLine = null, int? EndColumn = null, string? Status = null);
 
 internal sealed record Outcome(int Id, string Status, double Ms, string Note);
 
@@ -27,7 +30,9 @@ internal static class Program
             args.SkipWhile(a => a != name).Skip(1).FirstOrDefault() ?? fallback ?? throw new ArgumentException($"{name} is required");
 
         var tests = Path.GetFullPath(Arg("--tests"));
-        var mutants = JsonSerializer.Deserialize<List<Mutant>>(File.ReadAllText(Arg("--manifest")), Json)!;
+        var allMutants = JsonSerializer.Deserialize<List<Mutant>>(File.ReadAllText(Arg("--manifest")), Json)!;
+        var mutants = allMutants.Where(m => m.Status is null).ToList();
+        var preset = allMutants.Where(m => m.Status is not null).Select(m => new Outcome(m.Id, m.Status!, 0, "set by generator")).ToList();
         var sourceRoot = Path.GetFullPath(Arg("--source"));
         var outDir = Directory.CreateDirectory(Arg("--out")).FullName;
         var modes = Arg("--modes", "warm,cold").Split(',');
@@ -101,10 +106,11 @@ internal static class Program
             }
 
             outcomes.AddRange(mutants.Where(m => !covered.Contains(m.Id)).Select(m => new Outcome(m.Id, "NoCoverage", 0, "")));
+            outcomes.AddRange(preset);
             summary[$"{mode}TotalMs"] = sw.Elapsed.TotalMilliseconds;
             var run = outcomes.Where(o => o.Status != "NoCoverage" && !o.Note.StartsWith("fresh")).ToList();
             summary[$"{mode}MeanMsPerMutant"] = run.Count == 0 ? 0 : run.Average(o => o.Ms);
-            File.WriteAllText(Path.Combine(outDir, $"{name}.{mode}.json"), Report(mutants, outcomes, sourceRoot).ToJsonString(Json));
+            File.WriteAllText(Path.Combine(outDir, $"{name}.{mode}.json"), Report(allMutants, outcomes, sourceRoot).ToJsonString(Json));
         }
 
         File.WriteAllText(Path.Combine(outDir, $"{name}.summary.json"), summary.ToJsonString(Json));
@@ -159,24 +165,18 @@ internal static class Program
             var list = new JsonArray();
             foreach (var m in group)
             {
-                var matches = lines.Select((text, i) => (text, line: i + 1)).Where(x => x.text.Contains(m.LineContains)).ToList();
+                if (m.Line is { } l)
+                {
+                    list.Add(Entry(m, outcomes.Single(x => x.Id == m.Id), l, m.Column!.Value, m.EndLine!.Value, m.EndColumn!.Value));
+                    continue;
+                }
+
+                var matches = lines.Select((text, i) => (text, line: i + 1)).Where(x => x.text.Contains(m.LineContains!)).ToList();
                 if (matches.Count != 1) throw new InvalidOperationException($"mutant {m.Id}: '{m.LineContains}' matches {matches.Count} lines");
                 var (text, line) = matches[0];
                 var col = text.IndexOf(m.Original, StringComparison.Ordinal) + 1;
                 if (col == 0) throw new InvalidOperationException($"mutant {m.Id}: '{m.Original}' not on line {line}");
-                var o = outcomes.Single(x => x.Id == m.Id);
-                list.Add(new JsonObject
-                {
-                    ["id"] = m.Id.ToString(),
-                    ["mutatorName"] = m.Mutator,
-                    ["replacement"] = m.Replacement,
-                    ["status"] = o.Status,
-                    ["location"] = new JsonObject
-                    {
-                        ["start"] = new JsonObject { ["line"] = line, ["column"] = col },
-                        ["end"] = new JsonObject { ["line"] = line, ["column"] = col + m.Original.Length },
-                    },
-                });
+                list.Add(Entry(m, outcomes.Single(x => x.Id == m.Id), line, col, line, col + m.Original.Length));
             }
 
             files[group.Key] = new JsonObject
@@ -186,6 +186,19 @@ internal static class Program
                 ["mutants"] = list,
             };
         }
+
+        static JsonObject Entry(Mutant m, Outcome o, int line, int col, int endLine, int endCol) => new()
+        {
+            ["id"] = m.Id.ToString(),
+            ["mutatorName"] = m.Mutator,
+            ["replacement"] = m.Replacement,
+            ["status"] = o.Status,
+            ["location"] = new JsonObject
+            {
+                ["start"] = new JsonObject { ["line"] = line, ["column"] = col },
+                ["end"] = new JsonObject { ["line"] = endLine, ["column"] = endCol },
+            },
+        };
 
         return new JsonObject { ["schemaVersion"] = "2", ["thresholds"] = new JsonObject { ["high"] = 80, ["low"] = 60 }, ["files"] = files };
     }

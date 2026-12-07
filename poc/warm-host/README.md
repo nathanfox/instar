@@ -15,6 +15,9 @@ Microsoft.Testing.Platform (MTP) test process warm across mutants, by driving it
 | `run-all.sh` | Runs all 12 test projects with the research repo's LoadTracer startup hook, then scores the reports with `tools/compare/compare.fsx` |
 | `results/<run>/` | Scorecards (committed); `raw/` holds reports, logs, summaries and load traces (not committed) |
 
+PoC 2 extended the host: a manifest may give exact positions (`line`, `column`, `endLine`, `endColumn`) and a
+status set by the generator (`CompileError` for mutants removed by rollback). PoC 1 manifests work unchanged.
+
 The host uses Microsoft's client, `Microsoft.Testing.Platform.ServerMode.Client.Sources` 2.5.3.
 
 ## How the host decides a verdict
