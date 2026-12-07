@@ -109,3 +109,27 @@ lesson for the real tool: never resolve a process from an id that can be 0, and 
 - Once-per-process detection is only as good as the coverage pass: it sees what the tests reach on a cold run.
 - Tests run in full for every mutant. Choosing only the tests that cover each mutant is a later optimisation.
 - macOS only. The `SIGSTOP` trap is specific to Unix.
+
+## Changes after code review (2026-12-07)
+
+A high-effort review of the host and `MutantControl` led to these fixes. Rerunning PoC 1 and PoC 2 afterwards
+gave the same scorecards and the same once-per-process sets, so the results above stand.
+
+- **Restarts.** After a crash or timeout, the host clears the active mutant *before* restarting, then runs one
+  baseline in the new process before the next mutant. Before this, that mutant was the new process's first run, so
+  static initialisers and lazy values (and Expecto's test lists, built at discovery) could be computed under it.
+- **Once-per-process detection.**
+  - Static initialisers anywhere on the stack count, not just in the mutated assembly. That includes a test
+    executable's module value (`let expected = add 2 3`), which F# initialises in a `.cctor` of
+    `<StartupCode$…>`.
+  - A `Lazy` counts only when its factory is user code: FsCheck runs properties inside `Lazy` factories of its own.
+  - Every hit is checked, up to 1,000 per id, not just the first.
+  - The coverage file records which frame made each mutant once-per-process (`why <id> …`).
+- **No lost runs.** A failed restart no longer aborts the run: the remaining mutants run one process per mutant.
+- **Smaller fixes.**
+  - Skipped tests don't count as failures.
+  - The manifest is validated before any test runs.
+  - A stale coverage file is deleted before the coverage run.
+  - `--modes` is validated.
+  - The per-mutant mean counts only Killed and Survived runs.
+  - The run scripts report host failures instead of hiding them.

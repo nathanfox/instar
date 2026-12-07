@@ -3,6 +3,7 @@
 # (compile errors -> sites dropped -> regenerate), then every test project through the PoC 1 warm host, then
 # compare.fsx over ALL markers. Run ./make-fixtures.sh first.
 set -uo pipefail
+shopt -s nullglob
 HERE="$(cd "$(dirname "$0")" && pwd)"
 RESEARCH="${RESEARCH:-$HERE/../../../fsharp-mutate-research}"
 OUT="$HERE/results/$(date +%Y%m%d-%H%M%S)"
@@ -48,9 +49,13 @@ fixture() { # name, solution, original source root, test projects...
   cp "$gen/manifest.json" "$gen/sites.json" "$raw/"
   for t in "$@"; do
     dotnet "$HOST" --tests "$fx/tests/$t/bin/Debug/net10.0/$t.dll" --manifest "$gen/manifest.json" --source "$src" \
-      --out "$raw" --modes "$MODES" | grep -E '^(baseline|covered|warm baseline)' | sed "s/^/$t: /"
+      --out "$raw" --modes "$MODES" > "$raw/$t.stdout" 2>&1
+    local rc=$?
+    grep -E '^(baseline|covered|warm baseline)' "$raw/$t.stdout" | sed "s/^/$t: /"
+    [ $rc -eq 0 ] || echo "HOST FAILED (exit $rc) for $t: see $raw/$t.stdout"
   done
   local args=(); for f in "$raw"/*.warm.json; do args+=(--stryker "$f"); done
+  [ ${#args[@]} -gt 0 ] || { echo "$name: NO REPORTS to score"; return 1; }
   dotnet fsi "$HERE/../../tools/compare/compare.fsx" --source "$src" "${args[@]}" --out "$OUT/scorecard-$name.md" > /dev/null
   echo "$name: $(grep -E '^\| (Correct|Equivalent|False kills|False survivors|Reported no-coverage|Sites that should|\.\.\.of which|Mutants where none|Dropped)' "$OUT/scorecard-$name.md" | sed 's/^| //; s/ | /=/; s/ |$//' | tr '\n' ';')"
 }

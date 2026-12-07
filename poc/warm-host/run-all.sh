@@ -3,6 +3,7 @@
 # startup hook recording assembly loads. Then scores the warm and cold reports with tools/compare/compare.fsx.
 # Run ./make-fixtures.sh first.
 set -uo pipefail
+shopt -s nullglob
 HERE="$(cd "$(dirname "$0")" && pwd)"
 RESEARCH="${RESEARCH:-$HERE/../../../fsharp-mutate-research}"
 OUT="$HERE/results/$(date +%Y%m%d-%H%M%S)"
@@ -15,9 +16,12 @@ HOST="$HERE/Host/bin/Release/net10.0/Host.dll"
 run() { # fixture, test project, manifest, original source root
   local dll="$HERE/fixtures/$1/tests/$2/bin/Debug/net10.0/$2.dll"
   echo "== $1 / $2"
+  mkdir -p "$OUT/raw/$1"
   dotnet "$HOST" --tests "$dll" --manifest "$HERE/instrumented/mutants-$3.json" --source "$4" \
-    --out "$OUT/raw/$1" --load-tracer "$TRACER_DIR/LoadTracer.dll" | grep -E '^(baseline|covered|warm baseline|warm  #|cold  #)' \
-    | grep -v -E '^(warm|cold)  #.*(Killed|Survived) ' || true
+    --out "$OUT/raw/$1" --load-tracer "$TRACER_DIR/LoadTracer.dll" > "$OUT/raw/$1/$2.stdout" 2>&1
+  local rc=$?
+  grep -E '^(baseline|covered|warm baseline|warm  #|cold  #)' "$OUT/raw/$1/$2.stdout" | grep -v -E '^(warm|cold)  #.*(Killed|Survived) '
+  [ $rc -eq 0 ] || echo "HOST FAILED (exit $rc) for $1/$2: see $OUT/raw/$1/$2.stdout"
 }
 
 for t in Expecto XunitV3 NUnit MSTest FsCheck; do run fs "EdgeCases.Tests.$t" fs "$RESEARCH/samples/EdgeCases"; done
@@ -28,6 +32,7 @@ for t in XunitV3 NUnit MSTest TUnit CsCheck; do run cs "EdgeCases.Tests.$t" cs "
 score() { # fixture, source root, mode, files kept
   local src=$2 keep=$4 args=() excl=()
   for f in "$OUT/raw/$1"/*."$3".json; do args+=(--stryker "$f"); done
+  [ ${#args[@]} -gt 0 ] || { echo "$1 $3: NO REPORTS to score"; return; }
   while IFS= read -r f; do
     rel="${f#$src/}"; [[ " $keep " == *" $rel "* ]] || excl+=(--exclude "$rel")
   done < <(grep -rl '//@' "$src/src")

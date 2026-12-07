@@ -35,8 +35,12 @@ internal static class Program
         var preset = allMutants.Where(m => m.Status is not null).Select(m => new Outcome(m.Id, m.Status!, 0, "set by generator")).ToList();
         var sourceRoot = Path.GetFullPath(Arg("--source"));
         var outDir = Directory.CreateDirectory(Arg("--out")).FullName;
-        var modes = Arg("--modes", "warm,cold").Split(',');
+        var modes = Arg("--modes", "warm,cold").Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        if (modes.Length == 0 || modes.Any(m => m is not ("warm" or "cold")))
+            throw new ArgumentException($"--modes takes warm and/or cold, got '{Arg("--modes")}'");
         var tracer = args.Contains("--load-tracer") ? Path.GetFullPath(Arg("--load-tracer")) : null;
+        // Locate every mutant now, so a bad manifest fails before minutes of test runs rather than at report time.
+        var locations = Locate(allMutants, sourceRoot);
         var name = Path.GetFileNameWithoutExtension(tests);
         var log = new Log(Path.Combine(outDir, $"{name}.log"));
 
@@ -49,6 +53,7 @@ internal static class Program
 
         // 1. Coverage run: one ordinary (non-server) process with no mutant active.
         var coverageFile = Path.Combine(outDir, $"{name}.coverage.txt");
+        File.Delete(coverageFile); // a file left by an earlier run must not pass for this run's coverage
         var baseline = await RunProcessAsync(tests, new(extraEnv) { ["INSTAR_COVERAGE_FILE"] = coverageFile }, TimeSpan.FromMinutes(2));
         log.Write($"baseline (cold, with coverage): exit={baseline.ExitCode} ms={baseline.Ms:F0}");
         if (baseline.ExitCode != 0)
@@ -86,6 +91,12 @@ internal static class Program
                         var cold = await RunColdAsync(tests, m.Id, extraEnv, coldTimeout);
                         outcomes.Add(cold with { Note = "fresh process (once-per-process code)" });
                     }
+                    else if (warm.Broken)
+                    {
+                        // The warm server couldn't be restarted: finish the run one process per mutant.
+                        var cold = await RunColdAsync(tests, m.Id, extraEnv, coldTimeout);
+                        outcomes.Add(cold with { Note = "fresh process (warm server could not restart)" });
+                    }
                     else
                     {
                         outcomes.Add(await warm.RunMutantAsync(m.Id));
@@ -108,9 +119,9 @@ internal static class Program
             outcomes.AddRange(mutants.Where(m => !covered.Contains(m.Id)).Select(m => new Outcome(m.Id, "NoCoverage", 0, "")));
             outcomes.AddRange(preset);
             summary[$"{mode}TotalMs"] = sw.Elapsed.TotalMilliseconds;
-            var run = outcomes.Where(o => o.Status != "NoCoverage" && !o.Note.StartsWith("fresh")).ToList();
+            var run = outcomes.Where(o => o.Status is "Killed" or "Survived" && !o.Note.StartsWith("fresh")).ToList();
             summary[$"{mode}MeanMsPerMutant"] = run.Count == 0 ? 0 : run.Average(o => o.Ms);
-            File.WriteAllText(Path.Combine(outDir, $"{name}.{mode}.json"), Report(allMutants, outcomes, sourceRoot).ToJsonString(Json));
+            File.WriteAllText(Path.Combine(outDir, $"{name}.{mode}.json"), Report(allMutants, outcomes, sourceRoot, locations).ToJsonString(Json));
         }
 
         File.WriteAllText(Path.Combine(outDir, $"{name}.summary.json"), summary.ToJsonString(Json));
@@ -154,35 +165,56 @@ internal static class Program
         }
     }
 
-    /// <summary>Stryker mutation-testing-elements schema, only the fields compare.fsx reads.</summary>
-    private static JsonObject Report(List<Mutant> mutants, List<Outcome> outcomes, string sourceRoot)
+    /// <summary>Resolves each mutant's position: exact fields from a generated manifest, or LineContains + Original.</summary>
+    private static Dictionary<int, (int Line, int Col, int EndLine, int EndCol)> Locate(List<Mutant> mutants, string sourceRoot)
     {
-        var files = new JsonObject();
+        var result = new Dictionary<int, (int, int, int, int)>();
         foreach (var group in mutants.GroupBy(m => m.File))
         {
-            var source = File.ReadAllText(Path.Combine(sourceRoot, group.Key));
-            var lines = source.Split('\n');
-            var list = new JsonArray();
+            var path = Path.Combine(sourceRoot, group.Key);
+            if (!File.Exists(path)) throw new InvalidOperationException($"manifest file '{group.Key}' not found under {sourceRoot}");
+            var lines = File.ReadAllText(path).Split('\n');
             foreach (var m in group)
             {
                 if (m.Line is { } l)
                 {
-                    list.Add(Entry(m, outcomes.Single(x => x.Id == m.Id), l, m.Column!.Value, m.EndLine!.Value, m.EndColumn!.Value));
+                    if (m.Column is not { } c || m.EndLine is not { } el || m.EndColumn is not { } ec)
+                        throw new InvalidOperationException($"mutant {m.Id}: line is set but column, endLine or endColumn is missing");
+                    result[m.Id] = (l, c, el, ec);
                     continue;
                 }
 
-                var matches = lines.Select((text, i) => (text, line: i + 1)).Where(x => x.text.Contains(m.LineContains!)).ToList();
+                if (string.IsNullOrEmpty(m.LineContains)) throw new InvalidOperationException($"mutant {m.Id}: neither line nor lineContains is set");
+                var matches = lines.Select((text, i) => (text, line: i + 1)).Where(x => x.text.Contains(m.LineContains)).ToList();
                 if (matches.Count != 1) throw new InvalidOperationException($"mutant {m.Id}: '{m.LineContains}' matches {matches.Count} lines");
                 var (text, line) = matches[0];
                 var col = text.IndexOf(m.Original, StringComparison.Ordinal) + 1;
                 if (col == 0) throw new InvalidOperationException($"mutant {m.Id}: '{m.Original}' not on line {line}");
-                list.Add(Entry(m, outcomes.Single(x => x.Id == m.Id), line, col, line, col + m.Original.Length));
+                result[m.Id] = (line, col, line, col + m.Original.Length);
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>Stryker mutation-testing-elements schema, only the fields compare.fsx reads.</summary>
+    private static JsonObject Report(List<Mutant> mutants, List<Outcome> outcomes, string sourceRoot,
+        Dictionary<int, (int Line, int Col, int EndLine, int EndCol)> locations)
+    {
+        var files = new JsonObject();
+        foreach (var group in mutants.GroupBy(m => m.File))
+        {
+            var list = new JsonArray();
+            foreach (var m in group)
+            {
+                var (l, c, el, ec) = locations[m.Id];
+                list.Add(Entry(m, outcomes.Single(x => x.Id == m.Id), l, c, el, ec));
             }
 
             files[group.Key] = new JsonObject
             {
                 ["language"] = group.Key.EndsWith(".cs") ? "csharp" : "fsharp",
-                ["source"] = source,
+                ["source"] = File.ReadAllText(Path.Combine(sourceRoot, group.Key)),
                 ["mutants"] = list,
             };
         }
@@ -217,6 +249,12 @@ internal sealed class WarmServer(string tests, Dictionary<string, string?> extra
     private TimeSpan _timeout = TimeSpan.FromSeconds(10);
 
     public int Restarts { get; private set; }
+
+    /// <summary>True once a restart has failed: the caller should finish the run cold.</summary>
+    public bool Broken { get; private set; }
+
+    // Skipped and other non-failing states don't count against a run.
+    private static bool IsFailure(string state) => state is "failed" or "error" or "timed-out" or "cancelled";
     public bool MultiRequestSupport { get; private set; }
     private int _expectedTests;
 
@@ -226,8 +264,8 @@ internal sealed class WarmServer(string tests, Dictionary<string, string?> extra
         await LaunchAsync();
         var (states, ms) = await RunAllAsync(TimeSpan.FromMinutes(2));
         _expectedTests = states.Count;
-        var failed = states.Count(s => s != "passed");
-        log.Write($"warm baseline: {states.Count} tests, {failed} not passed, {ms:F0} ms; multiRequestSupport={MultiRequestSupport}");
+        var failed = states.Count(IsFailure);
+        log.Write($"warm baseline: {states.Count} tests, {failed} failed, {ms:F0} ms; multiRequestSupport={MultiRequestSupport}");
         if (failed > 0 || states.Count == 0) throw new InvalidOperationException("warm baseline did not pass");
         _timeout = TimeSpan.FromMilliseconds(Math.Max(3_000, ms * 20));
         return (states.Count, ms);
@@ -239,26 +277,49 @@ internal sealed class WarmServer(string tests, Dictionary<string, string?> extra
         try
         {
             var (states, ms) = await RunAllAsync(_timeout);
-            var killed = states.Any(s => s is "failed" or "error" or "timed-out");
+            var killed = states.Any(IsFailure);
             if (!killed && states.Count < _expectedTests)
                 return new Outcome(id, "RuntimeError", ms, $"only {states.Count}/{_expectedTests} results");
-            return new Outcome(id, killed ? "Killed" : "Survived", ms, $"{states.Count(s => s != "passed")} not passed");
+            return new Outcome(id, killed ? "Killed" : "Survived", ms, $"{states.Count(IsFailure)} failed");
         }
         catch (TimeoutException)
         {
-            await RestartAsync();
-            return new Outcome(id, "Timeout", _timeout.TotalMilliseconds, "host killed and restarted");
+            return new Outcome(id, "Timeout", _timeout.TotalMilliseconds, "host killed; " + await RecoverAsync());
         }
-        catch (Exception e) when (_process?.ExitCode is not null || e is not InvalidOperationException)
+        catch (Exception e)
         {
-            // The server process died mid-run (stack overflow, crash): the mutant changed behaviour.
+            // The server process died mid-run (stack overflow, crash) or the connection broke: the mutant changed
+            // behaviour.
             var exit = _process?.ExitCode;
-            await RestartAsync();
-            return new Outcome(id, "RuntimeError", 0, $"host crashed (exit {exit?.ToString() ?? "not yet known"}); restarted: {e.GetType().Name}");
+            return new Outcome(id, "RuntimeError", 0, $"host crashed (exit {exit?.ToString() ?? "not yet known"}, {e.GetType().Name}); " + await RecoverAsync());
         }
         finally
         {
             WriteActive(-1);
+        }
+    }
+
+    /// <summary>
+    /// Restarts the server with no mutant active and runs one baseline in it, so static initialisers and lazy values
+    /// in the new process are computed unmutated before the next mutant runs. Never throws: a failure marks the
+    /// server Broken.
+    /// </summary>
+    private async Task<string> RecoverAsync()
+    {
+        WriteActive(-1);
+        try
+        {
+            await RestartAsync();
+            var (states, _) = await RunAllAsync(_timeout);
+            if (states.Any(IsFailure) || states.Count < _expectedTests)
+                throw new InvalidOperationException($"baseline after restart: {states.Count(IsFailure)} failed, {states.Count}/{_expectedTests} results");
+            return "restarted";
+        }
+        catch (Exception e)
+        {
+            Broken = true;
+            log.Write($"      restart failed ({e.GetType().Name}: {e.Message}); remaining mutants run cold");
+            return "restart failed";
         }
     }
 

@@ -16,15 +16,27 @@ namespace Instar;
 /// - neither: no mutant is active.
 ///
 /// With INSTAR_COVERAGE_FILE set, every id passed to On is recorded and written out at process exit,
-/// one line per id: "hit 42", plus "once 42" when the first hit happened inside a static initialiser
-/// or a Lazy value, i.e. code that only runs once per process.
+/// one line per id: "hit 42", plus "once 42" when any hit (of the first MaxOnceChecks) happened inside a
+/// static initialiser or a Lazy value, i.e. code that only runs once per process.
 /// </summary>
 public static class MutantControl
 {
     private static readonly MemoryMappedViewAccessor? View;
     private static readonly int FixedId = -1;
     private static readonly string? CoverageFile;
-    private static readonly ConcurrentDictionary<int, bool> Hits = new();
+    private static readonly ConcurrentDictionary<int, (bool Once, int Checks)> Hits = new();
+    private static readonly ConcurrentDictionary<int, string> OnceWhy = new(); // the frame that made it "once"
+
+    // The stack walk is costly, so each id is checked on at most this many hits during the coverage run.
+    private const int MaxOnceChecks = 1000;
+
+    // Frames in these assemblies are skipped: runtimes and test frameworks run static initialisers of their own
+    // (FsCheck's, for one) that would otherwise make every mutant look once-per-process.
+    private static readonly string[] FrameworkPrefixes =
+    [
+        "System", "Microsoft", "mscorlib", "netstandard", "FSharp.Core", "xunit", "NUnit", "nunit", "MSTest",
+        "Expecto", "YoloDev", "FsCheck", "TUnit", "CsCheck",
+    ];
 
     static MutantControl()
     {
@@ -50,36 +62,59 @@ public static class MutantControl
 
     public static bool On(int id)
     {
-        if (CoverageFile is not null && !Hits.ContainsKey(id))
-            Hits.TryAdd(id, InOncePerProcessCode());
+        if (CoverageFile is not null) Record(id);
         return ActiveId == id;
     }
 
-    // True when the mutated code is running inside its own assembly's static initialiser, or inside a Lazy
-    // factory. Only frames up to the first one outside the mutated assembly count: test frameworks have static
-    // initialisers of their own (FsCheck's, for one) that must not make every mutant look once-per-process.
-    private static bool InOncePerProcessCode()
+    private static bool IsFramework(string asm) => FrameworkPrefixes.Any(p => asm.StartsWith(p, StringComparison.Ordinal));
+
+    private static void Record(int id)
+    {
+        var current = Hits.GetOrAdd(id, (false, 0));
+        if (current.Once || current.Checks >= MaxOnceChecks) return;
+        var why = InOncePerProcessCode();
+        var once = why is not null;
+        if (once) OnceWhy.TryAdd(id, why!);
+        Hits.AddOrUpdate(id, (once, 1), (_, prev) => (prev.Once || once, prev.Checks + 1));
+    }
+
+    // True when any frame on the stack, outside runtime and test-framework assemblies, is a static initialiser
+    // (.cctor, which is also how F# initialises module values, in libraries and test executables alike) or a
+    // Lazy factory. That covers the mutated library's own initialisation and a test assembly's module value
+    // that calls into it (`let expected = add 2 3`).
+    private static string? InOncePerProcessCode()
     {
         var frames = new StackTrace(2, false).GetFrames();
-        if (frames is null || frames.Length == 0) return false;
-        var mutated = frames[0].GetMethod()?.DeclaringType?.Assembly;
+        if (frames is null) return null;
+        string? factoryAsm = null; // nearest frame inside a Lazy that isn't runtime plumbing: the factory's code
         foreach (var f in frames)
         {
             var m = f.GetMethod();
             var type = m?.DeclaringType;
-            if (type?.FullName?.StartsWith("System.Lazy", StringComparison.Ordinal) == true) return true;
-            if (type?.Assembly != mutated) return false;
-            if (m!.Name == ".cctor") return true;
+            if (type is null) continue;
+            var asm = type.Assembly.GetName().Name ?? "";
+            // A Lazy counts only when its factory is user code: FsCheck and test runners evaluate properties and
+            // tests inside Lazy factories of their own, which say nothing about the code under test.
+            if (type.FullName?.StartsWith("System.Lazy", StringComparison.Ordinal) == true)
+            {
+                if (factoryAsm is not null && !IsFramework(factoryAsm)) return $"{type.FullName} with a factory in {factoryAsm}";
+                continue;
+            }
+
+            if (asm != "System.Private.CoreLib") factoryAsm = asm;
+            if (IsFramework(asm)) continue;
+            if (m!.Name == ".cctor") return $"{type.FullName}..cctor in {asm}";
         }
 
-        return false;
+        return null;
     }
 
     private static void Flush()
     {
-        var lines = Hits.SelectMany(kv => kv.Value
+        var lines = Hits.SelectMany(kv => kv.Value.Once
             ? new[] { $"hit {kv.Key}", $"once {kv.Key}" }
-            : new[] { $"hit {kv.Key}" });
+            : new[] { $"hit {kv.Key}" })
+            .Concat(OnceWhy.Select(kv => $"why {kv.Key} {kv.Value}"));
         File.WriteAllLines(CoverageFile!, lines);
     }
 }
