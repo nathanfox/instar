@@ -447,7 +447,15 @@ Each PoC lives in its own throwaway folder `poc/<name>/` and targets .NET 10, sc
   - Present the 17 survivor-type sites (10 equivalent, 7 planted gaps), each with its mutant and covering tests, three times each.
   - Ask for mutant proposals for 3–4 Core files.
   - Express the 7 planted gaps as declared `killed` mutants and run them as a CI-style gate.
-  - Synthetic benchmark code only goes to the API, using the Anthropic SDK (`Anthropic` 13.17.0 on NuGet).
+  - Calls run through the headless Claude Code CLI (`claude -p`) on the user's existing login, not the API (decided 2026-12-07). That avoids separate API billing; the cost is about 70 calls against plan limits. The CLI flags used:
+    - `--model` (compare Opus, Sonnet and Haiku), `--effort`
+    - `--system-prompt` to replace the agent prompt with a plain judge prompt
+    - `--json-schema` for structured verdicts
+    - `--output-format json` for usage per call
+    - `--no-session-persistence`
+  - **Isolation:** the code is embedded in the prompt, and file tools are disabled (`--disallowed-tools`), each run in an empty scratch folder, so the judge can't open the marked originals. Neither this session nor subagents spawned from it can act as the judge, because they have seen the answers.
+  - Record the CLI version alongside the results. Avoid `--bare`, which appears to skip OAuth login; confirm with one test call first.
+  - Only synthetic benchmark code is sent. If Instar ever ships an AI feature, it should call the SDK (`Anthropic` 13.17.0 on NuGet) or let users plug in their own agent CLI.
 - **Success criteria:**
   - Precision on "equivalent" of at least 0.9, with recall reported.
   - Verdicts stable across the 3 runs.
@@ -483,9 +491,9 @@ Local SDK: 10.0.401.
 
 ## 9. Open questions for you
 
-1. Which PoCs to build. Recommended order: 0 → 1 → 2 → 3, with 4 able to run at any time, since it's independent and cheap.
+1. Which PoCs to build. **PoC 0 started 2026-12-07.** Recommended order: 0 → 1 → 2 → 3, with 4 able to run at any time, since it's independent and cheap.
 2. ~~Is C# in scope early?~~ **Yes** (2026-12-07), which adds PoC 0 and a C# decision to PoC 3.
-3. For PoC 4: whether sending the *synthetic* benchmark code to the Anthropic API is acceptable, and the budget. The estimate is about $5 on Claude Opus 5.5.
+3. ~~PoC 4 budget~~: it runs on `claude -p` with the user's existing login, not the paid API (2026-12-07).
 4. ~~GitHub~~: done, private repo `nathanfox/instar` (2026-12-07).
 
 ## References
