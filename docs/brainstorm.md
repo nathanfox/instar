@@ -1,4 +1,4 @@
-# mutagen-net: mechanism brainstorm
+# Instar: mechanism brainstorm
 
 - **Date:** 2026-12-07
 - **Status:** brainstorm. No framework or PoC code has been written yet. Section 7 lists the shortlist of proof-of-concept (PoC) candidates waiting for a decision.
@@ -69,19 +69,19 @@ Marker totals in `src/`: 170 sites. Of those, 161 are `*=killed`, 10 are equival
 
 1. **Load projects** with Ionide.ProjInfo, which gives exact compiler options per project and handles central package management and Paket.
 2. **Find sites in the untyped tree** (`SynExpr`), which keeps the source shape. Create the checker with `keepAssemblyContents=true` and use the **typed tree** (`FSharpExpr`) to answer type questions for each site's range [10]. For example: is this `+` on `string`, on a unit-of-measure float, or on an SRTP type parameter? Does `List.min` resolve to `FSharp.Collections.ListModule.Min`? Is this inside a quotation or a `[<Literal>]`?
-3. **Splice the source text:** replace each site's range with `(if __Mutagen.On 42 then <mutated> else <original>)`. Parenthesised single-range splices keep the offside rule intact.
+3. **Splice the source text:** replace each site's range with `(if __Instar.On 42 then <mutated> else <original>)`. Parenthesised single-range splices keep the offside rule intact.
 
    FCS no longer offers a public "compile this AST" entry point; `Compile` only takes `argv` [10]. Printing a modified AST through Fantomas is possible, but its output isn't guaranteed to be valid, and its tree model changes between versions [11]. So text splicing is the safer route, and it's what Mutato appears to do.
 4. **Build in place:** one MSBuild build of the real solution, swapping the project's `Compile` items for the spliced copies in `obj/` through an injected target (`CustomBeforeMicrosoftCommonTargets` or a generated `Directory.Build.targets` import). Nothing is copied out of the tree.
 5. **Recover from compile errors:** type-check with FCS first and drop mutants that produce errors. Map any remaining `fsc` errors back to a mutant id through the error range, then remove those mutants and rebuild (Stryker's "rollback" [2]). Do this per mutant, not per line: the Stryker PR lost valid mutants on lines that also held broken ones.
-6. **The switch helper** `__Mutagen` is a tiny, public, dependency-free class compiled into the project. It reads the active id from a memory-mapped file, the Stryker 5 pattern [3][4], and records coverage.
+6. **The switch helper** `__Instar` is a tiny, public, dependency-free class compiled into the project. It reads the active id from a memory-mapped file, the Stryker 5 pattern [3][4], and records coverage.
 
 **Edge cases**
 
 - **Better than the research tools:**
   - **Cat. 1:** typed info filters string `-`, unit-of-measure `*`→`/` and SRTP-breaking swaps *before* compiling. That's the 7 `arith=dropped|killed` and 4 `string=dropped|killed` markers.
   - **Cat. 5 and 6:** union cases (`Some`/`None`, `Ok`/`Error`) and resolved module functions come straight from the typed tree. Mutato's gap here was a missing rule, not a limit of the architecture.
-  - **Cat. 12 (hypothesis):** an `inline` function's body is copied into callers *including* the `__Mutagen.On 42` call. As long as callers are compiled against the instrumented library in the same build, the inlined copies stay switchable at runtime. The helper must be public, because inline bodies can only reference values the caller can access. Mutato mutated only 1 of 4 sites in `Helpers.fs`. **This is the biggest testable hypothesis in this doc.**
+  - **Cat. 12 (hypothesis):** an `inline` function's body is copied into callers *including* the `__Instar.On 42` call. As long as callers are compiled against the instrumented library in the same build, the inlined copies stay switchable at runtime. The helper must be public, because inline bodies can only reference values the caller can access. Mutato mutated only 1 of 4 sites in `Helpers.fs`. **This is the biggest testable hypothesis in this doc.**
 - **Needs care:**
   - **Cat. 2:** patterns can't contain a switch. Mutate `when` guards and arm results instead. The typed tree lowers `match` to decision trees [10], so take pattern structure from the untyped tree.
   - **Cat. 4:** a switch inside a CE must keep CE semantics. `if c then yield a else yield b` works, but implicit yields and an `if` without `else` don't. Mutato handled this, so it's solved, but fiddly.
@@ -164,7 +164,7 @@ Marker totals in `src/`: 170 sites. Of those, 161 are `*=killed`, 10 are equival
 - **TCE:** compile each mutant with optimisations on, then compare its output with the original and with other mutants. Identical to the original means equivalent; identical to another mutant means duplicate. Papadakis et al. found more than 7% of C mutants equivalent and more than 21% duplicates with `gcc -O`, catching about 30% of all equivalent mutants [12]. With Java bytecode (javac plus Soot) it found about 54% of equivalents and 5.4% duplicates [13]. No CLR study turned up.
 - **Three possible levels for .NET:**
   1. **Source-mutant TCE:** recompile each mutant's file in Release and compare the IL of the methods it touched. This is accurate but costs one F# compile per mutant, which is exactly what we're avoiding. It's tolerable only for the few survivors, since equivalence only matters for survivors.
-  2. **IL-schemata specialisation *(own idea)*:** in an M1 or M2 schemata build, rewrite `__Mutagen.On 42` to a constant, fold dead branches with a small IL simplifier, and hash each method. It's cheap, but it only sees what the F# optimiser already did *before* IL, so it catches only trivial cases.
+  2. **IL-schemata specialisation *(own idea)*:** in an M1 or M2 schemata build, rewrite `__Instar.On 42` to a constant, fold dead branches with a small IL simplifier, and hash each method. It's cheap, but it only sees what the F# optimiser already did *before* IL, so it catches only trivial cases.
   3. **JIT-level TCE *(own idea)*:** have RyuJIT compile the original and the mutated method and compare the machine code. The JIT does constant folding, algebraic simplification and dead-code removal. This needs confirmation that `DOTNET_JitDisasm`/`JitStdOutFile` work in release runtimes; I believe they do since .NET 7, but that's unverified.
 - **PDB mapping:** use Cecil sequence points [15]. Mutants on the same line can be grouped, and unmappable mutants (hidden points `0xFeeFee` [16]) are dropped as junk.
 
@@ -238,7 +238,7 @@ This is where the research tools failed, so it gets its own entry.
 |---|---|---|---|
 | **H1** Tool-owned in-process host | The tool loads test assemblies into its own process with custom AssemblyLoadContexts (Mutato, older Stryker) | Fastest | FSharp.Core and load-context mixing (Mutato and Expecto); one host to maintain per framework |
 | **H2** Warm user process via MTP server mode | Start the user's *own* test executable with `--server jsonrpc` [25]. Keep it alive and send `testing/runTests` with a test list or filter for each mutant. The switch helper reads the active id from a memory-mapped file the tool rewrites between runs | Runs in the user's own process with the user's own FSharp.Core. Any MTP framework works, so Expecto through YoloDev's VSTestBridge [27]. Per-test filters come built in | The server advertises `multiRequestSupport: false`, and the spec says to exit after each request [25]. Stryker.NET 5 nevertheless reuses the host in production [4]. Behaviour per framework is unproven, F# especially |
-| **H3** Process per mutant | Run the test executable with `MUTAGEN_ACTIVE=42` and a filter | Simplest, and always correct for cat. 8 | About 0.5–1.5 s startup per mutant |
+| **H3** Process per mutant | Run the test executable with `INSTAR_ACTIVE=42` and a filter | Simplest, and always correct for cat. 8 | About 0.5–1.5 s startup per mutant |
 | **H4** Startup hook or MTP extension | `DOTNET_STARTUP_HOOKS` injects a dependency-free controller into *any* .NET process, children included [22]. An MTP in-process extension (`ITestSessionLifetimeHandler`, auto-registered by a NuGet package) is the in-framework alternative [26] | Reaches processes the tool doesn't launch directly, which was the xUnit v3 failure mode | Disabled in trimmed and NativeAOT apps [22]. Only needed when the switch isn't compiled into the code, which is the case for runtime patching (M4) |
 
 **Recommended combination:** H2 for normal mutants. H3 as the fallback, and always for mutants hit during static initialisation (cat. 8) or after a timeout kill (cat. 7). Per-test coverage comes from the same switch helper (Stryker's `perTest` mode [5]): the tool runs only the tests that cover a mutant, and reports `NoCoverage` without running anything. The helper must be plain C# or IL with no FSharp.Core reference (§3).
@@ -463,7 +463,7 @@ Local SDK: 10.0.401.
 1. Which PoCs to build, and in what order (§7).
 2. Is C# in scope early? A C# counterpart to EdgeCases would be needed to test any "universal" claim properly. PoC 3 only includes a token C# file.
 3. For PoC 4: is sending the *synthetic* benchmark code to the Anthropic API acceptable, and which model and budget?
-4. GitHub: create `nathanfox/mutagen-net` as a private repo and push? I haven't done this yet.
+4. GitHub: create `nathanfox/instar` as a private repo and push? I haven't done this yet.
 
 ## References
 

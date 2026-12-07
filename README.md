@@ -1,4 +1,6 @@
-# mutagen-net
+# Instar
+
+An *instar* is each stage between an insect's moults: the same creature in a changed form. Here, each mutant is an instar of your code.
 
 A side project exploring mechanisms for a mutation testing framework: F# first, ideally
 "universal" across .NET languages and possibly beyond.
