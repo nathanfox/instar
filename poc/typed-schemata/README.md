@@ -119,6 +119,29 @@ Each of these broke an early run. Each is a trap for any F# schemata generator:
   constraint. The error appears in a test assembly that calls it with strings, where there is no marker to map it
   by, so rollback maps it through the inline function's name.
 
+## Changes after code review (2026-12-07)
+
+A high-effort review of the generator led to the fixes below. None of the cases occurs in EdgeCases or
+EdgeCasesPaket, and a rerun gave the same 231 mutants, the same rollback and the same scorecards. Each fix was
+checked on a small synthetic project built to trigger it.
+
+- **Operators.** An operator site now needs a typed fact showing that it resolved to FSharp.Core's default or
+  Checked operators (or an SRTP trait call); otherwise it's skipped. Before this, a local `let (+) a b = a * b`
+  would have been replaced by FSharp.Core's `+`, changing behaviour with no mutant active. Named arguments
+  (`Box(Size = 3)`), which parse as infix `=`, are skipped for the same reason.
+- **Checked scope.** Under `open Checked`, replacement operators are the checked ones too: `/` (which Checked
+  doesn't define) now mutates to `Checked.( * )`.
+- **Inline functions.** Every site inside an `inline` function can be mapped back from a caller's compile error,
+  not just operators with generic operands (`List.sum` → `List.max` adds a comparison constraint).
+- **Narrower site selection.**
+  - Nothing inside a `[<Literal>]` value is mutated.
+  - `Some`/`None`/`Ok`/`Error` must be FSharp.Core's union cases, not a user union's.
+  - A parenthesised condition such as `if (s |> isGood)` is no longer mistaken for a comparison.
+- **Robust output.**
+  - A file compiled into two projects gets one instrumented copy per project.
+  - Site ids no longer depend on project load order.
+  - `run.sh` scores every mode in `MODES`, and exits non-zero when a fixture or host fails.
+
 ## Limits of this PoC
 
 - **Fewer mutators than a real tool:** no numeric literals, list operators, method-call swaps or statement removal.

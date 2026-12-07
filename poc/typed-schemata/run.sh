@@ -47,20 +47,27 @@ fixture() { # name, solution, original source root, test projects...
   [ -z "$built" ] && { echo "still failing after $round rounds"; return 1; }
   echo "build: plain $plain s, instrumented $built s, rollback rounds $round"
   cp "$gen/manifest.json" "$gen/sites.json" "$raw/"
+  local hostfail=0 # the fixture fails if any host did
   for t in "$@"; do
     dotnet "$HOST" --tests "$fx/tests/$t/bin/Debug/net10.0/$t.dll" --manifest "$gen/manifest.json" --source "$src" \
       --out "$raw" --modes "$MODES" > "$raw/$t.stdout" 2>&1
     local rc=$?
     grep -E '^(baseline|covered|warm baseline)' "$raw/$t.stdout" | sed "s/^/$t: /"
-    [ $rc -eq 0 ] || echo "HOST FAILED (exit $rc) for $t: see $raw/$t.stdout"
+    [ $rc -eq 0 ] || { echo "HOST FAILED (exit $rc) for $t: see $raw/$t.stdout"; hostfail=1; }
   done
-  local args=(); for f in "$raw"/*.warm.json; do args+=(--stryker "$f"); done
-  [ ${#args[@]} -gt 0 ] || { echo "$name: NO REPORTS to score"; return 1; }
-  dotnet fsi "$HERE/../../tools/compare/compare.fsx" --source "$src" "${args[@]}" --out "$OUT/scorecard-$name.md" > /dev/null
-  echo "$name: $(grep -E '^\| (Correct|Equivalent|False kills|False survivors|Reported no-coverage|Sites that should|\.\.\.of which|Mutants where none|Dropped)' "$OUT/scorecard-$name.md" | sed 's/^| //; s/ | /=/; s/ |$//' | tr '\n' ';')"
+  for mode in ${MODES//,/ }; do
+    local args=(); for f in "$raw"/*."$mode".json; do args+=(--stryker "$f"); done
+    [ ${#args[@]} -gt 0 ] || { echo "$name $mode: NO REPORTS to score"; return 1; }
+    local card="$OUT/scorecard-$name.md"; [ "$mode" = warm ] || card="$OUT/scorecard-$name-$mode.md"
+    dotnet fsi "$HERE/../../tools/compare/compare.fsx" --source "$src" "${args[@]}" --out "$card" > /dev/null
+    echo "$name $mode: $(grep -E '^\| (Correct|Equivalent|False kills|False survivors|Reported no-coverage|Sites that should|\.\.\.of which|Mutants where none|Dropped)' "$card" | sed 's/^| //; s/ | /=/; s/ |$//' | tr '\n' ';')"
+  done
+  return $hostfail
 }
 
+failed=0
 fixture fs EdgeCases.slnx "$RESEARCH/samples/EdgeCases" \
-  EdgeCases.Tests.Expecto EdgeCases.Tests.XunitV3 EdgeCases.Tests.NUnit EdgeCases.Tests.MSTest EdgeCases.Tests.FsCheck
-fixture paket Inventory.slnx "$RESEARCH/samples/EdgeCasesPaket" Inventory.Tests Inventory.Tests.NUnit
+  EdgeCases.Tests.Expecto EdgeCases.Tests.XunitV3 EdgeCases.Tests.NUnit EdgeCases.Tests.MSTest EdgeCases.Tests.FsCheck || failed=1
+fixture paket Inventory.slnx "$RESEARCH/samples/EdgeCasesPaket" Inventory.Tests Inventory.Tests.NUnit || failed=1
 echo "results: $OUT"
+exit $failed

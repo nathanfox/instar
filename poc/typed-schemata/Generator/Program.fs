@@ -167,8 +167,8 @@ type Edit =
       OpDef: int -> string option
       /// site id -> marker text that appears in the instrumented source
       Marker: int -> string
-      /// name of the enclosing binding, and whether an operator's operands are SRTP-generic: an inline function
-      /// whose constraints change can break callers in other assemblies, where no marker exists
+      /// name of the enclosing binding, and whether the site is in an inline function or has SRTP-generic operands:
+      /// such a mutant can break callers in other assemblies, where no marker exists
       Enclosing: string
       Generic: bool }
 
@@ -262,13 +262,29 @@ let inLiteral (path: SyntaxVisitorPath) =
             attrs |> List.exists (fun l -> l.Attributes |> List.exists (fun a -> (a.TypeName.LongIdent |> List.last).idText.StartsWith "Literal"))
         | _ -> false)
 
+/// True when an enclosing module or namespace opens `...Checked`, so a replacement operator must be the checked one
+/// even when the original (`/`, which Checked doesn't define) resolved to the default operators.
+let checkedInScope (path: SyntaxVisitorPath) =
+    let opensChecked (decls: SynModuleDecl list) =
+        decls
+        |> List.exists (function
+            | SynModuleDecl.Open(target = SynOpenDeclTarget.ModuleOrNamespace(longId = SynLongIdent(id = ids))) ->
+                not ids.IsEmpty && (List.last ids).idText = "Checked"
+            | _ -> false)
+
+    path
+    |> List.exists (function
+        | SyntaxNode.SynModule(SynModuleDecl.NestedModule(decls = decls)) -> opensChecked decls
+        | SyntaxNode.SynModuleOrNamespace(SynModuleOrNamespace(decls = decls)) -> opensChecked decls
+        | _ -> false)
+
 let opIdent (e: SynExpr) =
     match e with
     | SynExpr.Ident id -> Some id
     | SynExpr.LongIdent(longDotId = SynLongIdent(id = [ id ])) -> Some id
     | _ -> None
 
-let isComparisonOrLogic (fw: FileWork) (e: SynExpr) =
+let rec isComparisonOrLogic (fw: FileWork) (e: SynExpr) =
     match e with
     | SynExpr.App(isInfix = false; funcExpr = SynExpr.App(isInfix = true; funcExpr = f)) ->
         match opIdent f with
@@ -278,14 +294,12 @@ let isComparisonOrLogic (fw: FileWork) (e: SynExpr) =
         | None -> false
     | SynExpr.Const(SynConst.Bool _, _) -> true
     | SynExpr.App(funcExpr = SynExpr.Ident id) when id.idText = "not" -> true
-    | SynExpr.Paren(expr = inner) ->
-        match inner with
-        | SynExpr.App(isInfix = false; funcExpr = SynExpr.App(isInfix = true)) -> true
-        | _ -> false
+    | SynExpr.Paren(expr = inner) -> isComparisonOrLogic fw inner
     | _ -> false
 
 let discover (fw: FileWork) (typed: Dictionary<Key, ResizeArray<TypedFact>>) (input: ParsedInput) =
     let mutable enclosing = ""
+    let mutable enclosingInline = false
 
     let bindingName (path: SyntaxVisitorPath) =
         path
@@ -294,6 +308,11 @@ let discover (fw: FileWork) (typed: Dictionary<Key, ResizeArray<TypedFact>>) (in
             | SyntaxNode.SynBinding(SynBinding(headPat = SynPat.Named(ident = SynIdent(id, _)))) -> Some id.idText
             | _ -> None)
         |> Option.defaultValue ""
+
+    let bindingIsInline (path: SyntaxVisitorPath) =
+        path
+        |> List.tryPick (function SyntaxNode.SynBinding(SynBinding(isInline = inl)) -> Some inl | _ -> None)
+        |> Option.defaultValue false
 
     let facts (r: range) =
         match typed.TryGetValue(keyOf r) with
@@ -318,9 +337,11 @@ let discover (fw: FileWork) (typed: Dictionary<Key, ResizeArray<TypedFact>>) (in
 
     let visit (path: SyntaxVisitorPath) (node: SyntaxNode) =
         enclosing <- bindingName path
+        enclosingInline <- bindingIsInline path
 
         match node with
-        | _ when inQuote path -> ()
+        // Quotations and [<Literal>] values must stay as written: no site of any kind inside them.
+        | _ when inQuote path || inLiteral path -> ()
         | SyntaxNode.SynExpr expr ->
             match expr with
             // ---- infix operators: a op b
@@ -330,23 +351,28 @@ let discover (fw: FileWork) (typed: Dictionary<Key, ResizeArray<TypedFact>>) (in
                     let opText = slice fw id.idRange
 
                     if opTable.ContainsKey opText then
-                        let argTypes, declaring =
-                            facts appRange
-                            |> List.tryPick (function OpCall(_, ts, d) -> Some(ts, d) | _ -> None)
-                            |> Option.defaultValue ([], "")
+                        let fact =
+                            facts appRange |> List.tryPick (function OpCall(_, ts, d) -> Some(ts, d) | _ -> None)
 
-                        // The generated operator must call the operator the site resolved to. Checked arithmetic is
-                        // qualified explicitly; an operator redefined in a user module has no known counterpart.
+                        let argTypes, declaring = fact |> Option.defaultValue ([], "")
+
+                        // The generated operator must call exactly what the site resolved to. Only FSharp.Core's
+                        // default and Checked operators qualify (or an SRTP trait call, declaring ""). No fact at all
+                        // means the operator isn't one of them, e.g. a local `let (+) a b = ...`, which the typed tree
+                        // shows as an application, or a named argument `M(name = v)`, which parses as infix `=`.
+                        let known =
+                            fact.IsSome
+                            && (declaring = "" || declaring = "Microsoft.FSharp.Core.Operators"
+                                || declaring = "Microsoft.FSharp.Core.Operators.Checked")
+
+                        if fact.IsNone then bump "skipped: no typed operator fact (shadowed operator or not an operator call)"
+                        elif not known then bump $"skipped: operator from {declaring}"
+
                         let checkedOps = set [ "+"; "-"; "*" ]
+                        let isChecked = declaring = "Microsoft.FSharp.Core.Operators.Checked" || checkedInScope path
                         let qualify (op: string) =
-                            if declaring = "Microsoft.FSharp.Core.Operators.Checked" && checkedOps.Contains op then
-                                $"Microsoft.FSharp.Core.Operators.Checked.( {op} )"
+                            if isChecked && checkedOps.Contains op then $"Microsoft.FSharp.Core.Operators.Checked.( {op} )"
                             else $"( {op} )"
-                        let userOperator =
-                            declaring <> "" && not (declaring.StartsWith "Microsoft.FSharp.Core")
-                        if userOperator then bump "skipped: operator redefined in a user module"
-
-                        if argTypes.IsEmpty then bump "typed: no operator fact (kept, compiler decides)"
 
                         let repls =
                             opTable.[opText]
@@ -357,7 +383,7 @@ let discover (fw: FileWork) (typed: Dictionary<Key, ResizeArray<TypedFact>>) (in
                                     ok
                                 else true)
 
-                        if not repls.IsEmpty && not userOperator then
+                        if not repls.IsEmpty && known then
                             let s, e = off id.idRange
                             let mutator =
                                 if arithOps.Contains opText then "Arithmetic"
@@ -414,7 +440,11 @@ let discover (fw: FileWork) (typed: Dictionary<Key, ResizeArray<TypedFact>>) (in
             | SynExpr.App(isInfix = false; funcExpr = SynExpr.Ident id; range = r) when
                 (id.idText = "Some" || id.idText = "Ok" || id.idText = "Error") && r.StartLine = r.EndLine
                 ->
-                let isUnion = facts r |> List.exists (function UnionCase(_, c) -> c = id.idText | _ -> false)
+                let isUnion =
+                    facts r
+                    |> List.exists (function
+                        | UnionCase(t, c) -> c = id.idText && (t = "Microsoft.FSharp.Core.FSharpOption`1" || t = "Microsoft.FSharp.Core.FSharpResult`2")
+                        | _ -> false)
 
                 if not isUnion then
                     bump "typed: union case not confirmed (skipped)"
@@ -426,7 +456,7 @@ let discover (fw: FileWork) (typed: Dictionary<Key, ResizeArray<TypedFact>>) (in
 
             // ---- None
             | SynExpr.Ident id when id.idText = "None" ->
-                if facts id.idRange |> List.exists (function UnionCase(_, "None") -> true | _ -> false) then
+                if facts id.idRange |> List.exists (function UnionCase("Microsoft.FSharp.Core.FSharpOption`1", "None") -> true | _ -> false) then
                     addWrap id.idRange "option" [ "Option", "Some(Unchecked.defaultof<_>)", "Some(Unchecked.defaultof<_>)" ]
                 else
                     bump "typed: union case not confirmed (skipped)"
@@ -518,7 +548,17 @@ let discover (fw: FileWork) (typed: Dictionary<Key, ResizeArray<TypedFact>>) (in
                   Generic = false }
         | _ -> ()
 
-    ParsedInput.fold (fun () path node -> visit path node) () input
+    ParsedInput.fold
+        (fun () path node ->
+            let before = fw.Edits.Count
+            visit path node
+            // Any site inside an inline function can break callers in other assemblies (an operator's new SRTP
+            // constraint, List.sum -> List.max adding comparison), so all of them are mappable through its name.
+            if enclosingInline then
+                for i in before .. fw.Edits.Count - 1 do
+                    fw.Edits.[i] <- { fw.Edits.[i] with Generic = true })
+        ()
+        input
 
 // ---------------------------------------------------------------- rendering
 
@@ -592,7 +632,8 @@ match arg "--map-errors" with
                 elif file.StartsWith(Path.Combine(outDir, "files")) then
                     let relFile = Path.GetRelativePath(Path.Combine(outDir, "files"), file).Replace('\\', '/')
                     [ for s in sites.EnumerateArray() do
-                          if s.GetProperty("file").GetString() = relFile && not (s.GetProperty("dropped").GetBoolean()) then
+                          let siteFile = s.GetProperty("project").GetString() + "/" + s.GetProperty("file").GetString()
+                          if siteFile = relFile && not (s.GetProperty("dropped").GetBoolean()) then
                               let marker = s.GetProperty("marker").GetString()
                               let mutable i = text.IndexOf(marker, StringComparison.Ordinal)
                               while i >= 0 do
@@ -677,7 +718,7 @@ let projDir = Directory.CreateDirectory(Path.Combine(outDir, "projects")).FullNa
 let filesDir = Path.Combine(outDir, "files")
 if Directory.Exists filesDir then Directory.Delete(filesDir, true)
 
-for KeyValue(projName, files) in work do
+for KeyValue(projName, files) in work |> Seq.sortBy (fun kv -> kv.Key) do
     let opDefs = ResizeArray<string>()
     let instrumented = ResizeArray<string * string>()
 
@@ -712,7 +753,8 @@ for KeyValue(projName, files) in work do
                 ed.OpDef sid |> Option.iter opDefs.Add
 
         if withIds.Count > 0 then
-            let target = Path.Combine(filesDir, rel path)
+            // Under the project's name: a file compiled into two projects gets a different rendering for each.
+            let target = Path.Combine(filesDir, projName, rel path)
             Directory.CreateDirectory(Path.GetDirectoryName target) |> ignore
             File.WriteAllText(target, render fw (List.ofSeq withIds))
             instrumented.Add((path, target))
