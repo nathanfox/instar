@@ -1,0 +1,132 @@
+You review mutation-testing results for an F# code base. A mutant is a small change to the code. The mutant you are shown was run against the test suite and no test failed. Decide which of two cases it is:
+- equivalent: the mutated code behaves exactly like the original for every possible input and call sequence (same return values, same exceptions, same side effects), so no test could ever fail on it.
+- not_equivalent: some input or call sequence makes the behaviour differ, so a test could be written that fails on the mutant. Give such an input.
+Reason about the code itself, not only about the tests shown. Answer only through the structured output.
+
+=====
+
+Source file `src/EdgeCases.Core/Expressions.fs` (comments removed, line numbers kept):
+
+```fsharp
+   1  
+   2  
+   3  module EdgeCases.Core.Expressions
+   4  
+   5  open System.Threading.Tasks
+   6  
+   7  let evens (limit: int) =
+   8      seq {
+   9          for i in 0..limit do
+  10              if i % 2 = 0 then
+  11                  yield i
+  12      }
+  13      |> List.ofSeq
+  14  
+  15  let squares (n: int) = [ for i in 1..n -> i * i ]
+  16  
+  17  
+  18  let bigOnly (xs: int list) =
+  19      [ for x in xs do
+  20            if x > 10 then
+  21                x ]
+  22  
+  23  let fetchAsync (x: int) = async { return x * 10 }
+  24  
+  25  let combineAsync (a: int) (b: int) =
+  26      async {
+  27          let! x = fetchAsync a
+  28          let! y = fetchAsync b
+  29          return x + y
+  30      }
+  31  
+  32  
+  33  let sumPositiveTask (xs: int list) =
+  34      task {
+  35          let mutable total = 0
+  36  
+  37          for x in xs do
+  38              if x > 0 then
+  39                  total <- total + x
+  40  
+  41          do! Task.Delay 1
+  42          return total
+  43      }
+  44  
+  45  let firstPositiveDoubled (xs: int list) =
+  46      task {
+  47          match! Task.FromResult(List.tryFind (fun x -> x > 0) xs) with
+  48          | Some v -> return v * 2
+  49          | None -> return -1
+  50      }
+  51  
+  52  
+  53  type ValidationBuilder() =
+  54      member _.Return(x) : Result<'a, string list> = Ok x
+  55      member _.BindReturn(r: Result<'a, string list>, f: 'a -> 'b) = Result.map f r
+  56  
+  57      member _.MergeSources(a: Result<'a, string list>, b: Result<'b, string list>) =
+  58          match a, b with
+  59          | Ok x, Ok y -> Ok(x, y)
+  60          | Error e1, Error e2 -> Error(e1 @ e2)
+  61          | Error e, _
+  62          | _, Error e -> Error e
+  63  
+  64  let validation = ValidationBuilder()
+  65  
+  66  let requirePositive (name: string) (v: int) =
+  67      if v > 0 then Ok v else Error [ name + " must be positive" ]
+  68  
+  69  let makeArea (w: int) (h: int) =
+  70      validation {
+  71          let! w' = requirePositive "width" w
+  72          and! h' = requirePositive "height" h
+  73          return w' * h'
+  74      }
+  75  
+  76  type Tracker(log: ResizeArray<string>) =
+  77      interface System.IDisposable with
+  78          member _.Dispose() = log.Add "disposed"
+  79  
+  80  let withTracker (log: ResizeArray<string>) =
+  81      use _t = new Tracker(log)
+  82      log.Add "working"
+  83      log.Count
+  84  
+  85  type Tree =
+  86      | Leaf of int
+  87      | Node of Tree * Tree
+  88  
+  89  let rec flatten (tree: Tree) =
+  90      seq {
+  91          match tree with
+  92          | Leaf v -> yield v + 0
+  93          | Node(l, r) ->
+  94              yield! flatten l
+  95              yield! flatten r
+  96      }
+```
+
+The mutant changes line 20:
+
+```diff
+- if x > 10 then
++ if x >= 10 then
+```
+
+Tests that exercise this code (comments removed):
+
+```fsharp
+--- tests/EdgeCases.Tests.NUnit/ExpressionsTests.fs (excerpt)
+        ...
+let ``list comprehension`` () = listEq [ 1; 4; 9 ] (squares 3)
+
+
+[<Test>]
+let ``implicit yield`` () = listEq [ 20; 30 ] (bigOnly [ 5; 20; 30 ])
+
+[<Test>]
+let ``async`` () =
+    Assert.That(fetchAsync 3 |> Async.RunSynchronously, Is.EqualTo 30)
+```
+
+No test failed on this mutant. Is it equivalent to the original, or not_equivalent?

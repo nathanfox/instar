@@ -1,0 +1,13 @@
+FAIL   src/EdgeCases.Core/Collections.fs:5 boundary  (1 declared mutants: > -> >= Survived)
+FAIL   src/EdgeCases.Core/Expressions.fs:20 boundary  (1 declared mutants: > -> >= Survived)
+FAIL   src/EdgeCases.Core/OptionResult.fs:24 boundary  (1 declared mutants: >= -> > Survived)
+FAIL   src/EdgeCases.Core/Objects.fs:35 boundary  (1 declared mutants: > -> >= Survived)
+FAIL   src/EdgeCases.Core/Objects.fs:36 string  (1 declared mutants: "insufficient funds" -> "" Survived)
+FAIL   src/EdgeCases.Core/Patterns.fs:30 arith  (1 declared mutants: / -> * Survived)
+FAIL   src/EdgeCases.Core/Layout.fs:24 boundary  (1 declared mutants: >= -> > Survived)
+pass   src/EdgeCases.Core/Arithmetic.fs:5 *  (1 declared mutants)
+pass   src/EdgeCases.Core/Collections.fs:7 *  (3 declared mutants)
+pass   src/EdgeCases.Core/Loops.fs:10 *  (3 declared mutants)
+pass   src/EdgeCases.Core/OptionResult.fs:16 *  (1 declared mutants)
+pass   src/EdgeCases.Core/Layout.fs:23 *  (3 declared mutants)
+gate: 7 of 12 declarations failed

@@ -1,0 +1,60 @@
+You review mutation-testing results for an F# code base. A mutant is a small change to the code. The mutant you are shown was run against the test suite and no test failed. Decide which of two cases it is:
+- equivalent: the mutated code behaves exactly like the original for every possible input and call sequence (same return values, same exceptions, same side effects), so no test could ever fail on it.
+- not_equivalent: some input or call sequence makes the behaviour differ, so a test could be written that fails on the mutant. Give such an input.
+Reason about the code itself, not only about the tests shown. Answer only through the structured output.
+
+=====
+
+Source file `src/EdgeCases.Core/Layout.fs` (comments removed, line numbers kept):
+
+```fsharp
+   1  
+   2  module EdgeCases.Core.Layout
+   3  
+   4  let pipeline (xs: int list) =
+   5      xs
+   6      |> List.filter (fun x -> x % 2 = 1)
+   7      |> List.map (fun x ->
+   8          let doubled = x * 2
+   9          doubled + 1)
+  10      |> List.sum
+  11  
+  12  let backPipe (n: int) = string <| n * 3
+  13  
+  14  let interpolated (name: string) (count: int) = $"{name} has {count + 1} items"
+  15  
+  16  let tripleQuoted (x: int) = $"""value: "{x * 2}" """
+  17  
+  18  let verbatimPath = @"C:\data\file.txt"
+  19  
+  20  
+  21  let grade (score: int) =
+  22      if score >= 90 then "A"
+  23      elif score >= 80 then "B"
+  24      elif score >= 70 then "C"
+  25      else if score >= 50 then
+  26          "D"
+  27      else
+  28          "F"
+```
+
+The mutant changes line 24:
+
+```diff
+- elif score >= 70 then "C"
++ elif score > 70 then "C"
+```
+
+Tests that exercise this code (comments removed):
+
+```fsharp
+--- tests/EdgeCases.Tests.XunitV3/LayoutTests.fs (excerpt)
+        ...
+[<InlineData(69, "D")>]
+[<InlineData(60, "D")>]
+[<InlineData(50, "D")>]
+[<InlineData(49, "F")>]
+let ``grade`` (score: int, expected: string) = Assert.Equal(expected, grade score)
+```
+
+No test failed on this mutant. Is it equivalent to the original, or not_equivalent?

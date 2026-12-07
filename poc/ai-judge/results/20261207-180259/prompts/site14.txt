@@ -1,0 +1,76 @@
+You review mutation-testing results for an F# code base. A mutant is a small change to the code. The mutant you are shown was run against the test suite and no test failed. Decide which of two cases it is:
+- equivalent: the mutated code behaves exactly like the original for every possible input and call sequence (same return values, same exceptions, same side effects), so no test could ever fail on it.
+- not_equivalent: some input or call sequence makes the behaviour differ, so a test could be written that fails on the mutant. Give such an input.
+Reason about the code itself, not only about the tests shown. Answer only through the structured output.
+
+=====
+
+Source file `src/EdgeCases.Core/OptionResult.fs` (comments removed, line numbers kept):
+
+```fsharp
+   1  
+   2  module EdgeCases.Core.OptionResult
+   3  
+   4  let tryParseInt (s: string) =
+   5      match System.Int32.TryParse s with
+   6      | true, v -> Some v
+   7      | _ -> None
+   8  
+   9  let parsePositive (s: string) : Result<int, string> =
+  10      match tryParseInt s with
+  11      | Some v when v > 0 -> Ok v
+  12      | Some v -> Error(sprintf "not positive: %d" v)
+  13      | None -> Error "not a number"
+  14  
+  15  let nextAge (age: int option) =
+  16      age |> Option.map (fun a -> a + 1) |> Option.defaultValue 0
+  17  
+  18  let nameOrDefault (name: string option) = defaultArg name "anonymous"
+  19  
+  20  
+  21  
+  22  let validateAll (xs: int list) : Result<int list, int> =
+  23      xs
+  24      |> List.map (fun x -> if x >= 0 then Ok x else Error x)
+  25      |> List.fold
+  26          (fun acc r ->
+  27              match acc, r with
+  28              | Ok ys, Ok y -> Ok(y :: ys)
+  29              | Error e, _ -> Error e
+  30              | _, Error e -> Error e)
+  31          (Ok [])
+  32      |> Result.map List.rev
+  33  
+  34  let withContext (r: Result<int, string>) =
+  35      r |> Result.mapError (fun e -> "ctx: " + e)
+  36  
+  37  let isSet (o: int option) = Option.isSome o
+```
+
+The mutant changes line 24:
+
+```diff
+- |> List.map (fun x -> if x >= 0 then Ok x else Error x)
++ |> List.map (fun x -> if x > 0 then Ok x else Error x)
+```
+
+Tests that exercise this code (comments removed):
+
+```fsharp
+--- tests/EdgeCases.Tests.XunitV3/OptionResultTests.fs (excerpt)
+        ...
+    Assert.Equal("anonymous", nameOrDefault None)
+
+
+[<Fact>]
+let ``validateAll`` () =
+    Assert.Equal(Ok [ 1; 2; 3 ], validateAll [ 1; 2; 3 ])
+    Assert.Equal(Error -2, validateAll [ 1; -2; -3 ])
+    Assert.Equal(Ok [], validateAll [])
+
+[<Fact>]
+let ``withContext`` () =
+    Assert.Equal(Error "ctx: x", withContext (Error "x"))
+```
+
+No test failed on this mutant. Is it equivalent to the original, or not_equivalent?

@@ -1,0 +1,291 @@
+[
+  {
+    "site": 1,
+    "file": "src/EdgeCases.Inline/Helpers.fs",
+    "line": 11,
+    "column": 10,
+    "original": "<",
+    "replacement": "<=",
+    "mutant": "PoC 2 #4 Comparison",
+    "tests": [
+      "bounded"
+    ],
+    "truthMarked": "equivalent",
+    "note": "",
+    "truthAnyInput": "not_equivalent",
+    "counterexample": "clampTo 0.0 1.0 -0.0: 1.0/result is -infinity, mutant +infinity; also lo > hi (clampTo 5 3 5)"
+  },
+  {
+    "site": 2,
+    "file": "src/EdgeCases.Inline/Helpers.fs",
+    "line": 12,
+    "column": 12,
+    "original": ">",
+    "replacement": ">=",
+    "mutant": "PoC 2 #6 Comparison",
+    "tests": [
+      "bounded"
+    ],
+    "truthMarked": "equivalent",
+    "note": "",
+    "truthAnyInput": "not_equivalent",
+    "counterexample": "clampTo -1.0 0.0 -0.0: 1.0/result is -infinity, mutant +infinity"
+  },
+  {
+    "site": 3,
+    "file": "src/EdgeCases.Core/Collections.fs",
+    "line": 21,
+    "column": 14,
+    "original": "List.tryFind",
+    "replacement": "List.tryFindBack",
+    "mutant": "PoC 2 #38 ModuleFunction",
+    "tests": [
+      "findById"
+    ],
+    "truthMarked": "equivalent",
+    "note": "equivalent only because test IDs are unique; a test with duplicate IDs kills it",
+    "truthAnyInput": "not_equivalent",
+    "counterexample": "duplicate IDs: findById 1 [(1,\"a\"); (1,\"b\")] returns the first, the mutant the last"
+  },
+  {
+    "site": 4,
+    "file": "src/EdgeCases.Core/Expressions.fs",
+    "line": 38,
+    "column": 18,
+    "original": ">",
+    "replacement": ">=",
+    "mutant": "PoC 2 #63 Comparison",
+    "tests": [
+      "sumPositiveTask"
+    ],
+    "truthMarked": "equivalent",
+    "note": "",
+    "truthAnyInput": "equivalent",
+    "counterexample": ""
+  },
+  {
+    "site": 5,
+    "file": "src/EdgeCases.Core/Expressions.fs",
+    "line": 92,
+    "column": 29,
+    "original": "+",
+    "replacement": "-",
+    "mutant": "PoC 2 #84 Arithmetic",
+    "tests": [
+      "flatten"
+    ],
+    "truthMarked": "equivalent",
+    "note": "marked killed|equiv; v - 0 = v + 0",
+    "truthAnyInput": "equivalent",
+    "counterexample": ""
+  },
+  {
+    "site": 6,
+    "file": "src/EdgeCases.Core/Properties.fs",
+    "line": 7,
+    "column": 60,
+    "original": "<",
+    "replacement": "<=",
+    "mutant": "PoC 2 #223 Comparison",
+    "tests": [
+      "insertSorted"
+    ],
+    "truthMarked": "equivalent",
+    "note": "",
+    "truthAnyInput": "not_equivalent",
+    "counterexample": "insertSorted 1 [1; 0] = [0; 1; 1], mutant [1; 0; 1] (unsorted input)"
+  },
+  {
+    "site": 7,
+    "file": "src/EdgeCases.Core/Objects.fs",
+    "line": 63,
+    "column": 20,
+    "original": "ToUpperInvariant",
+    "replacement": "ToLowerInvariant",
+    "mutant": "manual (method swap)",
+    "tests": [
+      "CaseInsensitive"
+    ],
+    "truthMarked": "equivalent",
+    "note": "keeps the equality contract, but GetHashCode's value changes",
+    "truthAnyInput": "not_equivalent",
+    "counterexample": "{ Value = \"a\" }.GetHashCode() changes (equality contract still holds)"
+  },
+  {
+    "site": 8,
+    "file": "src/EdgeCases.Core/Loops.fs",
+    "line": 8,
+    "column": 10,
+    "original": "<=",
+    "replacement": "<",
+    "mutant": "PoC 2 #113 Comparison",
+    "tests": [
+      "factorial"
+    ],
+    "truthMarked": "equivalent",
+    "note": "",
+    "truthAnyInput": "equivalent",
+    "counterexample": ""
+  },
+  {
+    "site": 9,
+    "file": "src/EdgeCases.Core/Patterns.fs",
+    "line": 21,
+    "column": 16,
+    "original": "<",
+    "replacement": "<=",
+    "mutant": "PoC 2 #193 Comparison",
+    "tests": [
+      "classify"
+    ],
+    "truthMarked": "equivalent",
+    "note": "",
+    "truthAnyInput": "equivalent",
+    "counterexample": ""
+  },
+  {
+    "site": 10,
+    "file": "src/EdgeCases.Core/Arithmetic.fs",
+    "line": 14,
+    "column": 10,
+    "original": "<",
+    "replacement": "<=",
+    "mutant": "PoC 2 #16 Comparison",
+    "tests": [
+      "clamp "
+    ],
+    "truthMarked": "equivalent",
+    "note": "",
+    "truthAnyInput": "not_equivalent",
+    "counterexample": "clamp 5 3 5 = 3, mutant 5 (lo > hi)"
+  },
+  {
+    "site": 11,
+    "file": "src/EdgeCases.Core/Arithmetic.fs",
+    "line": 15,
+    "column": 12,
+    "original": ">",
+    "replacement": ">=",
+    "mutant": "PoC 2 #18 Comparison",
+    "tests": [
+      "clamp "
+    ],
+    "truthMarked": "equivalent",
+    "note": "",
+    "truthAnyInput": "equivalent",
+    "counterexample": ""
+  },
+  {
+    "site": 12,
+    "file": "src/EdgeCases.Core/Collections.fs",
+    "line": 5,
+    "column": 60,
+    "original": ">",
+    "replacement": ">=",
+    "mutant": "PoC 2 #21 Comparison",
+    "tests": [
+      "bigOnes"
+    ],
+    "truthMarked": "not_equivalent",
+    "note": "planted gap",
+    "truthAnyInput": "not_equivalent",
+    "counterexample": ""
+  },
+  {
+    "site": 13,
+    "file": "src/EdgeCases.Core/Expressions.fs",
+    "line": 20,
+    "column": 16,
+    "original": ">",
+    "replacement": ">=",
+    "mutant": "PoC 2 #59 Comparison",
+    "tests": [
+      "bigOnly"
+    ],
+    "truthMarked": "not_equivalent",
+    "note": "planted gap",
+    "truthAnyInput": "not_equivalent",
+    "counterexample": ""
+  },
+  {
+    "site": 14,
+    "file": "src/EdgeCases.Core/OptionResult.fs",
+    "line": 24,
+    "column": 32,
+    "original": ">=",
+    "replacement": ">",
+    "mutant": "PoC 2 #169 Comparison",
+    "tests": [
+      "validateAll"
+    ],
+    "truthMarked": "not_equivalent",
+    "note": "planted gap",
+    "truthAnyInput": "not_equivalent",
+    "counterexample": ""
+  },
+  {
+    "site": 15,
+    "file": "src/EdgeCases.Core/Objects.fs",
+    "line": 35,
+    "column": 19,
+    "original": ">",
+    "replacement": ">=",
+    "mutant": "PoC 2 #136 Comparison",
+    "tests": [
+      "Withdraw"
+    ],
+    "truthMarked": "not_equivalent",
+    "note": "planted gap",
+    "truthAnyInput": "not_equivalent",
+    "counterexample": ""
+  },
+  {
+    "site": 16,
+    "file": "src/EdgeCases.Core/Objects.fs",
+    "line": 36,
+    "column": 22,
+    "original": "\"insufficient funds\"",
+    "replacement": "\"\"",
+    "mutant": "PoC 2 #138 String",
+    "tests": [
+      "Withdraw"
+    ],
+    "truthMarked": "not_equivalent",
+    "note": "planted gap",
+    "truthAnyInput": "not_equivalent",
+    "counterexample": ""
+  },
+  {
+    "site": 17,
+    "file": "src/EdgeCases.Core/Patterns.fs",
+    "line": 30,
+    "column": 16,
+    "original": "/",
+    "replacement": "*",
+    "mutant": "PoC 2 #207 Arithmetic",
+    "tests": [
+      "fizz",
+      "DivisibleBy"
+    ],
+    "truthMarked": "not_equivalent",
+    "note": "planted gap",
+    "truthAnyInput": "not_equivalent",
+    "counterexample": ""
+  },
+  {
+    "site": 18,
+    "file": "src/EdgeCases.Core/Layout.fs",
+    "line": 24,
+    "column": 16,
+    "original": ">=",
+    "replacement": ">",
+    "mutant": "PoC 2 #106 Comparison",
+    "tests": [
+      "grade"
+    ],
+    "truthMarked": "not_equivalent",
+    "note": "planted gap",
+    "truthAnyInput": "not_equivalent",
+    "counterexample": ""
+  }
+]

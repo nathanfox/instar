@@ -1,0 +1,50 @@
+You review mutation-testing results for an F# code base. A mutant is a small change to the code. The mutant you are shown was run against the test suite and no test failed. Decide which of two cases it is:
+- equivalent: the mutated code behaves exactly like the original for every possible input and call sequence (same return values, same exceptions, same side effects), so no test could ever fail on it.
+- not_equivalent: some input or call sequence makes the behaviour differ, so a test could be written that fails on the mutant. Give such an input.
+Reason about the code itself, not only about the tests shown. Answer only through the structured output.
+
+=====
+
+Source file `src/EdgeCases.Inline/Helpers.fs` (comments removed, line numbers kept):
+
+```fsharp
+   1  
+   2  
+   3  
+   4  
+   5  module EdgeCases.Inline.Helpers
+   6  
+   7  let inline square (x: ^T) = x * x
+   8  
+   9  
+  10  let inline clampTo (lo: ^T) (hi: ^T) (x: ^T) =
+  11      if x < lo then lo
+  12      elif x > hi then hi
+  13      else x
+  14  
+  15  
+  16  let plainTriple (x: int) = x * 3
+```
+
+The mutant changes line 12:
+
+```diff
+- elif x > hi then hi
++ elif x >= hi then hi
+```
+
+Tests that exercise this code (comments removed):
+
+```fsharp
+--- tests/EdgeCases.Tests.MSTest/CrossInlineTests.fs (excerpt)
+        ...
+    member _.``non-inline control``() = Assert.AreEqual(6, tripled 2)
+
+    [<TestMethod>]
+    member _.``inline clamp used from another assembly``() =
+        Assert.AreEqual(1.0, bounded 1.5)
+        Assert.AreEqual(0.0, bounded -0.5)
+        Assert.AreEqual(0.5, bounded 0.5)
+```
+
+No test failed on this mutant. Is it equivalent to the original, or not_equivalent?

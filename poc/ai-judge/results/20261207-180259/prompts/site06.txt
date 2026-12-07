@@ -1,0 +1,56 @@
+You review mutation-testing results for an F# code base. A mutant is a small change to the code. The mutant you are shown was run against the test suite and no test failed. Decide which of two cases it is:
+- equivalent: the mutated code behaves exactly like the original for every possible input and call sequence (same return values, same exceptions, same side effects), so no test could ever fail on it.
+- not_equivalent: some input or call sequence makes the behaviour differ, so a test could be written that fails on the mutant. Give such an input.
+Reason about the code itself, not only about the tests shown. Answer only through the structured output.
+
+=====
+
+Source file `src/EdgeCases.Core/Properties.fs` (comments removed, line numbers kept):
+
+```fsharp
+   1  
+   2  
+   3  module EdgeCases.Core.Properties
+   4  
+   5  
+   6  let insertSorted (x: int) (xs: int list) =
+   7      let smaller, larger = xs |> List.partition (fun y -> y < x)
+   8      smaller @ [ x ] @ larger
+   9  
+  10  let dedupe (xs: int list) = xs |> List.distinct
+  11  
+  12  let reverse (xs: 'a list) =
+  13      let rec go acc rest =
+  14          match rest with
+  15          | [] -> acc
+  16          | h :: t -> go (h :: acc) t
+  17  
+  18      go [] xs
+```
+
+The mutant changes line 7:
+
+```diff
+- let smaller, larger = xs |> List.partition (fun y -> y < x)
++ let smaller, larger = xs |> List.partition (fun y -> y <= x)
+```
+
+Tests that exercise this code (comments removed):
+
+```fsharp
+--- tests/EdgeCases.Tests.FsCheck/PropertiesTests.fs (excerpt)
+        ...
+open FsCheck.Xunit
+open EdgeCases.Core.Properties
+
+[<Property>]
+let ``insertSorted keeps a sorted list sorted and adds one element`` (x: int) (xs: int list) =
+    let sorted = List.sort xs
+    let result = insertSorted x sorted
+    result = List.sort (x :: xs)
+
+[<Property>]
+let ``dedupe keeps the first occurrence of each element in order`` (xs: int list) =
+```
+
+No test failed on this mutant. Is it equivalent to the original, or not_equivalent?

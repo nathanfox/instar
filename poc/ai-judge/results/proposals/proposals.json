@@ -1,0 +1,258 @@
+[
+  {
+    "line": 5,
+    "original": "List.filter (fun x -\u003E x \u003E 100)",
+    "replacement": "List.filter (fun x -\u003E x \u003E= 100)",
+    "rationale": "Boundary: 100 would wrongly be included as a big one.",
+    "file": "src/EdgeCases.Core/Collections.fs",
+    "model": "sonnet"
+  },
+  {
+    "line": 8,
+    "original": "List.forall (fun x -\u003E x % 2 = 0) xs",
+    "replacement": "List.exists (fun x -\u003E x % 2 = 0) xs",
+    "rationale": "forall replaced by exists so a mixed list wrongly returns true.",
+    "file": "src/EdgeCases.Core/Collections.fs",
+    "model": "sonnet"
+  },
+  {
+    "line": 9,
+    "original": "List.min xs",
+    "replacement": "List.max xs",
+    "rationale": "smallest returns the largest element.",
+    "file": "src/EdgeCases.Core/Collections.fs",
+    "model": "sonnet"
+  },
+  {
+    "line": 12,
+    "original": "List.last xs",
+    "replacement": "List.head xs",
+    "rationale": "lastItem returns the first element instead of the last.",
+    "file": "src/EdgeCases.Core/Collections.fs",
+    "model": "sonnet"
+  },
+  {
+    "line": 14,
+    "original": "List.sortDescending xs",
+    "replacement": "List.sort xs",
+    "rationale": "descending sorts ascending instead.",
+    "file": "src/EdgeCases.Core/Collections.fs",
+    "model": "sonnet"
+  },
+  {
+    "line": 17,
+    "original": "List.skip (n * size)",
+    "replacement": "List.skip ((n \u002B 1) * size)",
+    "rationale": "Off-by-one page: pages are one-based rather than zero-based, so the first page is skipped.",
+    "file": "src/EdgeCases.Core/Collections.fs",
+    "model": "sonnet"
+  },
+  {
+    "line": 21,
+    "original": "List.tryFind (fun (i, _) -\u003E i = id)",
+    "replacement": "List.tryFind (fun (i, _) -\u003E i \u003C\u003E id)",
+    "rationale": "Finds the first non-matching item instead of the matching one.",
+    "file": "src/EdgeCases.Core/Collections.fs",
+    "model": "sonnet"
+  },
+  {
+    "line": 23,
+    "original": "Seq.filter pred",
+    "replacement": "Seq.filter (pred \u003E\u003E not)",
+    "rationale": "Counts elements that fail the predicate rather than those that satisfy it.",
+    "file": "src/EdgeCases.Core/Collections.fs",
+    "model": "sonnet"
+  },
+  {
+    "line": 11,
+    "original": "    | Some v when v \u003E 0 -\u003E Ok v",
+    "replacement": "    | Some v when v \u003E= 0 -\u003E Ok v",
+    "rationale": "Boundary error: zero would be accepted as positive.",
+    "file": "src/EdgeCases.Core/OptionResult.fs",
+    "model": "sonnet"
+  },
+  {
+    "line": 16,
+    "original": "    age |\u003E Option.map (fun a -\u003E a \u002B 1) |\u003E Option.defaultValue 0",
+    "replacement": "    age |\u003E Option.map (fun a -\u003E a \u002B 1) |\u003E Option.defaultValue 1",
+    "rationale": "Wrong default for None age.",
+    "file": "src/EdgeCases.Core/OptionResult.fs",
+    "model": "sonnet"
+  },
+  {
+    "line": 18,
+    "original": "let nameOrDefault (name: string option) = defaultArg name \u0022anonymous\u0022",
+    "replacement": "let nameOrDefault (name: string option) = defaultArg name \u0022\u0022",
+    "rationale": "Wrong default name returned when None.",
+    "file": "src/EdgeCases.Core/OptionResult.fs",
+    "model": "sonnet"
+  },
+  {
+    "line": 24,
+    "original": "    |\u003E List.map (fun x -\u003E if x \u003E= 0 then Ok x else Error x)",
+    "replacement": "    |\u003E List.map (fun x -\u003E if x \u003E 0 then Ok x else Error x)",
+    "rationale": "Boundary: zero is wrongly treated as invalid.",
+    "file": "src/EdgeCases.Core/OptionResult.fs",
+    "model": "sonnet"
+  },
+  {
+    "line": 32,
+    "original": "    |\u003E Result.map List.rev",
+    "replacement": "    |\u003E Result.map id",
+    "rationale": "Dropped the reverse so the resulting list order is reversed.",
+    "file": "src/EdgeCases.Core/OptionResult.fs",
+    "model": "sonnet"
+  },
+  {
+    "line": 29,
+    "original": "              | Error e, _ -\u003E Error e",
+    "replacement": "              | Error _, Error e -\u003E Error e\n              | Error e, _ -\u003E Error e",
+    "rationale": "Changes which error is reported when both are errors (last instead of first).",
+    "file": "src/EdgeCases.Core/OptionResult.fs",
+    "model": "sonnet"
+  },
+  {
+    "line": 12,
+    "original": "    | Some v -\u003E Error(sprintf \u0022not positive: %d\u0022 v)",
+    "replacement": "    | Some v -\u003E Error(sprintf \u0022not positive: %d\u0022 (abs v))",
+    "rationale": "Error message loses the sign of the negative number.",
+    "file": "src/EdgeCases.Core/OptionResult.fs",
+    "model": "sonnet"
+  },
+  {
+    "line": 35,
+    "original": "    r |\u003E Result.mapError (fun e -\u003E \u0022ctx: \u0022 \u002B e)",
+    "replacement": "    r |\u003E Result.mapError (fun e -\u003E e \u002B \u0022ctx: \u0022)",
+    "rationale": "Context is appended instead of prefixed.",
+    "file": "src/EdgeCases.Core/OptionResult.fs",
+    "model": "sonnet"
+  },
+  {
+    "line": 14,
+    "original": "let s = (a \u002B b \u002B c) / 2.0",
+    "replacement": "let s = (a \u002B b \u002B c) / 3.0",
+    "rationale": "Wrong semi-perimeter divisor breaks Heron\u0027s formula for triangles.",
+    "file": "src/EdgeCases.Core/Patterns.fs",
+    "model": "sonnet"
+  },
+  {
+    "line": 12,
+    "original": "| Rect(w, h) -\u003E w * h",
+    "replacement": "| Rect(w, h) -\u003E w \u002B h",
+    "rationale": "Rectangle area computed as sum instead of product; a square-of-2 test (2x2) would miss it.",
+    "file": "src/EdgeCases.Core/Patterns.fs",
+    "model": "sonnet"
+  },
+  {
+    "line": 21,
+    "original": "| n when n \u003C 0 -\u003E \u0022negative\u0022",
+    "replacement": "| n when n \u003C -1 -\u003E \u0022negative\u0022",
+    "rationale": "Off-by-one boundary makes -1 fall through to odd.",
+    "file": "src/EdgeCases.Core/Patterns.fs",
+    "model": "sonnet"
+  },
+  {
+    "line": 30,
+    "original": "Some(n / d)",
+    "replacement": "Some(n % d)",
+    "rationale": "Returns remainder instead of quotient, which only matters when the captured value is used.",
+    "file": "src/EdgeCases.Core/Patterns.fs",
+    "model": "sonnet"
+  },
+  {
+    "line": 36,
+    "original": "| DivisibleBy 15 _ -\u003E \u0022FizzBuzz\u0022",
+    "replacement": "| DivisibleBy 5 _ -\u003E \u0022Buzz\u0022",
+    "rationale": "Wrong divisor/ordering causes multiples of 15 to return Buzz instead of FizzBuzz.",
+    "file": "src/EdgeCases.Core/Patterns.fs",
+    "model": "sonnet"
+  },
+  {
+    "line": 43,
+    "original": "| Even h -\u003E Some(h / 2)",
+    "replacement": "| Even h -\u003E Some(h * 2)",
+    "rationale": "Doubles instead of halving the even number.",
+    "file": "src/EdgeCases.Core/Patterns.fs",
+    "model": "sonnet"
+  },
+  {
+    "line": 51,
+    "original": "| x :: _ :: _ as all when List.length all \u003E 2 -\u003E sprintf \u0022many from %d\u0022 x",
+    "replacement": "| x :: _ :: _ as all when List.length all \u003E= 2 -\u003E sprintf \u0022many from %d\u0022 x",
+    "rationale": "Boundary change makes two-element lists be reported as many, shadowing the two case.",
+    "file": "src/EdgeCases.Core/Patterns.fs",
+    "model": "sonnet"
+  },
+  {
+    "line": 57,
+    "original": "| n when n \u003E 0 -\u003E 1",
+    "replacement": "| n when n \u003E= 0 -\u003E 1",
+    "rationale": "Zero is wrongly classified as positive.",
+    "file": "src/EdgeCases.Core/Patterns.fs",
+    "model": "sonnet"
+  },
+  {
+    "line": 35,
+    "original": "        if amount \u003E balance then",
+    "replacement": "        if amount \u003E= balance then",
+    "rationale": "Off-by-one boundary: withdrawing exactly the full balance would wrongly fail.",
+    "file": "src/EdgeCases.Core/Objects.fs",
+    "model": "sonnet"
+  },
+  {
+    "line": 38,
+    "original": "        balance \u003C- balance - amount",
+    "replacement": "        balance \u003C- balance \u002B amount",
+    "rationale": "Withdraw increases the balance instead of decreasing it.",
+    "file": "src/EdgeCases.Core/Objects.fs",
+    "model": "sonnet"
+  },
+  {
+    "line": 50,
+    "original": "    member p.ManhattanDistance = abs p.X \u002B abs p.Y",
+    "replacement": "    member p.ManhattanDistance = abs (p.X \u002B p.Y)",
+    "rationale": "Absolute value applied to the sum, so mixed-sign coordinates give the wrong distance.",
+    "file": "src/EdgeCases.Core/Objects.fs",
+    "model": "sonnet"
+  },
+  {
+    "line": 59,
+    "original": "        | :? CaseInsensitive as o -\u003E System.String.Equals(this.Value, o.Value, System.StringComparison.OrdinalIgnoreCase)",
+    "replacement": "        | :? CaseInsensitive as o -\u003E System.String.Equals(this.Value, o.Value, System.StringComparison.Ordinal)",
+    "rationale": "Equality becomes case-sensitive, which defeats the type\u0027s purpose.",
+    "file": "src/EdgeCases.Core/Objects.fs",
+    "model": "sonnet"
+  },
+  {
+    "line": 63,
+    "original": "        this.Value.ToUpperInvariant().GetHashCode()",
+    "replacement": "        this.Value.GetHashCode()",
+    "rationale": "The hash code becomes case-sensitive, which breaks the equals/hash contract for strings that differ only by case.",
+    "file": "src/EdgeCases.Core/Objects.fs",
+    "model": "sonnet"
+  },
+  {
+    "line": 42,
+    "original": "        member _.Area = System.Math.PI * r * r",
+    "replacement": "        member _.Area = 2.0 * System.Math.PI * r",
+    "rationale": "Uses the circumference formula instead of the area formula.",
+    "file": "src/EdgeCases.Core/Objects.fs",
+    "model": "sonnet"
+  },
+  {
+    "line": 18,
+    "original": "    default _.Sound = \u0022...\u0022",
+    "replacement": "    default _.Sound = \u0022\u0022",
+    "rationale": "The default sound changes, so Cat.Speak() output is wrong.",
+    "file": "src/EdgeCases.Core/Objects.fs",
+    "model": "sonnet"
+  },
+  {
+    "line": 19,
+    "original": "    member this.Speak() = this.Name \u002B \u0022 says \u0022 \u002B this.Sound",
+    "replacement": "    member this.Speak() = this.Name \u002B \u0022 says \u0022 \u002B this.Name",
+    "rationale": "Speak uses the name where the sound should be.",
+    "file": "src/EdgeCases.Core/Objects.fs",
+    "model": "sonnet"
+  }
+]

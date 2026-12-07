@@ -1,0 +1,18 @@
+# Declared mutants: the CI gate fails if any mutant declared here survives.
+# One line per site: <file>:<line> <kinds>, with kinds as in the //@ markers (comma-separated) or * for every mutant.
+
+# The benchmark's 7 planted gaps, declared as must-kill: the gate should fail on exactly these.
+src/EdgeCases.Core/Collections.fs:5 boundary
+src/EdgeCases.Core/Expressions.fs:20 boundary
+src/EdgeCases.Core/OptionResult.fs:24 boundary
+src/EdgeCases.Core/Objects.fs:35 boundary
+src/EdgeCases.Core/Objects.fs:36 string
+src/EdgeCases.Core/Patterns.fs:30 arith
+src/EdgeCases.Core/Layout.fs:24 boundary
+
+# Controls: sites whose mutants the tests do kill; the gate should pass these.
+src/EdgeCases.Core/Arithmetic.fs:5 *
+src/EdgeCases.Core/Collections.fs:7 *
+src/EdgeCases.Core/Loops.fs:10 *
+src/EdgeCases.Core/OptionResult.fs:16 *
+src/EdgeCases.Core/Layout.fs:23 *

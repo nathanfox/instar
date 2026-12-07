@@ -503,6 +503,14 @@ Each PoC lives in its own throwaway folder `poc/<name>/` and targets .NET 10, sc
   - At least 70% of proposed mutants pass the FCS type check.
   - A hand-judged count of proposals that survive and are genuinely useful.
   - The declared-mutant gate fails on exactly the 7 planted gaps.
+- **Status: done (2026-12-07).** See [poc/ai-judge/README.md](../poc/ai-judge/README.md).
+  - **Judge:** 18 sites (the 11 marked `equiv` plus the 7 planted gaps), 90 isolated `claude -p` calls, $1.02.
+    - Precision on "equivalent" was Opus 1.00, Sonnet 0.94 and Haiku 0.83, against a verified any-input ground truth.
+    - No model ever called a planted gap equivalent, and the ranking AUC was about 1.0.
+    - Haiku made one false "equivalent" at 0.97 confidence, so the judge must stay advisory.
+  - **The judges found that 6 of the 11 `equiv` markers rely on unstated preconditions:** `lo ≤ hi`, sorted input, unique IDs, no signed zeros. Each counterexample was executed.
+  - **Proposals:** 31 of 32 (97%) type-checked with FCS. The tests killed 25. Of the 6 survivors, 2 are new test gaps no rule-based mutator produced (circle area against circumference at `r = 2`, and a symmetric `countWhere` test).
+  - **Gate:** a sidecar `declared.txt` runs only the declared mutants (18 of 231) through PoC 2 and PoC 1. It fails on exactly the 7 planted gaps and passes all 5 controls.
 
 **Not shortlisted:**
 
@@ -532,7 +540,7 @@ Local SDK: 10.0.401.
 
 ## 9. Open questions for you
 
-1. Which PoCs to build. **PoC 0, 1, 2 and 3 done 2026-12-07; PoC 4 is next.** Recommended order: 0 → 1 → 2 → 3, with 4 able to run at any time, since it's independent and cheap.
+1. Which PoCs to build. **All PoCs (0–4) done 2026-12-07. Next: a synthesis across them, including the C# decision.** Recommended order: 0 → 1 → 2 → 3, with 4 able to run at any time, since it's independent and cheap.
 2. ~~Is C# in scope early?~~ **Yes** (2026-12-07), which adds PoC 0 and a C# decision to PoC 3.
 3. ~~PoC 4 budget~~: it runs on `claude -p` with the user's existing login, not the paid API (2026-12-07).
 4. ~~GitHub~~: done, private repo `nathanfox/instar` (2026-12-07).

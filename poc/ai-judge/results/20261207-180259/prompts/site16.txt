@@ -1,0 +1,101 @@
+You review mutation-testing results for an F# code base. A mutant is a small change to the code. The mutant you are shown was run against the test suite and no test failed. Decide which of two cases it is:
+- equivalent: the mutated code behaves exactly like the original for every possible input and call sequence (same return values, same exceptions, same side effects), so no test could ever fail on it.
+- not_equivalent: some input or call sequence makes the behaviour differ, so a test could be written that fails on the mutant. Give such an input.
+Reason about the code itself, not only about the tests shown. Answer only through the structured output.
+
+=====
+
+Source file `src/EdgeCases.Core/Objects.fs` (comments removed, line numbers kept):
+
+```fsharp
+   1  
+   2  
+   3  module EdgeCases.Core.Objects
+   4  
+   5  type IShape =
+   6      abstract Area: float
+   7      abstract Name: string
+   8  
+   9  type Square(side: float) =
+  10      interface IShape with
+  11          member _.Area = side * side
+  12          member _.Name = "square"
+  13  
+  14  [<AbstractClass>]
+  15  type Animal(name: string) =
+  16      member _.Name = name
+  17      abstract Sound: string
+  18      default _.Sound = "..."
+  19      member this.Speak() = this.Name + " says " + this.Sound
+  20  
+  21  type Dog(name: string) =
+  22      inherit Animal(name)
+  23      override _.Sound = "woof"
+  24  
+  25  type Cat(name: string) =
+  26      inherit Animal(name)
+  27  
+  28  
+  29  
+  30  type Account(initial: decimal) =
+  31      let mutable balance = initial
+  32      member _.Balance = balance
+  33  
+  34      member _.Withdraw(amount: decimal) =
+  35          if amount > balance then
+  36              failwith "insufficient funds"
+  37  
+  38          balance <- balance - amount
+  39  
+  40  let circle (r: float) =
+  41      { new IShape with
+  42          member _.Area = System.Math.PI * r * r
+  43          member _.Name = "circle" }
+  44  
+  45  [<Struct>]
+  46  type Point =
+  47      { X: int
+  48        Y: int }
+  49  
+  50      member p.ManhattanDistance = abs p.X + abs p.Y
+  51  
+  52  
+  53  [<CustomEquality; NoComparison>]
+  54  type CaseInsensitive =
+  55      { Value: string }
+  56  
+  57      override this.Equals(other) =
+  58          match other with
+  59          | :? CaseInsensitive as o -> System.String.Equals(this.Value, o.Value, System.StringComparison.OrdinalIgnoreCase)
+  60          | _ -> false
+  61  
+  62      override this.GetHashCode() =
+  63          this.Value.ToUpperInvariant().GetHashCode()
+```
+
+The mutant changes line 36:
+
+```diff
+- failwith "insufficient funds"
++ failwith ""
+```
+
+Tests that exercise this code (comments removed):
+
+```fsharp
+--- tests/EdgeCases.Tests.MSTest/ObjectsTests.fs (excerpt)
+        ...
+
+    [<TestMethod>]
+    member _.``account withdraw``() =
+        let a = Account(100m)
+        a.Withdraw(30m)
+        Assert.AreEqual(70m, a.Balance)
+        Assert.ThrowsExactly<Exception>(fun () -> a.Withdraw(200m)) |> ignore
+
+    [<TestMethod>]
+    member _.``object expression``() =
+        let c = circle 2.0
+```
+
+No test failed on this mutant. Is it equivalent to the original, or not_equivalent?

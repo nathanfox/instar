@@ -1,0 +1,78 @@
+You review mutation-testing results for an F# code base. A mutant is a small change to the code. The mutant you are shown was run against the test suite and no test failed. Decide which of two cases it is:
+- equivalent: the mutated code behaves exactly like the original for every possible input and call sequence (same return values, same exceptions, same side effects), so no test could ever fail on it.
+- not_equivalent: some input or call sequence makes the behaviour differ, so a test could be written that fails on the mutant. Give such an input.
+Reason about the code itself, not only about the tests shown. Answer only through the structured output.
+
+=====
+
+Source file `src/EdgeCases.Core/Loops.fs` (comments removed, line numbers kept):
+
+```fsharp
+   1  
+   2  
+   3  
+   4  module EdgeCases.Core.Loops
+   5  
+   6  
+   7  let rec factorial (n: int) =
+   8      if n <= 1 then 1 else n * factorial (n - 1)
+   9  
+  10  let rec isEven (n: int) = if n = 0 then true else isOdd (n - 1)
+  11  and isOdd (n: int) = if n = 0 then false else isEven (n - 1)
+  12  
+  13  
+  14  let digitSum (n: int) =
+  15      let mutable rest = abs n
+  16      let mutable sum = 0
+  17  
+  18      while rest > 0 do
+  19          sum <- sum + rest % 10
+  20          rest <- rest / 10
+  21  
+  22      sum
+  23  
+  24  let sumTo (n: int) =
+  25      let mutable s = 0
+  26  
+  27      for i in 1..n do
+  28          s <- s + i
+  29  
+  30      s
+  31  
+  32  let reverseString (s: string) =
+  33      let chars = s.ToCharArray()
+  34      let mutable result = ""
+  35  
+  36      for i = chars.Length - 1 downto 0 do
+  37          result <- result + string chars.[i]
+  38  
+  39      result
+```
+
+The mutant changes line 8:
+
+```diff
+- if n <= 1 then 1 else n * factorial (n - 1)
++ if n < 1 then 1 else n * factorial (n - 1)
+```
+
+Tests that exercise this code (comments removed):
+
+```fsharp
+--- tests/EdgeCases.Tests.NUnit/LoopsTests.fs (excerpt)
+        ...
+open NUnit.Framework
+open EdgeCases.Core.Loops
+
+[<Test>]
+let ``factorial`` () =
+    Assert.That(factorial 0, Is.EqualTo 1)
+    Assert.That(factorial 1, Is.EqualTo 1)
+    Assert.That(factorial 5, Is.EqualTo 120)
+
+[<Test>]
+let ``mutual recursion`` () =
+    Assert.That(isEven 0, Is.True)
+```
+
+No test failed on this mutant. Is it equivalent to the original, or not_equivalent?

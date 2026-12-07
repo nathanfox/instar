@@ -1,0 +1,95 @@
+You review mutation-testing results for an F# code base. A mutant is a small change to the code. The mutant you are shown was run against the test suite and no test failed. Decide which of two cases it is:
+- equivalent: the mutated code behaves exactly like the original for every possible input and call sequence (same return values, same exceptions, same side effects), so no test could ever fail on it.
+- not_equivalent: some input or call sequence makes the behaviour differ, so a test could be written that fails on the mutant. Give such an input.
+Reason about the code itself, not only about the tests shown. Answer only through the structured output.
+
+=====
+
+Source file `src/EdgeCases.Core/Patterns.fs` (comments removed, line numbers kept):
+
+```fsharp
+   1  
+   2  module EdgeCases.Core.Patterns
+   3  
+   4  type Shape =
+   5      | Circle of radius: float
+   6      | Rect of w: float * h: float
+   7      | Triangle of a: float * b: float * c: float
+   8  
+   9  let area shape =
+  10      match shape with
+  11      | Circle r -> System.Math.PI * r * r
+  12      | Rect(w, h) -> w * h
+  13      | Triangle(a, b, c) ->
+  14          let s = (a + b + c) / 2.0
+  15          sqrt (s * (s - a) * (s - b) * (s - c))
+  16  
+  17  
+  18  let classify (n: int) =
+  19      match n with
+  20      | 0 -> "zero"
+  21      | n when n < 0 -> "negative"
+  22      | n when n % 2 = 0 -> "even"
+  23      | _ -> "odd"
+  24  
+  25  let (|Even|_|) (n: int) = if n % 2 = 0 then Some n else None
+  26  
+  27  
+  28  let (|DivisibleBy|_|) (d: int) (n: int) =
+  29      if n % d = 0 then
+  30          Some(n / d)
+  31      else
+  32          None
+  33  
+  34  let fizz (n: int) =
+  35      match n with
+  36      | DivisibleBy 15 _ -> "FizzBuzz"
+  37      | DivisibleBy 3 _ -> "Fizz"
+  38      | DivisibleBy 5 _ -> "Buzz"
+  39      | _ -> string n
+  40  
+  41  let halfIfEven (n: int) =
+  42      match n with
+  43      | Even h -> Some(h / 2)
+  44      | _ -> None
+  45  
+  46  
+  47  let describeList (xs: int list) =
+  48      match xs with
+  49      | [] -> "empty"
+  50      | [ x ] -> sprintf "one: %d" x
+  51      | x :: _ :: _ as all when List.length all > 2 -> sprintf "many from %d" x
+  52      | [ x; y ] -> sprintf "two: %d,%d" x y
+  53      | _ -> "unreachable"
+  54  
+  55  let sign =
+  56      function
+  57      | n when n > 0 -> 1
+  58      | n when n < 0 -> -1
+  59      | _ -> 0
+```
+
+The mutant changes line 30:
+
+```diff
+- Some(n / d)
++ Some(n * d)
+```
+
+Tests that exercise this code (comments removed):
+
+```fsharp
+--- tests/EdgeCases.Tests.XunitV3/PatternsTests.fs (excerpt)
+        ...
+[<InlineData(9, "Fizz")>]
+[<InlineData(5, "Buzz")>]
+[<InlineData(10, "Buzz")>]
+[<InlineData(7, "7")>]
+let ``fizz`` (n: int, expected: string) = Assert.Equal(expected, fizz n)
+
+[<Fact>]
+let ``halfIfEven`` () =
+    Assert.Equal(Some 2, halfIfEven 4)
+```
+
+No test failed on this mutant. Is it equivalent to the original, or not_equivalent?

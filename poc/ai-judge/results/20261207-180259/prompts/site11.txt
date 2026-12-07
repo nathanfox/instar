@@ -1,0 +1,95 @@
+You review mutation-testing results for an F# code base. A mutant is a small change to the code. The mutant you are shown was run against the test suite and no test failed. Decide which of two cases it is:
+- equivalent: the mutated code behaves exactly like the original for every possible input and call sequence (same return values, same exceptions, same side effects), so no test could ever fail on it.
+- not_equivalent: some input or call sequence makes the behaviour differ, so a test could be written that fails on the mutant. Give such an input.
+Reason about the code itself, not only about the tests shown. Answer only through the structured output.
+
+=====
+
+Source file `src/EdgeCases.Core/Arithmetic.fs` (comments removed, line numbers kept):
+
+```fsharp
+   1  
+   2  
+   3  module EdgeCases.Core.Arithmetic
+   4  
+   5  let add (a: int) (b: int) = a + b
+   6  let subtract (a: int) (b: int) = a - b
+   7  let multiply (a: int) (b: int) = a * b
+   8  let divide (a: int) (b: int) = a / b
+   9  let remainder (a: int) (b: int) = a % b
+  10  let isPositive (n: int) = n > 0
+  11  
+  12  
+  13  let clamp (lo: int) (hi: int) (n: int) =
+  14      if n < lo then lo
+  15      elif n > hi then hi
+  16      else n
+```
+
+The mutant changes line 15:
+
+```diff
+- elif n > hi then hi
++ elif n >= hi then hi
+```
+
+Tests that exercise this code (comments removed):
+
+```fsharp
+--- tests/EdgeCases.Tests.Expecto/ArithmeticTests.fs (excerpt)
+        ...
+            Expect.isFalse (isPositive -1) "-1"
+        }
+        test "clamp" {
+            for n, expected in [ -1, 0; 0, 0; 5, 5; 10, 10; 11, 10 ] do
+                Expect.equal (clamp 0 10 n) expected (string n)
+        }
+    ]
+
+--- tests/EdgeCases.Tests.FsCheck/ArithmeticProperties.fs (excerpt)
+        ...
+[<Property>]
+let ``isPositive matches > 0`` (n: int) = isPositive n = (n > 0)
+
+[<Property>]
+let ``clamp stays in range and keeps in-range values`` (a: int) (b: int) (n: int) =
+    let lo, hi = min a b, max a b
+    clamp lo hi n = max lo (min hi n)
+
+--- tests/EdgeCases.Tests.MSTest/ArithmeticTests.fs (excerpt)
+        ...
+    [<DataRow(0, 0)>]
+    [<DataRow(5, 5)>]
+    [<DataRow(10, 10)>]
+    [<DataRow(11, 10)>]
+    member _.``clamp``(n: int, expected: int) = Assert.AreEqual(expected, clamp 0 10 n)
+
+--- tests/EdgeCases.Tests.MSTest/CrossInlineTests.fs (excerpt)
+        ...
+    [<TestMethod>]
+    member _.``non-inline control``() = Assert.AreEqual(6, tripled 2)
+
+    [<TestMethod>]
+    member _.``inline clamp used from another assembly``() =
+        Assert.AreEqual(1.0, bounded 1.5)
+        Assert.AreEqual(0.0, bounded -0.5)
+        Assert.AreEqual(0.5, bounded 0.5)
+
+--- tests/EdgeCases.Tests.NUnit/ArithmeticTests.fs (excerpt)
+        ...
+[<TestCase(0, 0)>]
+[<TestCase(5, 5)>]
+[<TestCase(10, 10)>]
+[<TestCase(11, 10)>]
+let ``clamp`` (n: int, expected: int) = Assert.That(clamp 0 10 n, Is.EqualTo expected)
+
+--- tests/EdgeCases.Tests.XunitV3/ArithmeticTests.fs (excerpt)
+        ...
+[<InlineData(0, 0)>]
+[<InlineData(5, 5)>]
+[<InlineData(10, 10)>]
+[<InlineData(11, 10)>]
+let ``clamp`` (n: int, expected: int) = Assert.Equal(expected, clamp 0 10 n)
+```
+
+No test failed on this mutant. Is it equivalent to the original, or not_equivalent?

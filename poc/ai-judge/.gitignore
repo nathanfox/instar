@@ -1,0 +1,4 @@
+fixtures/
+results/gate/*
+!results/gate/gate.txt
+!results/gate/declared-mutants.json
