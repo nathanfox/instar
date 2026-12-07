@@ -1,0 +1,54 @@
+
+   _____ _              _               _   _ ______ _______  
+  / ____| |            | |             | \ | |  ____|__   __| 
+ | (___ | |_ _ __ _   _| | _____ _ __  |  \| | |__     | |    
+  \___ \| __| '__| | | | |/ / _ \ '__| | . ` |  __|    | |    
+  ____) | |_| |  | |_| |   <  __/ |    | |\  | |____   | |    
+ |_____/ \__|_|   \__, |_|\_\___|_| (_)|_| \_|______|  |_|    
+                   __/ |                                      
+                  |___/                                       
+
+
+Version: 5.2.0
+
+[11:18:15 INF] Analysis starting.
+[11:18:15 INF] Using solution configuration/platform 'Debug|Any CPU'.
+[11:18:15 INF] Identifying projects to mutate in EdgeCasesCSharp.slnx. This can take a while.
+[11:18:16 WRN] Failed to identify target frameworks for project /Users/nathan/checkout/nathanfox/instar/bench/EdgeCasesCSharp/tests/EdgeCases.Tests.NUnit/EdgeCases.Tests.NUnit.csproj. Assuming selected framework (net10.0) is present.
+[11:18:16 WRN] Failed to identify target frameworks for project /Users/nathan/checkout/nathanfox/instar/bench/EdgeCasesCSharp/tests/EdgeCases.Tests.CsCheck/EdgeCases.Tests.CsCheck.csproj. Assuming selected framework (net10.0) is present.
+[11:18:16 WRN] Failed to identify target frameworks for project /Users/nathan/checkout/nathanfox/instar/bench/EdgeCasesCSharp/src/EdgeCases.Core/EdgeCases.Core.csproj. Assuming selected framework (net10.0) is present.
+[11:18:16 WRN] Failed to identify target frameworks for project /Users/nathan/checkout/nathanfox/instar/bench/EdgeCasesCSharp/tests/EdgeCases.Tests.XunitV3/EdgeCases.Tests.XunitV3.csproj. Assuming selected framework (net10.0) is present.
+[11:18:16 WRN] Failed to identify target frameworks for project /Users/nathan/checkout/nathanfox/instar/bench/EdgeCasesCSharp/src/EdgeCases.Inline/EdgeCases.Inline.csproj. Assuming selected framework (net10.0) is present.
+[11:18:16 WRN] Failed to identify target frameworks for project /Users/nathan/checkout/nathanfox/instar/bench/EdgeCasesCSharp/tests/EdgeCases.Tests.TUnit/EdgeCases.Tests.TUnit.csproj. Assuming selected framework (net10.0) is present.
+[11:18:16 WRN] Failed to identify target frameworks for project /Users/nathan/checkout/nathanfox/instar/bench/EdgeCasesCSharp/tests/EdgeCases.Tests.MSTest/EdgeCases.Tests.MSTest.csproj. Assuming selected framework (net10.0) is present.
+[11:18:16 INF] Found project /Users/nathan/checkout/nathanfox/instar/bench/EdgeCasesCSharp/src/EdgeCases.Inline/EdgeCases.Inline.csproj to mutate.
+[11:18:16 INF] Analysis complete.
+[11:18:16 INF] Building solution EdgeCasesCSharp.slnx.
+[11:18:17 INF] Building project EdgeCasesCSharp.slnx using dotnet build EdgeCasesCSharp.slnx -c Debug --property:Platform="Any CPU" (directory /Users/nathan/checkout/nathanfox/instar/bench/EdgeCasesCSharp.)
+[11:18:18 WRN] The Microsoft Test Platform testrunner is currently in preview. Results should be verified since this feature is still being tested.
+[11:18:19 INF] Number of tests found: 157 for project /Users/nathan/checkout/nathanfox/instar/bench/EdgeCasesCSharp/src/EdgeCases.Inline/EdgeCases.Inline.csproj. Initial test run started.
+[11:18:20 INF] 7 mutants created
+[11:18:20 INF] Capture mutant coverage using 'CoverageBasedTest' mode.
+[11:18:20 INF] Starting per-test coverage capture for MTP runner
+[11:18:20 INF] Capturing per-test coverage for 157 tests across 5 assemblies
+[11:18:21 INF] Per-test coverage capture complete: 157 tests captured
+Hint: by passing "--open-report or -o" the report will open automatically and 
+update the report in real-time.
+[11:18:21 INF] 7     total mutants will be tested
+
+Killed:   5
+Survived: 2
+Timeout:  0
+Errors:  0
+
+Your json report has been generated at:
+file:///Users/nathan/checkout/nathanfox/instar/bench/results/stryker-20261207-11
+1725/EdgeCases.Tests.MSTest--EdgeCases.Inline/reports/mutation-report.json
+
+Your html report has been generated at:
+file:///Users/nathan/checkout/nathanfox/instar/bench/results/stryker-20261207-11
+1725/EdgeCases.Tests.MSTest--EdgeCases.Inline/reports/mutation-report.html
+You can open it in your browser of choice.
+[11:18:23 INF] Time Elapsed 00:00:07.9423098
+[11:18:23 INF] The final mutation score is 71.43 %
+exit=0 seconds=8

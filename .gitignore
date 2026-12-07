@@ -6,9 +6,9 @@ obj/
 .idea/
 TestResults/
 
-# Mutation output
-reports/
+# Mutation output (benchmark JSON reports, logs and scorecards are kept; HTML reports are not)
 StrykerOutput/
+bench/results/**/*.html
 
 # OS
 .DS_Store

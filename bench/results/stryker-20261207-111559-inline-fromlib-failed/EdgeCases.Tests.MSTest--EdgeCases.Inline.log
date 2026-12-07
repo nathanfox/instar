@@ -1,0 +1,30 @@
+
+   _____ _              _               _   _ ______ _______  
+  / ____| |            | |             | \ | |  ____|__   __| 
+ | (___ | |_ _ __ _   _| | _____ _ __  |  \| | |__     | |    
+  \___ \| __| '__| | | | |/ / _ \ '__| | . ` |  __|    | |    
+  ____) | |_| |  | |_| |   <  __/ |    | |\  | |____   | |    
+ |_____/ \__|_|   \__, |_|\_\___|_| (_)|_| \_|______|  |_|    
+                   __/ |                                      
+                  |___/                                       
+
+
+Version: 5.2.0
+
+[11:16:48 INF] Analysis starting.
+[11:16:48 INF] Analyzing 1 test project(s).
+[11:16:49 WRN] Failed to identify target frameworks for project /Users/nathan/checkout/nathanfox/instar/bench/EdgeCasesCSharp/tests/EdgeCases.Tests.MSTest/EdgeCases.Tests.MSTest.csproj. Assuming selected framework (net10.0) is present.
+[11:16:49 WRN] Failed to identify target frameworks for project /Users/nathan/checkout/nathanfox/instar/bench/EdgeCasesCSharp/src/EdgeCases.Core/EdgeCases.Core.csproj. Assuming selected framework (net10.0) is present.
+[11:16:49 INF] Could not find an assembly reference to a mutable assembly for project /Users/nathan/checkout/nathanfox/instar/bench/EdgeCasesCSharp/tests/EdgeCases.Tests.MSTest/EdgeCases.Tests.MSTest.csproj. Will look into project references.
+[11:16:49 WRN] No project found, check settings and ensure project file is not corrupted.
+Use --diag option to have the simulated build logs.
+[11:16:49 INF] Analysis complete.
+[11:16:49 INF] Time Elapsed 00:00:01.1613661
+Stryker.NET failed to mutate your project. For more information see the logs 
+below:
+
+
+Failed to analyze project builds. Stryker cannot continue.
+
+
+exit=1 seconds=1

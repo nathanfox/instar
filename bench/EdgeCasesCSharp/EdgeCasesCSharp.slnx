@@ -1,0 +1,15 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/EdgeCases.Core/EdgeCases.Core.csproj" />
+    <Project Path="src/EdgeCases.Generator/EdgeCases.Generator.csproj" />
+    <Project Path="src/EdgeCases.Inline/EdgeCases.Inline.csproj" />
+    <Project Path="src/EdgeCases.Multi/EdgeCases.Multi.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/EdgeCases.Tests.CsCheck/EdgeCases.Tests.CsCheck.csproj" />
+    <Project Path="tests/EdgeCases.Tests.MSTest/EdgeCases.Tests.MSTest.csproj" />
+    <Project Path="tests/EdgeCases.Tests.NUnit/EdgeCases.Tests.NUnit.csproj" />
+    <Project Path="tests/EdgeCases.Tests.TUnit/EdgeCases.Tests.TUnit.csproj" />
+    <Project Path="tests/EdgeCases.Tests.XunitV3/EdgeCases.Tests.XunitV3.csproj" />
+  </Folder>
+</Solution>

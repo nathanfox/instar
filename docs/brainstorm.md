@@ -381,7 +381,7 @@ Each PoC lives in its own throwaway folder `poc/<name>/` and targets .NET 10, sc
 ### 0. `bench/EdgeCasesCSharp`: a C# benchmark and a Stryker.NET baseline (prerequisite)
 
 - **Why:** C# is in scope early (decided 2026-12-07), and no "universal" claim can be measured on an F#-only benchmark. Unlike F#, C# already has a maintained tool, Stryker.NET 5.2.0, so its scorecard is the bar to beat.
-- **Setup:** a C# solution (about 60–80 marked sites) using the same `//@` markers. It covers the C# counterparts of the F# categories:
+- **Setup:** a C# solution (147 marked sites as built) using the same `//@` markers. It covers the C# counterparts of the F# categories:
   - operators, including checked arithmetic and string `+`
   - `switch` expressions and patterns
   - `const` values and attribute arguments
@@ -397,7 +397,14 @@ Each PoC lives in its own throwaway folder `poc/<name>/` and targets .NET 10, sc
 
   It uses the same five-framework layout where frameworks exist (xUnit v3, NUnit, MSTest, TUnit, FsCheck or CsCheck), on MTP.
 - **Tooling change:** `compare.fsx` currently scans only `.fs`/`.fsi` files. Adding `.cs` takes two lines. Copy the script into Instar rather than editing the finished research repo.
-- **Done when:** the baseline passes, every marker is checked by hand, and a Stryker.NET 5.2.0 scorecard exists. Stryker.NET is open source, so it doesn't need the sandbox rule, but it runs there anyway for comparable timings.
+- **Done when:** the baseline passes, every marker is checked by hand, and a Stryker.NET 5.2.0 scorecard exists.
+- **Status: done (2026-12-07).** See [bench/EdgeCasesCSharp/README.md](../bench/EdgeCasesCSharp/README.md).
+  - **The benchmark:** 147 marked sites, 157 tests across five frameworks (xUnit v3, NUnit, MSTest, TUnit, CsCheck), all on MTP.
+  - **Stryker.NET 5.2.0 baseline:** 0 wrong verdicts, 4 of 132 sites with no mutant, 2 unexpected mutants (on `case` labels). 63 s on the host.
+  - **Gap:** Stryker can't mutate a library that tests reach only indirectly, except in solution mode.
+  - **For PoC 1:** Stryker's *preview* MTP runner, which keeps the test host warm, gave identical correct `Arithmetic.cs` verdicts under all five C# frameworks. That's evidence the warm-host pattern works for C#; F# and Expecto remain the open question.
+  - **For PoC 3:** the bar for C# is high. IL mutation has to come close to 0 wrong verdicts and 3% missed sites to justify not using Stryker for C#.
+  - **Scoring script:** `tools/compare/compare.fsx` is now Instar's copy, extended for C#. It still scores the research repo's F# reports identically.
 
 ### 1. `poc/warm-host`: a warm in-process host for all five frameworks (M5)
 
@@ -491,7 +498,7 @@ Local SDK: 10.0.401.
 
 ## 9. Open questions for you
 
-1. Which PoCs to build. **PoC 0 started 2026-12-07.** Recommended order: 0 → 1 → 2 → 3, with 4 able to run at any time, since it's independent and cheap.
+1. Which PoCs to build. **PoC 0 done 2026-12-07; PoC 1 is next.** Recommended order: 0 → 1 → 2 → 3, with 4 able to run at any time, since it's independent and cheap.
 2. ~~Is C# in scope early?~~ **Yes** (2026-12-07), which adds PoC 0 and a C# decision to PoC 3.
 3. ~~PoC 4 budget~~: it runs on `claude -p` with the user's existing login, not the paid API (2026-12-07).
 4. ~~GitHub~~: done, private repo `nathanfox/instar` (2026-12-07).
