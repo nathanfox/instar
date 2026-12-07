@@ -73,7 +73,11 @@ cell is replaced by its rank. Mutants that change a call target, a string or an 
 
 There is also an IL-level comparison, after a small simplifier that drops `nop`s, `+0`, `-0` and `*1`.
 
-## Results (run `20261207-160837`, Apple Silicon, .NET 10.0.12)
+## Results (run `20261207-175658`, Apple Silicon, .NET 10.0.12)
+
+This run uses Instar's benchmark copies after the three gaps this PoC found were fixed (see
+[the benchmark findings](#the-wrong-verdicts) and [bench/README.md](../../bench/README.md)). Before the fixes the
+same mutants gave 5 (F#) and 7 (C#) wrong verdicts.
 
 | | F# EdgeCases (4 libraries, 5 test projects) | C# benchmark (3 libraries, 5 test projects) |
 |---|---|---|
@@ -82,8 +86,8 @@ There is also an IL-level comparison, after a small simplifier that drops `nop`s
 | Mutants kept and run | 271 | 195 |
 | Sites that should get a mutant | 162 | 132 |
 | ...that got one | **133 (82.1%)** | **110 (83.3%)**; Stryker.NET reached 128 (97.0%) |
-| Correct verdicts | 217, plus 11 equivalent | 174, plus 7 equivalent |
-| Wrong verdicts | 5 | 7; Stryker.NET had 0 |
+| Correct verdicts | 218, plus 11 equivalent | 177, plus 7 equivalent |
+| Wrong verdicts | 4 | 4; Stryker.NET had 0 |
 | Mutants on unmarked lines | 38 | 7 |
 | Time | instrument 0.21 s, TCE 0.61 s, warm runs 15 s | warm runs 25 s |
 
@@ -119,9 +123,12 @@ There is also an IL-level comparison, after a small simplifier that drops `nop`s
     same verdict as the mutant it duplicates.
 - **Decision rule (F#):** coverage ≥ 70% and junk ≤ 20%, so **IL stays as the fallback front end (U2)**. It isn't
   the primary one: on F# the source schemata of PoC 2 cover more (92% against 82%) with no wrong verdicts.
-- **C# decision:** **not met.** IL coverage is 13.7 points below Stryker.NET (83.3% against 97.0%), and it gives 7
-  wrong verdicts against Stryker's 0. So C# support shouldn't come from IL. Instar should hand C# to Stryker.NET
-  (with the shared warm host as a possible contribution), or build a Roslyn front end later.
+- **C# check:** **not met.** IL coverage is 13.7 points below Stryker.NET (83.3% against 97.0%), with 4 wrong
+  verdicts against Stryker's 0. So IL should not be Instar's C# front end. Whether Instar does C# at all is a
+  separate decision, left until after PoC 4. The options are:
+  - a Roslyn source front end on the PoC 1 host, which PoC 2's results on F# favour
+  - building on Stryker.NET's reports, adding the host, TCE and AI judging
+  - F# only
 
 ### The wrong verdicts
 
@@ -130,16 +137,18 @@ There is also an IL-level comparison, after a small simplifier that drops `nop`s
 | **One sequence point for a whole expression.** A multi-line ternary or LINQ chain has one point, so a mutant on line 26 or 9 is scored against line 24 or 7 | – | 2 |
 | **Compiler-introduced code.** A range loop's bounds check or increment has no source operator | 3 | – |
 | **Unrealistic.** `*`→`/` on units of measure (killed where `*=dropped`); `nameof`; list-pattern internals | 1 | 2 |
-| **Benchmark gaps the markers didn't anticipate** | 1 | 3 |
 
-The benchmark gaps are findings in their own right, since a second tool is the real check on the markers:
+All four kinds are inherent to working from IL. The first run also had 1 (F#) and 3 (C#) wrong verdicts from
+gaps in the benchmark, since fixed. They are findings in their own right, because a second tool is the real
+check on the markers:
 
 - **Removing `abs`/`Math.Abs` survives in both suites:** the tests use only positive coordinates. Neither PoC 2 nor
   Stryker generates that mutant.
 - **`words.Count(w => w.Length > 3)` with `["a"; "abc"; "abcd"; "hello"]`:** two words fall on each side of the
   test, so the true negation `<= 3` survives. Stryker's `>`→`<` doesn't, which is why the baseline was clean.
 - **`xs.First()` is marked `modulefn=survived` for Stryker's `First`→`FirstOrDefault`:** IL's `First`→`Last` is a
-  different `modulefn` mutant, and the tests kill it. A marker can't tell two mutants of the same kind apart.
+  different `modulefn` mutant, and the tests kill it. A marker couldn't tell two mutants of the same kind apart;
+  `compare.fsx` now accepts a narrower `kind(text)` key.
 
 ### Other observations
 

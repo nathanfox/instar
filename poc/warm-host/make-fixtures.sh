@@ -4,7 +4,6 @@
 # Output: fixtures/{fs,paket,cs} (git-ignored), each built in Debug.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
-RESEARCH="${RESEARCH:-$HERE/../../../fsharp-mutate-research}"
 BENCH="$HERE/../../bench"
 
 dotnet build "$HERE/MutantControl" -c Release -o "$HERE/MutantControl/out" -nologo -v q > /dev/null
@@ -31,6 +30,6 @@ XML
   echo "$name: $(find "$dest/tests" -path '*/bin/Debug/*' -name Instar.MutantControl.dll | wc -l | tr -d ' ') test projects carry the helper"
 }
 
-make fs    "$RESEARCH/samples/EdgeCases"      EdgeCases.Core EdgeCases.slnx
-make paket "$RESEARCH/samples/EdgeCasesPaket" Inventory      Inventory.slnx
+make fs    "$BENCH/EdgeCases"      EdgeCases.Core EdgeCases.slnx
+make paket "$BENCH/EdgeCasesPaket" Inventory      Inventory.slnx
 make cs    "$BENCH/EdgeCasesCSharp"           EdgeCases.Core EdgeCasesCSharp.slnx

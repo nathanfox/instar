@@ -46,7 +46,12 @@ public class ObjectsTests
         Assert.AreEqual(1, raised);
     }
 
-    [TestMethod] public void Manhattan() => Assert.AreEqual(7, new Point(3, -4).ManhattanLength);
+    // One negative coordinate per point, each on a different side, so removing either Math.Abs is caught.
+    [TestMethod] public void Manhattan()
+    {
+        Assert.AreEqual(7, new Point(3, -4).ManhattanLength);
+        Assert.AreEqual(7, new Point(-3, 4).ManhattanLength);
+    }
 
     // Planted gap: no pair exactly 0.01 apart.
     [TestMethod]

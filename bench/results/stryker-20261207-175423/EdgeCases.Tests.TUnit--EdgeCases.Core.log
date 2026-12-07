@@ -1,0 +1,52 @@
+
+   _____ _              _               _   _ ______ _______  
+  / ____| |            | |             | \ | |  ____|__   __| 
+ | (___ | |_ _ __ _   _| | _____ _ __  |  \| | |__     | |    
+  \___ \| __| '__| | | | |/ / _ \ '__| | . ` |  __|    | |    
+  ____) | |_| |  | |_| |   <  __/ |    | |\  | |____   | |    
+ |_____/ \__|_|   \__, |_|\_\___|_| (_)|_| \_|______|  |_|    
+                   __/ |                                      
+                  |___/                                       
+
+
+Version: 5.2.0
+
+[17:55:02 INF] Analysis starting.
+[17:55:02 INF] Analyzing 1 test project(s).
+[17:55:02 WRN] Failed to identify target frameworks for project /Users/nathan/checkout/nathanfox/instar/bench/EdgeCasesCSharp/tests/EdgeCases.Tests.TUnit/EdgeCases.Tests.TUnit.csproj. Assuming selected framework (net10.0) is present.
+[17:55:03 WRN] Failed to identify target frameworks for project /Users/nathan/checkout/nathanfox/instar/bench/EdgeCasesCSharp/src/EdgeCases.Core/EdgeCases.Core.csproj. Assuming selected framework (net10.0) is present.
+[17:55:03 INF] Found project /Users/nathan/checkout/nathanfox/instar/bench/EdgeCasesCSharp/src/EdgeCases.Core/EdgeCases.Core.csproj to mutate.
+[17:55:03 INF] Analysis complete.
+[17:55:03 INF] Building test project /Users/nathan/checkout/nathanfox/instar/bench/EdgeCasesCSharp/tests/EdgeCases.Tests.TUnit/EdgeCases.Tests.TUnit.csproj (1/1)
+[17:55:03 INF] Building project EdgeCases.Tests.TUnit.csproj using dotnet build EdgeCases.Tests.TUnit.csproj -c Debug --property:Platform=AnyCPU (directory /Users/nathan/checkout/nathanfox/instar/bench/EdgeCasesCSharp/tests/EdgeCases.Tests.TUnit.)
+[17:55:04 WRN] The Microsoft Test Platform testrunner is currently in preview. Results should be verified since this feature is still being tested.
+[17:55:04 INF] Number of tests found: 36 for project /Users/nathan/checkout/nathanfox/instar/bench/EdgeCasesCSharp/src/EdgeCases.Core/EdgeCases.Core.csproj. Initial test run started.
+[17:55:05 INF] 258 mutants created
+[17:55:05 INF] Capture mutant coverage using 'CoverageBasedTest' mode.
+[17:55:05 INF] Starting per-test coverage capture for MTP runner
+[17:55:05 INF] Capturing per-test coverage for 36 tests across 1 assemblies
+[17:55:06 INF] Per-test coverage capture complete: 36 tests captured
+Hint: by passing "--open-report or -o" the report will open automatically and 
+update the report in real-time.
+[17:55:06 INF] 13    mutants got status CompileError. Reason: Mutant caused compile errors
+[17:55:06 INF] 163   mutants got status NoCoverage.   Reason: Not covered by any test.
+[17:55:06 INF] 21    mutants got status Ignored.      Reason: Removed by block already covered filter
+[17:55:06 INF] 197   total mutants are skipped for the above mentioned reasons
+[17:55:06 INF] 61    total mutants will be tested
+
+Killed:   54
+Survived:  7
+Timeout:   0
+Errors:   0
+
+Your json report has been generated at:
+file:///Users/nathan/checkout/nathanfox/instar/bench/results/stryker-20261207-17
+5423/EdgeCases.Tests.TUnit--EdgeCases.Core/reports/mutation-report.json
+
+Your html report has been generated at:
+file:///Users/nathan/checkout/nathanfox/instar/bench/results/stryker-20261207-17
+5423/EdgeCases.Tests.TUnit--EdgeCases.Core/reports/mutation-report.html
+You can open it in your browser of choice.
+[17:55:07 INF] Time Elapsed 00:00:05.3633134
+[17:55:07 INF] The final mutation score is 24.11 %
+exit=0 seconds=6

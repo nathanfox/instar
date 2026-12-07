@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <EnableExpectoTestingPlatformIntegration>true</EnableExpectoTestingPlatformIntegration>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="ArithmeticTests.fs" />
+    <Compile Include="OperatorsTests.fs" />
+    <Compile Include="ConstantsTests.fs" />
+    <Compile Include="CollectionsTests.fs" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Expecto" />
+    <PackageReference Include="YoloDev.Expecto.TestSdk" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/EdgeCases.Core/EdgeCases.Core.fsproj" />
+  </ItemGroup>
+</Project>

@@ -515,7 +515,15 @@ internal static class Program
                 ApplySchemata(s, on);
                 var sp = s.Point!;
                 var source = File.ReadAllLines(Path.Combine(root, s.RelFile!));
-                var original = sp.StartLine <= source.Length ? source[sp.StartLine - 1][(Math.Min(sp.StartColumn, source[sp.StartLine - 1].Length + 1) - 1)..] : "";
+                // The sequence point's own text: its span on a single line, or the rest of its first line without any
+                // trailing comment (a `//@` marker must never become part of a mutant's text).
+                var first = sp.StartLine <= source.Length ? source[sp.StartLine - 1] : "";
+                var from = Math.Min(sp.StartColumn, first.Length + 1) - 1;
+                var original = sp.EndLine == sp.StartLine
+                    ? first[from..Math.Min(Math.Max(from, sp.EndColumn - 1), first.Length)]
+                    : first[from..];
+                var comment = original.IndexOf("//", StringComparison.Ordinal);
+                if (comment >= 0) original = original[..comment].TrimEnd();
                 for (var a = 0; a < s.Alts.Count; a++)
                     manifest.Add(new
                     {

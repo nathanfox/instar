@@ -12,3 +12,4 @@ bench/results/**/*.html
 
 # OS
 .DS_Store
+bench/EdgeCasesPaket/paket-files/

@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <EnableMSTestRunner>true</EnableMSTestRunner>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="ArithmeticTests.fs" />
+    <Compile Include="InitTests.fs" />
+    <Compile Include="ObjectsTests.fs" />
+    <Compile Include="CrossInlineTests.fs" />
+    <Compile Include="MultiTests.fs" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="MSTest" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/EdgeCases.Core/EdgeCases.Core.fsproj" />
+    <ProjectReference Include="../../src/EdgeCases.Multi/EdgeCases.Multi.fsproj" />
+  </ItemGroup>
+</Project>

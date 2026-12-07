@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="ArithmeticTests.fs" />
+    <Compile Include="PatternsTests.fs" />
+    <Compile Include="OptionResultTests.fs" />
+    <Compile Include="LayoutTests.fs" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/EdgeCases.Core/EdgeCases.Core.fsproj" />
+  </ItemGroup>
+</Project>

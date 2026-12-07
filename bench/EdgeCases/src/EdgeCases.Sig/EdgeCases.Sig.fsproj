@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <Compile Include="Text.fsi" />
+    <Compile Include="Text.fs" />
+  </ItemGroup>
+</Project>

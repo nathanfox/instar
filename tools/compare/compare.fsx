@@ -13,7 +13,9 @@
 //     dropped = the mutant failed to compile, or was filtered out before running
 //     none    = no mutant should be generated at this site
 //     any     = not scored
-// A mutant matches its line's spec for its kind, falling back to `*`.
+// A mutant matches its line's spec for its kind, falling back to `*`. A key `kind(text)` is narrower: it applies only
+// to mutants of that kind whose mutator name or replacement contains `text`, and is checked first.
+//   //@ modulefn(FirstOrDefault)=survived; *=killed   -> First->FirstOrDefault should survive, First->Last be killed
 
 open System
 open System.IO
@@ -207,7 +209,10 @@ type Mutant =
       Line: int
       Kind: string
       Status: string // killed survived nocover dropped ignored
-      Description: string }
+      Description: string
+      /// What a `kind(text)` marker key is matched against: the mutator name and the replacement, never the
+      /// original source text (which can contain the marker comment itself).
+      MatchText: string }
 
 let normaliseStatus (s: string) =
     match s.ToLowerInvariant().Replace(" ", "") with
@@ -281,7 +286,8 @@ let readStryker (path: string) =
                 Line = changedLine
                 Kind = kind
                 Status = normaliseStatus (m.GetProperty("status").GetString())
-                Description = sprintf "%s: `%s` -> `%s`" name (original.Trim()) (replacement.Trim()) } ]
+                Description = sprintf "%s: `%s` -> `%s`" name (original.Trim()) (replacement.Trim())
+                MatchText = name + " " + replacement } ]
 
 let sabotaFileRx = Regex(@"mutating (\S+): \d+ candidates")
 // Any upper-case status after the arrow (KILLED, SURVIVED, BUILD FAILED, TIMEOUT...); normaliseStatus maps it.
@@ -308,7 +314,8 @@ let readSabota (path: string) =
                     Line = int mm.Groups.[1].Value
                     Kind = classifyByName name
                     Status = normaliseStatus mm.Groups.[3].Value
-                    Description = name } ]
+                    Description = name
+                    MatchText = name } ]
 
 /// Merge reports from several runs over the same code (e.g. one run per test project).
 /// The same mutant is identified by file, line, description and its order on that line;
@@ -364,10 +371,21 @@ type Outcome =
     | Unmarked
     | InSignatureFile
 
-let expectedFor (site: Site) (kind: string) =
-    match site.Spec.TryFind kind with
+let expectedFor (site: Site) (kind: string) (description: string) =
+    let narrow =
+        site.Spec
+        |> Map.tryPick (fun key statuses ->
+            if key.StartsWith(kind + "(") && key.EndsWith ")" then
+                let text = key.Substring(kind.Length + 1, key.Length - kind.Length - 2)
+                if description.Contains text then Some statuses else None
+            else None)
+
+    match narrow with
     | Some s -> s
-    | None -> site.Spec.TryFind "*" |> Option.defaultValue (set [ "any" ])
+    | None ->
+        match site.Spec.TryFind kind with
+        | Some s -> s
+        | None -> site.Spec.TryFind "*" |> Option.defaultValue (set [ "any" ])
 
 let judge (m: Mutant) =
     if m.File.EndsWith ".fsi" then
@@ -376,7 +394,7 @@ let judge (m: Mutant) =
         match siteIndex.TryGetValue((m.File, m.Line)) with
         | false, _ -> Unmarked
         | true, site ->
-            let expected = expectedFor site m.Kind
+            let expected = expectedFor site m.Kind m.MatchText
 
             if expected.Contains "any" then Unscored
             elif expected.Contains m.Status then Correct

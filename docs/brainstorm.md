@@ -473,8 +473,12 @@ Each PoC lives in its own throwaway folder `poc/<name>/` and targets .NET 10, sc
     - **Design:** JIT-level TCE works on the release runtime. It needs the original and its clones in one process and one assembly, because addresses aren't stable across processes and `JitDisasmDiffable` hides them.
     - **Results:** it found 1 of the 20 marked `equiv` sites (`v + 0`), 9 duplicates and 5 dead C# branches, with **zero false equivalents**.
   - **Decision (F#):** keep IL as the U2 fallback. PoC 2's source schemata stay primary: 92% coverage and no wrong verdicts, against 82% and 5.
-  - **Decision (C#):** IL is 13.7 points below Stryker.NET, with 7 wrong verdicts against 0, so C# shouldn't come from IL. Hand C# to Stryker.NET, or build a Roslyn front end later.
-  - **Benchmark gaps found:** `abs` removal, a negation that survives on symmetric test data, and a marker that can't tell `First`→`Last` from `First`→`FirstOrDefault`.
+  - **C# check:** IL is 13.7 points below Stryker.NET, with 4 wrong verdicts against 0, so IL is ruled out as Instar's C# front end. Whether Instar does C# at all waits for PoC 4 and a synthesis across the PoCs. The options are a Roslyn front end on the PoC 1 host, building on Stryker.NET's reports, or F# only.
+  - **Benchmark gaps found and fixed:**
+    - `abs` removal survived.
+    - A negation survived on symmetric test data.
+    - A marker couldn't tell `First`→`Last` from `First`→`FirstOrDefault`; `compare.fsx` now has `kind(text)` keys.
+    - The F# suites are now copied into `bench/`, like the C# one.
 
 ### 4. `poc/ai-judge`: LLM equivalence judge, mutant proposals and declared mutants (M7 + M6)
 

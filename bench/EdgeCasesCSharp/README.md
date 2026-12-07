@@ -50,7 +50,8 @@ The categories map onto the F# suite's 12:
 ## Expected-verdict markers
 
 Same format as the F# suite: `//@ kind=status|status; *=status` at the end of a line. See the F# suite's README
-for the full table. Kinds added or used differently for C#:
+for the full table. A narrower key `kind(text)` applies only to mutants of that kind whose description contains
+`text`; for example `modulefn(FirstOrDefault)=survived; *=killed` (see `../README.md`). Kinds added or used differently for C#:
 
 | Kind | Meaning |
 |---|---|
@@ -80,6 +81,9 @@ dotnet fsi tools/compare/compare.fsx --source bench/EdgeCasesCSharp --stryker <r
 
 Run with `bench/run-stryker.sh`: one Stryker run per (test project, library) pair, using the preview MTP runner
 (`--test-runner mtp`). Results are in `bench/results/stryker-20261207-111725/`.
+
+Rerun after the benchmark fixes found by PoC 3 (`bench/README.md`): `bench/results/stryker-20261207-175423/` gives
+the same scorecard, 232 correct, 10 equivalent and 0 wrong verdicts.
 
 | Metric | Result |
 |---|---|

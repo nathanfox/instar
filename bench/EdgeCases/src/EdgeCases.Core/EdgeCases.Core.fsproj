@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <Compile Include="Arithmetic.fs" />
+    <Compile Include="Operators.fs" />
+    <Compile Include="Constants.fs" />
+    <Compile Include="Patterns.fs" />
+    <Compile Include="OptionResult.fs" />
+    <Compile Include="Expressions.fs" />
+    <Compile Include="Collections.fs" />
+    <Compile Include="Properties.fs" />
+    <Compile Include="Loops.fs" />
+    <Compile Include="Init.fs" />
+    <Compile Include="Objects.fs" />
+    <Compile Include="Layout.fs" />
+    <Compile Include="Rare.fs" />
+    <Compile Include="CrossInline.fs" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="EdgeCases.Tests.NUnit" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../EdgeCases.Inline/EdgeCases.Inline.fsproj" />
+  </ItemGroup>
+</Project>

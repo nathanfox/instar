@@ -1,0 +1,16 @@
+/// Cross-check file: every one of the five test projects tests all of it strongly,
+/// so each framework on its own should kill every non-equivalent mutant here.
+module EdgeCases.Core.Arithmetic
+
+let add (a: int) (b: int) = a + b //@ *=killed
+let subtract (a: int) (b: int) = a - b //@ *=killed
+let multiply (a: int) (b: int) = a * b //@ *=killed
+let divide (a: int) (b: int) = a / b //@ *=killed
+let remainder (a: int) (b: int) = a % b //@ *=killed
+let isPositive (n: int) = n > 0 //@ *=killed
+
+/// Boundary mutants here are equivalent: at n = lo, `if n <= lo then lo` returns lo either way.
+let clamp (lo: int) (hi: int) (n: int) =
+    if n < lo then lo //@ boundary=equiv; *=killed
+    elif n > hi then hi //@ boundary=equiv; *=killed
+    else n

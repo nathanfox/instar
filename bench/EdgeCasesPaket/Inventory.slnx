@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Inventory/Inventory.fsproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Inventory.Tests.NUnit/Inventory.Tests.NUnit.fsproj" />
+    <Project Path="tests/Inventory.Tests/Inventory.Tests.fsproj" />
+  </Folder>
+</Solution>

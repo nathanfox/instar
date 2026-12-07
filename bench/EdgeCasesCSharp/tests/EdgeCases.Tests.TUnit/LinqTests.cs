@@ -30,7 +30,8 @@ public class LinqTests
 
     [Test] public async Task TopThree() => await Assert.That(S(Linq.TopThree([5, 1, 4, 2, 3]))).IsEqualTo("5,4,3");
     [Test] public async Task SumOfDistinctSorted() => await Assert.That(Linq.SumOfDistinctSorted([3, 1, 3, 2])).IsEqualTo(6);
-    [Test] public async Task CountLong() => await Assert.That(Linq.CountLong(["a", "abc", "abcd", "hello"])).IsEqualTo(2);
+    // Three words longer than 3 and two not, so every comparison mutant (<, >=, <=) changes the count.
+    [Test] public async Task CountLong() => await Assert.That(Linq.CountLong(["a", "abc", "abcd", "hello", "world"])).IsEqualTo(3);
     [Test] public async Task Page() => await Assert.That(S(Linq.Page([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], 1, 3))).IsEqualTo("4,5,6");
     [Test] public async Task LastWord() => await Assert.That(Linq.LastWord(["a", "b", "c"])).IsEqualTo("c");
 }

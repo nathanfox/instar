@@ -1,0 +1,10 @@
+source https://api.nuget.org/v3/index.json
+storage: none
+framework: net10.0
+
+nuget FSharp.Core 10.1.402
+nuget Expecto 11.1.1
+nuget YoloDev.Expecto.TestSdk 0.16.1
+nuget NUnit 5.0.0
+nuget NUnit3TestAdapter 6.4.0
+nuget Microsoft.NET.Test.Sdk 18.12.0

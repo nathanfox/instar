@@ -1,0 +1,15 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/EdgeCases.Core/EdgeCases.Core.fsproj" />
+    <Project Path="src/EdgeCases.Inline/EdgeCases.Inline.fsproj" />
+    <Project Path="src/EdgeCases.Multi/EdgeCases.Multi.fsproj" />
+    <Project Path="src/EdgeCases.Sig/EdgeCases.Sig.fsproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/EdgeCases.Tests.Expecto/EdgeCases.Tests.Expecto.fsproj" />
+    <Project Path="tests/EdgeCases.Tests.FsCheck/EdgeCases.Tests.FsCheck.fsproj" />
+    <Project Path="tests/EdgeCases.Tests.MSTest/EdgeCases.Tests.MSTest.fsproj" />
+    <Project Path="tests/EdgeCases.Tests.NUnit/EdgeCases.Tests.NUnit.fsproj" />
+    <Project Path="tests/EdgeCases.Tests.XunitV3/EdgeCases.Tests.XunitV3.fsproj" />
+  </Folder>
+</Solution>

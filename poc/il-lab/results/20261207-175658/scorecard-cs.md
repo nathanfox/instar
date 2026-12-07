@@ -2,7 +2,7 @@
 
 - **Source:** `EdgeCasesCSharp`
 - **Report:** `EdgeCases.Tests.CsCheck.warm.json, EdgeCases.Tests.MSTest.warm.json, EdgeCases.Tests.NUnit.warm.json, EdgeCases.Tests.TUnit.warm.json, EdgeCases.Tests.XunitV3.warm.json`
-- **Generated:** 2026-12-07 16:09
+- **Generated:** 2026-12-07 17:57
 
 ## Summary
 
@@ -12,10 +12,10 @@
 | Sites that should get a mutant | 132 |
 | ...of which got none (missed sites) | 22 |
 | Mutants reported | 195 |
-| Correct verdicts | 174 |
+| Correct verdicts | 177 |
 | Equivalent mutants (survived, as expected) | 7 |
-| False kills | 1 |
-| False survivors | 4 |
+| False kills | 0 |
+| False survivors | 2 |
 | Killed where no-coverage or a drop was expected | 0 |
 | Other wrong verdicts | 0 |
 | Reported no-coverage, but tests run it | 0 |
@@ -34,10 +34,10 @@
 | src/EdgeCases.Core/Constants.cs | 14 | 3 | 5 | 4 | 0 | 0 | 0 | 0 | 0 | 1 |
 | src/EdgeCases.Core/Init.cs | 6 | 2 | 4 | 4 | 0 | 0 | 0 | 0 | 0 | 0 |
 | src/EdgeCases.Core/Layout.cs | 14 | 5 | 21 | 19 | 0 | 0 | 2 | 0 | 0 | 0 |
-| src/EdgeCases.Core/Linq.cs | 11 | 0 | 21 | 18 | 1 | 1 | 1 | 0 | 0 | 0 |
+| src/EdgeCases.Core/Linq.cs | 11 | 0 | 21 | 20 | 1 | 0 | 0 | 0 | 0 | 0 |
 | src/EdgeCases.Core/Loops.cs | 14 | 1 | 23 | 22 | 1 | 0 | 0 | 0 | 0 | 0 |
 | src/EdgeCases.Core/Nullability.cs | 8 | 0 | 12 | 12 | 0 | 0 | 0 | 0 | 0 | 0 |
-| src/EdgeCases.Core/Objects.cs | 11 | 0 | 21 | 19 | 1 | 0 | 1 | 0 | 0 | 0 |
+| src/EdgeCases.Core/Objects.cs | 11 | 0 | 21 | 20 | 1 | 0 | 0 | 0 | 0 | 0 |
 | src/EdgeCases.Core/Operators.cs | 14 | 0 | 19 | 17 | 0 | 0 | 0 | 0 | 0 | 2 |
 | src/EdgeCases.Core/Patterns.cs | 13 | 1 | 26 | 22 | 0 | 0 | 0 | 0 | 1 | 3 |
 | src/EdgeCases.Core/Properties.cs | 5 | 0 | 8 | 6 | 2 | 0 | 0 | 0 | 0 | 0 |
@@ -48,16 +48,13 @@
 
 ## Wrong verdicts
 
-- `src/EdgeCases.Core/Layout.cs:7` (FalseSurvivor, kind `modulefn`, status `survived`): modulefn Enumerable.OrderByDescending->OrderBy: `xs.Where(x => x % 2 == 1) //@ *=killed` -> `xs.Where(x => x % 2 == 1) //@ *=killed`
-- `src/EdgeCases.Core/Layout.cs:24` (FalseSurvivor, kind `boundary`, status `survived`): GreaterOrEqualToGreater: `score >= 90 ? "A" //@ *=killed` -> `score >= 90 ? "A" //@ *=killed`
-- `src/EdgeCases.Core/Linq.cs:13` (FalseKill, kind `modulefn`, status `killed`): modulefn Enumerable.First->Last: `xs.First()` -> `xs.First(); //@ modulefn=survived; *=killed`
-- `src/EdgeCases.Core/Linq.cs:20` (FalseSurvivor, kind `negate`, status `survived`): GreaterToLessOrEqual: `w.Length > 3` -> `w.Length > 3); //@ modulefn=dropped|killed; *=killed`
-- `src/EdgeCases.Core/Objects.cs:52` (FalseSurvivor, kind `modulefn`, status `survived`): modulefn Math.Abs removed: `Math.Abs(x) + Math.Abs(y)` -> `Math.Abs(x) + Math.Abs(y); //@ *=killed`
+- `src/EdgeCases.Core/Layout.cs:7` (FalseSurvivor, kind `modulefn`, status `survived`): modulefn Enumerable.OrderByDescending->OrderBy: `xs.Where(x => x % 2 == 1) //@ *=killed` -> `xs.Where(x => x % 2 == 1)`
+- `src/EdgeCases.Core/Layout.cs:24` (FalseSurvivor, kind `boundary`, status `survived`): GreaterOrEqualToGreater: `score >= 90 ? "A" //@ *=killed` -> `score >= 90 ? "A"`
 
 ## Mutants where none were expected
 
-- `src/EdgeCases.Core/Patterns.cs:32` (UnexpectedMutant, kind `cond`, status `nocover`): Negate condition (brtrue): `x` -> `x, //@ *=none`
-- `src/EdgeCases.Core/Rare.cs:27` (UnexpectedMutant, kind `string`, status `killed`): String literal: `nameof(Rare).Length` -> `nameof(Rare).Length; //@ *=none`
+- `src/EdgeCases.Core/Patterns.cs:32` (UnexpectedMutant, kind `cond`, status `nocover`): Negate condition (brtrue): `x` -> `x`
+- `src/EdgeCases.Core/Rare.cs:27` (UnexpectedMutant, kind `string`, status `killed`): String literal: `nameof(Rare).Length` -> `nameof(Rare).Length`
 
 ## Missed sites (no mutant generated)
 
@@ -86,10 +83,10 @@
 
 ## Mutants on unmarked lines (not scored)
 
-- `src/EdgeCases.Core/Async.cs:29` (Unmarked, kind `cond`, status `killed`): Negate condition (brtrue): `in` -> `in xs)`
+- `src/EdgeCases.Core/Async.cs:29` (Unmarked, kind `cond`, status `killed`): Negate condition (brtrue): `in` -> `in`
 - `src/EdgeCases.Core/Constants.cs:17` (Unmarked, kind `cond`, status `survived`): Negate condition (brtrue): `level switch` -> `level switch`
-- `src/EdgeCases.Core/Operators.cs:28` (Unmarked, kind `boundary`, status `killed`): LessToLessOrEqual: `in` -> `in xs)`
-- `src/EdgeCases.Core/Operators.cs:28` (Unmarked, kind `negate`, status `killed`): LessToGreaterOrEqual: `in` -> `in xs)`
+- `src/EdgeCases.Core/Operators.cs:28` (Unmarked, kind `boundary`, status `killed`): LessToLessOrEqual: `in` -> `in`
+- `src/EdgeCases.Core/Operators.cs:28` (Unmarked, kind `negate`, status `killed`): LessToGreaterOrEqual: `in` -> `in`
 - `src/EdgeCases.Core/Patterns.cs:9` (Unmarked, kind `cond`, status `survived`): Negate condition (brtrue): `n switch` -> `n switch`
 - `src/EdgeCases.Core/Patterns.cs:20` (Unmarked, kind `cond`, status `survived`): Negate condition (brtrue): `o switch` -> `o switch`
 - `src/EdgeCases.Core/Patterns.cs:29` (Unmarked, kind `cond`, status `survived`): Negate condition (brtrue): `xs switch` -> `xs switch`

@@ -5,7 +5,8 @@
 set -uo pipefail
 shopt -s nullglob
 HERE="$(cd "$(dirname "$0")" && pwd)"
-RESEARCH="${RESEARCH:-$HERE/../../../fsharp-mutate-research}"
+# The F# benchmarks are Instar's copies (bench/), fixed after PoC 3; the research repo keeps the originals.
+BENCH="$HERE/../../bench"
 OUT="$HERE/results/$(date +%Y%m%d-%H%M%S)"
 MODES="${MODES:-warm}"
 mkdir -p "$OUT/raw"
@@ -66,8 +67,8 @@ fixture() { # name, solution, original source root, test projects...
 }
 
 failed=0
-fixture fs EdgeCases.slnx "$RESEARCH/samples/EdgeCases" \
+fixture fs EdgeCases.slnx "$BENCH/EdgeCases" \
   EdgeCases.Tests.Expecto EdgeCases.Tests.XunitV3 EdgeCases.Tests.NUnit EdgeCases.Tests.MSTest EdgeCases.Tests.FsCheck || failed=1
-fixture paket Inventory.slnx "$RESEARCH/samples/EdgeCasesPaket" Inventory.Tests Inventory.Tests.NUnit || failed=1
+fixture paket Inventory.slnx "$BENCH/EdgeCasesPaket" Inventory.Tests Inventory.Tests.NUnit || failed=1
 echo "results: $OUT"
 exit $failed

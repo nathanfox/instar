@@ -6,7 +6,8 @@
 set -uo pipefail
 shopt -s nullglob
 HERE="$(cd "$(dirname "$0")" && pwd)"
-RESEARCH="${RESEARCH:-$HERE/../../../fsharp-mutate-research}"
+# The F# benchmarks are Instar's copies (bench/), fixed after PoC 3; the research repo keeps the originals.
+BENCH="$HERE/../../bench"
 OUT="$HERE/results/$(date +%Y%m%d-%H%M%S)"
 mkdir -p "$OUT/raw"
 dotnet build "$HERE/IlLab" -c Release -nologo -v q > /dev/null
@@ -52,7 +53,7 @@ fixture() { # name, original source root, "libraries", "test projects"
   return $hostfail
 }
 
-fixture fs "$RESEARCH/samples/EdgeCases" "EdgeCases.Core EdgeCases.Inline EdgeCases.Sig EdgeCases.Multi" \
+fixture fs "$BENCH/EdgeCases" "EdgeCases.Core EdgeCases.Inline EdgeCases.Sig EdgeCases.Multi" \
   "EdgeCases.Tests.Expecto EdgeCases.Tests.XunitV3 EdgeCases.Tests.NUnit EdgeCases.Tests.MSTest EdgeCases.Tests.FsCheck" || failed=1
 fixture cs "$HERE/../../bench/EdgeCasesCSharp" "EdgeCases.Core EdgeCases.Inline EdgeCases.Multi" \
   "EdgeCases.Tests.XunitV3 EdgeCases.Tests.NUnit EdgeCases.Tests.MSTest EdgeCases.Tests.TUnit EdgeCases.Tests.CsCheck" || failed=1

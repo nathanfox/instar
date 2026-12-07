@@ -1,0 +1,8 @@
+# Which source files and library projects each test project covers.
+# Used by tools/sandbox/run-tool.sh so per-mutant tools (Sabota) and per-project tools (Stryker)
+# only mutate what each suite actually tests. Format: test-project|source files|library projects
+EdgeCases.Tests.Expecto|src/EdgeCases.Core/Arithmetic.fs src/EdgeCases.Core/Operators.fs src/EdgeCases.Core/Constants.fs src/EdgeCases.Core/Collections.fs|EdgeCases.Core
+EdgeCases.Tests.XunitV3|src/EdgeCases.Core/Arithmetic.fs src/EdgeCases.Core/Patterns.fs src/EdgeCases.Core/OptionResult.fs src/EdgeCases.Core/Layout.fs|EdgeCases.Core
+EdgeCases.Tests.NUnit|src/EdgeCases.Core/Arithmetic.fs src/EdgeCases.Core/Expressions.fs src/EdgeCases.Core/Loops.fs src/EdgeCases.Core/Rare.fs src/EdgeCases.Sig/Text.fs|EdgeCases.Core EdgeCases.Sig
+EdgeCases.Tests.MSTest|src/EdgeCases.Core/Arithmetic.fs src/EdgeCases.Core/Init.fs src/EdgeCases.Core/Objects.fs src/EdgeCases.Core/CrossInline.fs src/EdgeCases.Inline/Helpers.fs src/EdgeCases.Multi/Platform.fs|EdgeCases.Core EdgeCases.Inline EdgeCases.Multi
+EdgeCases.Tests.FsCheck|src/EdgeCases.Core/Arithmetic.fs src/EdgeCases.Core/Properties.fs|EdgeCases.Core

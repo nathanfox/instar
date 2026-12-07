@@ -3,7 +3,8 @@
 # build, the baseline for the "instrumented compile <= 2x plain" criterion. Also builds the switch helper from PoC 1.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
-RESEARCH="${RESEARCH:-$HERE/../../../fsharp-mutate-research}"
+# The F# benchmarks are Instar's copies (bench/), fixed after PoC 3; the research repo keeps the originals.
+BENCH="$HERE/../../bench"
 dotnet build "$HERE/../warm-host/MutantControl" -c Release -o "$HERE/fixtures/MutantControl" -nologo -v q > /dev/null
 
 make() { # name, source dir, solution file
@@ -17,5 +18,5 @@ make() { # name, source dir, solution file
   echo "$1 plain build: $(echo "$(date +%s.%N) - $t0" | bc) s"
 }
 
-make fs    "$RESEARCH/samples/EdgeCases"      EdgeCases.slnx
-make paket "$RESEARCH/samples/EdgeCasesPaket" Inventory.slnx
+make fs    "$BENCH/EdgeCases"      EdgeCases.slnx
+make paket "$BENCH/EdgeCasesPaket" Inventory.slnx

@@ -9,8 +9,8 @@ public static class Linq
     public static int Smallest(int[] xs) => xs.Min(); //@ *=killed
     public static int Largest(int[] xs) => xs.Max(); //@ *=killed
 
-    // Planted gap: no test passes an empty array, so `First` -> `FirstOrDefault` survives.
-    public static int FirstItem(int[] xs) => xs.First(); //@ modulefn=survived; *=killed
+    // Planted gap: no test passes an empty array, so `First` -> `FirstOrDefault` survives (`First` -> `Last` doesn't).
+    public static int FirstItem(int[] xs) => xs.First(); //@ modulefn(FirstOrDefault)=survived; *=killed
     public static int[] TopThree(int[] xs) => xs.OrderByDescending(x => x).Take(3).ToArray(); //@ *=killed
 
     // Ordering before Sum doesn't matter: OrderBy -> OrderByDescending is equivalent; Sum -> Max is not.

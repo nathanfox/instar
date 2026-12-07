@@ -6,6 +6,8 @@ set -uo pipefail
 shopt -s nullglob
 HERE="$(cd "$(dirname "$0")" && pwd)"
 RESEARCH="${RESEARCH:-$HERE/../../../fsharp-mutate-research}"
+# The F# benchmarks are Instar's copies (bench/), fixed after PoC 3; the research repo keeps the originals.
+BENCH="$HERE/../../bench"
 OUT="$HERE/results/$(date +%Y%m%d-%H%M%S)"
 mkdir -p "$OUT/raw"
 TRACER_DIR="$HERE/fixtures/LoadTracer"
@@ -24,8 +26,8 @@ run() { # fixture, test project, manifest, original source root
   [ $rc -eq 0 ] || echo "HOST FAILED (exit $rc) for $1/$2: see $OUT/raw/$1/$2.stdout"
 }
 
-for t in Expecto XunitV3 NUnit MSTest FsCheck; do run fs "EdgeCases.Tests.$t" fs "$RESEARCH/samples/EdgeCases"; done
-for t in Inventory.Tests Inventory.Tests.NUnit; do run paket "$t" paket "$RESEARCH/samples/EdgeCasesPaket"; done
+for t in Expecto XunitV3 NUnit MSTest FsCheck; do run fs "EdgeCases.Tests.$t" fs "$BENCH/EdgeCases"; done
+for t in Inventory.Tests Inventory.Tests.NUnit; do run paket "$t" paket "$BENCH/EdgeCasesPaket"; done
 for t in XunitV3 NUnit MSTest TUnit CsCheck; do run cs "EdgeCases.Tests.$t" cs "$HERE/../../bench/EdgeCasesCSharp"; done
 
 # Score: only the instrumented files count, so every other marked file is excluded.
@@ -40,8 +42,8 @@ score() { # fixture, source root, mode, files kept
   echo "$1 $3: $(grep -E '^\| (Correct|Equivalent|False kills|False survivors|Reported no-coverage)' "$OUT/scorecard-$1-$3.md" | sed 's/^| //; s/ | /=/; s/ |$//' | tr '\n' ';')"
 }
 for mode in warm cold; do
-  score fs "$RESEARCH/samples/EdgeCases" $mode "src/EdgeCases.Core/Arithmetic.fs src/EdgeCases.Core/Init.fs src/EdgeCases.Core/Loops.fs"
-  score paket "$RESEARCH/samples/EdgeCasesPaket" $mode "src/Inventory/Stock.fs"
+  score fs "$BENCH/EdgeCases" $mode "src/EdgeCases.Core/Arithmetic.fs src/EdgeCases.Core/Init.fs src/EdgeCases.Core/Loops.fs"
+  score paket "$BENCH/EdgeCasesPaket" $mode "src/Inventory/Stock.fs"
   score cs "$HERE/../../bench/EdgeCasesCSharp" $mode "src/EdgeCases.Core/Arithmetic.cs"
 done
 echo "results: $OUT"
