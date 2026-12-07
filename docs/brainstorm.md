@@ -14,7 +14,7 @@
 - **IL is attractive as an evaluation layer more than as a generator.** Compiled-output comparison ("trivial compiler equivalence", TCE) finds about 30% of equivalent mutants in C and about 54% in Java [12][13]. Nobody has measured it on the CLR. As a generator, IL is language-neutral but inherits a long tail of compiler-generated junk, and every previous .NET IL mutator is dead.
 - **Runtime patching (Harmony, profiler ReJIT, hot reload) is feasible on .NET 10 but has nothing to win over schemata for F#.** JIT inlining defeats detours, F# `inline` defeats them at compile time, and F# hot reload is still behind an experimental compiler flag [24]. I recommend parking it.
 - **Declared mutants and AI help most once an engine exists.** The most testable AI question is whether an LLM can tell equivalent survivors from real test gaps. The benchmark already has 10 equivalent sites and 7 planted gaps to measure that.
-- **Recommended PoCs, in order:** (1) a warm in-process test host that works for all five frameworks, (2) a typed-schemata generator, (3) an IL lab for TCE and PDB mapping, (4) an AI equivalence judge plus declared mutants. Details are in §7.
+- **Recommended PoCs, in order** (revised after deciding C# is in scope early): (0) a C# counterpart to the EdgeCases benchmark with a Stryker.NET baseline, (1) a warm in-process test host, proven on both F# and C#, (2) a typed-schemata generator for F#, (3) an IL lab, which also decides how Instar handles C#, (4) an AI equivalence judge plus declared mutants. Details are in §7.
 
 ## 2. The layers
 
@@ -378,6 +378,27 @@ Scale: ✓ handles it, ~ partly or with work, ✗ breaks or isn't applicable. "S
 
 Each PoC lives in its own throwaway folder `poc/<name>/` and targets .NET 10, scored against the research repo's benchmark. "Done" means the criteria below are measured and written up, pass or fail.
 
+### 0. `bench/EdgeCasesCSharp`: a C# benchmark and a Stryker.NET baseline (prerequisite)
+
+- **Why:** C# is in scope early (decided 2026-12-07), and no "universal" claim can be measured on an F#-only benchmark. Unlike F#, C# already has a maintained tool, Stryker.NET 5.2.0, so its scorecard is the bar to beat.
+- **Setup:** a C# solution (about 60–80 marked sites) using the same `//@` markers. It covers the C# counterparts of the F# categories:
+  - operators, including checked arithmetic and string `+`
+  - `switch` expressions and patterns
+  - `const` values and attribute arguments
+  - `async` and iterator state machines (`yield`)
+  - nullable types and LINQ
+  - loops
+  - static constructors and `Lazy<T>`
+  - records and object-oriented code
+  - expression trees, the counterpart to quotations
+  - `#if`
+  - source generators
+  - `[MethodImpl(AggressiveInlining)]` across assemblies (JIT inlining only; C# has no compile-time `inline`)
+
+  It uses the same five-framework layout where frameworks exist (xUnit v3, NUnit, MSTest, TUnit, FsCheck or CsCheck), on MTP.
+- **Tooling change:** `compare.fsx` currently scans only `.fs`/`.fsi` files. Adding `.cs` takes two lines. Copy the script into Instar rather than editing the finished research repo.
+- **Done when:** the baseline passes, every marker is checked by hand, and a Stryker.NET 5.2.0 scorecard exists. Stryker.NET is open source, so it doesn't need the sandbox rule, but it runs there anyway for comparable timings.
+
 ### 1. `poc/warm-host`: a warm in-process host for all five frameworks (M5)
 
 - **Why first:** it de-risks the layer where every existing tool failed, it's language-neutral (the core of U1), and it doesn't depend on any generator.
@@ -389,6 +410,7 @@ Each PoC lives in its own throwaway folder `poc/<name>/` and targets .NET 10, sc
   - `Loops.fs` infinite-loop mutants are killed by timeout, and the host restarts and continues.
   - The LoadTracer startup hook from the research repo shows exactly one FSharp.Core, from the test's bin folder, in every test process.
   - Measured per-mutant overhead: warm host vs process per mutant.
+- **C# check:** the same host, unchanged, gives correct verdicts on a hand-instrumented C# file from PoC 0 under at least xUnit v3 and NUnit.
 - **Kill criterion:** if repeated `runTests` is unreliable for any framework, record which one. Process per mutant then becomes the baseline and its cost is the number to beat.
 
 ### 2. `poc/typed-schemata`: FCS-driven schemata generator (M1)
@@ -415,6 +437,7 @@ Each PoC lives in its own throwaway folder `poc/<name>/` and targets .NET 10, sc
   - A count of unrealistic mutants (unit-of-measure and `[<Literal>]` sites).
   - Report how many of the 10 `equiv` sites and how many duplicates IL-level and JIT-level comparison find, with **zero** false equivalents.
 - **Decision rule:** if coverage reaches 70% and junk stays at or under 20%, keep IL as the U2 fallback; otherwise use it for evaluation only.
+- **C# decision (now central):** score IL mutants on the PoC 0 C# benchmark against Stryker.NET's scorecard. If IL comes within about 10 points of Stryker's site coverage with no more wrong verdicts, C# support can come from IL plus the shared host. Otherwise Instar needs a Roslyn front end, or should hand C# to Stryker.NET and focus on F#.
 
 ### 4. `poc/ai-judge`: LLM equivalence judge, mutant proposals and declared mutants (M7 + M6)
 
@@ -460,10 +483,10 @@ Local SDK: 10.0.401.
 
 ## 9. Open questions for you
 
-1. Which PoCs to build, and in what order (§7).
-2. Is C# in scope early? A C# counterpart to EdgeCases would be needed to test any "universal" claim properly. PoC 3 only includes a token C# file.
-3. For PoC 4: is sending the *synthetic* benchmark code to the Anthropic API acceptable, and which model and budget?
-4. GitHub: create `nathanfox/instar` as a private repo and push? I haven't done this yet.
+1. Which PoCs to build. Recommended order: 0 → 1 → 2 → 3, with 4 able to run at any time, since it's independent and cheap.
+2. ~~Is C# in scope early?~~ **Yes** (2026-12-07), which adds PoC 0 and a C# decision to PoC 3.
+3. For PoC 4: whether sending the *synthetic* benchmark code to the Anthropic API is acceptable, and the budget. The estimate is about $5 on Claude Opus 5.5.
+4. ~~GitHub~~: done, private repo `nathanfox/instar` (2026-12-07).
 
 ## References
 
