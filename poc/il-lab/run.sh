@@ -26,7 +26,8 @@ fixture() { # name, original source root, "libraries", "test projects"
   mkdir -p "$raw"; rm -rf "$gen"
   echo "== $name"
   # TCE first: it reads the original assemblies, which the deploy step below overwrites.
-  $LAB tce --root "$fx" --out "$gen/tce" --probe "$probe" "${libs[@]}" > "$raw/tce.log" 2>&1 || { echo "tce failed"; cat "$raw/tce.log"; }
+  local hostfail=0
+  $LAB tce --root "$fx" --out "$gen/tce" --probe "$probe" "${libs[@]}" > "$raw/tce.log" 2>&1 || { echo "TCE FAILED"; tail -5 "$raw/tce.log"; hostfail=1; }
   tail -1 "$raw/tce.log"
   $LAB instrument --root "$fx" --out "$gen" --probe "$probe" --control "$CONTROL" "${libs[@]}" > "$raw/instrument.log" 2>&1 \
     || { echo "instrument failed"; cat "$raw/instrument.log"; return 1; }
@@ -37,7 +38,6 @@ fixture() { # name, original source root, "libraries", "test projects"
     for f in "$gen"/*.dll; do [ -f "$bin/$(basename "$f")" ] && cp "$f" "${f%.dll}.pdb" "$bin/"; done
     cp "$CONTROL" "$bin/"
   done
-  local hostfail=0
   for t in "${tests[@]}"; do
     # The IL rewrite adds a reference the test app's deps.json doesn't list; a startup hook loads the switch first.
     DOTNET_STARTUP_HOOKS="$CONTROL" dotnet "$HOST" --tests "$fx/tests/$t/bin/Debug/net10.0/$t.dll" --manifest "$gen/manifest.json" --source "$src" \

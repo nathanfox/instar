@@ -283,8 +283,10 @@ let readStryker (path: string) =
 
               let name = m.GetProperty("mutatorName").GetString()
 
+              // An empty replacement (an IL-level mutant has no source text of its own) is classified by name alone.
               let kind =
-                  classifyByText original replacement |> Option.defaultWith (fun () -> classifyByName name)
+                  (if replacement = "" then None else classifyByText original replacement)
+                  |> Option.defaultWith (fun () -> classifyByName name)
 
               { File = file
                 Line = changedLine

@@ -73,7 +73,7 @@ cell is replaced by its rank. Mutants that change a call target, a string or an 
 
 There is also an IL-level comparison, after a small simplifier that drops `nop`s, `+0`, `-0` and `*1`.
 
-## Results (run `20261207-175658`, Apple Silicon, .NET 10.0.12)
+## Results (run `20261207-182230`, Apple Silicon, .NET 10.0.12)
 
 This run uses Instar's benchmark copies after the three gaps this PoC found were fixed (see
 [the benchmark findings](#the-wrong-verdicts) and [bench/README.md](../../bench/README.md)). Before the fixes the
@@ -81,8 +81,8 @@ same mutants gave 5 (F#) and 7 (C#) wrong verdicts.
 
 | | F# EdgeCases (4 libraries, 5 test projects) | C# benchmark (3 libraries, 5 test projects) |
 |---|---|---|
-| Candidates found | 723 | 347 |
-| Filtered as junk | 452 (62.5%), of which 437 in compiler-generated methods | 152 (43.8%) |
+| Candidates found | 710 | 347 |
+| Filtered as junk | 439 (61.8%), of which 424 in compiler-generated methods | 152 (43.8%) |
 | Mutants kept and run | 271 | 195 |
 | Sites that should get a mutant | 162 | 132 |
 | ...that got one | **133 (82.1%)** | **110 (83.3%)**; Stryker.NET reached 128 (97.0%) |
@@ -96,7 +96,7 @@ same mutants gave 5 (F#) and 7 (C#) wrong verdicts.
 - **Coverage of at least 70% of marked sites:** met, with 82.1% for F# and 83.3% for C#. PoC 2's source schemata
   reached 92% on the same F# suite.
 - **Junk at most 20%:** met after filtering.
-  - **Before filtering**, junk is 62.5% (F#) and 43.8% (C#) of raw candidates, mostly compiler-generated members.
+  - **Before filtering**, junk is 61.8% (F#) and 43.8% (C#) of raw candidates, mostly compiler-generated members.
     The filters remove it before anything runs, so it costs nothing.
   - **After filtering**, an upper bound on residual junk is the mutants on unmarked lines plus the unrealistic ones:
     41 of 271 (15%) for F# and 9 of 195 (5%) for C#.
@@ -160,6 +160,32 @@ check on the markers:
   matches them.
 - **IL has no counterpart for some source mutants:** `Result` cases (`Ok`↔`Error` have different type arguments),
   `None`→`Some` (no value to build), statement removal, and constant-folded expressions such as `10 * 5`.
+
+## Changes after code review (2026-12-07)
+
+A high-effort review of `IlLab` led to ten fixes. The rerun (`20261207-182230`) gives the same scorecards, the same
+TCE equivalents and duplicates, and still zero false equivalents, so the results above stand. TCE now compares 258
+F# and 194 C# mutants (253 and 182 before). The candidate count drops from 723 to 710, because null checks now get
+one mutant instead of two.
+
+- **IL simplifier.**
+  - A `ldc 0; add` pair is no longer dropped when either instruction is a join point another path reaches. That
+    could have made `x + (if c then 5 else 0)` look equivalent under `add`→`sub`.
+  - Additive identities now count only for integers. For floats, `-0.0 + 0.0` is `+0.0`, so `x + 0.0` isn't `x`.
+- **TCE comparison.** Each method is compared through an unmutated base clone with a unique name. Before, methods
+  were keyed by name, so overloads could overwrite each other's machine code. Clones also drop `Final` and the other
+  virtual-only flags, which could stop a type from loading.
+- **Null checks.** `ldnull; cgt.un` (`x != null`) now gets only the equality negation, not unsigned-relational
+  mutants on references.
+- **More junk recognised.** C# 11 method-group caches (`<>O` classes) are filtered like lambda caches.
+- **Manifest text.**
+  - A mutant's replacement is empty, and `compare.fsx` classifies empty-replacement mutants by name only; before,
+    the source text could steer the classification.
+  - The original text is cut only at a `//@` marker, not at any `//` (which may sit inside a string).
+- **Robustness.**
+  - A trailing slash on `--root` no longer filters every site out.
+  - A failing JIT helper fails `tce`, and a failing `tce` fails `run.sh`.
+  - Missing arguments print a usage message.
 
 ## Limits of this PoC
 

@@ -45,8 +45,17 @@ internal static class Program
 
     private static int Main(string[] args)
     {
+        if (args.Length == 0 || args[0] is not ("instrument" or "tce" or "jit" or "dump"))
+        {
+            Console.Error.WriteLine("usage: IlLab instrument|tce --root <dir> --out <dir> [--control <dll>] [--probe <dir>] <assembly>...\n" +
+                                    "       IlLab jit --assembly <dll> --probe <dir> <Type::method>...\n       IlLab dump <assembly> <Type::method>");
+            return 2;
+        }
+
         var cmd = args[0];
         string? Opt(string n) => args.SkipWhile(a => a != n).Skip(1).FirstOrDefault();
+        string Req(string n) => Opt(n) ?? throw new ArgumentException($"{n} is required");
+        string Root() => Path.TrimEndingDirectorySeparator(Path.GetFullPath(Req("--root")));
         Probes.AddRange(args.Select((a, i) => (a, i)).Where(x => x.a == "--probe" && x.i + 1 < args.Length).Select(x => args[x.i + 1]));
         var positional = new List<string>();
         for (var i = 1; i < args.Length; i++)
@@ -57,9 +66,9 @@ internal static class Program
 
         return cmd switch
         {
-            "instrument" => Instrument(Path.GetFullPath(Opt("--root")!), Opt("--out")!, Opt("--control")!, int.Parse(Opt("--first-id") ?? "1"), positional),
-            "tce" => Tce(Path.GetFullPath(Opt("--root")!), Opt("--out")!, int.Parse(Opt("--first-id") ?? "1"), positional),
-            "jit" => Jit(Opt("--assembly")!, Opt("--probe")!, positional),
+            "instrument" => Instrument(Root(), Req("--out"), Req("--control"), int.Parse(Opt("--first-id") ?? "1"), positional),
+            "tce" => Tce(Root(), Req("--out"), int.Parse(Opt("--first-id") ?? "1"), positional),
+            "jit" => Jit(Req("--assembly"), Req("--probe"), positional),
             "dump" => Dump(positional[0], positional[1]),
             _ => throw new ArgumentException($"unknown command {cmd}"),
         };
@@ -241,7 +250,10 @@ internal static class Program
                     var negated = k + 2 < ins.Count && IsLdc0(ins[k + 1]) && ins[k + 2].OpCode == OpCodes.Ceq
                                   && !targets.Contains(ins[k + 1]) && !targets.Contains(ins[k + 2]);
                     var un = name.EndsWith(".un");
-                    var baseRel = name switch { "clt" or "clt.un" => "<", "cgt" or "cgt.un" => ">", _ => "=" };
+                    // `ldnull; cgt.un` is how compilers write `x != null`: a reference test, which only has an equality
+                    // negation (clt.un/cgt.un on references isn't a meaningful relation).
+                    var nullTest = name == "cgt.un" && i.Previous?.OpCode == OpCodes.Ldnull;
+                    var baseRel = nullTest ? "<>" : name switch { "clt" or "clt.un" => "<", "cgt" or "cgt.un" => ">", _ => "=" };
                     var rel = negated ? Negate(baseRel) : baseRel;
                     var seq = negated ? new List<Instruction> { i, ins[k + 1], ins[k + 2] } : new List<Instruction> { i };
                     found.Add(S(seq, "compare", RelAlts(rel).Select(r => new Alt(RelMutator(rel, r), _ => RelValue(r, un))).ToList()));
@@ -279,7 +291,7 @@ internal static class Program
                     // C# caches lambdas: `ldsfld <>9__0; dup; brtrue` tests the cache, not a source condition. Negating
                     // it only changes whether the delegate is rebuilt, and in a warm process the cache is already set.
                     if (i.Previous?.OpCode == OpCodes.Dup && i.Previous.Previous?.Operand is FieldReference cache
-                        && (cache.Name.StartsWith("<>9__") || cache.DeclaringType.Name == "<>c"))
+                        && (cache.Name.StartsWith("<>9__") || cache.DeclaringType.Name is "<>c" or "<>O"))
                     {
                         var site = S([i], "cond", [new Alt($"Negate condition ({name})", seq => [])]);
                         site.Junk = "compiler-generated delegate cache";
@@ -413,7 +425,7 @@ internal static class Program
         return m.Body.Instructions.Where(i => i.Offset >= sp.Offset && i.Offset < next);
     }
 
-    private static string Negate(string rel) => rel switch { "<" => ">=", ">" => "<=", "=" => "<>", _ => throw new InvalidOperationException(rel) };
+    private static string Negate(string rel) => rel switch { "<" => ">=", ">" => "<=", "=" => "<>", "<>" => "=", _ => throw new InvalidOperationException(rel) };
 
     private static bool IsLdc0(Instruction i) => i.OpCode == OpCodes.Ldc_I4 && i.Operand is int v && v == 0;
 
@@ -522,16 +534,16 @@ internal static class Program
                 var original = sp.EndLine == sp.StartLine
                     ? first[from..Math.Min(Math.Max(from, sp.EndColumn - 1), first.Length)]
                     : first[from..];
-                var comment = original.IndexOf("//", StringComparison.Ordinal);
-                if (comment >= 0) original = original[..comment].TrimEnd();
+                var marker = original.IndexOf("//@", StringComparison.Ordinal);
+                if (marker >= 0) original = original[..marker].TrimEnd();
                 for (var a = 0; a < s.Alts.Count; a++)
                     manifest.Add(new
                     {
                         id = s.FirstId + a, file = s.RelFile, line = sp.StartLine, column = sp.StartColumn, endLine = sp.EndLine, endColumn = sp.EndColumn,
                         original,
-                        // The replacement repeats the original, so compare.fsx finds no textual difference and classifies
-                        // the mutant by its name (an IL mutant has no source text of its own).
-                        replacement = original,
+                        // An IL mutant has no source text of its own: an empty replacement tells compare.fsx to classify
+                        // it by its mutator name only.
+                        replacement = "",
                         mutator = s.Alts[a].Name, site = s.FirstId, assembly = Path.GetFileName(path), method = s.Method.FullName,
                     });
             }
@@ -612,21 +624,26 @@ internal static class Program
             var ilOrig = new Dictionary<MethodDefinition, string>();
             foreach (var s in live)
             {
-                ilOrig.TryAdd(s.Method, IlText(s.Method.Body.Instructions.ToList(), null, null));
-                for (var a = 0; a < s.Alts.Count; a++) ilKey[s.FirstId + a] = IlText(s.Method.Body.Instructions.ToList(), s, s.Alts[a]);
+                ilOrig.TryAdd(s.Method, IlText(s.Method, null, null));
+                for (var a = 0; a < s.Alts.Count; a++) ilKey[s.FirstId + a] = IlText(s.Method, s, s.Alts[a]);
             }
 
             // JIT level: clones in the same type, compiled in one process.
             var eligible = live.Where(s => !s.Method.HasGenericParameters && !s.Method.DeclaringType.HasGenericParameters
                 && !s.Method.IsConstructor && !IsInGenericType(s.Method.DeclaringType)).ToList();
+            // Each method is compared through an unmutated base clone, not the original: every compared body then has a
+            // unique name (overloads can't collide) and original and mutant are cloned the same way.
             var clones = new Dictionary<int, MethodDefinition>();
+            var bases = new Dictionary<MethodDefinition, MethodDefinition>();
             foreach (var s in eligible)
+            {
+                if (!bases.ContainsKey(s.Method)) bases[s.Method] = CloneMethod(s.Method, $"{s.Method.Name}__instarB{bases.Count}", null, null);
                 for (var a = 0; a < s.Alts.Count; a++)
                 {
                     var id = s.FirstId + a;
-                    var c = CloneMethod(s.Method, $"{s.Method.Name}__instar{id}", s, s.Alts[a]);
-                    clones[id] = c;
+                    clones[id] = CloneMethod(s.Method, $"{s.Method.Name}__instarM{id}", s, s.Alts[a]);
                 }
+            }
 
             var debuggable = module.Assembly.CustomAttributes.Where(a => a.AttributeType.Name == "DebuggableAttribute").ToList();
             foreach (var d in debuggable) module.Assembly.CustomAttributes.Remove(d);
@@ -635,8 +652,7 @@ internal static class Program
             var variant = Path.Combine(variantDir, Path.GetFileName(path));
             module.Write(variant);
 
-            var methods = eligible.Select(s => s.Method).Distinct().ToList();
-            var wanted = methods.Select(Key).Concat(clones.Values.Select(Key)).ToList();
+            var wanted = bases.Values.Select(Key).Concat(clones.Values.Select(Key)).ToList();
             // Resolve dependencies from --probe (a test bin folder has FSharp.Core); fall back to the library's folder.
             var probe = Probes.Count > 0 ? Path.GetFullPath(Probes[0]) : Path.GetDirectoryName(Path.GetFullPath(path))!;
             var jit = RunJit(variant, probe, wanted, variantDir);
@@ -647,7 +663,7 @@ internal static class Program
                 // changes an opcode may be compared with dispatch cells ranked (see RunJit).
                 var exact = s.Kind is "call" or "string" or "option";
                 string? Body(MethodDefinition md) => jit.TryGetValue(Key(md), out var b) ? (exact ? b.Raw : b.Cells) : null;
-                var origJit = Body(s.Method);
+                var origJit = bases.TryGetValue(s.Method, out var b0) ? Body(b0) : null;
                 for (var a = 0; a < s.Alts.Count; a++)
                 {
                     var id = s.FirstId + a;
@@ -656,8 +672,9 @@ internal static class Program
                     var ilDup = live.Where(o => o.Method == s.Method).SelectMany(o => Enumerable.Range(o.FirstId, o.Alts.Count))
                         .Where(o => o < id && ilKey[o] == ilKey[id]).Cast<int?>().FirstOrDefault();
                     bool? jitEq = origJit is null || mutJit is null ? null : origJit == mutJit;
-                    int? jitDup = mutJit is null ? null : clones.Where(kv => kv.Key < id && kv.Value.DeclaringType == c!.DeclaringType
-                            && kv.Value.Name.StartsWith(s.Method.Name + "__instar") && Body(kv.Value) == mutJit)
+                    // Duplicates only among mutants of the same method (same original).
+                    var siblings = live.Where(o => o.Method == s.Method).SelectMany(o => Enumerable.Range(o.FirstId, o.Alts.Count)).ToHashSet();
+                    int? jitDup = mutJit is null ? null : clones.Where(kv => kv.Key < id && siblings.Contains(kv.Key) && Body(kv.Value) == mutJit)
                         .Select(kv => (int?)kv.Key).FirstOrDefault();
                     results.Add(new
                     {
@@ -686,8 +703,9 @@ internal static class Program
     private static string Key(MethodDefinition m) => $"{m.DeclaringType.FullName.Replace('/', '+')}::{m.Name}";
 
     /// <summary>Normalised IL text of a method body, optionally with one mutant applied, after a small simplifier.</summary>
-    private static string IlText(List<Instruction> body, Site? site, Alt? alt)
+    private static string IlText(MethodDefinition method, Site? site, Alt? alt)
     {
+        var body = method.Body.Instructions.ToList();
         var list = new List<(string Op, object? Operand)>();
         var index = new Dictionary<Instruction, int>();
         for (var k = 0; k < body.Count; k++)
@@ -705,14 +723,28 @@ internal static class Program
             list.Add((i.OpCode.Name, i.Operand));
         }
 
-        // Simplify: drop nops; `ldc 0; add|sub|or|xor|shl|shr` and `ldc 1; mul|div` are identities.
+        // Positions other code can jump to (branch targets, handler boundaries): a pair is only simplified when neither of
+        // its instructions is one, or a value arriving from another path would be dropped with it.
+        var joins = new HashSet<int>(list.SelectMany(x => x.Operand switch
+        {
+            Instruction t => new[] { index.GetValueOrDefault(t, -1) },
+            Instruction[] ts => ts.Select(t => index.GetValueOrDefault(t, -1)).ToArray(),
+            _ => [],
+        }));
+        foreach (var h in method.Body.ExceptionHandlers)
+            foreach (var x in new[] { h.TryStart, h.TryEnd, h.HandlerStart, h.HandlerEnd, h.FilterStart })
+                if (x is not null && index.TryGetValue(x, out var xi)) joins.Add(xi);
+
+        // Simplify: drop nops; `ldc 0; add|sub|or|xor|shl|shr` on integers and `ldc 1; mul|div` are identities.
+        // Not `+ 0.0` on floats: -0.0 + 0.0 is +0.0.
         var outp = new List<string>();
         for (var k = 0; k < list.Count; k++)
         {
             var (op, operand) = list[k];
             if (op == "nop") continue;
-            if (k + 1 < list.Count && IsConst(op, operand, 0) && list[k + 1].Op is "add" or "sub" or "or" or "xor" or "shl" or "shr") { k++; continue; }
-            if (k + 1 < list.Count && IsConst(op, operand, 1) && list[k + 1].Op is "mul" or "div") { k++; continue; }
+            var pairFree = k + 1 < list.Count && !joins.Contains(k) && !joins.Contains(k + 1);
+            if (pairFree && op is "ldc.i4" or "ldc.i8" && IsConst(op, operand, 0) && list[k + 1].Op is "add" or "sub" or "or" or "xor" or "shl" or "shr") { k++; continue; }
+            if (pairFree && IsConst(op, operand, 1) && list[k + 1].Op is "mul" or "div") { k++; continue; }
             outp.Add(operand switch
             {
                 Instruction t => $"{op} @{(index.TryGetValue(t, out var ti) ? ti : -1)}",
@@ -736,9 +768,12 @@ internal static class Program
         };
 
     /// <summary>A copy of `m` named `name`, with one mutant applied directly (no switch).</summary>
-    private static MethodDefinition CloneMethod(MethodDefinition m, string name, Site site, Alt alt)
+    private static MethodDefinition CloneMethod(MethodDefinition m, string name, Site? site, Alt? alt)
     {
-        var c = new MethodDefinition(name, m.Attributes & ~Mono.Cecil.MethodAttributes.Virtual & ~Mono.Cecil.MethodAttributes.NewSlot, m.ReturnType) { ImplAttributes = m.ImplAttributes };
+        // A plain non-virtual method: Final, CheckAccessOnOverride and NewSlot only make sense on virtual ones.
+        const Mono.Cecil.MethodAttributes virtualOnly = Mono.Cecil.MethodAttributes.Virtual | Mono.Cecil.MethodAttributes.Final
+            | Mono.Cecil.MethodAttributes.CheckAccessOnOverride | Mono.Cecil.MethodAttributes.VtableLayoutMask | Mono.Cecil.MethodAttributes.Abstract;
+        var c = new MethodDefinition(name, m.Attributes & ~virtualOnly, m.ReturnType) { ImplAttributes = m.ImplAttributes };
         m.DeclaringType.Methods.Add(c); // before the body is built: ThisParameter needs a declaring type
         foreach (var p in m.Parameters) c.Parameters.Add(new ParameterDefinition(p.Name, p.Attributes, p.ParameterType));
         var b = c.Body;
@@ -770,6 +805,8 @@ internal static class Program
                 HandlerStart = map.GetValueOrDefault(h.HandlerStart!), HandlerEnd = h.HandlerEnd is null ? null : map[h.HandlerEnd],
                 FilterStart = h.FilterStart is null ? null : map[h.FilterStart],
             });
+
+        if (site is null || alt is null) return c; // a base clone: unmutated
 
         // Apply the mutant: the first site instruction becomes the first replacement instruction.
         var seq = site.Seq.Select(i => map[i]).ToList();
@@ -825,6 +862,7 @@ internal static class Program
         var stderr = p.StandardError.ReadToEndAsync();
         p.WaitForExit();
         File.WriteAllText(Path.Combine(workDir, "jit-run.log"), stdout.Result + stderr.Result);
+        if (p.ExitCode != 0) throw new InvalidOperationException($"jit helper exited with {p.ExitCode}; see {Path.Combine(workDir, "jit-run.log")}");
 
         var result = new Dictionary<string, string>();
         if (!File.Exists(outFile)) return [];
@@ -864,7 +902,7 @@ internal static class Program
         // Clones are compared against the original, whose own name must not leak into the body text.
         return result.ToDictionary(kv => kv.Key, kv =>
         {
-            var raw = Regex.Replace(kv.Value, @"__instar\d+", "");
+            var raw = Regex.Replace(kv.Value, @"__instar[BM]\d+", "");
             return (raw, Ranked(raw));
         });
     }
