@@ -8,6 +8,8 @@
   - PoC 3: [the IL lab](../poc/il-lab/README.md)
   - PoC 4: [the AI judge](../poc/ai-judge/README.md)
 - **Status:** a recommendation. The decisions in §4 and §6 are the project owner's to make.
+- **Update 2026-12-08:** the real-world trial (§7 step 1) ran on four F# repositories. Results and their bearing on
+  the C# decision are in §8; §1, §6 and §7 note where they change the picture.
 
 ## 1. Summary
 
@@ -36,6 +38,8 @@
 - **The biggest unknown isn't technical correctness, it's real code.** Everything so far ran on two small
   synthetic suites, on macOS, under Microsoft.Testing.Platform (MTP). The next step should be a trial on real F#
   repositories (§6).
+- **Trial result (§8):** the generator held up on 6,970 real mutants (one rollback). The warm host gave correct
+  verdicts after two framework guards. Run time on large suites, not correctness, is the problem now.
 
 ## 2. What each layer established
 
@@ -117,10 +121,8 @@ users ask for one engine, or if Stryker's transitive-library gap blocks real pro
 
 ## 6. Risks and unknowns
 
-- **Real-world code.** Only synthetic suites with a few hundred mutants have been run. Unknowns:
-  - real build setups and test suite sizes
-  - flaky tests
-  - how long a full run takes when every mutant runs the whole suite
+- **Real-world code.** The trial (§8) answered this for F#: builds and verdicts hold up. Run time on large suites
+  is the remaining risk, and wall-clock tests had to be disabled in two of the four repositories.
 - **VSTest.** The warm host needs MTP. .NET 10 defaults to it, but many existing F# repositories still use VSTest.
   Those need either a process-per-mutant fallback or a migration step.
 - **Platforms.** Everything ran on macOS (arm64). Windows and Linux are untested, and the PoC 1 `SIGSTOP` trap is
@@ -136,7 +138,7 @@ users ask for one engine, or if Stryker's transitive-library gap blocks real pro
 
 ## 7. Recommended next steps
 
-1. **Real-world trial (the deciding experiment).** Join PoC 2 and PoC 1 behind one command line. Run it on three
+1. **Real-world trial (the deciding experiment). Done; see §8.** Join PoC 2 and PoC 1 behind one command line. Run it on three
    open-source F# repositories with MTP-capable test projects. Measure:
    - site coverage
    - build and run time
@@ -153,3 +155,56 @@ users ask for one engine, or if Stryker's transitive-library gap blocks real pro
    - the extra mutators
    - Windows and Linux CI
 4. **Optional speed work, measured first:** infection pruning (M8) and TCE duplicate removal.
+
+## 8. Real-world trial (2026-12-08)
+
+Full write-up, measurements and evidence: [poc/real-world-trial/README.md](../poc/real-world-trial/README.md).
+
+| Repository | Framework | Mutants | Rollback | Build plain / instrumented | Run | Audit (real gap / equivalent / tool error) |
+|---|---|---|---|---|---|---|
+| Argu | xUnit v3 | 559 | 0 | 3.1 / 3.8 s | all; score 60.6% | 16 / 4 / 0 |
+| FSharpx.Collections | Expecto + FsCheck, Paket | 3,602 | 0 | 8.7 / 15.6 s | 5 sampled (whole suite: ~11.5 h projected) | not done |
+| FsToolkit.ErrorHandling | Expecto | 609 | 0 | 14.1 / 14.1 s | all; score 81.8% | 20 / 0 / 0 |
+| FSharpLint | NUnit (moved to 5.0.0) | 2,200 | 1 site | 5.3 / 5.9 s | 329 sampled | 9 / 2 / 0, plus 9 detected by another project |
+
+### What held
+
+- **L1/L2.** One rollback in 6,970 mutants; instrumented builds 1.0–1.8× a plain build. Four constructs needed
+  generator fixes: compiler-generated members (an FCS hang), Seq swaps that broke inference, resumable code (FS3512)
+  and multi-targeted projects. A mutated `||` in a `[<TailCall>]` function (FS3569) was correctly rolled back.
+- **L3 verdicts.** Warm and cold agreed on all 559 Argu mutants. Per-test selection agreed with whole-suite runs
+  (0 of 488 differ on Argu; 537 of 542 on FsToolkit, the 5 being hangs caught by different timeouts). Every rerun
+  after a host change was identical.
+- **Survivors are real.** 45 of 51 audited survivors are killable through the public API, each shown by a probe;
+  6 are equivalent; no tool errors.
+
+### What the trial added
+
+- **Traps** (in addition to §2):
+  - NUnit 3.14 under NUnit3TestAdapter's MTP runner serves one request per process; later runs fail at the
+    assembly level, which a naive host scores as kills. Guard: rerun a non-test failure with no mutant and stop if it
+    persists. NUnit 4 and 5 are fine.
+  - Selecting a test the suite skips runs it (NUnit `[Explicit]`). Select only tests that passed in the baseline.
+  - Expecto's adapter ignores `Id=` filters, so tests are selected by display name; graph filters were ignored by
+    every framework tried.
+  - Test code can start child processes that load the instrumented assembly and inherit the coverage file.
+  - The mutant check sits in hot loops: it must be a plain memory read (217 s → 38 s on FSharpx).
+  - Wall-clock assertions in tests fail under instrumentation.
+- **Cost is the open problem.** Selection gives ~3× but leaves three costs: once-per-process mutants (443 of
+  FSharpLint Core.Tests' 1,855, a fresh 64 s suite each), mutants reached by most tests, and hangs timed against the
+  whole suite. FSharpx and FSharpLint could only be sampled on a laptop.
+- **Sampling needs care.** Sampling per test project overstated FSharpLint's survivors: 9 of 20 audited were killed
+  by a project that hadn't run them.
+
+### Implications for the C# decision (§4)
+
+- **The language-specific part was the cheap part.** The F# generator's real-code failures were four constructs,
+  fixed within the trial. Everything expensive (framework compatibility, selection, once-per-process cost, hang
+  timeouts, sampling semantics) is in L3, which is language-neutral and would serve C# too.
+- **That strengthens option B over A.** A Roslyn front end (A) would duplicate the part that already works, while
+  the work Instar still needs is in the host. Stryker.NET already has answers for C# here (per-test coverage
+  analysis, separate handling of static mutants), so for C# Instar should consume its reports rather than compete.
+- **It also reorders §7.** Before productising, the host needs cost control for large suites: selection for
+  fresh-process mutants, timeouts scaled to the selected tests, better `Lazy` detection, and a framework
+  compatibility list. Option B's merge-and-rank proof (§7 step 2) doesn't depend on any of that and can go in
+  parallel.
