@@ -1,0 +1,171 @@
+== fsharplint  run 20261208-114321  repo /Users/nathan/checkout/fsprojects/FSharpLint @ 411401e7
+patch: already applied
+ Directory.Packages.props                           |   4 +-
+ global.json                                        |   2 +-
+ .../FSharpLint.Console.Tests.fsproj                |   5 +-
+ tests/FSharpLint.Console.Tests/TestApp.fs          |  23 +--
+ .../FSharpLint.Core.Tests.fsproj                   |   5 +-
+ .../Framework/TestAbstractSyntaxArray.fs           |  66 +++----
+ tests/FSharpLint.Core.Tests/Framework/TestAst.fs   |  11 +-
+ .../FSharpLint.Core.Tests/Framework/TestAstInfo.fs |  11 +-
+ .../Framework/TestConfiguration.fs                 |  21 +--
+ .../Framework/TestExpressionUtilities.fs           |  13 +-
+ .../Framework/TestFuzzyHintMatcher.fs              |  18 +-
+ .../Framework/TestHintParser.fs                    | 191 +++++++++++----------
+ .../Framework/TestSuppression.fs                   | 121 ++++++-------
+ .../Rules/Binding/FavourAsKeyword.fs               |   5 +-
+ .../Rules/Binding/FavourIgnoreOverLetWild.fs       |  17 +-
+ .../Rules/Binding/FavourTypedIgnore.fs             |   9 +-
+ .../Rules/Binding/TupleOfWildcards.fs              |  15 +-
+ .../Rules/Binding/UselessBinding.fs                |  19 +-
+ .../Rules/Binding/WildcardNamedWithAsPattern.fs    |   9 +-
+ .../Conventions/AsyncExceptionWithoutReturn.fs     |  11 +-
+ .../Rules/Conventions/AvoidSinglePipeOperator.fs   |  41 ++---
+ .../Rules/Conventions/AvoidTooShortNames.fs        |  39 +++--
+ .../Rules/Conventions/CyclomaticComplexity.fs      |  23 +--
+ .../Rules/Conventions/DisallowShadowing.fs         |  39 +++--
+ ...iscourageStringInterpolationWithStringFormat.fs |  15 +-
+ ...nsureTailCallDiagnosticsInRecursiveFunctions.fs |  13 +-
+ .../Rules/Conventions/FailwithBadUsage.fs          |  49 +++---
+ .../Rules/Conventions/FavourConsistentThis.fs      |  41 ++---
+ .../Rules/Conventions/FavourNamedMembers.fs        |  13 +-
+ .../Rules/Conventions/FavourNestedFunctions.fs     |  11 +-
+ .../FavourNonMutablePropertyInitialization.fs      |  37 ++--
+ .../Rules/Conventions/FavourReRaise.fs             |  11 +-
+ .../Rules/Conventions/FavourSingleton.fs           |  33 ++--
+ .../Rules/Conventions/FavourStaticEmptyFields.fs   |  89 +++++-----
+ .../Rules/Conventions/FunctionReimplementation.fs  |  29 ++--
+ .../Conventions/IndexerAccessorStyleConsistency.fs |  13 +-
+ .../Naming/AsynchronousFunctionNames.fs            |  45 ++---
+ .../Rules/Conventions/Naming/EnumCasesNames.fs     |   3 +-
+ .../Rules/Conventions/Naming/ExceptionNames.fs     |  11 +-
+ .../Rules/Conventions/Naming/GenericTypesNames.fs  |  21 +--
+ .../Rules/Conventions/Naming/InterfaceNames.fs     |   5 +-
+ .../Conventions/Naming/InternalValuesNames.fs      |   3 +-
+ .../Rules/Conventions/Naming/LiteralNames.fs       |  21 +--
+ .../Rules/Conventions/Naming/MeasureTypeNames.fs   |   3 +-
+ .../Rules/Conventions/Naming/MemberNames.fs        |  15 +-
+ .../Rules/Conventions/Naming/ModuleNames.fs        |   3 +-
+ .../Rules/Conventions/Naming/NamespaceNames.fs     |   3 +-
+ .../Rules/Conventions/Naming/NamingHelpers.fs      |   9 +-
+ .../Conventions/Naming/NestedFunctionNames.fs      |   7 +-
+ .../Rules/Conventions/Naming/ParameterNames.fs     |  11 +-
+ .../Rules/Conventions/Naming/PrivateValuesNames.fs |  31 ++--
+ .../Rules/Conventions/Naming/RecordFieldNames.fs   |   5 +-
+ .../Naming/SimpleAsyncComplementaryHelpers.fs      |  45 ++---
+ .../Conventions/Naming/SynchronousFunctionNames.fs |  43 ++---
+ .../Rules/Conventions/Naming/TypeNames.fs          |  21 +--
+ .../Rules/Conventions/Naming/UnionCasesNames.fs    |   3 +-
+ .../Conventions/Naming/UnnestedFunctionNames.fs    |  17 +-
+ .../Rules/Conventions/NestedStatements.fs          |  19 +-
+ .../Rules/Conventions/NoMutatorFunctions.fs        |  11 +-
+ .../Rules/Conventions/NoPartialFunctions.fs        |  31 ++--
+ .../Rules/Conventions/RaiseWithTooManyArguments.fs |  31 ++--
+ .../Rules/Conventions/RecursiveAsyncFunction.fs    |   9 +-
+ .../Rules/Conventions/RedundantNewKeyword.fs       |  15 +-
+ .../Rules/Conventions/SourceLength.fs              |  55 +++---
+ .../Rules/Conventions/SuggestUseAutoProperty.fs    |  23 +--
+ .../Rules/Conventions/UnneededRecKeyword.fs        |   7 +-
+ .../Conventions/UsedUnderscorePrefixedElements.fs  |  21 +--
+ .../PatternMatchClauseIndentation.fs               |  25 +--
+ .../PatternMatchClausesOnNewLine.fs                |   9 +-
+ .../PatternMatchExpressionIndentation.fs           |   9 +-
+ .../PatternMatchOrClausesOnNewLine.fs              |   5 +-
+ .../Rules/Formatting/Spacing/ClassMemberSpacing.fs |   9 +-
+ .../Rules/Formatting/Spacing/ModuleDeclSpacing.fs  |   9 +-
+ .../TupleFormatting/TupleCommaSpacing.fs           |  13 +-
+ .../Formatting/TupleFormatting/TupleIndentation.fs |   5 +-
+ .../Formatting/TupleFormatting/TupleParentheses.fs |   9 +-
+ .../Rules/Formatting/TypePrefixing.fs              |  65 +++----
+ .../Rules/Formatting/TypedItemSpacing.fs           |  37 ++--
+ .../Rules/Formatting/UnionDefinitionIndentation.fs |  15 +-
+ .../Rules/Hints/HintMatcher.fs                     |  33 ++--
+ .../NumberOfItems/MaxNumberOfFunctionParameters.fs |   3 +-
+ .../Rules/NumberOfItems/MaxNumberOfItemsInTuple.fs |   3 +-
+ .../Rules/NumberOfItems/MaxNumberOfMembers.fs      |   7 +-
+ .../Smells/InterpolatedStringWithNoSubstitution.fs |   9 +-
+ .../Smells/NoAsyncRunSynchronouslyInLibrary.fs     |  31 ++--
+ tests/FSharpLint.Core.Tests/Rules/TestRuleBase.fs  |   5 +-
+ .../Rules/Typography/Indentation.fs                |  49 +++---
+ .../Rules/Typography/MaxCharactersOnLine.fs        |   3 +-
+ .../Rules/Typography/NoTabCharacters.fs            |  11 +-
+ .../Rules/Typography/TrailingNewLineInFile.fs      |   3 +-
+ .../Rules/Typography/TrailingWhitespaceOnLine.fs   |  29 ++--
+ .../FSharpLint.FunctionalTest.fsproj               |   5 +-
+ tests/FSharpLint.FunctionalTest/TestApi.fs         |  24 +--
+ .../TestConsoleApplication.fs                      |   9 +-
+ 94 files changed, 1074 insertions(+), 979 deletions(-)
+plain build: 5.0 s
+generate: 5.3 s; generated 2200 mutants at 2152 sites in 5272 ms
+loaded 2 project configurations in 571 ms
+checked FSharpLint.Core (Some "net9.0"): 0 errors
+checked FSharpLint.Console (Some "net9.0"): 0 errors
+round 0 (3.4 s): 2 error lines -> drop sites: 1550 
+instrumented build: 5.9 s (final round), rollback rounds 1, failed rounds: 3.3
+FSharpLint.FunctionalTest: host 609.3 s, exit 0; baseline (cold, with coverage): exit=0 ms=8255;covered: 749/2199; once-per-process: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 37, 68, 69, 70, 71, 72, 211, 329, 330, 331, 332, 333, 334, 335, 336, 337, 338, 339, 340, 341, 342, 343, 344, 345, 346, 347, 348, 349, 350, 351, 352, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 365, 366, 367, 368, 369, 370, 371, 372, 373, 374, 375, 376, 377, 378, 
+# Trial summary: fsharplint
+
+- **Sites:** 2152 (1 dropped by rollback)
+- **Mutants:** 2200 (1 CompileError)
+- **Rollback rounds:** 1
+- **Plain build:** 5.0 s
+- **Instrumented build (final round):** 5.9 s
+- **Generation:** 5.3 s
+- **Mutation score (detected / valid):** 3.6% (58 of 1600)
+- **Covered score (detected / covered):** 38.7%
+
+| Status | Mutants |
+|---|---|
+| Killed | 58 |
+| Survived | 92 |
+| NoCoverage | 1450 |
+| Timeout | 0 |
+| RuntimeError | 0 |
+| CompileError | 1 |
+| Ignored | 599 |
+| NotRun | 0 |
+
+| Test project | Tests | Cold baseline ms | Warm baseline ms | Covered | Once | Fresh-process runs | Restarts | Warm total s | Median ms/mutant | Mean | Max |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| FSharpLint.FunctionalTest | 14 | 8255.3 | 4602.2 | 749 | 305 | 62 | 0 | 601.0 | 3661.0 | 3455.8 | 4627.1 |
+
+Per test project, statuses before merging:
+
+- FSharpLint.FunctionalTest: CompileError 1, Ignored 599, Killed 58, NoCoverage 1450, Survived 92
+
+| Mutator | Mutants | Survived | CompileError |
+|---|---|---|---|
+| Arithmetic | 114 | 4 | 0 |
+| Bitwise | 6 | 0 | 0 |
+| Boolean | 197 | 5 | 0 |
+| Comparison | 96 | 3 | 0 |
+| Conditional | 148 | 3 | 0 |
+| Equality | 176 | 6 | 0 |
+| Logical | 81 | 6 | 1 |
+| ModuleFunction | 137 | 6 | 0 |
+| Option | 531 | 11 | 0 |
+| Result | 5 | 0 | 0 |
+| String | 709 | 48 | 0 |
+
+Failures (Timeout, RuntimeError, failed restarts):
+
+- none
+
+Generator statistics (first generation):
+
+```
+filtered: arith +->- by type                                 21
+filtered: format string                                      13
+filtered: string literal not an expression (attribute, constant) 4
+sites: bool                                                  197
+sites: cond                                                  148
+sites: logic                                                 81
+sites: modulefn                                              137
+sites: op                                                    344
+sites: option                                                531
+sites: result                                                5
+sites: string                                                709
+skipped: no typed operator fact (shadowed operator or not an operator call) 17
+```
+
+results: /Users/nathan/checkout/nathanfox/instar/poc/real-world-trial/results/fsharplint/20261208-114321
