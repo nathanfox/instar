@@ -1,0 +1,68 @@
+#44: DIFFERS in: repeated GetResult;
+    < b
+    > a
+#145: DIFFERS in: main parse strict;
+    < EXN ArguParseException: ERROR: parameter '<string>...' should appear after all other arguments.
+    < USAGE: fsi [--help] [--opt <int>] [<string>...]
+    < 
+    < FILES:
+#201: DIFFERS in: bad big;bad small;usage;usage cr;usage narrow;
+    < USAGE: prog [--help] [--port <int>] [--name <string>] [--small <int16>]
+    > USAGE: prog [--help] [--port <int>] [--name <string>] [--small <>]
+    <     --small <int16>       usage text that is long enough to need wrapping when
+    >     --small <>            usage text that is long enough to need wrapping when
+#206: DIFFERS in: bad big;bad small;usage;usage cr;usage narrow;
+    <             [--big <uint64>] [--many [<string>...]] [--tail <string>...]
+    <             [--flag] [<subcommand> [<options>]]
+    >             [--big <>] [--many [<string>...]] [--tail <string>...] [--flag]
+    >             [<subcommand> [<options>]]
+#273: DIFFERS in: bad separator;
+    < EXN ArguException: parameter 'BadSep.X' has incompatible attributes 'Separator' and 'MainCommand'.
+    > EXN ArguException: parameter 'BadSep.X' has incompatible attributes '' and 'MainCommand'.
+#294: no difference
+#308: no difference
+#329: DIFFERS in: main parse strict;main usage;mainprim usage;restmain usage;
+    < USAGE: m [--help] [--opt <int>] [<string>...]
+    > USAGE: m [--help] [--opt <int>] [<subcommand> [<options>]] [<string>...]
+    < USAGE: fsi [--help] [--opt <int>] [<string>...]
+    > USAGE: fsi [--help] [--opt <int>] [<subcommand> [<options>]] [<string>...]
+#373: DIFFERS in: bad big;bad small;usage;usage cr;usage narrow;
+    < USAGE: prog [--help] [--port <int>] [--name <string>] [--small <int16>]
+    <             [--big <uint64>] [--many [<string>...]] [--tail <string>...]
+    <             [--flag] [<subcommand> [<options>]]
+    > USAGE: prog [--help] [--port <int>] [--name <string>] [--small <int16>] [--big <uint64>] [--many [<string>...]] [--tail <string>...] [--flag] [<subcommand> [<
+#381: DIFFERS in: bad big;bad small;main parse strict;main usage;usage;usage cr;usage narrow;
+    < USAGE: prog [--help] [--port <int>] [--name <string>] [--small <int16>]
+    <             [--big <uint64>] [--many [<string>...]] [--tail <string>...]
+    <             [--flag] [<subcommand> [<options>]]
+    > USAGE: prog [--help] [--port <int>...] [--name <string>...] [--small <int16>...]
+#389: DIFFERS in: bad big;bad small;usage;usage cr;usage narrow;
+    <     --port, -p <int>      usage text that is long enough to need wrapping when
+    >     --port-p <int>        usage text that is long enough to need wrapping when
+    <     --port, -p <int>      usage text that is
+    >     --port-p <int>        usage text that is
+#391: no difference
+#413: DIFFERS in: bad big;bad small;usage;usage cr;usage narrow;
+    >     --secret <string>     usage text that is long enough to need wrapping when
+    >                           the width is small,  with  double  spaces  and more
+    >                           words
+    >     --secret <string>     usage text that is
+#460: no difference
+#462: no difference
+#473: DIFFERS in: contains with lambda;
+    < EXN ArgumentException: Only union constructors are permitted in expression based queries. Got: Lambda (_arg1, NewUnionCase (Flag)) (Parameter 'e')
+    > True
+#484: DIFFERS in: unparse empty;
+    < --name ""
+    > --name 
+#530: DIFFERS in: bad big;bad small;usage;usage cr;usage narrow;
+    <     run <options>         usage text that is long enough to need wrapping when
+    <                           the width is small,  with  double  spaces  and more
+    >     run <options>         usage text that is long enough to need wrapping when 
+    >                           the width is small,  with  double  spaces  and more 
+#541: no difference
+#559: DIFFERS in: bad big;bad small;usage;usage cr;usage narrow;
+    <                           the width is small,  with  double  spaces  and more
+    <                           words
+    >                           n the width is small,  with  double  spaces  and more
+    >                           e words

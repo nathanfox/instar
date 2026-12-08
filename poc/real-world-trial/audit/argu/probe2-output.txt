@@ -1,0 +1,10 @@
+#308: DIFFERS in: #308 main command name;#308 missing main command;
+    < EXN ArguParseException: ERROR: missing parameter '<a> <b>'.
+    > EXN ArguParseException: ERROR: missing parameter 'a> b>'.
+    < <a> <b>
+    > a> b>
+#391: no difference
+#541: DIFFERS in: #541 lone CR in usage;
+    <     --opt <int>           first line
+    <                           second line
+    >     --opt <int>           first linesecond line

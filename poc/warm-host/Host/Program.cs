@@ -39,6 +39,13 @@ internal static class Program
         if (modes.Length == 0 || modes.Any(m => m is not ("warm" or "cold")))
             throw new ArgumentException($"--modes takes warm and/or cold, got '{Arg("--modes")}'");
         var tracer = args.Contains("--load-tracer") ? Path.GetFullPath(Arg("--load-tracer")) : null;
+        // Real-world trial: suites that take minutes need a longer baseline limit, and a seeded random sample of the
+        // covered mutants measures per-mutant cost before a full run is attempted.
+        var baselineTimeout = TimeSpan.FromSeconds(int.Parse(Arg("--baseline-timeout-s", "120")));
+        int? sample = args.Contains("--sample") ? int.Parse(Arg("--sample")) : null;
+        var seed = int.Parse(Arg("--seed", "1"));
+        // Real-world trial: run only the tests that reach each mutant, from a per-test coverage pass in the warm server.
+        var selectTests = args.Contains("--select-tests");
         // Locate every mutant now, so a bad manifest fails before minutes of test runs rather than at report time.
         var locations = Locate(allMutants, sourceRoot);
         var name = Path.GetFileNameWithoutExtension(tests);
@@ -54,7 +61,7 @@ internal static class Program
         // 1. Coverage run: one ordinary (non-server) process with no mutant active.
         var coverageFile = Path.Combine(outDir, $"{name}.coverage.txt");
         File.Delete(coverageFile); // a file left by an earlier run must not pass for this run's coverage
-        var baseline = await RunProcessAsync(tests, new(extraEnv) { ["INSTAR_COVERAGE_FILE"] = coverageFile }, TimeSpan.FromMinutes(2));
+        var baseline = await RunProcessAsync(tests, new(extraEnv) { ["INSTAR_COVERAGE_FILE"] = coverageFile }, baselineTimeout);
         log.Write($"baseline (cold, with coverage): exit={baseline.ExitCode} ms={baseline.Ms:F0}");
         if (baseline.ExitCode != 0)
         {
@@ -66,9 +73,16 @@ internal static class Program
         var covered = lines.Where(l => l.StartsWith("hit ")).Select(l => int.Parse(l[4..])).ToHashSet();
         var once = lines.Where(l => l.StartsWith("once ")).Select(l => int.Parse(l[5..])).ToHashSet();
         log.Write($"covered: {covered.Count}/{mutants.Count}; once-per-process: [{string.Join(", ", once.Order())}]");
+        var selected = covered;
+        if (sample is { } n && n < covered.Count)
+        {
+            var rng = new Random(seed);
+            selected = covered.Order().OrderBy(_ => rng.Next()).Take(n).ToHashSet();
+            log.Write($"sample: {selected.Count} of {covered.Count} covered mutants (seed {seed})");
+        }
 
         var coldTimeout = TimeSpan.FromMilliseconds(Math.Max(15_000, baseline.Ms * 5));
-        var summary = new JsonObject { ["testProject"] = name, ["baselineColdMs"] = baseline.Ms, ["covered"] = covered.Count, ["once"] = new JsonArray(once.Order().Select(i => (JsonNode)i).ToArray()) };
+        var summary = new JsonObject { ["sampled"] = selected.Count, ["testProject"] = name, ["baselineColdMs"] = baseline.Ms, ["covered"] = covered.Count, ["once"] = new JsonArray(once.Order().Select(i => (JsonNode)i).ToArray()) };
 
         foreach (var mode in modes)
         {
@@ -77,13 +91,32 @@ internal static class Program
 
             if (mode == "warm")
             {
-                await using var warm = new WarmServer(tests, extraEnv, log);
+                var maxId = allMutants.Count == 0 ? 0 : allMutants.Max(m => m.Id);
+                await using var warm = new WarmServer(tests, extraEnv, log, baselineTimeout, maxId + 1);
                 var (testCount, warmBaselineMs) = await warm.StartAsync();
                 summary["warmTests"] = testCount;
                 summary["warmBaselineMs"] = warmBaselineMs;
                 summary["multiRequestSupport"] = warm.MultiRequestSupport;
 
-                foreach (var m in mutants.Where(m => covered.Contains(m.Id)))
+                // Per-test coverage: test uid -> mutant ids it reached, and the time each test took alone.
+                Dictionary<int, List<string>>? testsFor = null;
+                Dictionary<string, double>? testMs = null;
+                if (selectTests)
+                {
+                    var swMap = Stopwatch.StartNew();
+                    var map = await warm.MapCoverageAsync();
+                    testMs = map.ToDictionary(kv => kv.Key, kv => kv.Value.Ms);
+                    testsFor = new();
+                    foreach (var (uid, (ids, _)) in map)
+                        foreach (var id in ids)
+                            (testsFor.TryGetValue(id, out var l) ? l : testsFor[id] = new()).Add(uid);
+                    var unmapped = selected.Count(id => !once.Contains(id) && !testsFor.ContainsKey(id));
+                    summary["testMapMs"] = swMap.Elapsed.TotalMilliseconds;
+                    summary["coveredWithoutTest"] = unmapped;
+                    log.Write($"per-test coverage: {map.Count} tests in {swMap.Elapsed.TotalSeconds:F1} s; {testsFor.Count} mutants reached by some test; {unmapped} covered but reached by no single test (run the full suite)");
+                }
+
+                foreach (var m in mutants.Where(m => selected.Contains(m.Id)))
                 {
                     if (once.Contains(m.Id))
                     {
@@ -97,6 +130,14 @@ internal static class Program
                         var cold = await RunColdAsync(tests, m.Id, extraEnv, coldTimeout);
                         outcomes.Add(cold with { Note = "fresh process (warm server could not restart)" });
                     }
+                    else if (testsFor is not null && testsFor.TryGetValue(m.Id, out var uids) && uids.All(u => testMs![u] >= 0))
+                    {
+                        // Solo run times include ~40 ms of request overhead each, so their sum can exceed the whole suite's
+                        // time; a subset never legitimately takes longer than the full baseline.
+                        var expectedMs = Math.Min(uids.Sum(u => testMs![u]), warmBaselineMs);
+                        var o = await warm.RunMutantAsync(m.Id, uids, TimeSpan.FromMilliseconds(Math.Max(3_000, Math.Min(expectedMs * 20, expectedMs * 3 + 30_000))));
+                        outcomes.Add(o with { Note = $"{uids.Count} tests; {o.Note}" });
+                    }
                     else
                     {
                         outcomes.Add(await warm.RunMutantAsync(m.Id));
@@ -109,7 +150,7 @@ internal static class Program
             }
             else
             {
-                foreach (var m in mutants.Where(m => covered.Contains(m.Id)))
+                foreach (var m in mutants.Where(m => selected.Contains(m.Id)))
                 {
                     outcomes.Add(await RunColdAsync(tests, m.Id, extraEnv, coldTimeout));
                     log.Write($"cold  #{m.Id,3} {outcomes[^1].Status,-12} {outcomes[^1].Ms,7:F0} ms  {outcomes[^1].Note}");
@@ -117,6 +158,7 @@ internal static class Program
             }
 
             outcomes.AddRange(mutants.Where(m => !covered.Contains(m.Id)).Select(m => new Outcome(m.Id, "NoCoverage", 0, "")));
+            outcomes.AddRange(mutants.Where(m => covered.Contains(m.Id) && !selected.Contains(m.Id)).Select(m => new Outcome(m.Id, "Ignored", 0, "not in sample")));
             outcomes.AddRange(preset);
             summary[$"{mode}TotalMs"] = sw.Elapsed.TotalMilliseconds;
             var run = outcomes.Where(o => o.Status is "Killed" or "Survived" && !o.Note.StartsWith("fresh")).ToList();
@@ -243,7 +285,7 @@ internal static class Program
 /// injected MutantControl reads on every check, so switching mutants needs no restart. The process is restarted
 /// only when a mutant crashes it (e.g. a stack overflow) or hangs past the timeout.
 /// </summary>
-internal sealed class WarmServer(string tests, Dictionary<string, string?> extraEnv, Log log) : IAsyncDisposable
+internal sealed class WarmServer(string tests, Dictionary<string, string?> extraEnv, Log log, TimeSpan baselineTimeout, int hitCapacity = 0) : IAsyncDisposable
 {
     private readonly string _mutantFile = Path.Combine(Path.GetTempPath(), $"instar-{Guid.NewGuid():N}.mutant");
     private MtpServerProcess? _process;
@@ -259,34 +301,66 @@ internal sealed class WarmServer(string tests, Dictionary<string, string?> extra
     private static bool IsFailure(string state) => state is "failed" or "error" or "timed-out" or "cancelled";
     public bool MultiRequestSupport { get; private set; }
     private int _expectedTests;
+    private List<string> _uids = [];
 
     public async Task<(int Tests, double BaselineMs)> StartAsync()
     {
         WriteActive(-1);
         await LaunchAsync();
-        var (states, ms) = await RunAllAsync(TimeSpan.FromMinutes(2));
+        var (finals, ms) = await RunAsync(null, baselineTimeout);
+        var states = finals.Values.ToList();
+        _uids = finals.Keys.ToList();
         _expectedTests = states.Count;
         var failed = states.Count(IsFailure);
         log.Write($"warm baseline: {states.Count} tests, {failed} failed, {ms:F0} ms; multiRequestSupport={MultiRequestSupport}");
         if (failed > 0 || states.Count == 0) throw new InvalidOperationException("warm baseline did not pass");
-        _timeout = TimeSpan.FromMilliseconds(Math.Max(3_000, ms * 20));
+        // 20x the baseline, as in PoC 1, but at most 3x + 30 s: a 99 s suite would otherwise wait 33 min per hang.
+        _timeout = TimeSpan.FromMilliseconds(Math.Max(3_000, Math.Min(ms * 20, ms * 3 + 30_000)));
         return (states.Count, ms);
     }
 
-    public async Task<Outcome> RunMutantAsync(int id)
+    /// <summary>
+    /// Runs each test on its own with no mutant active and reads the hit map after it: test uid -> the mutant ids it
+    /// reached, and its time. A test that fails alone or reports no result (order-dependent) gets time -1: the mutants
+    /// it reached then run the full suite, since running it alone would fail with no mutant active.
+    /// </summary>
+    public async Task<Dictionary<string, (HashSet<int> Ids, double Ms)>> MapCoverageAsync()
+    {
+        var result = new Dictionary<string, (HashSet<int>, double)>();
+        foreach (var uid in _uids)
+        {
+            ClearHits();
+            var (finals, ms) = await RunAsync([uid], _timeout);
+            var ids = ReadHits();
+            if (!finals.TryGetValue(uid, out var st) || IsFailure(st))
+            {
+                log.Write($"      per-test coverage: '{uid}' gave {(st ?? "no result")} alone; mutants it reaches run the full suite");
+                ms = -1;
+            }
+            result[uid] = (ids, ms);
+        }
+
+        ClearHits();
+        return result;
+    }
+
+    public async Task<Outcome> RunMutantAsync(int id, IReadOnlyCollection<string>? uids = null, TimeSpan? timeout = null)
     {
         WriteActive(id);
+        var expected = uids?.Count ?? _expectedTests;
+        var limit = timeout ?? _timeout;
         try
         {
-            var (states, ms) = await RunAllAsync(_timeout);
+            var (finals, ms) = await RunAsync(uids, limit);
+            var states = finals.Values.ToList();
             var killed = states.Any(IsFailure);
-            if (!killed && states.Count < _expectedTests)
-                return new Outcome(id, "RuntimeError", ms, $"only {states.Count}/{_expectedTests} results");
+            if (!killed && states.Count < expected)
+                return new Outcome(id, "RuntimeError", ms, $"only {states.Count}/{expected} results");
             return new Outcome(id, killed ? "Killed" : "Survived", ms, $"{states.Count(IsFailure)} failed");
         }
         catch (TimeoutException)
         {
-            return new Outcome(id, "Timeout", _timeout.TotalMilliseconds, "host killed; " + await RecoverAsync());
+            return new Outcome(id, "Timeout", limit.TotalMilliseconds, "host killed; " + await RecoverAsync());
         }
         catch (Exception e)
         {
@@ -312,7 +386,8 @@ internal sealed class WarmServer(string tests, Dictionary<string, string?> extra
         try
         {
             await RestartAsync();
-            var (states, _) = await RunAllAsync(_timeout);
+            var (finals, _) = await RunAsync(null, _timeout);
+            var states = finals.Values.ToList();
             if (states.Any(IsFailure) || states.Count < _expectedTests)
                 throw new InvalidOperationException($"baseline after restart: {states.Count(IsFailure)} failed, {states.Count}/{_expectedTests} results");
             return "restarted";
@@ -325,7 +400,8 @@ internal sealed class WarmServer(string tests, Dictionary<string, string?> extra
         }
     }
 
-    private async Task<(List<string> States, double Ms)> RunAllAsync(TimeSpan timeout)
+    /// <summary>Runs the given tests (null: all) and returns each test's final state by uid.</summary>
+    private async Task<(Dictionary<string, string> Finals, double Ms)> RunAsync(IReadOnlyCollection<string>? uids, TimeSpan timeout)
     {
         var final = new Dictionary<string, string>();
         void OnUpdate(object? _, MtpTestNodeUpdateEventArgs e)
@@ -341,10 +417,10 @@ internal sealed class WarmServer(string tests, Dictionary<string, string?> extra
         {
             // On the thread pool, so a request that blocks before returning its task can't evade the timeout.
             var client = _client;
-            var run = Task.Run(() => client.RunTestsAsync());
+            var run = uids is null ? Task.Run(() => client.RunTestsAsync()) : Task.Run(() => client.RunTestsAsync(uids));
             if (await Task.WhenAny(run, Task.Delay(timeout)) != run) throw new TimeoutException();
             await run;
-            lock (final) return (final.Values.ToList(), sw.Elapsed.TotalMilliseconds);
+            lock (final) return (new Dictionary<string, string>(final), sw.Elapsed.TotalMilliseconds);
         }
         finally
         {
@@ -403,10 +479,33 @@ internal sealed class WarmServer(string tests, Dictionary<string, string?> extra
 
     private void WriteActive(int id)
     {
-        // Rewritten in place, never recreated: the server process keeps the file mapped.
+        // Rewritten in place, never recreated: the server process keeps the file mapped. The file is 4 bytes of active
+        // id followed by the hit map (one byte per mutant id), sized before the server starts.
         using var fs = new FileStream(_mutantFile, FileMode.OpenOrCreate, FileAccess.Write, FileShare.ReadWrite);
+        if (fs.Length < 4 + hitCapacity) fs.SetLength(4 + hitCapacity);
         fs.Write(BitConverter.GetBytes(id));
         fs.Flush(flushToDisk: false);
+    }
+
+    private void ClearHits()
+    {
+        if (hitCapacity == 0) return;
+        using var fs = new FileStream(_mutantFile, FileMode.Open, FileAccess.Write, FileShare.ReadWrite);
+        fs.Position = 4;
+        fs.Write(new byte[hitCapacity]);
+        fs.Flush(flushToDisk: false);
+    }
+
+    private HashSet<int> ReadHits()
+    {
+        var ids = new HashSet<int>();
+        if (hitCapacity == 0) return ids;
+        using var fs = new FileStream(_mutantFile, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        var buffer = new byte[hitCapacity];
+        fs.Position = 4;
+        fs.ReadExactly(buffer);
+        for (var i = 0; i < buffer.Length; i++) if (buffer[i] != 0) ids.Add(i);
+        return ids;
     }
 
     public async ValueTask DisposeAsync()

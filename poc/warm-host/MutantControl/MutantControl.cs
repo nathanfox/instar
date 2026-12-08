@@ -11,7 +11,9 @@ namespace Instar;
 /// Runtime switch compiled into mutated code: <c>if MutantControl.On(42) then mutated else original</c>.
 ///
 /// Where the active mutant id comes from:
-/// - INSTAR_MUTANT_FILE: a 4-byte file, memory-mapped, that the host rewrites between runs (warm process).
+/// - INSTAR_MUTANT_FILE: a file, memory-mapped, whose first 4 bytes the host rewrites between runs (warm process).
+///   Real-world trial: any bytes after the first 4 are a hit map, one byte per mutant id. On(id) sets byte 4 + id, so
+///   the host can clear the map, run one test and read which mutant sites that test reached (per-test selection).
 /// - INSTAR_ACTIVE: a fixed id for the whole process (cold process, one per mutant).
 /// - neither: no mutant is active.
 ///
@@ -22,6 +24,7 @@ namespace Instar;
 public static class MutantControl
 {
     private static readonly MemoryMappedViewAccessor? View;
+    private static readonly long HitCapacity; // number of ids the hit map holds (0: no hit map)
     private static readonly int FixedId = -1;
     private static readonly string? CoverageFile;
     private static readonly ConcurrentDictionary<int, (bool Once, int Checks)> Hits = new();
@@ -44,9 +47,11 @@ public static class MutantControl
         if (!string.IsNullOrEmpty(mutantFile))
         {
             var stream = new FileStream(mutantFile, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite);
-            var map = MemoryMappedFile.CreateFromFile(stream, null, sizeof(int), MemoryMappedFileAccess.ReadWrite,
+            var length = Math.Max(sizeof(int), stream.Length);
+            var map = MemoryMappedFile.CreateFromFile(stream, null, length, MemoryMappedFileAccess.ReadWrite,
                 HandleInheritability.None, leaveOpen: false);
-            View = map.CreateViewAccessor(0, sizeof(int), MemoryMappedFileAccess.Read);
+            View = map.CreateViewAccessor(0, length, MemoryMappedFileAccess.ReadWrite);
+            HitCapacity = length - sizeof(int);
         }
         else if (int.TryParse(Environment.GetEnvironmentVariable("INSTAR_ACTIVE"), out var id))
         {
@@ -63,6 +68,7 @@ public static class MutantControl
     public static bool On(int id)
     {
         if (CoverageFile is not null) Record(id);
+        if (id >= 0 && id < HitCapacity) View!.Write(sizeof(int) + id, (byte)1);
         return ActiveId == id;
     }
 

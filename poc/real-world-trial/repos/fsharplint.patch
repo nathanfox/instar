@@ -69,6 +69,30 @@ index e90db740..9cc7a192 100644
      <PackageReference Include="NUnit" />
      <PackageReference Include="NUnit3TestAdapter" />
    </ItemGroup>
+diff --git a/tests/FSharpLint.Core.Tests/Framework/TestAbstractSyntaxArray.fs b/tests/FSharpLint.Core.Tests/Framework/TestAbstractSyntaxArray.fs
+index 09a67417..0cdd9ae3 100644
+--- a/tests/FSharpLint.Core.Tests/Framework/TestAbstractSyntaxArray.fs
++++ b/tests/FSharpLint.Core.Tests/Framework/TestAbstractSyntaxArray.fs
+@@ -83,6 +83,7 @@ match implFile with
+         | _ -> Assert.Fail()
+ 
+     [<Category("Performance")>]
++    [<Explicit("Instar trial: wall-clock assertion, flaky under instrumentation")>]
+     [<Test>]
+     member _.``Performance of building syntax array``() =
+         let (tree, _) = getPerformanceTestInput ()
+diff --git a/tests/FSharpLint.Core.Tests/Framework/TestFuzzyHintMatcher.fs b/tests/FSharpLint.Core.Tests/Framework/TestFuzzyHintMatcher.fs
+index 7ee292f0..dd6bfe16 100644
+--- a/tests/FSharpLint.Core.Tests/Framework/TestFuzzyHintMatcher.fs
++++ b/tests/FSharpLint.Core.Tests/Framework/TestFuzzyHintMatcher.fs
+@@ -30,6 +30,7 @@ match run phint hint with
+     // List of hints is quite big and would trigger MaxLinesInValue and MaxLinesInMember rules.
+     // fsharplint:disable MaxLinesInValue MaxLinesInMember
+     [<Category("Performance")>]
++    [<Explicit("Instar trial: wall-clock assertion, flaky under instrumentation")>]
+     [<Test>]
+     member _.``Performance of matching fuzzy matching hints``() =
+         let (tree, _) = getPerformanceTestInput ()
 diff --git a/tests/FSharpLint.FunctionalTest/FSharpLint.FunctionalTest.fsproj b/tests/FSharpLint.FunctionalTest/FSharpLint.FunctionalTest.fsproj
 index 36390418..f6eb7d14 100644
 --- a/tests/FSharpLint.FunctionalTest/FSharpLint.FunctionalTest.fsproj
@@ -92,3 +116,15 @@ index 36390418..f6eb7d14 100644
      <PackageReference Include="NUnit" />
      <PackageReference Include="NUnit3TestAdapter" />
    </ItemGroup>
+diff --git a/tests/FSharpLint.FunctionalTest/TestApi.fs b/tests/FSharpLint.FunctionalTest/TestApi.fs
+index 635113f1..acb6b40a 100644
+--- a/tests/FSharpLint.FunctionalTest/TestApi.fs
++++ b/tests/FSharpLint.FunctionalTest/TestApi.fs
+@@ -34,6 +34,7 @@ type TestApi() =
+         let toolsPath = Ionide.ProjInfo.Init.init (DirectoryInfo <| Directory.GetCurrentDirectory())  None
+ 
+         [<Category("Performance")>]
++        [<Explicit("Instar trial: wall-clock assertion, flaky under instrumentation")>]
+         [<Test>]
+         member _.``Performance of linting an existing file``() =
+             let text = File.ReadAllText sourceFile

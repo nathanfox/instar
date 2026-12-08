@@ -16,9 +16,11 @@ CONF="$HERE/repos/$NAME.env"
 [ -f "$CONF" ] || { echo "no $CONF"; exit 2; }
 
 # Defaults, overridden by the .env file.
-REPO="" ; PREP="" ; MODES="${MODES:-warm}" ; BUILD=() ; MUTATE=() ; TESTS=() ; PROPS=() ; MAX_ROUNDS=8 ; HOST_ARGS=()
+REPO="" ; PREP="" ; MODES="${MODES:-warm}" ; BUILD=() ; MUTATE=() ; TESTS=() ; PROPS=() ; MAX_ROUNDS=8 ; HOST_ARGS=() ; GEN_ARGS=()
 # shellcheck source=/dev/null
 source "$CONF"
+# Extra host arguments for one run, e.g. EXTRA_HOST_ARGS=--select-tests
+[ -n "${EXTRA_HOST_ARGS:-}" ] && HOST_ARGS+=($EXTRA_HOST_ARGS)
 
 RUN="$(date +%Y%m%d-%H%M%S)"
 OUT="$HERE/results/$NAME/$RUN"
@@ -41,6 +43,7 @@ dotnet build "$HERE/../warm-host/Host" -c Release -o "$TOOLS/host" -nologo -v q 
 dotnet build "$HERE/../warm-host/MutantControl" -c Release -o "$TOOLS/mc" -nologo -v q >> "$RAW/tools-build.log" 2>&1 || fail "MutantControl build"
 GEN=(dotnet "$TOOLS/gen/Generator.dll" --root "$REPO")
 for p in "${MUTATE[@]}"; do GEN+=(--project "$p"); done
+GEN+=(${GEN_ARGS[@]+"${GEN_ARGS[@]}"})
 TARGETS="$HERE/../typed-schemata/instar.targets"
 DLL="$TOOLS/mc/Instar.MutantControl.dll"
 

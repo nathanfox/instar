@@ -31,7 +31,8 @@ let testName (f: string) = Path.GetFileName(f).Replace(".warm.json", "")
 
 /// Detection strength, used to merge one mutant's verdicts across test projects.
 let rank = function
-    | "Killed" -> 5 | "Timeout" -> 4 | "RuntimeError" -> 3 | "Survived" -> 2 | "NoCoverage" -> 1 | _ -> 0
+    // Ignored (covered but not in the run's sample) ranks below NoCoverage: another project may have run it.
+    | "Killed" -> 6 | "Timeout" -> 5 | "RuntimeError" -> 4 | "Survived" -> 3 | "NoCoverage" -> 2 | "Ignored" -> 1 | _ -> 0
 
 let perProject =
     [ for f in reports do
@@ -87,7 +88,7 @@ File.WriteAllText(Path.Combine(outDir, "mutation-report.json"), report.ToJsonStr
 
 // ---- counts
 let count s = merged.Values |> Seq.filter ((=) s) |> Seq.length
-let statuses = [ "Killed"; "Survived"; "NoCoverage"; "Timeout"; "RuntimeError"; "CompileError"; "NotRun" ]
+let statuses = [ "Killed"; "Survived"; "NoCoverage"; "Timeout"; "RuntimeError"; "CompileError"; "Ignored"; "NotRun" ]
 let detected = count "Killed" + count "Timeout" + count "RuntimeError"
 let valid = detected + count "Survived" + count "NoCoverage"
 let pct a b = if b = 0 then 0.0 else 100.0 * float a / float b

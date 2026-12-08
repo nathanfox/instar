@@ -64,14 +64,16 @@ index 8d3cb2f..67b54ca 100644
      <!-- FS3513: Resumable code invocation. Suppress this warning if you are defining new low-level resumable code in terms of existing resumable code. -->
      <NoWarn>$(NoWarn);FS3513</NoWarn>
 diff --git a/tests/Directory.Build.props b/tests/Directory.Build.props
-index eb1eff8..73741c6 100644
+index eb1eff8..eb6db9b 100644
 --- a/tests/Directory.Build.props
 +++ b/tests/Directory.Build.props
-@@ -4,11 +4,11 @@
+@@ -4,11 +4,13 @@
          <IsPackable>false</IsPackable>
          <IsTestProject>true</IsTestProject>
          <GenerateProgramFile>false</GenerateProgramFile>
 +        <EnableExpectoTestingPlatformIntegration>true</EnableExpectoTestingPlatformIntegration>
++        <!-- Instar trial: MTP generates its entry point in namespace $(RootNamespace), which clashes with test modules named after the assembly (FS0247) -->
++        <RootNamespace>MtpEntryPoint.$(MSBuildProjectName)</RootNamespace>
      </PropertyGroup>
  
      <ItemGroup>

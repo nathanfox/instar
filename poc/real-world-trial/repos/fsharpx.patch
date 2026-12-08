@@ -250,6 +250,20 @@ index 6ecc7df..0b5c337 100644
 -Microsoft.NET.Test.Sdk
  YoloDev.Expecto.TestSdk
 \ No newline at end of file
+diff --git a/tests/FSharpx.Collections.Tests/ByteStringTest.fs b/tests/FSharpx.Collections.Tests/ByteStringTest.fs
+index 5a14a74..631985f 100644
+--- a/tests/FSharpx.Collections.Tests/ByteStringTest.fs
++++ b/tests/FSharpx.Collections.Tests/ByteStringTest.fs
+@@ -190,7 +190,8 @@ module ByteStringTests =
+               testSequenced
+               <| testList
+                   "performance"
+-                  [ test "Comparision should only compare relevent part of Array" {
++                  // Instar trial: pending, a timing assertion (Expect.isFasterThan) is flaky under instrumentation
++                  [ ptest "Comparision should only compare relevent part of Array" {
+                         let veryLargeArray1 = Array.init 2000 byte |> ByteString.create
+                         let veryLargeArray2 = Array.init 2000 byte |> ByteString.create
+ 
 diff --git a/tests/FSharpx.Collections.Tests/FSharpx.Collections.Tests.fsproj b/tests/FSharpx.Collections.Tests/FSharpx.Collections.Tests.fsproj
 index 44a3f58..9db2d8d 100644
 --- a/tests/FSharpx.Collections.Tests/FSharpx.Collections.Tests.fsproj

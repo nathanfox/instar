@@ -1,0 +1,18 @@
+== fsharpx  run 20261208-060242  repo /Users/nathan/checkout/fsprojects/FSharpx.Collections @ 679bf64
+patch: already applied
+ .config/dotnet-tools.json                          |   2 +-
+ global.json                                        |   4 +-
+ paket.dependencies                                 |   9 +-
+ paket.lock                                         | 159 +++++++++++++++++----
+ .../FSharpx.Collections.Experimental.Tests.fsproj  |   4 +-
+ .../paket.references                               |   1 -
+ tests/FSharpx.Collections.Tests/ByteStringTest.fs  |   3 +-
+ .../FSharpx.Collections.Tests.fsproj               |   4 +-
+ tests/FSharpx.Collections.Tests/paket.references   |   1 -
+ 9 files changed, 145 insertions(+), 42 deletions(-)
+plain build: 9.4 s
+generate: 5.3 s; generated 3602 mutants at 3246 sites in 5196 ms
+loaded 2 project configurations in 543 ms
+checked FSharpx.Collections (Some "netstandard2.0"): 0 errors
+checked FSharpx.Collections.Experimental (Some "netstandard2.0"): 0 errors
+instrumented build: 14.2 s (final round), rollback rounds 0, failed rounds: none
