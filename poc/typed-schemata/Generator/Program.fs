@@ -317,6 +317,25 @@ let rec isComparisonOrLogic (fw: FileWork) (e: SynExpr) =
 
 let discover (fw: FileWork) (typed: Dictionary<Key, ResizeArray<TypedFact>>) (input: ParsedInput) =
     let mutable enclosing = ""
+
+    // Real-world trial: resumable code (task-like builders, FsToolkit) compiles to a state machine only when the
+    // intrinsics appear exactly as written: `if __useResumableCode then` with a switch around the condition gave
+    // FS3512 "This state machine is not statically compilable". No site is placed in a binding that uses them.
+    let resumableWords = [ "__useResumableCode"; "__stateMachine"; "__resumeAt"; "__resumableEntry"; "ResumableCode" ]
+    let resumableCache = Dictionary<Key, bool>()
+    let isResumable (b: SynBinding) =
+        let r = b.RangeOfBindingWithRhs
+        match resumableCache.TryGetValue(keyOf r) with
+        | true, v -> v
+        | _ ->
+            let s = offset fw.LineStarts r.StartLine r.StartColumn
+            let e = offset fw.LineStarts r.EndLine r.EndColumn
+            let text = fw.Text.Substring(s, e - s)
+            let v = resumableWords |> List.exists (fun w -> text.Contains(w, StringComparison.Ordinal))
+            resumableCache.[keyOf r] <- v
+            v
+    let inResumable (path: SyntaxVisitorPath) =
+        path |> List.exists (function SyntaxNode.SynBinding b -> isResumable b | _ -> false)
     let mutable enclosingInline = false
 
     let bindingName (path: SyntaxVisitorPath) =
@@ -360,6 +379,7 @@ let discover (fw: FileWork) (typed: Dictionary<Key, ResizeArray<TypedFact>>) (in
         match node with
         // Quotations and [<Literal>] values must stay as written: no site of any kind inside them.
         | _ when inQuote path || inLiteral path -> ()
+        | SyntaxNode.SynExpr _ when inResumable path -> bump "skipped: node inside resumable code"
         | SyntaxNode.SynExpr expr ->
             match expr with
             // ---- infix operators: a op b
@@ -696,8 +716,25 @@ let projectPaths =
         |> List.ofArray
 
 let toolsPath = Init.init (DirectoryInfo root) None
-let loader = WorkspaceLoader.Create(toolsPath, [])
-let loaded = loader.LoadProjects(projectPaths, [], BinaryLogGeneration.Off) |> List.ofSeq
+
+// Real-world trial: `--tfm <tfm>` loads a multi-targeted project for that framework, the one its tests build against.
+// Ionide.ProjInfo otherwise picks the first entry of <TargetFrameworks> (netstandard2.1 for FsToolkit), whose
+// referenced outputs weren't built. Only projects whose own file lists the framework get it (a text check: a
+// <TargetFrameworks> set in Directory.Build.props isn't seen).
+let tfm = arg "--tfm"
+let listsTfm (path: string) =
+    match tfm with
+    | None -> false
+    | Some t ->
+        let m = RegularExpressions.Regex.Match(File.ReadAllText path, "<TargetFrameworks>([^<]*)</TargetFrameworks>")
+        m.Success && m.Groups.[1].Value.Split(';') |> Array.exists (fun x -> x.Trim() = t)
+
+let loaded =
+    let multi, single = projectPaths |> List.partition listsTfm
+    let load props paths =
+        if List.isEmpty paths then []
+        else WorkspaceLoader.Create(toolsPath, props).LoadProjects(paths, [], BinaryLogGeneration.Off) |> List.ofSeq
+    load [] single @ load (match tfm with Some t -> [ "TargetFramework", t ] | None -> []) multi
 let fcsOptions = FCS.mapManyOptions loaded |> List.ofSeq
 printfn "loaded %d project configurations in %d ms" fcsOptions.Length sw.ElapsedMilliseconds
 
@@ -708,10 +745,10 @@ let work = Dictionary<string, Dictionary<string, FileWork>>()
 
 for opts in fcsOptions do
     let projName = Path.GetFileNameWithoutExtension opts.ProjectFileName
-    let tfm = loaded |> List.tryFind (fun p -> p.ProjectFileName = opts.ProjectFileName) |> Option.map (fun p -> p.TargetFramework)
+    let projTfm = loaded |> List.tryFind (fun p -> p.ProjectFileName = opts.ProjectFileName) |> Option.map (fun p -> p.TargetFramework)
     let results = checker.ParseAndCheckProject(opts) |> Async.RunSynchronously
     let errors = results.Diagnostics |> Array.filter (fun d -> d.Severity = FSharp.Compiler.Diagnostics.FSharpDiagnosticSeverity.Error)
-    printfn "checked %s (%A): %d errors" projName tfm errors.Length
+    printfn "checked %s (%A): %d errors" projName projTfm errors.Length
     for d in errors |> Array.truncate 5 do printfn "  %s" (d.ToString())
 
     let parsingOptions, _ = checker.GetParsingOptionsFromProjectOptions opts

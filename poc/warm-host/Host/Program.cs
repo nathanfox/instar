@@ -101,13 +101,16 @@ internal static class Program
                 // Per-test coverage: test uid -> mutant ids it reached, and the time each test took alone.
                 Dictionary<int, List<string>>? testsFor = null;
                 Dictionary<string, double>? testMs = null;
+                Dictionary<string, WarmServer.SoloRun>? testMap = null;
                 if (selectTests)
                 {
                     var swMap = Stopwatch.StartNew();
                     var map = await warm.MapCoverageAsync();
+                    testMap = map;
                     testMs = map.ToDictionary(kv => kv.Key, kv => kv.Value.Ms);
                     testsFor = new();
-                    foreach (var (uid, (ids, _)) in map)
+                    summary["selectedByName"] = map.Values.Count(v => v.Ms >= 0 && v.Selector != v.Uid);
+                    foreach (var (uid, (ids, _, _, _)) in map.Select(kv => (kv.Key, (kv.Value.Ids, kv.Value.Ms, kv.Value.Selector, kv.Value.Uid))))
                         foreach (var id in ids)
                             (testsFor.TryGetValue(id, out var l) ? l : testsFor[id] = new()).Add(uid);
                     var unmapped = selected.Count(id => !once.Contains(id) && !testsFor.ContainsKey(id));
@@ -135,7 +138,11 @@ internal static class Program
                         // Solo run times include ~40 ms of request overhead each, so their sum can exceed the whole suite's
                         // time; a subset never legitimately takes longer than the full baseline.
                         var expectedMs = Math.Min(uids.Sum(u => testMs![u]), warmBaselineMs);
-                        var o = await warm.RunMutantAsync(m.Id, uids, TimeSpan.FromMilliseconds(Math.Max(3_000, Math.Min(expectedMs * 20, expectedMs * 3 + 30_000))));
+                        // Select by what worked in the solo run (uid, or display name for Expecto); expect every test those
+                        // selectors reported then.
+                        var selectors = uids.Select(u => testMap![u].Selector).Distinct().ToList();
+                        var expectedCount = uids.SelectMany(u => testMap![u].Results).Distinct().Count();
+                        var o = await warm.RunMutantAsync(m.Id, selectors, TimeSpan.FromMilliseconds(Math.Max(3_000, Math.Min(expectedMs * 20, expectedMs * 3 + 30_000))), expectedCount);
                         outcomes.Add(o with { Note = $"{uids.Count} tests; {o.Note}" });
                     }
                     else
@@ -302,6 +309,11 @@ internal sealed class WarmServer(string tests, Dictionary<string, string?> extra
     public bool MultiRequestSupport { get; private set; }
     private int _expectedTests;
     private List<string> _uids = [];
+    private readonly Dictionary<string, string> _names = new(); // uid -> display name, from the updates
+
+    /// <summary>One test run alone: the mutant ids it reached, its time (-1: unusable alone), the selector that ran
+    /// it (its uid, or its display name when the framework ignores uids) and the uids reported back.</summary>
+    public sealed record SoloRun(string Uid, HashSet<int> Ids, double Ms, string Selector, HashSet<string> Results);
 
     public async Task<(int Tests, double BaselineMs)> StartAsync()
     {
@@ -324,30 +336,40 @@ internal sealed class WarmServer(string tests, Dictionary<string, string?> extra
     /// reached, and its time. A test that fails alone or reports no result (order-dependent) gets time -1: the mutants
     /// it reached then run the full suite, since running it alone would fail with no mutant active.
     /// </summary>
-    public async Task<Dictionary<string, (HashSet<int> Ids, double Ms)>> MapCoverageAsync()
+    public async Task<Dictionary<string, SoloRun>> MapCoverageAsync()
     {
-        var result = new Dictionary<string, (HashSet<int>, double)>();
+        var result = new Dictionary<string, SoloRun>();
         foreach (var uid in _uids)
         {
             ClearHits();
+            var selector = uid;
             var (finals, ms) = await RunAsync([uid], _timeout);
+            // Real-world trial: YoloDev's Expecto adapter, behind the VSTest bridge, can't evaluate the `Id=<guid>`
+            // filter the bridge makes from a GUID uid, so a uid selects nothing. Any other string becomes
+            // `FullyQualifiedName=<string>`, which it supports: retry with the display name.
+            if (finals.Count == 0 && _names.TryGetValue(uid, out var name))
+            {
+                ClearHits();
+                selector = name;
+                (finals, ms) = await RunAsync([name], _timeout);
+            }
             var ids = ReadHits();
             if (!finals.TryGetValue(uid, out var st) || IsFailure(st))
             {
                 log.Write($"      per-test coverage: '{uid}' gave {(st ?? "no result")} alone; mutants it reaches run the full suite");
                 ms = -1;
             }
-            result[uid] = (ids, ms);
+            result[uid] = new SoloRun(uid, ids, ms, selector, finals.Keys.ToHashSet());
         }
 
         ClearHits();
         return result;
     }
 
-    public async Task<Outcome> RunMutantAsync(int id, IReadOnlyCollection<string>? uids = null, TimeSpan? timeout = null)
+    public async Task<Outcome> RunMutantAsync(int id, IReadOnlyCollection<string>? uids = null, TimeSpan? timeout = null, int? expectedCount = null)
     {
         WriteActive(id);
-        var expected = uids?.Count ?? _expectedTests;
+        var expected = expectedCount ?? uids?.Count ?? _expectedTests;
         var limit = timeout ?? _timeout;
         try
         {
@@ -407,8 +429,11 @@ internal sealed class WarmServer(string tests, Dictionary<string, string?> extra
         void OnUpdate(object? _, MtpTestNodeUpdateEventArgs e)
         {
             foreach (var c in e.Changes)
-                if (c.Uid is { } uid && c.ExecutionState is { } s && s is not ("in-progress" or "discovered"))
-                    lock (final) final[uid] = s;
+            {
+                if (c.Uid is { } uid && c.DisplayName is { } dn) lock (_names) _names[uid] = dn;
+                if (c.Uid is { } uid2 && c.ExecutionState is { } s && s is not ("in-progress" or "discovered"))
+                    lock (final) final[uid2] = s;
+            }
         }
 
         _client!.TestNodesUpdated += OnUpdate;
