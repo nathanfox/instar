@@ -44,6 +44,8 @@ internal static class Program
         var baselineTimeout = TimeSpan.FromSeconds(int.Parse(Arg("--baseline-timeout-s", "120")));
         int? sample = args.Contains("--sample") ? int.Parse(Arg("--sample")) : null;
         var seed = int.Parse(Arg("--seed", "1"));
+        // Real-world trial: run exactly these mutants (e.g. survivors chosen for an audit); the rest are Ignored.
+        HashSet<int>? onlyIds = args.Contains("--ids") ? Arg("--ids").Split(',').Select(int.Parse).ToHashSet() : null;
         // Real-world trial: run only the tests that reach each mutant, from a per-test coverage pass in the warm server.
         var selectTests = args.Contains("--select-tests");
         // Locate every mutant now, so a bad manifest fails before minutes of test runs rather than at report time.
@@ -74,6 +76,11 @@ internal static class Program
         var once = lines.Where(l => l.StartsWith("once ")).Select(l => int.Parse(l[5..])).ToHashSet();
         log.Write($"covered: {covered.Count}/{mutants.Count}; once-per-process: [{string.Join(", ", once.Order())}]");
         var selected = covered;
+        if (onlyIds is not null)
+        {
+            selected = covered.Where(onlyIds.Contains).ToHashSet();
+            log.Write($"ids: {selected.Count} of {onlyIds.Count} given mutants are covered");
+        }
         if (sample is { } n && n < covered.Count)
         {
             var rng = new Random(seed);

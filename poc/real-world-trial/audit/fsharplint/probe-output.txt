@@ -1,0 +1,35 @@
+#72: no difference
+#359: DIFFERS in: isOperator op_LessThan;
+    < true
+    > false
+#415: DIFFERS in: isOperator abcLess;isOperator op_;isOperator xyzPlus;
+    < false
+    > true
+    < false
+    > true
+#678: DIFFERS in: FavourAsKeyword suppressed;FavourAsKeyword warning;
+    < ["FavourAsKeyword: Prefer using the 'as' pattern to match a constant and bind it to a variable."]
+    > [": Prefer using the 'as' pattern to match a constant and bind it to a variable."]
+    < ["FavourAsKeyword: Prefer using the 'as' pattern to match a constant and bind it to a variable."]
+    > [": Prefer using the 'as' pattern to match a constant and bind it to a variable."]
+#685: DIFFERS in: FavourIgnoreOverLetWild warning;
+    < ["FavourIgnoreOverLetWild: The `ignore` function is usually favoured over `let _ = ...` when ignoring the result of an expression."]
+    > [": The `ignore` function is usually favoured over `let _ = ...` when ignoring the result of an expression."]
+#1213: DIFFERS in: Array.sortInPlaceBy;
+    < "((1, 8) - (1, 27) -> Consider using 'Array.sortBy' instead of mutator function 'Array.sortInPlaceBy'.)"
+    > "((1, 8) - (1, 27) -> Consider using '' instead of mutator function 'Array.sortInPlaceBy'.)"
+#1215: DIFFERS in: Array.sortInPlaceWith;
+    < "((1, 8) - (1, 29) -> Consider using 'Array.sortWith' instead of mutator function 'Array.sortInPlaceWith'.)"
+    > "((1, 8) - (1, 29) -> Consider not using mutator function 'Array.sortInPlaceWith'.)"
+#1223: DIFFERS in: Array.blit;
+    < "((1, 8) - (1, 18) -> Consider not using mutator function 'Array.blit'.)"
+    > "((1, 8) - (1, 18) -> Consider using '' instead of mutator function 'Array.blit'.)"
+#1231: no difference
+#1955: DIFFERS in: hint [a + a + b ===> 2 * a + b]: let y = (g 1) + (g 1) + (h 2);hint [List.map a (List.map a b) ===> List.map (a >> a) b]: let y = List.map (g 1) (List.map (g 1) (k 2));hint [max a a + b ===> a + b]: let y = max (k 1) (k 1) + (k 2);
+    < "["Hints: `a + a + b` might be able to be refactored into `2 * a + b`."]"
+    > "["Hints: `a + a + b` might be able to be refactored into `2 * a + b`.";
+    >  "Hints: `a + a + b` might be able to be refactored into `2 * a + b`."]"
+    < "["Hints: `max a a + b` might be able to be refactored into `a + b`."]"
+#2112: DIFFERS in: RunSynchronously in [<TestMethod>];
+    < "No errors"
+    > "((6, 31) - (6, 53) -> Async.RunSynchronously should not be used in libraries.)"
