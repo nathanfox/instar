@@ -1,0 +1,62 @@
+#144: DIFFERS in: traverseResult None;
+    < Ok None
+    > Ok (Some 0)
+#204: DIFFERS in: Req.head [1;2;3];
+    < Ok 1
+    > Ok 3
+#340: DIFFERS in: Task.bind canceled;Task.bind faulted;
+    < "Faulted(InvalidOperationException)"
+    > "Faulted(AggregateException)"
+    < "Canceled"
+    > "Faulted(AggregateException)"
+#342: DIFFERS in: Task.ignore faulted;
+    < "Faulted(InvalidOperationException)"
+    > "RanToCompletion"
+#354: DIFFERS in: parallelLimit cancels;
+    < "Faulted(Exception)"
+    > "still running after 3 s"
+#422: DIFFERS in: dyn TRO bind pending;
+    < "start returned promptly=True; result Ok (Some 42)"
+    > "start returned promptly=False; result Ok (Some 42)"
+#503: DIFFERS in: dyn CTO bind Option pending;
+    < "start returned promptly=True; result Some 42"
+    > "start returned promptly=False; result Some 42"
+#505: DIFFERS in: dyn CTO bind T pending;
+    < "start returned promptly=True; result Some 42"
+    > "start returned promptly=False; result Some 42"
+#507: DIFFERS in: dyn CTO bind Task pending;
+    < "start returned promptly=True; result Some 42"
+    > "start returned promptly=False; result Some 42"
+#511: DIFFERS in: dyn CTO bind Task<Option>;
+    < "start returned promptly=True; result Some 42"
+    > "start returned promptly=False; result Some 42"
+#523: DIFFERS in: dyn CTR bind Result pending;
+    < "start returned promptly=True; result Ok 42"
+    > "start returned promptly=False; result Ok 42"
+#525: DIFFERS in: dyn CTR bind T pending;
+    < "start returned promptly=True; result Ok 42"
+    > "start returned promptly=False; result Ok 42"
+#526: DIFFERS in: dyn CTR bind T pending;
+    < "start returned promptly=True; result Ok 42"
+    > "start returned promptly=True; result Ok 0"
+#527: DIFFERS in: dyn CTR bind Task pending;
+    < "start returned promptly=True; result Ok 42"
+    > "start returned promptly=False; result Ok 42"
+#528: DIFFERS in: dyn CTR bind Task pending;
+    < "start returned promptly=True; result Ok 42"
+    > "start returned promptly=True; result Ok 0"
+#531: DIFFERS in: dyn CTR bind Task<Result>;
+    < "start returned promptly=True; result Ok 42"
+    > "start returned promptly=False; result Ok 42"
+#574: DIFFERS in: dyn CVTO bind Option pending;
+    < "start returned promptly=True; result Some 42"
+    > "start returned promptly=False; result Some 42"
+#576: DIFFERS in: dyn CVTO bind T pending;
+    < "start returned promptly=True; result Some 42"
+    > "start returned promptly=False; result Some 42"
+#578: DIFFERS in: dyn CVTO bind Task pending;
+    < "start returned promptly=True; result Some 42"
+    > "start returned promptly=False; result Some 42"
+#582: DIFFERS in: dyn CVTO bind Task<Option>;
+    < "start returned promptly=True; result Some 42"
+    > "start returned promptly=False; result Some 42"

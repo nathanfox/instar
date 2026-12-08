@@ -309,6 +309,7 @@ internal sealed class WarmServer(string tests, Dictionary<string, string?> extra
     public bool MultiRequestSupport { get; private set; }
     private int _expectedTests;
     private List<string> _uids = [];
+    private HashSet<string> _known = []; // the baseline's test uids
     private readonly Dictionary<string, string> _names = new(); // uid -> display name, from the updates
 
     /// <summary>One test run alone: the mutant ids it reached, its time (-1: unusable alone), the selector that ran
@@ -321,7 +322,10 @@ internal sealed class WarmServer(string tests, Dictionary<string, string?> extra
         await LaunchAsync();
         var (finals, ms) = await RunAsync(null, baselineTimeout);
         var states = finals.Values.ToList();
-        _uids = finals.Keys.ToList();
+        // Only tests that ran and passed: selecting a test the full suite skips can run it (NUnit runs an [Explicit]
+        // test named in the request), which changes what the suite tests.
+        _uids = finals.Where(kv => kv.Value == "passed").Select(kv => kv.Key).ToList();
+        _known = finals.Keys.ToHashSet();
         _expectedTests = states.Count;
         var failed = states.Count(IsFailure);
         log.Write($"warm baseline: {states.Count} tests, {failed} failed, {ms:F0} ms; multiRequestSupport={MultiRequestSupport}");
@@ -343,7 +347,19 @@ internal sealed class WarmServer(string tests, Dictionary<string, string?> extra
         {
             ClearHits();
             var selector = uid;
-            var (finals, ms) = await RunAsync([uid], _timeout);
+            Dictionary<string, string> finals; double ms;
+            try { (finals, ms) = await RunAsync([uid], _timeout); }
+            catch (TimeoutException)
+            {
+                // Real-world trial: a test that hangs when run alone in this process (FSharpLint's FunctionalTest).
+                // Its mutants run the full suite; restart so the next test starts from a clean server.
+                var reached = ReadHits(); // before the restart, whose baseline writes hits of its own
+                log.Write($"      per-test coverage: '{uid}' timed out alone after {_timeout.TotalSeconds:F0} s; {await RecoverAsync()}; the {reached.Count} mutants it reached run the full suite");
+                ClearHits();
+                result[uid] = new SoloRun(uid, reached, -1, uid, []);
+                if (Broken) throw new FrameworkFailureException("per-test coverage: the server could not be restarted after a timeout");
+                continue;
+            }
             // Real-world trial: YoloDev's Expecto adapter, behind the VSTest bridge, can't evaluate the `Id=<guid>`
             // filter the bridge makes from a GUID uid, so a uid selects nothing. Any other string becomes
             // `FullyQualifiedName=<string>`, which it supports: retry with the display name.
@@ -354,6 +370,8 @@ internal sealed class WarmServer(string tests, Dictionary<string, string?> extra
                 (finals, ms) = await RunAsync([name], _timeout);
             }
             var ids = ReadHits();
+            if (Foreign(finals) is { } node)
+                throw new FrameworkFailureException($"per-test coverage: running '{uid}' alone, with no mutant active, failed outside any test (node '{node}'). The framework can't serve a second request in this process.");
             if (!finals.TryGetValue(uid, out var st) || IsFailure(st))
             {
                 log.Write($"      per-test coverage: '{uid}' gave {(st ?? "no result")} alone; mutants it reaches run the full suite");
@@ -374,6 +392,17 @@ internal sealed class WarmServer(string tests, Dictionary<string, string?> extra
         try
         {
             var (finals, ms) = await RunAsync(uids, limit);
+            if (Foreign(finals) is { } node)
+            {
+                // A failure outside the baseline's tests: either this mutant broke test loading (a kill), or the
+                // framework fails every request after the first (NUnit 3.14 with NUnit3TestAdapter's MTP runner) and
+                // the verdict would be a false kill. Rerun with no mutant to tell them apart.
+                WriteActive(-1);
+                var (check, _) = await RunAsync(uids, limit);
+                WriteActive(id);
+                if (Foreign(check) is { } again)
+                    throw new FrameworkFailureException($"mutant {id}: with no mutant active the run still failed outside any test (node '{again}'). The framework can't serve repeated requests in this process; warm verdicts would be false kills.");
+            }
             var states = finals.Values.ToList();
             var killed = states.Any(IsFailure);
             if (!killed && states.Count < expected)
@@ -383,6 +412,10 @@ internal sealed class WarmServer(string tests, Dictionary<string, string?> extra
         catch (TimeoutException)
         {
             return new Outcome(id, "Timeout", limit.TotalMilliseconds, "host killed; " + await RecoverAsync());
+        }
+        catch (FrameworkFailureException)
+        {
+            throw;
         }
         catch (Exception e)
         {
@@ -421,6 +454,10 @@ internal sealed class WarmServer(string tests, Dictionary<string, string?> extra
             return "restart failed";
         }
     }
+
+    /// <summary>A failed node that is not one of the baseline's tests, if any.</summary>
+    private string? Foreign(Dictionary<string, string> finals) =>
+        finals.FirstOrDefault(kv => !_known.Contains(kv.Key) && IsFailure(kv.Value)).Key;
 
     /// <summary>Runs the given tests (null: all) and returns each test's final state by uid.</summary>
     private async Task<(Dictionary<string, string> Finals, double Ms)> RunAsync(IReadOnlyCollection<string>? uids, TimeSpan timeout)
@@ -554,3 +591,6 @@ internal sealed class Log(string path)
         File.AppendAllText(path, line + Environment.NewLine);
     }
 }
+
+/// <summary>The test framework failed outside any test with no mutant active: warm verdicts can't be trusted.</summary>
+sealed class FrameworkFailureException(string message) : Exception(message);

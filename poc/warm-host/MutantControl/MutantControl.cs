@@ -134,6 +134,9 @@ public static unsafe class MutantControl
             ? new[] { $"hit {kv.Key}", $"once {kv.Key}" }
             : new[] { $"hit {kv.Key}" })
             .Concat(OnceWhy.Select(kv => $"why {kv.Key} {kv.Value}"));
-        File.WriteAllLines(CoverageFile!, lines);
+        // Append, in one write: test code may start child processes that load the same instrumented assembly and
+        // inherit INSTAR_COVERAGE_FILE (FSharpLint's FunctionalTest runs the console). Each process adds its own
+        // hits; overwriting would keep only the last process to exit. The host deletes the file before the run.
+        File.AppendAllText(CoverageFile!, string.Concat(lines.Select(l => l + "\n")));
     }
 }

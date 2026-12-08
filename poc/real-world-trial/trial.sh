@@ -58,7 +58,7 @@ git -C "$REPO" diff --stat | tee -a "$LOG"
 
 # ---- restore
 if [ -n "$PREP" ]; then (cd "$REPO" && eval "$PREP") > "$RAW/prep.log" 2>&1 || fail "prep: see $RAW/prep.log"; fi
-for b in "${BUILD[@]}"; do (cd "$REPO" && dotnet restore "$b" -nologo -v q) >> "$RAW/restore.log" 2>&1 || fail "restore $b"; done
+for b in "${BUILD[@]}"; do (cd "$REPO" && dotnet restore "$b" -p:Configuration=Debug -nologo -v q) >> "$RAW/restore.log" 2>&1 || fail "restore $b"; done
 
 # One build invocation over all test projects, through a solution outside the repo, so shared libraries build once
 # and the repo's own Directory.Solution.targets (FsToolkit runs `dotnet tool restore` there) doesn't apply.

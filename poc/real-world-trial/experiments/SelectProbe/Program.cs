@@ -26,7 +26,7 @@ async Task<int> Count(string label, Func<Task> run)
     {
         foreach (var c in e.Changes)
             if (c.Uid is { } uid && c.Node.GetValueOrDefault("execution-state") is { } s && s.ToString() is not ("in-progress" or "discovered"))
-                lock (finals) finals[uid] = s.ToString()!;
+                { lock (finals) finals[uid] = s.ToString()!; if (s.ToString() is "failed" or "error") Console.WriteLine("  failed node: " + JsonSerializer.Serialize(c.Node)[..Math.Min(1500, JsonSerializer.Serialize(c.Node).Length)]); }
     }
     client.TestNodesUpdated += OnUpdate;
     try { await run(); } catch (Exception ex) { Console.WriteLine($"{label}: {ex.GetType().Name}: {ex.Message}"); }

@@ -1,0 +1,18 @@
+{
+  "name": "fsharplint",
+  "sites": 2152,
+  "sitesDropped": 1,
+  "mutants": 2200,
+  "Killed": 0,
+  "Survived": 0,
+  "NoCoverage": 1722,
+  "Timeout": 0,
+  "RuntimeError": 0,
+  "CompileError": 1,
+  "Ignored": 477,
+  "NotRun": 0,
+  "rounds": 1,
+  "plainS": 5,
+  "instrumentedS": 6.1,
+  "generateS": 5.6
+}
