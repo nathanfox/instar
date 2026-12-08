@@ -122,6 +122,8 @@ internal static class Program
             var run = outcomes.Where(o => o.Status is "Killed" or "Survived" && !o.Note.StartsWith("fresh")).ToList();
             summary[$"{mode}MeanMsPerMutant"] = run.Count == 0 ? 0 : run.Average(o => o.Ms);
             File.WriteAllText(Path.Combine(outDir, $"{name}.{mode}.json"), Report(allMutants, outcomes, sourceRoot, locations).ToJsonString(Json));
+            // Real-world trial: every outcome with its time and note, for per-mutant timing and failure analysis.
+            File.WriteAllText(Path.Combine(outDir, $"{name}.{mode}.outcomes.json"), JsonSerializer.Serialize(outcomes, Json));
         }
 
         File.WriteAllText(Path.Combine(outDir, $"{name}.summary.json"), summary.ToJsonString(Json));

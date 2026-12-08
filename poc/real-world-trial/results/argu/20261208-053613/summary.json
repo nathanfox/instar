@@ -1,0 +1,17 @@
+{
+  "name": "argu",
+  "sites": 525,
+  "sitesDropped": 0,
+  "mutants": 559,
+  "Killed": 326,
+  "Survived": 149,
+  "NoCoverage": 71,
+  "Timeout": 13,
+  "RuntimeError": 0,
+  "CompileError": 0,
+  "NotRun": 0,
+  "rounds": 0,
+  "plainS": 3.1,
+  "instrumentedS": 3.8,
+  "generateS": 2.8
+}

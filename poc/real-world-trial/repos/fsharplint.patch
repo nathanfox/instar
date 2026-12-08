@@ -1,0 +1,94 @@
+diff --git a/Directory.Packages.props b/Directory.Packages.props
+index b58b8628..4c91dede 100644
+--- a/Directory.Packages.props
++++ b/Directory.Packages.props
+@@ -23,7 +23,7 @@
+     <PackageVersion Include="Microsoft.Build.Utilities.Core" Version="17.14.28" />
+     <PackageVersion Include="Microsoft.SourceLink.GitHub" Version="8.0.0" />
+     <PackageVersion Include="NUnit" Version="3.14.0" />
+-    <PackageVersion Include="NUnit3TestAdapter" Version="5.0.0" />
++    <PackageVersion Include="NUnit3TestAdapter" Version="6.4.0" />
+     <PackageVersion Include="System.Reactive" Version="6.0.1" />
+     <PackageVersion Include="System.Text.Json" Version="9.0.0" />
+   </ItemGroup>
+diff --git a/global.json b/global.json
+index 41308e6c..fcb4599c 100644
+--- a/global.json
++++ b/global.json
+@@ -1,6 +1,6 @@
+ {
+   "sdk": {
+-    "version": "9.0.306",
++    "version": "10.0.100",
+     "rollForward": "minor"
+   }
+ }
+diff --git a/tests/FSharpLint.Console.Tests/FSharpLint.Console.Tests.fsproj b/tests/FSharpLint.Console.Tests/FSharpLint.Console.Tests.fsproj
+index e29572d6..fae0ea1c 100644
+--- a/tests/FSharpLint.Console.Tests/FSharpLint.Console.Tests.fsproj
++++ b/tests/FSharpLint.Console.Tests/FSharpLint.Console.Tests.fsproj
+@@ -1,7 +1,9 @@
+ ﻿<Project Sdk="Microsoft.NET.Sdk">
+ 
+   <PropertyGroup>
+-    <TargetFramework>net9.0</TargetFramework>
++    <TargetFramework>net10.0</TargetFramework>
++    <OutputType>Exe</OutputType>
++    <EnableNUnitRunner>true</EnableNUnitRunner>
+     <RootNamespace>FSharpLint.Console.Tests</RootNamespace>
+   </PropertyGroup>
+ 
+@@ -12,7 +14,6 @@
+ 
+   <ItemGroup>
+     <PackageReference Include="FSharp.Core" />
+-    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+     <PackageReference Include="NUnit" />
+     <PackageReference Include="NUnit3TestAdapter" />
+   </ItemGroup>
+diff --git a/tests/FSharpLint.Core.Tests/FSharpLint.Core.Tests.fsproj b/tests/FSharpLint.Core.Tests/FSharpLint.Core.Tests.fsproj
+index e90db740..9cc7a192 100644
+--- a/tests/FSharpLint.Core.Tests/FSharpLint.Core.Tests.fsproj
++++ b/tests/FSharpLint.Core.Tests/FSharpLint.Core.Tests.fsproj
+@@ -1,7 +1,9 @@
+ ﻿<Project Sdk="Microsoft.NET.Sdk">
+ 
+   <PropertyGroup>
+-    <TargetFramework>net9.0</TargetFramework>
++    <TargetFramework>net10.0</TargetFramework>
++    <OutputType>Exe</OutputType>
++    <EnableNUnitRunner>true</EnableNUnitRunner>
+     <RootNamespace>FSharpLint.Core.Tests</RootNamespace>
+   </PropertyGroup>
+ 
+@@ -109,7 +111,6 @@
+ 
+   <ItemGroup>
+     <PackageReference Include="FSharp.Core" />
+-    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+     <PackageReference Include="NUnit" />
+     <PackageReference Include="NUnit3TestAdapter" />
+   </ItemGroup>
+diff --git a/tests/FSharpLint.FunctionalTest/FSharpLint.FunctionalTest.fsproj b/tests/FSharpLint.FunctionalTest/FSharpLint.FunctionalTest.fsproj
+index 36390418..f6eb7d14 100644
+--- a/tests/FSharpLint.FunctionalTest/FSharpLint.FunctionalTest.fsproj
++++ b/tests/FSharpLint.FunctionalTest/FSharpLint.FunctionalTest.fsproj
+@@ -1,7 +1,9 @@
+ ﻿<Project Sdk="Microsoft.NET.Sdk">
+ 
+   <PropertyGroup>
+-    <TargetFramework>net9.0</TargetFramework>
++    <TargetFramework>net10.0</TargetFramework>
++    <OutputType>Exe</OutputType>
++    <EnableNUnitRunner>true</EnableNUnitRunner>
+     <RootNamespace>FSharpLint.FunctionalTest</RootNamespace>
+   </PropertyGroup>
+ 
+@@ -13,7 +15,6 @@
+ 
+   <ItemGroup>
+     <PackageReference Include="FSharp.Core" />
+-    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+     <PackageReference Include="NUnit" />
+     <PackageReference Include="NUnit3TestAdapter" />
+   </ItemGroup>

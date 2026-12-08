@@ -111,7 +111,13 @@ let buildTypedIndex (decls: FSharpImplementationFileDeclaration list) =
         | true, l -> l.Add fact
         | _ -> index.[k] <- ResizeArray [ fact ]
 
+    // Guard against a pathological expression: each declaration may visit at most nodeBudget typed nodes.
+    let nodeBudget = 2_000_000
+    let mutable budget = nodeBudget
+
     let rec walk (e: FSharpExpr) =
+        budget <- budget - 1
+        if budget < 0 then raise (OperationCanceledException())
         try
             if (fullName e.Type).StartsWith "Microsoft.FSharp.Core.PrintfFormat" then add e.Range Format
 
@@ -133,13 +139,25 @@ let buildTypedIndex (decls: FSharpImplementationFileDeclaration list) =
 
             for s in e.ImmediateSubExpressions do
                 walk s
-        with _ -> ()
+        with
+        | :? OperationCanceledException -> reraise ()
+        | _ -> ()
 
     let rec walkDecl d =
         match d with
         | FSharpImplementationFileDeclaration.Entity(_, subs) -> List.iter walkDecl subs
-        | FSharpImplementationFileDeclaration.MemberOrFunctionOrValue(_, _, body) -> walk body
-        | FSharpImplementationFileDeclaration.InitAction e -> walk e
+        // Real-world trial: compiler-generated members (structural Equals, CompareTo, GetHashCode) have no user source
+        // to mutate, and FCS's conversion of some never finishes: Argu's `Assignment`, a three-case union with
+        // UseNullAsTrueValue, hung in its generated Equals.
+        | FSharpImplementationFileDeclaration.MemberOrFunctionOrValue(v, _, _) when v.IsCompilerGenerated -> ()
+        | FSharpImplementationFileDeclaration.MemberOrFunctionOrValue(v, _, body) ->
+            budget <- nodeBudget
+            try walk body
+            with :? OperationCanceledException ->
+                eprintfn "typed index: %s at %A exceeded %d nodes; the rest of it has no typed facts" v.CompiledName body.Range nodeBudget
+        | FSharpImplementationFileDeclaration.InitAction e ->
+            budget <- nodeBudget
+            try walk e with :? OperationCanceledException -> eprintfn "typed index: an init action exceeded %d nodes" nodeBudget
 
     List.iter walkDecl decls
     index
@@ -468,22 +486,23 @@ let discover (fw: FileWork) (typed: Dictionary<Key, ResizeArray<TypedFact>>) (in
                 match moduleFnTable.TryGetValue name with
                 | true, repl when name.StartsWith "Seq." ->
                     // `(if c then Seq.max else Seq.min) xs` loses the list-to-seq coercion F# inserts only when a
-                    // named function is applied directly, so Seq swaps go through a lambda that takes any seq.
+                    // named function is applied directly, so Seq swaps go through a generated inline helper whose
+                    // input is a flexible `#seq<'T>` (instarSeq1/instarSeq2 in the ops file). Real-world trial: the
+                    // PoC 2 lambda `unbox<seq<_>> (box xs)` cut the element type off from the input, so
+                    // `xs |> Seq.tryLast` became `'a option` and inference failed downstream (Argu).
                     let fnName = name.Substring 4
                     let arity1 = set [ "min"; "max"; "head"; "last"; "tryHead"; "tryLast"; "sort"; "sortDescending"; "rev"; "distinct"; "sum" ]
                     let s, e = off r
-                    let args = if arity1.Contains fnName then "" else "a "
+                    let helper = if arity1.Contains fnName then "instarSeq1" else "instarSeq2"
 
                     fw.Edits.Add
                         { Start = s
                           End = e
                           Kind = "modulefn"
                           Mutants = [ spec fw r "ModuleFunction" repl ]
-                          Build =
-                            fun sid render ->
-                                $"(fun {args}xs -> let s = unbox<seq<_>> (box xs) in if instarOn {sid} then {repl} {args}s else {render (s, e)} {args}s)"
+                          Build = fun sid render -> $"({helper} {sid} {repl} {render (s, e)})"
                           OpDef = fun _ -> None
-                          Marker = fun sid -> $"instarOn {sid} "
+                          Marker = fun sid -> $"{helper} {sid} "
                           Enclosing = enclosing
                           Generic = false }
                 | true, repl -> addWrap r "modulefn" [ "ModuleFunction", repl, repl ]
@@ -664,10 +683,17 @@ match arg "--map-errors" with
 | None -> ()
 
 let sw = Diagnostics.Stopwatch.StartNew()
+// Real-world trial: `--project <path>` (repeatable, relative to --root) names the projects to mutate. Real repositories
+// keep projects under src/ that the tests never reference (source generators, CLIs, samples), and some don't use src/.
+let explicitProjects =
+    argv |> Array.mapi (fun i a -> if a = "--project" then Some(Path.GetFullPath(Path.Combine(root, argv.[i + 1]))) else None) |> Array.choose id
+
 let projectPaths =
-    Directory.GetFiles(Path.Combine(root, "src"), "*.fsproj", SearchOption.AllDirectories)
-    |> Array.filter (fun p -> not (p.Contains "/obj/" || p.Contains "/bin/"))
-    |> List.ofArray
+    if explicitProjects.Length > 0 then List.ofArray explicitProjects
+    else
+        Directory.GetFiles(Path.Combine(root, "src"), "*.fsproj", SearchOption.AllDirectories)
+        |> Array.filter (fun p -> not (p.Contains "/obj/" || p.Contains "/bin/"))
+        |> List.ofArray
 
 let toolsPath = Init.init (DirectoryInfo root) None
 let loader = WorkspaceLoader.Create(toolsPath, [])
@@ -706,7 +732,12 @@ for opts in fcsOptions do
                     files.[path] <- fw
                     fw
 
-            discover fw (buildTypedIndex implFile.Declarations) parsed.ParseTree
+            let t0 = sw.ElapsedMilliseconds
+            let typedIndex = buildTypedIndex implFile.Declarations
+            let t1 = sw.ElapsedMilliseconds
+            if Environment.GetEnvironmentVariable "INSTAR_TRACE" = "1" then eprintfn "  typed index %s: %d ms" (rel path) (t1 - t0)
+            discover fw typedIndex parsed.ParseTree
+            eprintfn "  discover %s: typed index %d ms, sites %d ms, %d edits" (rel path) (t1 - t0) (sw.ElapsedMilliseconds - t1) fw.Edits.Count
 
 // Assign ids: each site gets a contiguous block, one id per mutant; the site id is its first mutant id.
 let mutable nextId = arg "--first-id" |> Option.map int |> Option.defaultValue 1
@@ -756,7 +787,9 @@ for KeyValue(projName, files) in work |> Seq.sortBy (fun kv -> kv.Key) do
             // Under the project's name: a file compiled into two projects gets a different rendering for each.
             let target = Path.Combine(filesDir, projName, rel path)
             Directory.CreateDirectory(Path.GetDirectoryName target) |> ignore
+            let t0 = sw.ElapsedMilliseconds
             File.WriteAllText(target, render fw (List.ofSeq withIds))
+            eprintfn "  render %s: %d edits, %d ms" (rel path) withIds.Count (sw.ElapsedMilliseconds - t0)
             instrumented.Add((path, target))
             // Since F# 9 the type checker pairs X.fsi with X.fs by path, so the signature moves with its file.
             let signature = Path.ChangeExtension(path, ".fsi")
@@ -776,6 +809,10 @@ for KeyValue(projName, files) in work |> Seq.sortBy (fun kv -> kv.Key) do
           "[<AutoOpen>]"
           $"module {moduleName} ="
           "    let inline instarOn (id: int) = Instar.MutantControl.On id"
+          "    let inline instarSeq1 (id: int) (f: seq<'T> -> 'R) (g: seq<'T> -> 'R) (xs: #seq<'T>) : 'R ="
+          "        if instarOn id then f (xs :> seq<'T>) else g (xs :> seq<'T>)"
+          "    let inline instarSeq2 (id: int) (f: 'A -> seq<'T> -> 'R) (g: 'A -> seq<'T> -> 'R) (a: 'A) (xs: #seq<'T>) : 'R ="
+          "        if instarOn id then f a (xs :> seq<'T>) else g a (xs :> seq<'T>)"
           yield! opDefs ]
     )
 

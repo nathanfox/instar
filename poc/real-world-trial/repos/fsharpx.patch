@@ -1,0 +1,285 @@
+diff --git a/.config/dotnet-tools.json b/.config/dotnet-tools.json
+index 6c25704..d63f6eb 100644
+--- a/.config/dotnet-tools.json
++++ b/.config/dotnet-tools.json
+@@ -3,7 +3,7 @@
+   "isRoot": true,
+   "tools": {
+     "paket": {
+-      "version": "9.0.2",
++      "version": "12.0.1",
+       "commands": [
+         "paket"
+       ],
+diff --git a/global.json b/global.json
+index f619e8f..6ce09c7 100644
+--- a/global.json
++++ b/global.json
+@@ -1,6 +1,6 @@
+ {
+     "sdk": {
+-        "version": "8.0.416",
+-        "rollForward": "minor"
++        "version": "10.0.100",
++        "rollForward": "latestFeature"
+     }
+ }
+\ No newline at end of file
+diff --git a/paket.dependencies b/paket.dependencies
+index 075e0a2..5cc757e 100644
+--- a/paket.dependencies
++++ b/paket.dependencies
+@@ -1,12 +1,11 @@
+-framework: netstandard2.0, net8.0
++framework: netstandard2.0, net10.0
+ source https://api.nuget.org/v3/index.json
+ 
+ nuget FSharp.Core >= 4.3.4 lowest_matching:true
+-nuget Expecto
+-nuget Expecto.FsCheck
++nuget Expecto ~> 10.2.3
++nuget Expecto.FsCheck ~> 10.2.3
+ nuget FsCheck
+-nuget Microsoft.NET.Test.Sdk
+-nuget YoloDev.Expecto.TestSdk
++nuget YoloDev.Expecto.TestSdk 0.16.1
+ 
+ group Test.Fable
+ framework: netstandard2.0
+diff --git a/paket.lock b/paket.lock
+index 2118a57..7961ad6 100644
+--- a/paket.lock
++++ b/paket.lock
+@@ -1,34 +1,139 @@
+-RESTRICTION: || (== net8.0) (== netstandard2.0)
++RESTRICTION: || (== net10.0) (== netstandard2.0)
+ NUGET
+   remote: https://api.nuget.org/v3/index.json
+-    Expecto (8.13.1)
+-      FSharp.Core (>= 4.3.4)
+-      Mono.Cecil (>= 0.11)
+-    Expecto.FsCheck (8.13.1)
+-      Expecto (>= 8.13.1)
+-      FsCheck (>= 2.14)
++    Azure.Core (1.65) - restriction: == net10.0
++      Microsoft.Bcl.AsyncInterfaces (>= 10.0.10)
++      Microsoft.Extensions.Configuration.Abstractions (>= 10.0.10)
++      Microsoft.Extensions.Hosting.Abstractions (>= 10.0.10)
++      Microsoft.Identity.Client (>= 4.92)
++      Microsoft.Identity.Client.Extensions.Msal (>= 4.92)
++      System.ClientModel (>= 1.17)
++      System.Memory.Data (>= 10.0.10)
++    Azure.Monitor.OpenTelemetry.Exporter (1.10) - restriction: == net10.0
++      Azure.Core (>= 1.63)
++      OpenTelemetry.Extensions.Hosting (>= 1.18)
++      OpenTelemetry.PersistentStorage.FileSystem (>= 1.1.1)
++    Expecto (10.2.3)
++      FSharp.Core (>= 7.0.200) - restriction: == net10.0
++      Mono.Cecil (>= 0.11.4 < 1.0) - restriction: == net10.0
++    Expecto.FsCheck (10.2.3)
++      Expecto (>= 10.2.3) - restriction: == net10.0
++      FsCheck (>= 2.16.5 < 3.0) - restriction: == net10.0
+     FsCheck (2.16.6)
+       FSharp.Core (>= 4.2.3)
+-    FSharp.Core (4.3.4)
+-    Microsoft.CodeCoverage (18.0.1) - restriction: || (== net8.0) (&& (== netstandard2.0) (>= net462)) (&& (== netstandard2.0) (>= net8.0))
+-    Microsoft.NET.Test.Sdk (18.0.1)
+-      Microsoft.CodeCoverage (>= 18.0.1) - restriction: || (== net8.0) (&& (== netstandard2.0) (>= net462)) (&& (== netstandard2.0) (>= net8.0))
+-      Microsoft.TestPlatform.TestHost (>= 18.0.1) - restriction: || (== net8.0) (&& (== netstandard2.0) (>= net8.0))
+-    Microsoft.TestPlatform.ObjectModel (18.0.1) - restriction: || (== net8.0) (&& (== netstandard2.0) (>= net8.0))
+-      System.Reflection.Metadata (>= 8.0)
+-    Microsoft.TestPlatform.TestHost (18.0.1) - restriction: || (== net8.0) (&& (== netstandard2.0) (>= net8.0))
+-      Microsoft.TestPlatform.ObjectModel (>= 18.0.1) - restriction: || (== net8.0) (&& (== netstandard2.0) (>= net8.0))
+-      Newtonsoft.Json (>= 13.0.3) - restriction: || (== net8.0) (&& (== netstandard2.0) (>= net8.0))
+-    Mono.Cecil (0.11.4)
+-    Newtonsoft.Json (13.0.4) - restriction: || (== net8.0) (&& (== netstandard2.0) (>= net8.0))
+-    System.Collections.Immutable (6.0) - restriction: || (== net8.0) (&& (== netstandard2.0) (>= net461)) (&& (== netstandard2.0) (>= netcoreapp2.0))
+-      System.Runtime.CompilerServices.Unsafe (>= 6.0)
+-    System.Reflection.Metadata (8.0.1) - restriction: || (== net8.0) (&& (== netstandard2.0) (>= net8.0))
+-    System.Runtime.CompilerServices.Unsafe (6.0) - restriction: || (== net8.0) (&& (== netstandard2.0) (>= net461)) (&& (== netstandard2.0) (>= netcoreapp2.0))
+-    YoloDev.Expecto.TestSdk (0.8)
+-      Expecto (>= 8.10 < 9.0) - restriction: || (== net8.0) (&& (== netstandard2.0) (>= net461)) (&& (== netstandard2.0) (>= netcoreapp2.0))
+-      FSharp.Core (>= 4.3.4) - restriction: || (== net8.0) (&& (== netstandard2.0) (>= net461)) (&& (== netstandard2.0) (>= netcoreapp2.0))
+-      System.Collections.Immutable (>= 1.4) - restriction: || (== net8.0) (&& (== netstandard2.0) (>= net461)) (&& (== netstandard2.0) (>= netcoreapp2.0))
++    FSharp.Core (7.0.200)
++    Microsoft.ApplicationInsights (3.2) - restriction: == net10.0
++      Azure.Monitor.OpenTelemetry.Exporter (>= 1.10)
++    Microsoft.Bcl.AsyncInterfaces (11.0) - restriction: == net10.0
++    Microsoft.Extensions.Configuration (11.0) - restriction: == net10.0
++      Microsoft.Extensions.Configuration.Abstractions (>= 11.0)
++      Microsoft.Extensions.Primitives (>= 11.0)
++    Microsoft.Extensions.Configuration.Abstractions (11.0) - restriction: == net10.0
++      Microsoft.Extensions.Primitives (>= 11.0)
++    Microsoft.Extensions.Configuration.Binder (11.0) - restriction: == net10.0
++      Microsoft.Extensions.Configuration (>= 11.0)
++      Microsoft.Extensions.Configuration.Abstractions (>= 11.0)
++    Microsoft.Extensions.Configuration.EnvironmentVariables (11.0) - restriction: == net10.0
++      Microsoft.Extensions.Configuration (>= 11.0)
++      Microsoft.Extensions.Configuration.Abstractions (>= 11.0)
++    Microsoft.Extensions.DependencyInjection (11.0) - restriction: == net10.0
++      Microsoft.Extensions.DependencyInjection.Abstractions (>= 11.0)
++    Microsoft.Extensions.DependencyInjection.Abstractions (11.0) - restriction: == net10.0
++    Microsoft.Extensions.Diagnostics.Abstractions (11.0) - restriction: == net10.0
++      Microsoft.Extensions.DependencyInjection.Abstractions (>= 11.0)
++      Microsoft.Extensions.Options (>= 11.0)
++      System.Diagnostics.DiagnosticSource (>= 11.0)
++    Microsoft.Extensions.FileProviders.Abstractions (11.0) - restriction: == net10.0
++      Microsoft.Extensions.Primitives (>= 11.0)
++    Microsoft.Extensions.Hosting.Abstractions (11.0) - restriction: == net10.0
++      Microsoft.Extensions.Configuration.Abstractions (>= 11.0)
++      Microsoft.Extensions.DependencyInjection.Abstractions (>= 11.0)
++      Microsoft.Extensions.Diagnostics.Abstractions (>= 11.0)
++      Microsoft.Extensions.FileProviders.Abstractions (>= 11.0)
++      Microsoft.Extensions.Logging.Abstractions (>= 11.0)
++    Microsoft.Extensions.Logging (11.0) - restriction: == net10.0
++      Microsoft.Extensions.DependencyInjection (>= 11.0)
++      Microsoft.Extensions.Logging.Abstractions (>= 11.0)
++      Microsoft.Extensions.Options (>= 11.0)
++    Microsoft.Extensions.Logging.Abstractions (11.0) - restriction: == net10.0
++      Microsoft.Extensions.DependencyInjection.Abstractions (>= 11.0)
++      System.Diagnostics.DiagnosticSource (>= 11.0)
++    Microsoft.Extensions.Logging.Configuration (11.0) - restriction: == net10.0
++      Microsoft.Extensions.Configuration (>= 11.0)
++      Microsoft.Extensions.Configuration.Abstractions (>= 11.0)
++      Microsoft.Extensions.Configuration.Binder (>= 11.0)
++      Microsoft.Extensions.DependencyInjection.Abstractions (>= 11.0)
++      Microsoft.Extensions.Logging (>= 11.0)
++      Microsoft.Extensions.Logging.Abstractions (>= 11.0)
++      Microsoft.Extensions.Options (>= 11.0)
++      Microsoft.Extensions.Options.ConfigurationExtensions (>= 11.0)
++    Microsoft.Extensions.Options (11.0) - restriction: == net10.0
++      Microsoft.Extensions.DependencyInjection.Abstractions (>= 11.0)
++      Microsoft.Extensions.Primitives (>= 11.0)
++    Microsoft.Extensions.Options.ConfigurationExtensions (11.0) - restriction: == net10.0
++      Microsoft.Extensions.Configuration.Abstractions (>= 11.0)
++      Microsoft.Extensions.Configuration.Binder (>= 11.0)
++      Microsoft.Extensions.DependencyInjection.Abstractions (>= 11.0)
++      Microsoft.Extensions.Options (>= 11.0)
++      Microsoft.Extensions.Primitives (>= 11.0)
++    Microsoft.Extensions.Primitives (11.0) - restriction: == net10.0
++    Microsoft.Identity.Client (4.93) - restriction: == net10.0
++      Microsoft.IdentityModel.Abstractions (>= 8.14)
++      System.Diagnostics.DiagnosticSource (>= 6.0.1)
++    Microsoft.Identity.Client.Extensions.Msal (4.93) - restriction: == net10.0
++      Microsoft.Identity.Client (>= 4.93)
++      System.Security.Cryptography.ProtectedData (>= 4.5)
++    Microsoft.IdentityModel.Abstractions (8.25) - restriction: == net10.0
++    Microsoft.Testing.Extensions.Telemetry (2.5.3) - restriction: == net10.0
++      Microsoft.ApplicationInsights (>= 2.23)
++      Microsoft.Testing.Platform (>= 2.5.3 < 3.0)
++    Microsoft.Testing.Extensions.TrxReport.Abstractions (2.5.3) - restriction: == net10.0
++      Microsoft.Testing.Platform (>= 2.5.3 < 3.0)
++    Microsoft.Testing.Extensions.VSTestBridge (2.5.3) - restriction: == net10.0
++      Microsoft.Testing.Extensions.Telemetry (>= 2.5.3)
++      Microsoft.Testing.Extensions.TrxReport.Abstractions (>= 2.5.3)
++      Microsoft.Testing.Platform (>= 2.5.3 < 3.0)
++      Microsoft.TestPlatform.ObjectModel (>= 18.10.2)
++    Microsoft.Testing.Platform (2.5.3) - restriction: == net10.0
++    Microsoft.Testing.Platform.MSBuild (2.5.3) - restriction: == net10.0
++      Microsoft.Testing.Platform (>= 2.5.3 < 3.0)
++    Microsoft.TestPlatform.ObjectModel (18.12) - restriction: == net10.0
++    Mono.Cecil (0.11.4) - restriction: == net10.0
++    OpenTelemetry (1.21) - restriction: == net10.0
++      Microsoft.Extensions.Configuration.EnvironmentVariables (>= 10.0) - restriction: == net10.0
++      Microsoft.Extensions.Diagnostics.Abstractions (>= 10.0) - restriction: == net10.0
++      Microsoft.Extensions.Logging.Configuration (>= 10.0) - restriction: == net10.0
++      OpenTelemetry.Api.ProviderBuilderExtensions (>= 1.21)
++    OpenTelemetry.Api (1.21) - restriction: == net10.0
++      System.Diagnostics.DiagnosticSource (>= 11.0)
++    OpenTelemetry.Api.ProviderBuilderExtensions (1.21) - restriction: == net10.0
++      Microsoft.Extensions.DependencyInjection.Abstractions (>= 10.0) - restriction: == net10.0
++      OpenTelemetry.Api (>= 1.21)
++    OpenTelemetry.Extensions.Hosting (1.21) - restriction: == net10.0
++      Microsoft.Extensions.Hosting.Abstractions (>= 10.0) - restriction: == net10.0
++      OpenTelemetry (>= 1.21)
++    OpenTelemetry.PersistentStorage.Abstractions (1.3) - restriction: == net10.0
++    OpenTelemetry.PersistentStorage.FileSystem (1.3) - restriction: == net10.0
++      OpenTelemetry.PersistentStorage.Abstractions (>= 1.3)
++    System.ClientModel (1.17) - restriction: == net10.0
++      Microsoft.Extensions.Configuration.Abstractions (>= 10.0.10)
++      Microsoft.Extensions.Hosting.Abstractions (>= 10.0.10)
++      Microsoft.Extensions.Logging.Abstractions (>= 10.0.10)
++      System.Memory.Data (>= 10.0.10)
++    System.Diagnostics.DiagnosticSource (11.0) - restriction: == net10.0
++    System.IO.Pipelines (11.0) - restriction: == net10.0
++    System.Memory.Data (11.0) - restriction: == net10.0
++      System.Text.Json (>= 11.0)
++    System.Security.Cryptography.ProtectedData (11.0) - restriction: == net10.0
++    System.Text.Encodings.Web (11.0) - restriction: == net10.0
++    System.Text.Json (11.0) - restriction: == net10.0
++      System.IO.Pipelines (>= 11.0)
++      System.Text.Encodings.Web (>= 11.0)
++    YoloDev.Expecto.TestSdk (0.16.1)
++      Expecto (>= 10.2.3) - restriction: == net10.0
++      FSharp.Core (>= 7.0.200) - restriction: == net10.0
++      Microsoft.Testing.Extensions.VSTestBridge (>= 2.3.3) - restriction: == net10.0
++      Microsoft.Testing.Platform.MSBuild (>= 2.3.3) - restriction: == net10.0
+ 
+ GROUP Build
+ RESTRICTION: == net8.0
+diff --git a/tests/FSharpx.Collections.Experimental.Tests/FSharpx.Collections.Experimental.Tests.fsproj b/tests/FSharpx.Collections.Experimental.Tests/FSharpx.Collections.Experimental.Tests.fsproj
+index 2d722e1..01710dd 100644
+--- a/tests/FSharpx.Collections.Experimental.Tests/FSharpx.Collections.Experimental.Tests.fsproj
++++ b/tests/FSharpx.Collections.Experimental.Tests/FSharpx.Collections.Experimental.Tests.fsproj
+@@ -2,7 +2,8 @@
+ <Project Sdk="Microsoft.NET.Sdk">
+   <PropertyGroup>
+     <OutputType>Exe</OutputType>
+-    <TargetFramework>net8.0</TargetFramework>
++    <TargetFramework>net10.0</TargetFramework>
++    <EnableExpectoTestingPlatformIntegration>true</EnableExpectoTestingPlatformIntegration>
+     <GenerateProgramFile>false</GenerateProgramFile>
+   </PropertyGroup>
+   <ItemGroup>
+@@ -43,7 +44,6 @@
+     <Compile Include="SkewBinomialHeapTest.fs" />
+     <Compile Include="TimeSeriesTest.fs" />
+     <Compile Include="ChampHashMapTest.fs" />
+-    <Compile Include="RunTests.fs" />
+   </ItemGroup>
+   <ItemGroup>
+     <ProjectReference Include="..\..\src\FSharpx.Collections.Experimental\FSharpx.Collections.Experimental.fsproj">
+diff --git a/tests/FSharpx.Collections.Experimental.Tests/paket.references b/tests/FSharpx.Collections.Experimental.Tests/paket.references
+index 6ecc7df..0b5c337 100644
+--- a/tests/FSharpx.Collections.Experimental.Tests/paket.references
++++ b/tests/FSharpx.Collections.Experimental.Tests/paket.references
+@@ -1,5 +1,4 @@
+ FsCheck
+ Expecto
+ Expecto.FsCheck
+-Microsoft.NET.Test.Sdk
+ YoloDev.Expecto.TestSdk
+\ No newline at end of file
+diff --git a/tests/FSharpx.Collections.Tests/FSharpx.Collections.Tests.fsproj b/tests/FSharpx.Collections.Tests/FSharpx.Collections.Tests.fsproj
+index 44a3f58..9db2d8d 100644
+--- a/tests/FSharpx.Collections.Tests/FSharpx.Collections.Tests.fsproj
++++ b/tests/FSharpx.Collections.Tests/FSharpx.Collections.Tests.fsproj
+@@ -2,7 +2,8 @@
+ <Project Sdk="Microsoft.NET.Sdk">
+   <PropertyGroup>
+     <OutputType>Exe</OutputType>
+-    <TargetFramework>net8.0</TargetFramework>
++    <TargetFramework>net10.0</TargetFramework>
++    <EnableExpectoTestingPlatformIntegration>true</EnableExpectoTestingPlatformIntegration>
+     <GenerateProgramFile>false</GenerateProgramFile>
+   </PropertyGroup>
+   <ItemGroup>
+@@ -29,7 +30,6 @@
+     <Compile Include="PersistentVectorTest.fs" />
+     <Compile Include="TransientHashMapTest.fs" />
+     <Compile Include="PersistentHashMapTest.fs" />
+-    <Compile Include="RunTests.fs" />
+   </ItemGroup>
+   <ItemGroup>
+     <ProjectReference Include="..\..\src\FSharpx.Collections\FSharpx.Collections.fsproj">
+diff --git a/tests/FSharpx.Collections.Tests/paket.references b/tests/FSharpx.Collections.Tests/paket.references
+index 6ecc7df..0b5c337 100644
+--- a/tests/FSharpx.Collections.Tests/paket.references
++++ b/tests/FSharpx.Collections.Tests/paket.references
+@@ -1,5 +1,4 @@
+ FsCheck
+ Expecto
+ Expecto.FsCheck
+-Microsoft.NET.Test.Sdk
+ YoloDev.Expecto.TestSdk
+\ No newline at end of file
