@@ -1,0 +1,18 @@
+{
+  "name": "fstoolkit",
+  "sites": 602,
+  "sitesDropped": 0,
+  "mutants": 609,
+  "Killed": 65,
+  "Survived": 14,
+  "NoCoverage": 500,
+  "Timeout": 10,
+  "RuntimeError": 20,
+  "CompileError": 0,
+  "Ignored": 0,
+  "NotRun": 0,
+  "rounds": 0,
+  "plainS": 15.3,
+  "instrumentedS": 14.7,
+  "generateS": 5
+}
