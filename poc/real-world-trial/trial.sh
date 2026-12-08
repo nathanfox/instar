@@ -21,6 +21,8 @@ REPO="" ; PREP="" ; MODES="${MODES:-warm}" ; BUILD=() ; MUTATE=() ; TESTS=() ; P
 source "$CONF"
 # Extra host arguments for one run, e.g. EXTRA_HOST_ARGS=--select-tests
 [ -n "${EXTRA_HOST_ARGS:-}" ] && HOST_ARGS+=($EXTRA_HOST_ARGS)
+# Run only the test projects whose path contains TEST_FILTER (one project per run, for long suites)
+if [ -n "${TEST_FILTER:-}" ]; then kept=(); for t in "${TESTS[@]}"; do [[ "$t" == *"$TEST_FILTER"* ]] && kept+=("$t"); done; TESTS=("${kept[@]}"); fi
 
 RUN="$(date +%Y%m%d-%H%M%S)"
 OUT="$HERE/results/$NAME/$RUN"

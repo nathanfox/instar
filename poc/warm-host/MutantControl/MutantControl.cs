@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.IO.MemoryMappedFiles;
 using System.Linq;
+using System.Threading;
 
 namespace Instar;
 
@@ -21,9 +22,13 @@ namespace Instar;
 /// one line per id: "hit 42", plus "once 42" when any hit (of the first MaxOnceChecks) happened inside a
 /// static initialiser or a Lazy value, i.e. code that only runs once per process.
 /// </summary>
-public static class MutantControl
+public static unsafe class MutantControl
 {
+    // Real-world trial: the view is read through a raw pointer taken once. Reading it through the accessor
+    // (ReadInt32/Write, a safe-handle acquire and release per call) made FSharpx's warm baseline 5-10x slower than a
+    // cold run, because instrumented hot loops check the switch millions of times.
     private static readonly MemoryMappedViewAccessor? View;
+    private static readonly byte* Base; // start of the mapped file, or null
     private static readonly long HitCapacity; // number of ids the hit map holds (0: no hit map)
     private static readonly int FixedId = -1;
     private static readonly string? CoverageFile;
@@ -52,6 +57,9 @@ public static class MutantControl
                 HandleInheritability.None, leaveOpen: false);
             View = map.CreateViewAccessor(0, length, MemoryMappedFileAccess.ReadWrite);
             HitCapacity = length - sizeof(int);
+            byte* p = null;
+            View.SafeMemoryMappedViewHandle.AcquirePointer(ref p); // held for the life of the process
+            Base = p + View.PointerOffset;
         }
         else if (int.TryParse(Environment.GetEnvironmentVariable("INSTAR_ACTIVE"), out var id))
         {
@@ -63,12 +71,17 @@ public static class MutantControl
             AppDomain.CurrentDomain.ProcessExit += (_, _) => Flush();
     }
 
-    public static int ActiveId => View?.ReadInt32(0) ?? FixedId;
+    public static int ActiveId => Base != null ? Volatile.Read(ref *(int*)Base) : FixedId;
 
     public static bool On(int id)
     {
         if (CoverageFile is not null) Record(id);
-        if (id >= 0 && id < HitCapacity) View!.Write(sizeof(int) + id, (byte)1);
+        if (id >= 0 && id < HitCapacity)
+        {
+            // Write only on the first hit: a store per check would bounce the cache line between test threads.
+            var hit = Base + sizeof(int) + id;
+            if (*hit == 0) *hit = 1;
+        }
         return ActiveId == id;
     }
 
