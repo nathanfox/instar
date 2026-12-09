@@ -25,6 +25,8 @@ One command-line tool, `instar`, installed with `dotnet tool install`, that:
 3. **Ranks survivors with AI, as advice:** for each survivor, F# or C#, a model judges "likely real gap" or "likely
    equivalent" with a reason and a distinguishing input. The list is ordered by that judgement; nothing is ever
    hidden.
+4. **Keeps runs affordable:** it estimates a run's cost before spending it, honours a time budget, and by default
+   mutates only changed code. Full runs are an explicit choice, meant for CI (§6.3).
 
 What makes it worth using, in one line: **the best F# mutation engine available, and a reviewed, ranked survivor
 list for mixed F#/C# solutions.**
@@ -35,21 +37,27 @@ list for mixed F#/C# solutions.**
 - AI-proposed mutants and AI-drafted tests (PoC 4 part 2). Planned for v0.2, once ranking has proven itself.
 - The declared-mutant gate and review records with expiry. Cheap and valuable; v0.2 (see §9).
 - A VSTest fallback. v0.1 requires MTP test projects and ships an `instar doctor` check with migration guidance
-  (§6.3).
+  (§6.4).
 - Running Stryker.NET for the user. v0.1 imports its report; a `--with-stryker` convenience can follow.
+- Reusing verdicts from earlier runs when neither the mutant's code nor its tests changed. v0.2 (§6.3).
 
 ## 3. Users and workflows
 
 | Workflow | Who | What they run | What they get |
 |---|---|---|---|
-| **Local check** | A developer improving tests | `instar run` in the solution folder | HTML report; survivors ranked if AI is enabled |
+| **Local check** | A developer improving tests | `instar run` in the solution folder | Mutants on the code changed since the default branch (plus uncommitted edits); HTML report; survivors ranked if AI is enabled |
+| **Cost check** | Anyone, before a big run | `instar estimate` (also the first line of every run) | Expected run time for the full run and for narrower scopes (`--since`, `--project`, `--budget`) |
 | **Pull request** | CI on every PR | `instar run --since main` | Only changed lines mutated; survivors on the diff; non-zero exit if a threshold is broken |
-| **Scheduled full run** | CI, nightly or weekly | `instar run` (full) | Trend data; the baseline the PR runs reuse |
+| **Scheduled full run** | CI, nightly or weekly | `instar run --full` | Trend data; the baseline the PR runs reuse; the cost hotspot report |
 | **Mixed solution** | A team with F# and C# | `dotnet stryker` for C#, then `instar run --stryker-report <path>` | One combined report and survivor list |
 | **Survivor review** | A developer or reviewer | `instar rank` (or `--ai` on `run`) | Ranked survivors with reasons, distinguishing inputs, and the prompt and model used |
 
 The pull-request workflow is where mutation testing earns its keep in practice; Google's published experience with
-survivors shown in code review points the same way. It must be fast, which drives §6.2.
+survivors shown in code review points the same way. It must be fast, which drives §6.2 and §6.3.
+
+The trial set the model: mutation testing is an **incremental review tool with occasional full audits on CI
+hardware**, not something that runs over the whole codebase after each change. Its projected 10-hour runs were full
+audits of ordinary-sized libraries on a laptop. A typical change touches a few dozen lines and runs in minutes.
 
 ## 4. Architecture
 
@@ -60,7 +68,7 @@ scaffolding.
 |---|---|---|---|
 | L1 Generate (F#) | FCS typed-schemata generator | PoC 2 + trial fixes | Library, not a script. Mutator registry with on/off config. New mutators (§6.1). Multi-target analysis per framework. Incremental: only changed files (`--since`) |
 | L2 Apply | Injected MSBuild target, rollback | PoC 2 | Robust error mapping (incl. inference ripples, `[<TailCall>]`); a build log users can read |
-| L3 Run | Warm MTP host, per-test selection, once-per-process detection, restart baselines, framework guards | PoC 1 + trial | Cost control (§6.2); framework compatibility list (§6.3); parallel test projects; cold fallback per mutant |
+| L3 Run | Warm MTP host, per-test selection, once-per-process detection, restart baselines, framework guards | PoC 1 + trial | Cost control (§6.2); scope, estimates and budgets (§6.3); framework compatibility list (§6.4); parallel test projects; cold fallback per mutant |
 | L4 Evaluate | AI survivor ranking | PoC 4 | Provider interface, consent, caching, isolation, output format (§7) |
 | L5 Report | Stryker schema v2 JSON + `mutation-testing-elements` HTML | All PoCs | Merge with Stryker.NET reports (§8); thresholds; a console summary; a PR-comment format |
 | — | `MutantControl` runtime | PoC 1 | Stays tiny, netstandard2.0, permissively licensed (it is compiled into users' test builds) |
@@ -69,7 +77,7 @@ scaffolding.
 
 ```
 src/
-  Instar.Cli/                  dotnet tool entry: run, rank, report, doctor
+  Instar.Cli/                  dotnet tool entry: run, estimate, rank, report, doctor
   Instar.Config/               instar.json + CLI options
   Instar.FSharp.Generator/     FCS discovery, typed filter, schemata rendering, rollback mapping (F#)
   Instar.Build/                MSBuild target injection, build orchestration
@@ -95,7 +103,7 @@ side project, and the trial showed that real-code surprises dominate estimates.
 |---|---|---|---|
 | M0 | **Foundations:** repo layout above, CI on Linux, Windows and macOS, packaging as a dotnet tool, `CONTRIBUTING.md` with the DCO | S | `dotnet tool install` works from a local feed on all three OSes; CI runs unit tests |
 | M1 | **F# engine as a product:** generator and host as libraries behind `instar run`; `instar.json`; HTML report | L | Benchmark: ≥ 92% of sites, 0 wrong verdicts (as PoC 2). Argu and FsToolkit: verdicts identical to the trial runs |
-| M2 | **Cost control** (§6.2) | L | FSharpLint Core.Tests and FSharpx.Collections run end to end on CI hardware; once-per-process mutants run selected tests; `--since` runs in minutes |
+| M2 | **Cost control** (§6.2, §6.3) | L | FSharpLint Core.Tests and FSharpx.Collections run end to end on CI hardware; once-per-process mutants run selected tests; `--since` runs in minutes; `instar estimate` within ±30% of the actual run time on the acceptance repositories; `--budget` stops on time and lists what it didn't run |
 | M3 | **Stryker.NET merge** (§8) | M | A Stryker.NET report for the C# benchmark merges with an Instar F# report: one HTML report, one score, no lost mutants; round-trips through the schema validator |
 | M4 | **AI ranking** (§7) | M | On the F# benchmark's survivor sites, ranking quality at least PoC 4's (AUC ≈ 1.0 with Sonnet); runs over Stryker.NET survivors too; consent and isolation tested |
 | M5 | **Hardening and release** | M | Acceptance suite green on all three OSes; docs; `instar doctor`; v0.1 published |
@@ -135,7 +143,38 @@ The trial's main finding (synthesis §8). In order of expected payoff:
 7. **Verdict completeness rules:** a sampled or partial run reports what it didn't run, and a mutant counts as a
    survivor only when every covering test project has run it (the FSharpLint sampling artefact).
 
-### 6.3 Framework compatibility
+### 6.3 Scope, estimates and budgets
+
+The engine fixes in §6.2 lower the cost per mutant. These product behaviours decide how much is spent at all.
+
+1. **Estimate before running** (v0.1). After the coverage pass, Instar knows each mutant's selected tests and their
+   solo times. The estimate sums them, prices once-per-process mutants at a fresh process each, and adds an
+   allowance for hangs from the timeout policy. `instar estimate` prints it, and every run prints it first, with
+   narrower alternatives, for example "full: ~6 h; `--since main`: ~4 min; `--project Core`: ~1.5 h". Only the
+   coverage pass is spent.
+2. **Time budget** (v0.1). `--budget 20m` orders mutants so that changed code comes first, and cheap mutants before
+   expensive ones within the same value. It stops when the budget is used. Unrun mutants are reported as not run,
+   never as survivors, so a partial result stays honest.
+3. **Changed code by default** (v0.1). `instar run` mutates the code changed since the default branch, plus
+   uncommitted edits. `--full` runs everything; `--project` and `--mutate <glob>` target areas such as a parser or
+   the business rules. Exclusion patterns cover categories such as logging and generated code.
+4. **A gentle local mode** (v0.1). `--parallel <n>` caps concurrent test processes, so a local run doesn't pin every
+   core for hours. Timings from capped runs are labelled as such: they aren't comparable with uncapped runs.
+5. **Cost hotspots** (v0.1). Every report lists the mutants that took most of the time, such as "40 mutants in the
+   lint pipeline: 60% of the run", so a team can see where an exclusion or a test refactor would pay off.
+6. **Verdict reuse** (v0.2). A mutant keeps its verdict from the last run when neither its own code (file, enclosing
+   member, mutator and original text) nor any of its covering tests changed. That makes repeated full runs cheap.
+   Stryker.NET's baseline and PIT's history files work this way.
+7. **Test restriction, with a warning.** `--tests <filter>` (for example only fast unit tests) is allowed, but every
+   verdict in that report is marked as relative to the filtered test set. A mutant that survives the fast tests may
+   be killed by a slow one: in the trial, 9 of 20 FSharpLint "survivors" were killed by a test project that hadn't
+   run them. Restricting mutants is preferred over restricting tests, because fewer mutants give less information
+   but nothing misleading.
+
+Sampling (`--sample <n>`) stays available for estimating a score cheaply: 150 random mutants estimate a 40% score to
+within about ±8 points at 95% confidence. It finds only a fraction of the gaps, and the report says so.
+
+### 6.4 Framework compatibility
 
 From the trial and PoC 1. `instar doctor` checks these and explains fixes:
 
@@ -187,7 +226,7 @@ runner and regex mutators, so neither is a gap for Instar to fill on C#.
 
 | Version | Contents |
 |---|---|
-| v0.2 | Declared-mutant gate (PoC 4); review records with a reason, expiring when the code changes; AI-drafted tests verified by running them with and without the mutant; statement removal; VSTest cold fallback |
+| v0.2 | Declared-mutant gate (PoC 4); review records with a reason, expiring when the code changes; verdict reuse across runs (§6.3); AI-drafted tests verified by running them with and without the mutant; statement removal; VSTest cold fallback |
 | v0.3 | AI-proposed mutants (PoC 4 part 2); `--with-stryker`; PR comments with survivors on the diff |
 | Later | TCE for duplicate mutants; concurrency mutators and Coyote integration; embedded SQL mutation; option A, if mixed-solution users ask for one engine |
 
@@ -195,7 +234,7 @@ runner and regex mutators, so neither is a gap for Instar to fill on C#.
 
 | Risk | Mitigation |
 |---|---|
-| Run time on large suites (§6.2) | M2 before release; acceptance runs on CI hardware, not a laptop |
+| Run time on large suites (§6.2, §6.3) | M2 before release; changed code by default; estimates and budgets; acceptance runs on CI hardware, not a laptop |
 | FCS coupling: each F# release may move the typed tree | Pin FCS per release; run the benchmark and acceptance suite on each new FCS |
 | Framework quirks producing wrong verdicts (NUnit 3.14 class of problem) | The foreign-failure guard; `doctor`; the acceptance suite covers each framework |
 | Windows and Linux untested | M0 CI on all three; the PoC 1 `SIGSTOP` trap is Unix-specific and must stay guarded |
