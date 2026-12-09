@@ -102,6 +102,9 @@ three options:
 | **B. Build on Stryker.NET** | Instar reads Stryker.NET's JSON reports for C# (and can launch Stryker), then adds its evaluation layer: AI ranking of survivors, the declared-mutant gate, one combined report with F# | Cheap: the schema is already Instar's format. Puts effort where Instar is different. Stryker could also adopt ideas such as the once-per-process detection | Depends on Stryker's release cadence and limits. Two engines, two configs |
 | **C. F# only** | No C# at all | Focus | Gives up the "universal" goal, and mixed solutions |
 
+**Decided 2026-12-09: B.** The owner chose option B after the real-world trial (§8); the product plan is in
+[product-plan.md](product-plan.md).
+
 **Recommendation: B now, with A left open.** The evidence says Instar's edge for C# is in L3–L5, not in
 generating C# mutants. Option B delivers that edge cheaply and keeps the F#-first focus. Revisit A if mixed-solution
 users ask for one engine, or if Stryker's transitive-library gap blocks real projects.
