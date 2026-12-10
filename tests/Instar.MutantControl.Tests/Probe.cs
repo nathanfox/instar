@@ -43,7 +43,15 @@ internal sealed class Probe : IDisposable
     /// <summary>Closes stdin and waits for a clean exit, which is when MutantControl writes its coverage file.</summary>
     public void Exit()
     {
-        _process.StandardInput.Close();
+        CloseInput();
+        WaitForCleanExit();
+    }
+
+    /// <summary>Closes stdin: the probe starts to exit. Lets a test make several probes exit together.</summary>
+    public void CloseInput() => _process.StandardInput.Close();
+
+    public void WaitForCleanExit()
+    {
         if (!_process.WaitForExit(TimeSpan.FromSeconds(30)))
             throw new TimeoutException("The probe did not exit.");
         Assert.Equal(0, _process.ExitCode);
@@ -52,7 +60,12 @@ internal sealed class Probe : IDisposable
     public void Dispose()
     {
         if (!_process.HasExited)
+        {
+            // Wait, too: on Windows the control file can't be deleted while the probe still has it mapped.
             _process.Kill();
+            _process.WaitForExit();
+        }
+
         _process.Dispose();
     }
 
@@ -74,7 +87,17 @@ internal sealed class TempFile : IDisposable
 {
     public string Path { get; } = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"instar-test-{Guid.NewGuid():N}");
 
-    public void Dispose() => File.Delete(Path);
+    public void Dispose()
+    {
+        try
+        {
+            File.Delete(Path);
+        }
+        catch (IOException)
+        {
+            // Cleanup only: never hide a test's real failure behind a delete error.
+        }
+    }
 }
 
 /// <summary>Writes and reads the control file the way the host does: a 4-byte active id, then the hit map.</summary>

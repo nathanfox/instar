@@ -3,6 +3,7 @@
 //   active      MutantControl.ActiveId
 //   cctor       reaches mutant 70 from a static initialiser (like an F# module value)
 //   lazy <id>   reaches mutant <id> from a Lazy factory
+//   range <a> <b>  MutantControl.On for every id from a up to b (exclusive)
 // The process exits when stdin closes, which is when MutantControl writes its coverage file.
 string? line;
 while ((line = Console.ReadLine()) is not null)
@@ -14,6 +15,8 @@ while ((line = Console.ReadLine()) is not null)
         "active" => Instar.MutantControl.ActiveId.ToString(),
         "cctor" => CctorSite.Result.ToString(),
         "lazy" => new Lazy<bool>(() => Instar.MutantControl.On(int.Parse(parts[1]))).Value.ToString(),
+        "range" => Enumerable.Range(int.Parse(parts[1]), int.Parse(parts[2]) - int.Parse(parts[1]))
+            .Count(Instar.MutantControl.On).ToString(),
         _ => $"unknown command: {line}",
     };
     Console.WriteLine(reply);

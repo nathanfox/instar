@@ -74,5 +74,37 @@ public class CoverageTests
         Assert.Equal(new[] { "hit 1", "hit 2", "hit 99" }, Lines(coverage.Path).Order());
     }
 
+    [Fact]
+    public void Processes_exiting_together_append_every_line_intact()
+    {
+        // Each probe writes about 9 KB, more than a 4 KB write buffer, and all of them exit at the same moment.
+        const int probes = 8;
+        const int idsEach = 1000;
+        using var coverage = new TempFile();
+        var running = new List<Probe>();
+        try
+        {
+            for (var p = 0; p < probes; p++)
+            {
+                var probe = new Probe(("INSTAR_COVERAGE_FILE", coverage.Path));
+                running.Add(probe);
+                Assert.Equal("0", probe.Send($"range {p * idsEach} {(p + 1) * idsEach}")); // no mutant active
+            }
+
+            foreach (var probe in running)
+                probe.CloseInput();
+            foreach (var probe in running)
+                probe.WaitForCleanExit();
+        }
+        finally
+        {
+            foreach (var probe in running)
+                probe.Dispose();
+        }
+
+        var expected = Enumerable.Range(0, probes * idsEach).Select(id => $"hit {id}").Order();
+        Assert.Equal(expected, Lines(coverage.Path).Order());
+    }
+
     private static string[] Lines(string path) => File.ReadAllLines(path);
 }

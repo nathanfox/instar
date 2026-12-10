@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
     <OutputType>Exe</OutputType>
     <!-- Not Instar.MutantControl.Tests: a namespace Instar.MutantControl would clash with the class of that name. -->
     <RootNamespace>Instar.MutantControlTests</RootNamespace>

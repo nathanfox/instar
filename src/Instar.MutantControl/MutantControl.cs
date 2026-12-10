@@ -4,6 +4,8 @@ using System.Diagnostics;
 using System.IO;
 using System.IO.MemoryMappedFiles;
 using System.Linq;
+using System.Runtime.CompilerServices;
+using System.Text;
 using System.Threading;
 
 namespace Instar;
@@ -38,6 +40,10 @@ public static unsafe class MutantControl
     // The stack walk is costly, so each id is checked on at most this many hits during the coverage run.
     private const int MaxOnceChecks = 1000;
 
+    // Flush retries while another process holds the coverage file: up to about 10 seconds in all.
+    private const int MaxFlushAttempts = 500;
+    private const int FlushRetryMilliseconds = 20;
+
     // Frames in these assemblies are skipped: runtimes and test frameworks run static initialisers of their own
     // (FsCheck's, for one) that would otherwise make every mutant look once-per-process.
     private static readonly string[] FrameworkPrefixes =
@@ -66,8 +72,10 @@ public static unsafe class MutantControl
             FixedId = id;
         }
 
-        CoverageFile = Environment.GetEnvironmentVariable("INSTAR_COVERAGE_FILE");
-        if (!string.IsNullOrEmpty(CoverageFile))
+        // Set but empty (as `INSTAR_COVERAGE_FILE=` leaves it on Unix) means off: On checks only for null.
+        var coverageFile = Environment.GetEnvironmentVariable("INSTAR_COVERAGE_FILE");
+        CoverageFile = string.IsNullOrEmpty(coverageFile) ? null : coverageFile;
+        if (CoverageFile is not null)
             AppDomain.CurrentDomain.ProcessExit += (_, _) => Flush();
     }
 
@@ -87,6 +95,8 @@ public static unsafe class MutantControl
 
     private static bool IsFramework(string asm) => FrameworkPrefixes.Any(p => asm.StartsWith(p, StringComparison.Ordinal));
 
+    // Not inlined: InOncePerProcessCode skips exactly its own frame and this one to start at On.
+    [MethodImpl(MethodImplOptions.NoInlining)]
     private static void Record(int id)
     {
         var current = Hits.GetOrAdd(id, (false, 0));
@@ -101,6 +111,7 @@ public static unsafe class MutantControl
     // (.cctor, which is also how F# initialises module values, in libraries and test executables alike) or a
     // Lazy factory. That covers the mutated library's own initialisation and a test assembly's module value
     // that calls into it (`let expected = add 2 3`).
+    [MethodImpl(MethodImplOptions.NoInlining)]
     private static string? InOncePerProcessCode()
     {
         var frames = new StackTrace(2, false).GetFrames();
@@ -134,9 +145,32 @@ public static unsafe class MutantControl
             ? new[] { $"hit {kv.Key}", $"once {kv.Key}" }
             : new[] { $"hit {kv.Key}" })
             .Concat(OnceWhy.Select(kv => $"why {kv.Key} {kv.Value}"));
-        // Append, in one write: test code may start child processes that load the same instrumented assembly and
-        // inherit INSTAR_COVERAGE_FILE (FSharpLint's FunctionalTest runs the console). Each process adds its own
-        // hits; overwriting would keep only the last process to exit. The host deletes the file before the run.
-        File.AppendAllText(CoverageFile!, string.Concat(lines.Select(l => l + "\n")));
+        var bytes = Encoding.UTF8.GetBytes(string.Concat(lines.Select(l => l + "\n")));
+
+        // Append: test code may start child processes that load the same instrumented assembly and inherit
+        // INSTAR_COVERAGE_FILE (FSharpLint's FunctionalTest runs the console). Each process adds its own hits;
+        // overwriting would keep only the last process to exit. The host deletes the file before the run.
+        // Processes can exit together, so each takes the file exclusively (FileShare.None: a sharing violation on
+        // Windows, an flock on Unix), retries while another holds it, and writes everything in one call.
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                using var file = new FileStream(CoverageFile!, FileMode.Append, FileAccess.Write, FileShare.None,
+                    bufferSize: 1);
+                file.Write(bytes, 0, bytes.Length);
+                return;
+            }
+            catch (IOException) when (attempt < MaxFlushAttempts)
+            {
+                Thread.Sleep(FlushRetryMilliseconds);
+            }
+            catch (Exception e)
+            {
+                // Never fail the user's test process over coverage. The host sees the ids missing.
+                Console.Error.WriteLine($"instar: could not write coverage to {CoverageFile}: {e.Message}");
+                return;
+            }
+        }
     }
 }

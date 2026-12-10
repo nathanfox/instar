@@ -70,7 +70,8 @@ let parse (argv: string array) : ParseOutcome =
         | [ Arguments.Rank ] -> Execute Rank
         | [ Arguments.Report ] -> Execute Report
         | [ Arguments.Doctor ] -> Execute Doctor
-        | _ -> Invalid("ERROR: give one command.\n" + parser.PrintUsage())
+        // Argu rejects a second subcommand itself ("cannot run multiple subcommands"), so nothing else gets here.
+        | other -> invalidOp $"Unexpected arguments from Argu: %A{other}"
     with
     | :? ArguParseException as e when e.ErrorCode = ErrorCode.HelpText -> Help e.Message
     | :? ArguParseException as e -> Invalid e.Message

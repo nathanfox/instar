@@ -2,6 +2,7 @@
   <!-- Test helper, not a test project. MutantControl reads its settings once per process, so the tests run it here,
        in a fresh child process per test, with the environment each test needs. -->
   <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
     <OutputType>Exe</OutputType>
   </PropertyGroup>
   <ItemGroup>
