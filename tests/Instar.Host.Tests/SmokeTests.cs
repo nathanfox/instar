@@ -1,5 +1,3 @@
-using Xunit;
-
 namespace Instar.Host.Tests;
 
 public class SmokeTests

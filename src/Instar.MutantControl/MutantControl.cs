@@ -1,0 +1,142 @@
+using System;
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using System.IO;
+using System.IO.MemoryMappedFiles;
+using System.Linq;
+using System.Threading;
+
+namespace Instar;
+
+/// <summary>
+/// Runtime switch compiled into mutated code: <c>if MutantControl.On(42) then mutated else original</c>.
+///
+/// Where the active mutant id comes from:
+/// - INSTAR_MUTANT_FILE: a file, memory-mapped, whose first 4 bytes the host rewrites between runs (warm process).
+///   Real-world trial: any bytes after the first 4 are a hit map, one byte per mutant id. On(id) sets byte 4 + id, so
+///   the host can clear the map, run one test and read which mutant sites that test reached (per-test selection).
+/// - INSTAR_ACTIVE: a fixed id for the whole process (cold process, one per mutant).
+/// - neither: no mutant is active.
+///
+/// With INSTAR_COVERAGE_FILE set, every id passed to On is recorded and written out at process exit,
+/// one line per id: "hit 42", plus "once 42" when any hit (of the first MaxOnceChecks) happened inside a
+/// static initialiser or a Lazy value, i.e. code that only runs once per process.
+/// </summary>
+public static unsafe class MutantControl
+{
+    // Real-world trial: the view is read through a raw pointer taken once. Reading it through the accessor
+    // (ReadInt32/Write, a safe-handle acquire and release per call) made FSharpx's warm baseline 5-10x slower than a
+    // cold run, because instrumented hot loops check the switch millions of times.
+    private static readonly MemoryMappedViewAccessor? View;
+    private static readonly byte* Base; // start of the mapped file, or null
+    private static readonly long HitCapacity; // number of ids the hit map holds (0: no hit map)
+    private static readonly int FixedId = -1;
+    private static readonly string? CoverageFile;
+    private static readonly ConcurrentDictionary<int, (bool Once, int Checks)> Hits = new();
+    private static readonly ConcurrentDictionary<int, string> OnceWhy = new(); // the frame that made it "once"
+
+    // The stack walk is costly, so each id is checked on at most this many hits during the coverage run.
+    private const int MaxOnceChecks = 1000;
+
+    // Frames in these assemblies are skipped: runtimes and test frameworks run static initialisers of their own
+    // (FsCheck's, for one) that would otherwise make every mutant look once-per-process.
+    private static readonly string[] FrameworkPrefixes =
+    [
+        "System", "Microsoft", "mscorlib", "netstandard", "FSharp.Core", "xunit", "NUnit", "nunit", "MSTest",
+        "Expecto", "YoloDev", "FsCheck", "TUnit", "CsCheck",
+    ];
+
+    static MutantControl()
+    {
+        var mutantFile = Environment.GetEnvironmentVariable("INSTAR_MUTANT_FILE");
+        if (!string.IsNullOrEmpty(mutantFile))
+        {
+            var stream = new FileStream(mutantFile, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite);
+            var length = Math.Max(sizeof(int), stream.Length);
+            var map = MemoryMappedFile.CreateFromFile(stream, null, length, MemoryMappedFileAccess.ReadWrite,
+                HandleInheritability.None, leaveOpen: false);
+            View = map.CreateViewAccessor(0, length, MemoryMappedFileAccess.ReadWrite);
+            HitCapacity = length - sizeof(int);
+            byte* p = null;
+            View.SafeMemoryMappedViewHandle.AcquirePointer(ref p); // held for the life of the process
+            Base = p + View.PointerOffset;
+        }
+        else if (int.TryParse(Environment.GetEnvironmentVariable("INSTAR_ACTIVE"), out var id))
+        {
+            FixedId = id;
+        }
+
+        CoverageFile = Environment.GetEnvironmentVariable("INSTAR_COVERAGE_FILE");
+        if (!string.IsNullOrEmpty(CoverageFile))
+            AppDomain.CurrentDomain.ProcessExit += (_, _) => Flush();
+    }
+
+    public static int ActiveId => Base != null ? Volatile.Read(ref *(int*)Base) : FixedId;
+
+    public static bool On(int id)
+    {
+        if (CoverageFile is not null) Record(id);
+        if (id >= 0 && id < HitCapacity)
+        {
+            // Write only on the first hit: a store per check would bounce the cache line between test threads.
+            var hit = Base + sizeof(int) + id;
+            if (*hit == 0) *hit = 1;
+        }
+        return ActiveId == id;
+    }
+
+    private static bool IsFramework(string asm) => FrameworkPrefixes.Any(p => asm.StartsWith(p, StringComparison.Ordinal));
+
+    private static void Record(int id)
+    {
+        var current = Hits.GetOrAdd(id, (false, 0));
+        if (current.Once || current.Checks >= MaxOnceChecks) return;
+        var why = InOncePerProcessCode();
+        var once = why is not null;
+        if (once) OnceWhy.TryAdd(id, why!);
+        Hits.AddOrUpdate(id, (once, 1), (_, prev) => (prev.Once || once, prev.Checks + 1));
+    }
+
+    // True when any frame on the stack, outside runtime and test-framework assemblies, is a static initialiser
+    // (.cctor, which is also how F# initialises module values, in libraries and test executables alike) or a
+    // Lazy factory. That covers the mutated library's own initialisation and a test assembly's module value
+    // that calls into it (`let expected = add 2 3`).
+    private static string? InOncePerProcessCode()
+    {
+        var frames = new StackTrace(2, false).GetFrames();
+        if (frames is null) return null;
+        string? factoryAsm = null; // nearest frame inside a Lazy that isn't runtime plumbing: the factory's code
+        foreach (var f in frames)
+        {
+            var m = f.GetMethod();
+            var type = m?.DeclaringType;
+            if (type is null) continue;
+            var asm = type.Assembly.GetName().Name ?? "";
+            // A Lazy counts only when its factory is user code: FsCheck and test runners evaluate properties and
+            // tests inside Lazy factories of their own, which say nothing about the code under test.
+            if (type.FullName?.StartsWith("System.Lazy", StringComparison.Ordinal) == true)
+            {
+                if (factoryAsm is not null && !IsFramework(factoryAsm)) return $"{type.FullName} with a factory in {factoryAsm}";
+                continue;
+            }
+
+            if (asm != "System.Private.CoreLib") factoryAsm = asm;
+            if (IsFramework(asm)) continue;
+            if (m!.Name == ".cctor") return $"{type.FullName}..cctor in {asm}";
+        }
+
+        return null;
+    }
+
+    private static void Flush()
+    {
+        var lines = Hits.SelectMany(kv => kv.Value.Once
+            ? new[] { $"hit {kv.Key}", $"once {kv.Key}" }
+            : new[] { $"hit {kv.Key}" })
+            .Concat(OnceWhy.Select(kv => $"why {kv.Key} {kv.Value}"));
+        // Append, in one write: test code may start child processes that load the same instrumented assembly and
+        // inherit INSTAR_COVERAGE_FILE (FSharpLint's FunctionalTest runs the console). Each process adds its own
+        // hits; overwriting would keep only the last process to exit. The host deletes the file before the run.
+        File.AppendAllText(CoverageFile!, string.Concat(lines.Select(l => l + "\n")));
+    }
+}

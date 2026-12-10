@@ -25,6 +25,11 @@
     <PackageReference Include="FSharp.Core" />
   </ItemGroup>
 
+  <!-- C# test projects: xUnit v3 doesn't add this itself. -->
+  <ItemGroup Condition="'$(MSBuildProjectExtension)' == '.csproj' and $(MSBuildProjectName.EndsWith('.Tests'))">
+    <Using Include="Xunit" />
+  </ItemGroup>
+
   <!-- Each product project's tests can see its internals. -->
   <ItemGroup Condition="!$(MSBuildProjectName.EndsWith('.Tests'))">
     <InternalsVisibleTo Include="$(MSBuildProjectName).Tests" />

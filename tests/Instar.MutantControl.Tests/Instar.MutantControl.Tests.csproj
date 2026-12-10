@@ -1,11 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
+    <!-- Not Instar.MutantControl.Tests: a namespace Instar.MutantControl would clash with the class of that name. -->
+    <RootNamespace>Instar.MutantControlTests</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="xunit.v3" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="../../src/Instar.MutantControl/Instar.MutantControl.csproj" />
+    <!-- Built and copied next to the tests, which start it as a child process. -->
+    <ProjectReference Include="../Instar.MutantControl.Probe/Instar.MutantControl.Probe.csproj" />
   </ItemGroup>
 </Project>
