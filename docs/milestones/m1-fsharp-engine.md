@@ -1,0 +1,174 @@
+# M1: The F# engine as a product
+
+- **Date:** 2026-12-10
+- **Status:** decisions proposed, not yet settled; no tasks started
+- **Parent:** [product plan §5](../product-plan.md#5-milestones), milestone M1 (size L)
+- **Goal:** `instar run` mutation-tests F# projects end to end: it loads the projects, generates typed mutant
+  schemata, builds them once with rollback, runs the tests warm with per-test selection, and writes a Stryker-schema
+  JSON report, an HTML report and a console summary. The PoC 2 generator and PoC 1 host become tested libraries,
+  configured by `instar.json` and the command line.
+- **Inherits from M0:** the [carried-forward list](m0-foundations.md#to-m1), each item placed in a task below.
+
+## Exit criteria
+
+From the product plan, made checkable:
+
+1. **Benchmark.** `instar run`, installed as a dotnet tool, on `bench/EdgeCases` and `bench/EdgeCasesPaket`, scored
+   by `tools/compare/compare.fsx`: at least 92% of the sites that should get a mutant get one (PoC 2: 149 of 162,
+   and 3 of 3); no false kills; no false survivors; every `none` and `dropped` marker rule met. In CI on Linux,
+   Windows and macOS.
+2. **Both SDKs.** Criterion 1 holds when the benchmark is built with SDK 10 and with SDK 11: generated code compiles
+   with the user's compiler, not only Instar's.
+3. **Acceptance.** Argu and FsToolkit, run with the installed tool, match `acceptance/*/expected-verdicts.tsv` under
+   the rule in [acceptance/README.md](../../acceptance/README.md#how-m1-and-m2-will-run-the-suite): the same mutants,
+   each in the same class.
+4. **Reports.** The JSON report validates against the mutation-testing report schema. The HTML report opens offline.
+   The console summary shows the score, and exit code 1 signals a score below the configured `break` threshold.
+5. **The user's tree is left alone.** After a run, `git status` in the target repository shows no changes except
+   Instar's output folder, and a plain `dotnet build` followed by the tests behaves as if Instar had never run.
+
+## Decisions
+
+Each needs the owner's answer before the task that depends on it. Facts were checked on 2026-12-10.
+
+### D1. New mutators: in M1 or after?
+
+The plan's §6.1 lists six mutator groups that would cover the benchmark's 13 missed sites, but assigns them to no
+milestone. M1's exit criterion is PoC 2's level, which the existing mutators already reach.
+
+| Option | For | Against |
+|---|---|---|
+| **A. M1 ports PoC 2's mutators unchanged, behind a registry with on/off configuration. §6.1 becomes its own milestone after M1, alongside M2–M4** (recommended) | M1 stays a port, so any verdict change against the PoC is a bug, not a new mutator's effect. Each new mutator lands on a stable engine, with its benchmark markers | v0.1's mutator list grows later |
+| B. Add the §6.1 mutators in M1 | One milestone for the engine | M1 is already the largest milestone, and acceptance verdicts would shift for two reasons at once |
+
+With A, the product plan gets a new milestone for the mutators (size M).
+
+### D2. Where the instrumented build writes its output
+
+The PoCs built the instrumented code in place, into the user's own `bin/` and `obj/`. In a scratch clone that was
+fine. In a user's working tree it isn't: their next incremental build can see up-to-date outputs and keep the
+mutated assemblies.
+
+| Option | For | Against |
+|---|---|---|
+| **A. Redirect all build output into Instar's folder** (`dotnet build --artifacts-path .instar/build`, restore included), and find the test assemblies by asking MSBuild for `TargetPath` rather than assuming `bin/Debug/...` (recommended) | The user's `bin/` and `obj/` are never touched; no clean-up step to forget | Repositories that set their own output paths may not follow the redirect; needs a spike (T2) on the benchmark and all four acceptance repositories |
+| B. Build in place, then rebuild the plain code at the end | Exactly what the PoCs proved | A crash or Ctrl+C leaves mutated binaries behind; costs a second full build |
+| C. Copy the repository to a temporary folder and build there | Complete isolation | Copying large repositories; paths in reports and errors need mapping back; git-based versioning (MinVer, SourceLink) needs `.git` too |
+
+If the spike shows A can't work for some repositories, the fallback is B for those, with the clean-up run from a
+`finally` and a marker file so the next run repairs an interrupted one.
+
+### D3. How the runtime switch reaches the user's build
+
+The PoCs added `Instar.MutantControl.dll` to each project as a `Reference` with a `HintPath`, through the injected
+targets file. No package restore was involved.
+
+| Option | For | Against |
+|---|---|---|
+| **A. Ship the DLL inside the tool package and reference it by path, as the PoCs did. Stop packing `Instar.MutantControl` as a separate package** (recommended) | Works offline; the switch always matches the tool's version; nothing extra to publish or restore | Revises M0 decision D5 (the second package) |
+| B. Publish `Instar.MutantControl` and add it as a `PackageReference` | The conventional NuGet route | Needs network access and a restore of the user's projects; the tool and the package can drift apart |
+
+### D4. Configuration: `instar.json` and project discovery
+
+| Question | Recommendation |
+|---|---|
+| Precedence | Command line over `instar.json` over defaults. `instar.json` is looked for in the current folder |
+| Which projects are tests | Projects in the solution that are Microsoft.Testing.Platform test applications |
+| Which projects are mutated | F# projects those test projects reference directly, excluding test projects |
+| Overrides | `mutate` and `tests` lists (paths or globs), for repositories where discovery guesses wrong. The acceptance manifests list both explicitly |
+| Other v1 settings | `targetFramework` (for multi-targeted libraries, as FsToolkit and FSharpLint needed), `mutators` (on/off by name), `thresholds` (`high`, `low`, `break`, as in Stryker), `timeouts`, `output` |
+| Unknown keys | An error that names the key, so a typo can't silently change a run |
+| Schema | A JSON Schema shipped with the tool, so editors can complete and check the file |
+
+### D5. What `instar run` does by default in M1
+
+- **Scope:** every mutant in the mutated projects. The plan's default of "changed code only" needs `--since`, which
+  is M2's. M2 changes the default, before any release.
+- **Output:** `.instar/` in the solution folder: `.instar/build/` (D2), `.instar/runs/<timestamp>/` with the reports
+  and logs, and a `.instar/.gitignore` containing `*`, so the folder is never committed by accident.
+- **Exit codes:** 0 and 2 as now; 1 when the score is below `thresholds.break`; a new **4** when the run can't
+  produce verdicts: the build fails even after rollback, the baseline tests fail, or a framework can't run warm (NUnit
+  3.14).
+- **Options in M1:** `--config`, `--project` (mutate only this project), `--tests`, `--target-framework`,
+  `--output`, `--sample <n>` and `--seed` (kept from the PoC host, labelled as a sample in the report), `--verbose`.
+
+### D6. The HTML report
+
+The HTML view is [`mutation-testing-elements`](https://github.com/stryker-mutator/mutation-testing-elements), a
+web component (3.9.0, Apache-2.0, released 2026-07-27).
+
+| Option | For | Against |
+|---|---|---|
+| **A. Vendor the pinned bundle in the repository with its licence, and inline it into each report** (recommended) | One self-contained file that opens offline; Stryker.NET does the same | Each report carries the bundle (a few hundred KB) |
+| B. Load it from a CDN | Small files | Needs network access, and tells a third party when a report is opened |
+
+The licence and notice ship in the tool package and are linked from the report (product plan §8).
+
+### D7. CI in M1
+
+| Change | When it runs | Cost estimate |
+|---|---|---|
+| Benchmark job: install the tool, run it on both fixtures, score with `compare.fsx`, fail below the criteria | Linux on every push; Windows and macOS in the nightly and on demand | The PoC 2 benchmark took about 45 s; with builds, about 3 min a run |
+| SDK 11 leg: build and run the benchmark with SDK 11 (overriding `global.json`) | Linux, on every push | About 3 min |
+| Acceptance (Argu, FsToolkit) | Not in CI (D8) | — |
+
+**Recommended** as above. A push would then cost about 8 Linux minutes instead of 2, and a full nightly about 50
+instead of 30. With nightlies only on days `main` changes, that fits the Free plan's 2,000 minutes a month for a
+side project. The numbers get remeasured once the jobs exist.
+
+### D8. Where M1's acceptance runs happen
+
+The product plan left acceptance hardware open until M1. M1 needs only Argu and FsToolkit; the long runs (FSharpx,
+FSharpLint) are M2's.
+
+**Recommended:** run Argu and FsToolkit on this laptop, which is the same platform as the trial's reference runs,
+so "identical verdicts" compares like with like. They're short: in the trial, Argu's mutants took about 5 minutes and
+FsToolkit's about 15, so each run happens separately, with a pause, and only with the owner's go-ahead. The
+long-run hardware (the AKS cluster or a cloud VM) is decided at M2's start, when it's first needed.
+
+## Tasks
+
+Each task gets a `/code-review` of its diff before it's committed, and M1 ends with a review of the whole milestone
+(the working pattern agreed at M0's close).
+
+| # | Task | Needs | Done when |
+|---|---|---|---|
+| T1 | **Compiler-service spike:** FSharp.Compiler.Service 43.14.102 with Ionide.ProjInfo 0.76.0, whose FCS adapter was built against 43.13.404. Load and type-check the benchmark and all four acceptance repositories | — | All load and type-check; or the incompatibility is understood and a workaround chosen (such as building the FCS project options without the adapter) |
+| T2 | **Build-isolation spike** (D2): the instrumented build with redirected output, on the benchmark and the four acceptance repositories; test assemblies found through MSBuild | D2 | Each builds and tests with redirected output, and the user's `bin/` and `obj/` stay untouched; or the fallback is chosen per repository |
+| T3 | **Configuration** (`Instar.Config`): the `instar.json` model, parsing with errors that name the key and line, the JSON Schema, discovery, and precedence with the command line; `run`'s options in Argu, with per-command help | D4, D5 | Unit tests for parsing, errors, discovery and precedence; `instar run --help` shows `run`'s own options |
+| T4 | **Generator: analysis** (`Instar.FSharp.Generator`): port PoC 2's site picking and typed-tree filtering into modules, with the trial's fixes (skip compiler-generated members and resumable code, a node budget per declaration, the target framework option) and a mutator registry | T1, D1 | Unit tests per mutator and per filter on small F# sources: sites found, and sites refused (strings, units of measure, `open Checked`, format strings, literals that aren't expressions) |
+| T5 | **Generator: rendering and rollback:** splicing (operators, switches, the `Seq` lambda, conditions), the generated operator module, and mapping compile errors back to sites | T4 | Snapshot tests of rendered code; rollback tests using the compile errors the PoC met, including FS3569 from `[<TailCall>]` |
+| T6 | **Build orchestration** (`Instar.Build`): the injected targets file (shipped inside the tool), the switch reference (D3), the instrumented build with rollback rounds, and timing of the plain and instrumented builds | T2, T5, D3 | The benchmark fixtures build instrumented with redirected output; a forced compile error rolls back one site and the rebuild succeeds |
+| T7 | **Test host** (`Instar.Host`): port PoC 1's warm MTP host (server mode, per-test selection by uid or display name, the coverage pass and once-per-process detection, cold runs, restarts, timeouts, the foreign-failure guard, NUnit 3.14 refusal). Processes are only ever killed through the handle that started them. Includes M0's carried items: framework-name filtering in `MutantControl`, checked against every framework in the benchmark, and the guard against bad control inputs (reject a run whose mutant never executed) | T6 | Integration tests on the benchmark's test projects (xUnit v3, NUnit, MSTest, Expecto, and FsCheck through xUnit v3) pass on all three OSes |
+| T8 | **Reports** (`Instar.Report`): the schema v2 model and JSON writer, the HTML report with the vendored bundle (D6), the console summary, thresholds and exit code 1 | D5, D6 | The JSON validates against the report schema in a test; the HTML renders offline; threshold tests |
+| T9 | **`instar run`:** wire discovery, generation, build, host and reports together; progress output; the `.instar/` layout; exit codes 1 and 4; remove the placeholders. Package the tool with the generator's dependencies | T3, T6, T7, T8 | Running the installed tool on `bench/EdgeCases` writes all three reports; exit-criterion 5 checked on it |
+| T10 | **Benchmark in CI** (D7): a script that runs the installed tool on both fixtures and scores the result; the benchmark job; the SDK 11 leg. This is also the first rescore since the trial's generator changes | T9, D7 | Exit criteria 1 and 2 met in CI |
+| T11 | **Acceptance runner and runs** (D8): a script that reads `acceptance/<repo>/repo.json`, clones and pins, applies the patch, prepares, runs the installed tool, and compares with `expected-verdicts.tsv` by mutant key and class. Then the Argu and FsToolkit runs | T9, D8 | Exit criterion 3 met; differences, if any, explained in this document |
+| T12 | **Close M1:** whole-milestone review; README usage section; CONTRIBUTING updates; this document's results and what M2 inherits | T1–T11 | Exit criteria 1–5 checked and recorded |
+
+T1 and T2 come first because their results can change the design: a dead end in either changes T4–T6.
+
+## Not in M1
+
+- The §6.1 mutators (D1).
+- `--since`, `instar estimate`, `--budget`, `--parallel`, cost hotspots, and better once-per-process selection (M2).
+- Merging Stryker.NET reports (M3); AI ranking (M4); `instar doctor` (M5).
+- The long acceptance runs, FSharpx and FSharpLint (M2), and their hardware (D8).
+- A VSTest fallback (v0.2), and publishing to NuGet.
+
+## Risks
+
+| Risk | Mitigation |
+|---|---|
+| FCS 43.14.102 and Ionide.ProjInfo 0.76.0 don't work together | T1 finds out first; the fallback is to build FCS project options without the adapter |
+| The FCS move changes which sites are found | The benchmark scores every marker (T10), and acceptance compares by mutant key (T11) |
+| Redirected output doesn't work for some repositories | T2 checks all five targets early; per-repository fallback to building in place with clean-up |
+| Windows behaves differently (processes, file locks, paths) | The host's integration tests and the benchmark run on Windows in CI |
+| Verdicts drift from the trial for reasons other than bugs (timing, machine load) | The class-based comparison tolerates Killed↔Timeout; any other difference gets explained before the criterion counts as met |
+| Laptop heat during acceptance runs | Two short runs, separately, with pauses, and only with the owner's go-ahead (D8) |
+
+## Progress
+
+| Task | Status | Notes |
+|---|---|---|
+| T1–T12 | Not started | Waiting for D1–D8 |
