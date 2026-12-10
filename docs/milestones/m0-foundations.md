@@ -1,7 +1,7 @@
 # M0: Foundations
 
 - **Date:** 2026-12-09
-- **Status:** decisions settled 2026-12-10; T1–T3 done
+- **Status:** decisions settled 2026-12-10; T1–T4 done
 - **Parent:** [product plan §5](../product-plan.md#5-milestones), milestone M0 (size S)
 - **Goal:** a repository that builds, tests, packs and installs `instar` as a dotnet tool on Linux, Windows and
   macOS, with the project layout, conventions and CI that M1–M5 build on. No mutation-testing features yet.
@@ -147,4 +147,5 @@ the others go straight ahead.
 | T1 | Done 2026-12-10 | `Instar.slnx` with 8 src and 8 test projects (one smoke test each). FSharp.Core pinned to 11.0.102, the exact version FCS 43.14.102 requires; SDK 10.0.401 builds against it with no warnings. Boundary `Directory.*.props` files in `poc/` and `bench/` keep the root build settings out of them. Fantomas 8.1.3 added to the tool manifest. M1 note: `global.json` pins SDK 10.0.4xx, so the SDK 11 CI leg must override it |
 | T2 | Done 2026-12-10 | `MutantControl.cs` copied unchanged from `poc/warm-host` (byte-identical). 12 tests run it in a child process (`tests/Instar.MutantControl.Probe`), since it reads its environment once per process and writes coverage at exit: the switch (none, `INSTAR_ACTIVE`, the control file, live switching, precedence), the hit map (marking, clearing, out-of-range ids, no map) and coverage (hits, static-initialiser and `Lazy` once-per-process, appending across processes). Checked by hand-mutating MutantControl four ways: each was caught. The test project's root namespace is `Instar.MutantControlTests`, because a namespace `Instar.MutantControl` clashes with the class |
 | T3 | Done 2026-12-10 | Argu 6.2.5 CLI: `--help`/`-h`, `--version`, and stubs `run`, `estimate`, `rank`, `report`, `doctor` that name the milestone delivering them. Exit codes fixed in `ExitCode.fs`: 0 success, 1 reserved for below-threshold (M1), 2 usage error, 3 not implemented. Help goes to stdout, errors and usage to stderr. 13 tests through `CommandLine.run` with captured output; three hand-made breakages each caught. `--version` shows `1.0.0+<commit>` until MinVer (T4) |
-| T4–T8 | Not started | T4 next |
+| T4 | Done 2026-12-10 | Two packages: `Instar` (dotnet tool, command `instar`) and `Instar.MutantControl` (netstandard2.0, no dependencies). MinVer 8.0.0 versions from `v`-prefixed tags; untagged commits are `0.1.0-alpha.<height>` (now `0.1.0-alpha.33`). `scripts/test-install.sh` packs to a temporary feed, installs the tool into a temporary folder with a private package cache, and checks `--version`, `--help`, a stub command and a usage error; a copy with a wrong expectation fails. Notes for T5: CI must check out full history (`fetch-depth: 0`) or MinVer can't count height; the script sets `DOTNET_ROOT` from the `dotnet` in use on Linux and macOS |
+| T5–T8 | Not started | T5 next |

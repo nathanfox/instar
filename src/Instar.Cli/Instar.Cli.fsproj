@@ -2,6 +2,11 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <RollForward>Major</RollForward>
+    <IsPackable>true</IsPackable>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>instar</ToolCommandName>
+    <PackageId>Instar</PackageId>
+    <Description>Mutation testing for F#, with Stryker.NET report merging for C# and AI survivor ranking.</Description>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="ExitCode.fs" />
