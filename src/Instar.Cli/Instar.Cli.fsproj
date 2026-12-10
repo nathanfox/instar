@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RollForward>Major</RollForward>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Placeholder.fs" />
+    <Compile Include="Program.fs" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Instar.Config/Instar.Config.fsproj" />
+    <ProjectReference Include="../Instar.FSharp.Generator/Instar.FSharp.Generator.fsproj" />
+    <ProjectReference Include="../Instar.Build/Instar.Build.fsproj" />
+    <ProjectReference Include="../Instar.Host/Instar.Host.csproj" />
+    <ProjectReference Include="../Instar.Report/Instar.Report.fsproj" />
+    <ProjectReference Include="../Instar.Ai/Instar.Ai.fsproj" />
+  </ItemGroup>
+</Project>

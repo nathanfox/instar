@@ -5,6 +5,8 @@ obj/
 .vs/
 .idea/
 TestResults/
+.ionide/
+*.binlog
 
 # Mutation output (benchmark JSON reports, logs and scorecards are kept; HTML reports are not)
 StrykerOutput/

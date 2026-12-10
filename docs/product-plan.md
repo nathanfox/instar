@@ -78,7 +78,7 @@ scaffolding.
 | L5 Report | Stryker schema v2 JSON + `mutation-testing-elements` HTML | All PoCs | Merge with Stryker.NET reports (§8); thresholds; a console summary; a PR-comment format |
 | — | `MutantControl` runtime | PoC 1 | Stays tiny, netstandard2.0, permissively licensed (it is compiled into users' test builds) |
 
-### Code layout (proposed)
+### Code layout
 
 ```
 src/

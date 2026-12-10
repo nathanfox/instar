@@ -1,7 +1,7 @@
 # M0: Foundations
 
 - **Date:** 2026-12-09
-- **Status:** decisions settled 2026-12-10; no tasks started
+- **Status:** decisions settled 2026-12-10; T1 done
 - **Parent:** [product plan §5](../product-plan.md#5-milestones), milestone M0 (size S)
 - **Goal:** a repository that builds, tests, packs and installs `instar` as a dotnet tool on Linux, Windows and
   macOS, with the project layout, conventions and CI that M1–M5 build on. No mutation-testing features yet.
@@ -144,4 +144,5 @@ the others go straight ahead.
 
 | Task | Status | Notes |
 |---|---|---|
-| T1–T8 | Not started | D1–D7 settled 2026-12-10; T1 next |
+| T1 | Done 2026-12-10 | `Instar.slnx` with 8 src and 8 test projects (one smoke test each). FSharp.Core pinned to 11.0.102, the exact version FCS 43.14.102 requires; SDK 10.0.401 builds against it with no warnings. Boundary `Directory.*.props` files in `poc/` and `bench/` keep the root build settings out of them. Fantomas 8.1.3 added to the tool manifest. M1 note: `global.json` pins SDK 10.0.4xx, so the SDK 11 CI leg must override it |
+| T2–T8 | Not started | T2 and T3 next |
