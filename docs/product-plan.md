@@ -112,8 +112,11 @@ side project, and the trial showed that real-code surprises dominate estimates.
 | M3 | **Stryker.NET merge** (§8) | M | A Stryker.NET report for the C# benchmark merges with an Instar F# report: one HTML report, one score, no lost mutants; round-trips through the schema validator |
 | M4 | **AI ranking** (§7) | M | On the F# benchmark's survivor sites, ranking quality at least PoC 4's (AUC ≈ 1.0 with Sonnet); runs over Stryker.NET survivors too; consent and isolation tested |
 | M5 | **Hardening and release** | M | Acceptance suite green on all three OSes; docs; `instar doctor`; v0.1 published |
+| M6 | **Mutators** (§6.1), after M1 and before M5's release | M | Each new mutator has benchmark markers and scores them correctly; the benchmark's 13 missed sites are covered; acceptance verdicts change only where a new mutator adds mutants |
 
-M3 and M4 depend only on M1's report model, so they can proceed in parallel with M2.
+M3 and M4 depend only on M1's report model, so they can proceed in parallel with M2. M6 depends only on M1's
+generator. It was split out of M1 (M1 decision D1) so that M1 stays a port: any verdict change against the PoC is
+then a bug, not a new mutator's effect.
 
 Each milestone gets its own document in [`milestones/`](milestones/) with its decisions, tasks and progress:
 [M0](milestones/m0-foundations.md) (done 2026-12-10), [M1](milestones/m1-fsharp-engine.md).
@@ -256,8 +259,9 @@ Visibility, platforms, FCS version, config format and telemetry were settled on 
 
 1. **Name check:** "Instar" was chosen to avoid "Mutagen". Before publishing: a NuGet and trademark search.
 2. **Acceptance hardware** for the long runs (FSharpLint, FSharpx): the AKS cluster or an on-demand cloud VM.
-   Not GitHub Actions, given private-repository minute limits and multi-hour runs. Decide at M1, when the
-   acceptance suite first runs; until then, the small repositories (Argu, FsToolkit) run locally in chunks.
+   Not GitHub Actions, given private-repository minute limits and multi-hour runs. Decided in part (M1 decision D8,
+   2026-12-10): M1's short runs (Argu, FsToolkit) happen on the owner's laptop, the trial's platform. The long-run
+   hardware is decided at M2's start.
 
 FCS note: the PoCs pin FSharp.Compiler.Service 43.13.404. Instar moves to 43.14.102 (§1); M1 confirms the
 benchmark and acceptance suite pass on it.

@@ -1,7 +1,7 @@
 # M1: The F# engine as a product
 
 - **Date:** 2026-12-10
-- **Status:** decisions proposed, not yet settled; no tasks started
+- **Status:** decisions settled 2026-12-10 (all recommendations accepted); T1 in progress
 - **Parent:** [product plan §5](../product-plan.md#5-milestones), milestone M1 (size L)
 - **Goal:** `instar run` mutation-tests F# projects end to end: it loads the projects, generates typed mutant
   schemata, builds them once with rollback, runs the tests warm with per-test selection, and writes a Stryker-schema
@@ -29,7 +29,8 @@ From the product plan, made checkable:
 
 ## Decisions
 
-Each needs the owner's answer before the task that depends on it. Facts were checked on 2026-12-10.
+**Settled by the owner on 2026-12-10: every decision takes the recommended option.** The options considered are
+kept below as the record. Facts were checked on 2026-12-10.
 
 ### D1. New mutators: in M1 or after?
 
@@ -41,7 +42,7 @@ milestone. M1's exit criterion is PoC 2's level, which the existing mutators alr
 | **A. M1 ports PoC 2's mutators unchanged, behind a registry with on/off configuration. §6.1 becomes its own milestone after M1, alongside M2–M4** (recommended) | M1 stays a port, so any verdict change against the PoC is a bug, not a new mutator's effect. Each new mutator lands on a stable engine, with its benchmark markers | v0.1's mutator list grows later |
 | B. Add the §6.1 mutators in M1 | One milestone for the engine | M1 is already the largest milestone, and acceptance verdicts would shift for two reasons at once |
 
-With A, the product plan gets a new milestone for the mutators (size M).
+With A, the product plan gets a new milestone for the mutators (size M): added as M6.
 
 ### D2. Where the instrumented build writes its output
 
@@ -138,7 +139,7 @@ Each task gets a `/code-review` of its diff before it's committed, and M1 ends w
 | T3 | **Configuration** (`Instar.Config`): the `instar.json` model, parsing with errors that name the key and line, the JSON Schema, discovery, and precedence with the command line; `run`'s options in Argu, with per-command help | D4, D5 | Unit tests for parsing, errors, discovery and precedence; `instar run --help` shows `run`'s own options |
 | T4 | **Generator: analysis** (`Instar.FSharp.Generator`): port PoC 2's site picking and typed-tree filtering into modules, with the trial's fixes (skip compiler-generated members and resumable code, a node budget per declaration, the target framework option) and a mutator registry | T1, D1 | Unit tests per mutator and per filter on small F# sources: sites found, and sites refused (strings, units of measure, `open Checked`, format strings, literals that aren't expressions) |
 | T5 | **Generator: rendering and rollback:** splicing (operators, switches, the `Seq` lambda, conditions), the generated operator module, and mapping compile errors back to sites | T4 | Snapshot tests of rendered code; rollback tests using the compile errors the PoC met, including FS3569 from `[<TailCall>]` |
-| T6 | **Build orchestration** (`Instar.Build`): the injected targets file (shipped inside the tool), the switch reference (D3), the instrumented build with rollback rounds, and timing of the plain and instrumented builds | T2, T5, D3 | The benchmark fixtures build instrumented with redirected output; a forced compile error rolls back one site and the rebuild succeeds |
+| T6 | **Build orchestration** (`Instar.Build`): the injected targets file (shipped inside the tool), the switch reference (D3; also stop packing `Instar.MutantControl` separately), the instrumented build with rollback rounds, and timing of the plain and instrumented builds | T2, T5, D3 | The benchmark fixtures build instrumented with redirected output; a forced compile error rolls back one site and the rebuild succeeds |
 | T7 | **Test host** (`Instar.Host`): port PoC 1's warm MTP host (server mode, per-test selection by uid or display name, the coverage pass and once-per-process detection, cold runs, restarts, timeouts, the foreign-failure guard, NUnit 3.14 refusal). Processes are only ever killed through the handle that started them. Includes M0's carried items: framework-name filtering in `MutantControl`, checked against every framework in the benchmark, and the guard against bad control inputs (reject a run whose mutant never executed) | T6 | Integration tests on the benchmark's test projects (xUnit v3, NUnit, MSTest, Expecto, and FsCheck through xUnit v3) pass on all three OSes |
 | T8 | **Reports** (`Instar.Report`): the schema v2 model and JSON writer, the HTML report with the vendored bundle (D6), the console summary, thresholds and exit code 1 | D5, D6 | The JSON validates against the report schema in a test; the HTML renders offline; threshold tests |
 | T9 | **`instar run`:** wire discovery, generation, build, host and reports together; progress output; the `.instar/` layout; exit codes 1 and 4; remove the placeholders. Package the tool with the generator's dependencies | T3, T6, T7, T8 | Running the installed tool on `bench/EdgeCases` writes all three reports; exit-criterion 5 checked on it |
@@ -171,4 +172,5 @@ T1 and T2 come first because their results can change the design: a dead end in 
 
 | Task | Status | Notes |
 |---|---|---|
-| T1–T12 | Not started | Waiting for D1–D8 |
+| T1 | In progress | |
+| T2–T12 | Not started | |

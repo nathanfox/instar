@@ -84,7 +84,8 @@ M0 itself copies only `MutantControl`, which is tiny and stable. The generator a
 ### D5. Packages, names and versions
 
 - **Tool package `Instar`, command `instar`.** The name is free on NuGet (checked 2026-12-09).
-- **Runtime package `Instar.MutantControl`** (also free). Users never install it; Instar injects it into the
+- **Runtime package `Instar.MutantControl`** (also free). *Revised by M1 decision D3: the DLL ships inside the tool
+  and is referenced by path, so this package won't be published.* Users never install it; Instar injects it into the
   instrumented build. It's published so that builds can restore it.
 - **Versions:** SemVer, starting at `0.1.0-alpha.N`, taken from git tags by [MinVer](https://github.com/adamralph/minver)
   (Apache-2.0, a build-time-only dependency). Releases are tagged; everything else is a pre-release.
