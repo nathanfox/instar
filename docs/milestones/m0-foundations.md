@@ -1,0 +1,147 @@
+# M0: Foundations
+
+- **Date:** 2026-12-09
+- **Status:** decisions settled 2026-12-10; no tasks started
+- **Parent:** [product plan §5](../product-plan.md#5-milestones), milestone M0 (size S)
+- **Goal:** a repository that builds, tests, packs and installs `instar` as a dotnet tool on Linux, Windows and
+  macOS, with the project layout, conventions and CI that M1–M5 build on. No mutation-testing features yet.
+
+## Exit criteria
+
+From the product plan, made checkable:
+
+1. `dotnet tool install --add-source <local feed> instar` installs, and `instar --version` and `instar --help` run, on
+   Linux, Windows and macOS in CI.
+2. CI builds the solution and runs the unit tests on every push and pull request.
+3. The layout in [product plan §4](../product-plan.md#4-architecture) exists, with empty or stub projects where M1+
+   will add code.
+4. `CONTRIBUTING.md` describes the DCO, and CI rejects commits without `Signed-off-by`.
+5. Package versions are current on NuGet at the time of the milestone, and pinned centrally.
+
+## Decisions
+
+**Settled by the owner on 2026-12-10: every decision takes the recommended option.** The options considered are
+kept below as the record. Facts were checked on 2026-12-09.
+
+### D1. Visibility and CI budget
+
+The repository is **private**. GitHub Actions minutes are free and unlimited for public repositories, but limited
+per month for private ones, and macOS and Windows runners use minutes faster than Linux (check GitHub's current
+billing for the exact multipliers).
+
+| Option | For | Against |
+|---|---|---|
+| **A. Private; Linux CI on every push, the full three-OS matrix on pull requests to `main` and nightly** (recommended) | Stays private until there's something to show; keeps minutes low | A Windows- or macOS-only break shows up later |
+| B. Private; all three OSes on every push | Earliest signal | Uses minutes fastest |
+| C. Public now | Free CI; early feedback | Publishing before v0.1 works |
+
+Either way, heavy acceptance runs (FSharpLint, FSharpx) don't belong in Actions minutes. They run on demand on
+other hardware, chosen at M1 ([product plan §11](../product-plan.md#11-open-decisions)).
+
+### D2. Operating systems for v0.1
+
+**Recommended:** all three. The warm host has Unix-specific code (the PoC 1 `SIGSTOP` trap), and Windows path and
+process handling differ. Finding problems in M0, on an empty tool, is cheapest. The alternative is Linux and macOS
+first, with Windows in M5.
+
+### D3. .NET version and FSharp.Compiler.Service
+
+Current releases:
+
+| | .NET 10 | .NET 11 |
+|---|---|---|
+| Support | LTS | STS |
+| Latest SDK | 10.0.405 (this machine: 10.0.401) | 11.0.101 |
+| End of support | 2028-11-14 | 2028-11-14 |
+| F# compiler service | FCS 43.13.405 (F# 10) | FCS 43.14.102 (F# 11) |
+
+Instar's own runtime and the compiler service it bundles are separate choices. The compiler service matters more:
+it must understand the user's F# code, and a newer one reads older language versions too.
+
+**Recommended:**
+
+- **Instar targets `net10.0` with `RollForward=Major`,** so it runs on .NET 10 and on 11.
+- **It bundles FCS 43.14.102,** so it can analyse F# 11 code as well as F# 10.
+- **`global.json` pins SDK 10.0.4xx** for Instar's own build, with `rollForward: latestFeature`.
+- **CI runs with both SDK 10 and SDK 11** from M1, when there is F# analysis to test.
+
+The constraint this creates for M1: Instar's generated code is compiled by the **user's** compiler, which may be
+F# 10. Generated code must stay within the user's language version. The benchmark and acceptance runs on both SDKs
+check that.
+
+The alternative is FCS 43.13.405, matching the PoCs exactly, with a later move. But then F# 11 users would be
+unsupported from day one.
+
+### D4. From `poc/` to `src/`
+
+| Option | For | Against |
+|---|---|---|
+| **A. Copy into `src/` as M1 needs each piece; `poc/` stays frozen as the record** (recommended) | The PoCs, their READMEs and the trial stay reproducible; the product code is written to product standards rather than inherited | Two copies of some code for a while |
+| B. Move `poc/` code into `src/` | One copy | The PoC write-ups would point at code that has changed under them |
+
+M0 itself copies only `MutantControl`, which is tiny and stable. The generator and host move in M1.
+
+### D5. Packages, names and versions
+
+- **Tool package `Instar`, command `instar`.** The name is free on NuGet (checked 2026-12-09).
+- **Runtime package `Instar.MutantControl`** (also free). Users never install it; Instar injects it into the
+  instrumented build. It's published so that builds can restore it.
+- **Versions:** SemVer, starting at `0.1.0-alpha.N`, taken from git tags by [MinVer](https://github.com/adamralph/minver)
+  (Apache-2.0, a build-time-only dependency). Releases are tagged; everything else is a pre-release.
+- **Reserve both ids** by publishing a placeholder only when going public (D1). Not before.
+
+### D6. Conventions
+
+- **Languages:** the CLI, config, generator and report are F#. The host and `MutantControl` stay C#, as in the
+  PoCs, for technical reasons:
+  - **`MutantControl` must have no dependencies.** It is loaded into the user's test process. Every F# assembly
+    references FSharp.Core, and one built against a newer FSharp.Core than the project pins could fail to load or
+    force a version conflict. A netstandard2.0 C# library with no package references can't clash with anything.
+    It is also on the hot path: every mutation site calls it, and it reads the memory-mapped control file through
+    a raw `byte*` in `static readonly` fields that the JIT can fold. F# can do this with `NativePtr`, but less
+    cleanly, and only the C# version has been measured.
+  - **The host has no choice.** The MTP server-mode client ships as
+    `Microsoft.Testing.Platform.ServerMode.Client.Sources`, a source-only package of C# files that can only be
+    compiled into a C# project.
+
+  A side benefit of the mixed solution: Instar can run both its F# engine and the Stryker.NET merge on itself.
+- **CLI parsing:** [Argu](https://github.com/fsprojects/Argu) (MIT). It's the idiomatic F# choice, and the trial
+  showed its test suite is solid.
+- **Instar's own tests:** xUnit v3 on MTP, for both languages. In the trial it was the framework with the best
+  per-test selection (by uid), which matters once Instar tests itself.
+- **Build settings:** central package management (`Directory.Packages.props`), `Directory.Build.props` with warnings
+  as errors, nullable reference types in C#, deterministic builds, and an `.editorconfig`.
+- **Formatting:** Fantomas for F#, `dotnet format` for C#, both checked in CI.
+
+### D7. DCO enforcement
+
+**Recommended:** a small GitHub Actions job that fails a pull request if any commit lacks `Signed-off-by`. It's
+self-contained, with no third-party app to install on a private repository. The alternative is the DCO GitHub App.
+
+## Tasks
+
+Each task ends with something that can be checked. **T1 is done in plan mode,** since it lays out the repository;
+the others go straight ahead.
+
+| # | Task | Depends on | Done when |
+|---|---|---|---|
+| T1 | **Repository skeleton:** `Instar.slnx`; `global.json`; `Directory.Build.props`; `Directory.Packages.props`; `.editorconfig`; empty projects under `src/` and `tests/` per the plan's layout; `.gitignore` updated | D3, D4, D6 | `dotnet build` and `dotnet test` succeed on the empty solution |
+| T2 | **`MutantControl` copied** from `poc/warm-host` into `src/Instar.MutantControl` (netstandard2.0, `AllowUnsafeBlocks`), with unit tests for the switch, the hit map and the coverage-file append | T1 | Tests pass; the PoC copy is untouched |
+| T3 | **CLI shell:** `instar --version`, `--help`, and stub commands `run`, `estimate`, `rank`, `report`, `doctor` that print "not implemented yet" and exit with a distinct code | T1, D6 | Unit tests on argument parsing; manual run prints help |
+| T4 | **Packaging:** `PackAsTool`, `ToolCommandName=instar`, MinVer versions; a script that packs to a local feed, installs the tool into a temp folder, and runs `instar --version` | T3, D5 | The script passes locally |
+| T5 | **CI:** a workflow that restores, checks formatting, builds, tests, packs, and runs the install script, on the matrix chosen in D1 and D2 | T4, D1, D2 | Green on every OS in the matrix |
+| T6 | **Contribution rules:** `CONTRIBUTING.md` (DCO, build and test commands, conventions, including why the host and `MutantControl` are C# — see D6) and the DCO check job | T5, D7 | A test PR without sign-off fails the check; one with it passes |
+| T7 | **Acceptance suite data:** `acceptance/` holds the four trial repositories' pinned commits and patches (copied from `poc/real-world-trial/repos`) and a README on how M1+ will run them. No runs in M0 | T1 | Files in place; README explains the plan |
+| T8 | **Close M0:** update this document's status and the product plan; note anything M1 inherits | T1–T7 | Exit criteria 1–5 checked and recorded below |
+
+## Not in M0
+
+- Any generator, host, report or AI code (M1–M4).
+- Running the benchmark or the acceptance suite (M1 onward).
+- Publishing to NuGet.
+
+## Progress
+
+| Task | Status | Notes |
+|---|---|---|
+| T1–T8 | Not started | D1–D7 settled 2026-12-10; T1 next |

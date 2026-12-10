@@ -13,6 +13,11 @@
 | v0.1 scope | **Decided:** the F# engine, Stryker.NET report merging, and AI survivor ranking | Owner, 2026-12-09 |
 | AI access | **Decided:** pluggable providers, starting with the user's own agent CLI (`claude -p`); always opt-in | Owner, 2026-12-09 |
 | Licence | **Decided:** MIT for the whole repository, including the injected runtime; contributions under a DCO (`Signed-off-by`), no CLA; copyright stays with the owner. MIT is the F# ecosystem's norm, and Stryker.NET's Apache-2.0 doesn't constrain Instar, which only reads its report files | Owner, 2026-12-09 |
+| Visibility | **Decided:** private development until v0.1; public later | Owner, 2026-12-10 ([M0 D1](milestones/m0-foundations.md#d1-visibility-and-ci-budget)) |
+| Platforms | **Decided:** Linux, Windows and macOS, all tested from M0 | Owner, 2026-12-10 ([M0 D2](milestones/m0-foundations.md#d2-operating-systems-for-v01)) |
+| Runtime and FCS | **Decided:** `net10.0` with `RollForward=Major`; bundle FCS 43.14.102 (F# 11); generated code stays within the user's language version | Owner, 2026-12-10 ([M0 D3](milestones/m0-foundations.md#d3-net-version-and-fsharpcompilerservice)) |
+| Config format | **Decided:** `instar.json` | Owner, 2026-12-10 |
+| Telemetry | **Decided:** none | Owner, 2026-12-10 |
 
 ## 2. What v0.1 is
 
@@ -109,6 +114,9 @@ side project, and the trial showed that real-code surprises dominate estimates.
 | M5 | **Hardening and release** | M | Acceptance suite green on all three OSes; docs; `instar doctor`; v0.1 published |
 
 M3 and M4 depend only on M1's report model, so they can proceed in parallel with M2.
+
+Each milestone gets its own document in [`milestones/`](milestones/) with its decisions, tasks and progress:
+[M0](milestones/m0-foundations.md).
 
 ## 6. Engine work
 
@@ -244,11 +252,12 @@ runner and regex mutators, so neither is a gap for Instar to fill on C#.
 
 ## 11. Open decisions
 
-1. **Public or private development** until v0.1.
-2. **Config format:** `instar.json` (proposed; Stryker uses `stryker-config.json`) or TOML/YAML.
-3. **Supported platforms for v0.1:** all three OSes (proposed), or Linux and macOS first.
-4. **Name check:** "Instar" was chosen to avoid "Mutagen"; a NuGet and trademark search before publishing.
-5. **Telemetry:** none (proposed).
-6. **FCS version:** NuGet now lists FSharp.Compiler.Service 43.14.102; the PoCs pin 43.13.404. Move in M0 or M1,
-   after the benchmark and acceptance suite pass on it.
-7. **Acceptance hardware:** GitHub Actions limits for a private repo, or the AKS cluster, for the long runs.
+Visibility, platforms, FCS version, config format and telemetry were settled on 2026-12-10 (§1). Still open:
+
+1. **Name check:** "Instar" was chosen to avoid "Mutagen". Before publishing: a NuGet and trademark search.
+2. **Acceptance hardware** for the long runs (FSharpLint, FSharpx): the AKS cluster or an on-demand cloud VM.
+   Not GitHub Actions, given private-repository minute limits and multi-hour runs. Decide at M1, when the
+   acceptance suite first runs; until then, the small repositories (Argu, FsToolkit) run locally in chunks.
+
+FCS note: the PoCs pin FSharp.Compiler.Service 43.13.404. Instar moves to 43.14.102 (§1); M1 confirms the
+benchmark and acceptance suite pass on it.
