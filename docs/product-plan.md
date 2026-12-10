@@ -116,7 +116,7 @@ side project, and the trial showed that real-code surprises dominate estimates.
 M3 and M4 depend only on M1's report model, so they can proceed in parallel with M2.
 
 Each milestone gets its own document in [`milestones/`](milestones/) with its decisions, tasks and progress:
-[M0](milestones/m0-foundations.md).
+[M0](milestones/m0-foundations.md) (done 2026-12-10).
 
 ## 6. Engine work
 

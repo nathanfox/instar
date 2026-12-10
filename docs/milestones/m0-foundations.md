@@ -1,7 +1,7 @@
 # M0: Foundations
 
 - **Date:** 2026-12-09
-- **Status:** decisions settled 2026-12-10; T1–T7 done
+- **Status:** done 2026-12-10. All five exit criteria met ([results](#exit-criteria-results))
 - **Parent:** [product plan §5](../product-plan.md#5-milestones), milestone M0 (size S)
 - **Goal:** a repository that builds, tests, packs and installs `instar` as a dotnet tool on Linux, Windows and
   macOS, with the project layout, conventions and CI that M1–M5 build on. No mutation-testing features yet.
@@ -140,10 +140,40 @@ the others go straight ahead.
 - Running the benchmark or the acceptance suite (M1 onward).
 - Publishing to NuGet.
 
-## Carried to M1
+## Exit criteria results
+
+Checked 2026-12-10.
+
+| # | Criterion | Result | Evidence |
+|---|---|---|---|
+| 1 | The tool installs from a local feed, and `instar --version` and `--help` run, on Linux, Windows and macOS in CI | **Met** | `scripts/test-install.sh` passed on all three in full-matrix runs 48571305150 and 48588960026. It also checks a stub command's exit code and a usage error |
+| 2 | CI builds and runs the unit tests on every push and pull request | **Met, with one deliberate exception** | Linux on every push, all three OSes on pull requests to `main`. Changes to Markdown and `docs/` alone skip the build (added in T6 to save minutes); the DCO check still runs on them |
+| 3 | The plan's layout exists, with stub projects where M1+ add code | **Met** | `src/` has the plan's 8 projects, `tests/` one per project (plus the MutantControl probe), and `bench/` and `acceptance/` exist. Config, Generator, Build, Host, Report and Ai are placeholders |
+| 4 | `CONTRIBUTING.md` describes the DCO, and CI rejects commits without `Signed-off-by` | **Met; rejection can't block a merge yet** | Test PR #1 (unsigned) failed the DCO check; PR #2 (signed) passed. GitHub Free has no branch protection for private repositories, so the failing check is visible but not enforced |
+| 5 | Package versions are current on NuGet and pinned centrally | **Met** | On 2026-12-10, every package (FSharp.Core 11.0.102, Argu 6.2.5, MinVer 8.0.0, xunit.v3 4.0.4) and tool (Fantomas 8.1.3, dotnet-stryker 5.2.0) is NuGet's latest stable. Packages are pinned only in `Directory.Packages.props`, tools in `dotnet-tools.json`; no project sets a version. The workflow actions are on their latest majors |
+
+## Carried forward
+
+### To M1
 
 - **Framework filtering in `MutantControl`** (review finding 5). Once-per-process detection skips frames in assemblies whose names start with `System`, `Microsoft`, `NUnit` and others, so a user assembly such as `SystemMonitor.Core` is wrongly skipped. Matching only `name` or `name.` would instead treat `NUnit3.TestAdapter` and `MSTestAdapter.PlatformServices` as user code. The fix needs the same per-framework validation the trial did, so it belongs with M1's acceptance runs.
 - **SDK 11 in CI.** `global.json` pins SDK 10.0.4xx, so the SDK 11 run M1 adds must override it.
+- **FCS 43.14.102 arrives with the generator.** FSharp.Core is already pinned to the 11.0.102 it requires. Generated
+  code must still compile with a user's F# 10 compiler (D3); the benchmark and acceptance runs on both SDKs check it.
+- **The PoC 2 benchmark hasn't been rescored** since the trial's generator changes (resumable-code skip, `--tfm`).
+  M1's benchmark criterion (at least 92% of sites, no wrong verdicts) is the first check after them.
+- **Acceptance hardware** for long runs is still open (product plan §11): decide at M1.
+- **Per-command help.** `instar run --help` shows the main help until the commands get options of their own.
+- **Exit code 1** is reserved for "score below the threshold", which M1's `run` implements.
+- **Placeholders.** Each `Placeholder` type and its smoke test go when the project's first real code lands.
+- **CI costs.** A full matrix uses about 30 minutes of the Free plan's 2,000 a month, a push about 2.
+
+### Before going public
+
+- Publish to a fresh GitHub repository, not this one made public: GitHub can still serve orphaned commits by hash.
+- Make the CI and DCO checks required (branch protection becomes available).
+- The NuGet and trademark check on the name (product plan §11), then reserve the `Instar` and
+  `Instar.MutantControl` package ids (D5).
 
 ## Progress
 
@@ -157,4 +187,4 @@ the others go straight ahead.
 | Review T1–T5 | Done 2026-12-10 | `/code-review` (medium) on commits 6ec6558..75d5f58: 7 findings, each checked. Fixed: (1) concurrent coverage appends lost or garbled lines. A new test with 8 probes exiting together failed 4 of 5 runs on macOS with the old `AppendAllText`, and passes 10 of 10 now that each process takes the file exclusively, retries, writes once, and never fails the process. (2) A set-but-empty `INSTAR_COVERAGE_FILE` turned recording on without writing it; empty now means off. (3) The `TargetFramework` default in `Directory.Build.props` was unconditional in practice and would have silently single-targeted a multi-target project; each project now states its own. (4) The once-per-process stack walk now pins its frames with `NoInlining`. (6) Test cleanup waits for a killed probe before deleting its mapped file. Also removed a dead CLI branch. Not covered by tests: (2) and (4), which change no visible output. Deferred: (5), see Carried to M1. Dismissed: SDK selection from `global.json` in CI (`10.0.x` always satisfies it). `MutantControl.cs` now differs from the PoC copy, which stays frozen (D4) |
 | T6 | Done 2026-12-10 | `CONTRIBUTING.md`: DCO (sign, check locally, fix), build and test commands, layout, conventions (incl. why the host and `MutantControl` are C#), CI, pull requests. `scripts/check-dco.sh` requires a `Signed-off-by` with the author's email on every non-merge commit in a range; `.github/workflows/dco.yml` runs it on every pull request. Test PR #1 (unsigned) failed the check and PR #2 (signed) passed; both closed unmerged and their branches deleted. CI now skips changes to Markdown and `docs/` alone, so neither test PR ran the matrix. GitHub Free has no branch protection for private repositories, so the check reports but can't block a merge: when the repository goes public, make the DCO and CI checks required |
 | T7 | Done 2026-12-10 | `acceptance/` has a folder per trial repository: `repo.json` (URL, full commit SHA, projects, test assemblies, analysis framework, trial settings, reference run, notes) and, for FsToolkit, FSharpx and FSharpLint, `local.patch`, copied unchanged and checked to apply cleanly to its pinned commit. Argu and FsToolkit get `expected-verdicts.tsv` (559 and 609 mutants), extracted by `extract-expected.fsx` from the reference runs 20261208-130939 and 20261208-092004, keyed by file, location, mutator and replacement (unique in both), because product mutant ids may differ from the PoC's. The README sets M1's comparison: same mutants, same class (detected: Killed, Timeout, RuntimeError; Survived; NoCoverage), with exact-status changes inside the detected class reported but not failed. FSharpx and FSharpLint have no expected verdicts (only sampled); their first full M2 runs become the reference. No runs in M0 |
-| T8 | Not started | Next: close M0 |
+| T8 | Done 2026-12-10 | Exit criteria checked against evidence (CI runs, test PRs, NuGet versions, the layout) and recorded above, with what M1 and going public inherit |

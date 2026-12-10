@@ -5,7 +5,8 @@ An *instar* is each stage between an insect's moults: the same creature in a cha
 A side project exploring mechanisms for a mutation testing framework: F# first, ideally
 "universal" across .NET languages and possibly beyond.
 
-Status: planning v0.1. The proofs of concept are in `poc/<name>/`, their synthesis in
+Status: building v0.1. M0, the foundations (layout, CLI shell, packaging, CI), is done; M1, the F# engine as a
+product, is next ([milestones](docs/milestones/)). The proofs of concept are in `poc/<name>/`, their synthesis in
 [docs/synthesis.md](docs/synthesis.md), and the product plan in [docs/product-plan.md](docs/product-plan.md).
 The original ideas are in [docs/brainstorm.md](docs/brainstorm.md).
 
