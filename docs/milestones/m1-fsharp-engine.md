@@ -1,7 +1,7 @@
 # M1: The F# engine as a product
 
 - **Date:** 2026-12-10
-- **Status:** decisions settled 2026-12-10 (all recommendations accepted); T1 done
+- **Status:** decisions settled 2026-12-10 (all recommendations accepted); T1 and T2 done
 - **Parent:** [product plan §5](../product-plan.md#5-milestones), milestone M1 (size L)
 - **Goal:** `instar run` mutation-tests F# projects end to end: it loads the projects, generates typed mutant
   schemata, builds them once with rollback, runs the tests warm with per-test selection, and writes a Stryker-schema
@@ -24,8 +24,11 @@ From the product plan, made checkable:
    each in the same class.
 4. **Reports.** The JSON report validates against the mutation-testing report schema. The HTML report opens offline.
    The console summary shows the score, and exit code 1 signals a score below the configured `break` threshold.
-5. **The user's tree is left alone.** After a run, `git status` in the target repository shows no changes except
-   Instar's output folder, and a plain `dotnet build` followed by the tests behaves as if Instar had never run.
+5. **The user's tree is left alone.** Instar's own steps (restore, project loading, generation, builds) change
+   nothing outside its output folder: `git status` is unchanged, and no file under any `bin/` or `obj/` changes. A
+   plain `dotnet build` followed by the tests then behaves as if Instar had never run. (A test suite may change files
+   by itself, as FSharpLint's functional tests do when they evaluate fixture projects; plain `dotnet test` does the
+   same, and Instar reports it rather than prevents it.)
 
 ## Decisions
 
@@ -163,7 +166,7 @@ T1 and T2 come first because their results can change the design: a dead end in 
 |---|---|
 | FCS 43.14.102 and Ionide.ProjInfo 0.76.0 don't work together | **Retired by T1:** they work together on all six targets |
 | The FCS move changes which sites are found | T1 found identical output on all six targets; the benchmark (T10) and acceptance (T11) still check the full pipeline |
-| Redirected output doesn't work for some repositories | T2 checks all six targets early; per-repository fallback to building in place with clean-up |
+| Redirected output doesn't work for some repositories | **Retired by T2** for the six targets. Repositories that set their own output paths, or have two projects with the same name, remain possible: T6 detects the second and reports the first |
 | Windows behaves differently (processes, file locks, paths) | The host's integration tests and the benchmark run on Windows in CI |
 | Verdicts drift from the trial for reasons other than bugs (timing, machine load) | The class-based comparison tolerates Killed↔Timeout; any other difference gets explained before the criterion counts as met |
 | Laptop heat during acceptance runs | Two short runs, separately, with pauses, and only with the owner's go-ahead (D8) |
@@ -173,4 +176,5 @@ T1 and T2 come first because their results can change the design: a dead end in 
 | Task | Status | Notes |
 |---|---|---|
 | T1 | Done 2026-12-10 | Spike [`spikes/fcs-43.14/`](../../spikes/fcs-43.14/): the PoC 2 generator's source, unchanged, built against FCS 43.14.102 and FSharp.Core 11.0.102 with Ionide.ProjInfo(.FCS) 0.76.0. It compiles with no warnings, so no FCS API the PoC uses changed. Run next to the PoC's own FCS 43.13.404 build on the six targets (the benchmark's two suites and the four acceptance repositories) by `spikes/fcs-43.14/run.sh` (results in `results.md` there), it loads and type-checks every project with 0 errors and generates byte-identical output (path-normalized): EdgeCases 231 mutants, EdgeCasesPaket 5, Argu 559, FsToolkit 609, FSharpx 3,602, FSharpLint 2,200. Run-time versions checked from the loaded DLLs. So the adapter works with 43.14.102, and the FCS move changes no sites or rendering on these targets. Not covered: compiling the generated code (T6, T10) and SDK 11's MSBuild (T10) |
-| T2–T12 | Not started | |
+| T2 | Done 2026-12-10 | Spike [`spikes/build-isolation/`](../../spikes/build-isolation/) ([results](../../spikes/build-isolation/results.md)): D2's option A works on all six targets. With `-p:ArtifactsPath=<repo>/.instar/build` on restore, project loading and build, every target built instrumented (EdgeCases with its one known rollback), every test assembly was found through MSBuild under `.instar/build` and passed with no mutant active (trial counts), and Instar's steps changed nothing in the repository outside `.instar/` (247 to 6,251 entries per target, folders and ignored files included), with `git status` unchanged. No fallback needed. Rules for T6: restore into the artifacts folder before loading; pass `ArtifactsPath` to the project loader; ask for `TargetPath` per framework when a project uses `<TargetFrameworks>`; detect two projects with the same name (artifacts folders are keyed by name). FSharpLint's functional tests change two fixture `obj/` files themselves (exit criterion 5 reworded). Open for T6: FSharpLint built with no rollback here, where the trial needed one (FS3569 stayed a warning), likely because the trial built through a solution file |
+| T3–T12 | Not started | |
