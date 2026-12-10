@@ -1,14 +1,41 @@
 /// Parses the command line and dispatches to a command.
 module Instar.Cli.CommandLine
 
+open System
 open System.IO
 open System.Reflection
 open Argu
+open Instar.Config
+open Instar.Config.Settings
+
+/// `instar run`'s options (M1 decision D5). Command-line values override instar.json.
+[<RequireQualifiedAccess; HelpFlags("--help", "-h")>]
+type RunArguments =
+    | [<Unique>] Config of path: string
+    | [<AltCommandLine("-p")>] Project of pattern: string
+    | Tests of pattern: string
+    | [<Unique>] Target_Framework of tfm: string
+    | [<Unique>] Output of path: string
+    | [<Unique>] Sample of count: int
+    | [<Unique>] Seed of seed: int
+    | [<Unique; AltCommandLine("-v")>] Verbose
+
+    interface IArgParserTemplate with
+        member this.Usage =
+            match this with
+            | Config _ -> $"the configuration file (default: {DefaultConfigFile} in the current folder, if present)."
+            | Project _ -> "mutate only these projects: a path or glob; repeat for more. Overrides \"mutate\"."
+            | Tests _ -> "run only these test projects: a path or glob; repeat for more. Overrides \"tests\"."
+            | Target_Framework _ -> "the target framework to analyse and test when projects target several."
+            | Output _ -> $"Instar's folder for builds, reports and logs (default: {DefaultOutput})."
+            | Sample _ -> "run only this many randomly chosen mutants; the report says it's a sample."
+            | Seed _ -> "the random seed for --sample, to repeat a sample."
+            | Verbose -> "print more detail while running."
 
 /// What Argu parses. Each command is a subcommand; M1+ give them options of their own.
 [<RequireQualifiedAccess; HelpFlags("--help", "-h")>]
 type Arguments =
-    | [<SubCommand; CliPrefix(CliPrefix.None)>] Run
+    | [<SubCommand; CliPrefix(CliPrefix.None)>] Run of ParseResults<RunArguments>
     | [<SubCommand; CliPrefix(CliPrefix.None)>] Estimate
     | [<SubCommand; CliPrefix(CliPrefix.None)>] Rank
     | [<SubCommand; CliPrefix(CliPrefix.None)>] Report
@@ -18,7 +45,7 @@ type Arguments =
     interface IArgParserTemplate with
         member this.Usage =
             match this with
-            | Run -> "mutation-test the F# projects, and merge Stryker.NET's C# reports."
+            | Run _ -> "mutation-test the F# projects, and merge Stryker.NET's C# reports."
             | Estimate -> "estimate a run's cost before spending it."
             | Rank -> "rank surviving mutants with AI, as advice (opt-in)."
             | Report -> "write or merge reports: Stryker schema JSON and HTML."
@@ -26,7 +53,7 @@ type Arguments =
             | Version -> "print the version and exit."
 
 type Command =
-    | Run
+    | Run of CommandLineSettings
     | Estimate
     | Rank
     | Report
@@ -35,7 +62,7 @@ type Command =
 module Command =
     let name =
         function
-        | Run -> "run"
+        | Run _ -> "run"
         | Estimate -> "estimate"
         | Rank -> "rank"
         | Report -> "report"
@@ -44,7 +71,7 @@ module Command =
     /// The milestone in the product plan that delivers the command.
     let plannedFor =
         function
-        | Run
+        | Run _
         | Report -> "M1"
         | Estimate -> "M2"
         | Rank -> "M4"
@@ -58,6 +85,18 @@ type ParseOutcome =
 
 let private parser = ArgumentParser.Create<Arguments>(programName = "instar")
 
+let private runSettings (r: ParseResults<RunArguments>) : CommandLineSettings =
+    {
+        Config = r.TryGetResult RunArguments.Config
+        Projects = r.GetResults RunArguments.Project
+        Tests = r.GetResults RunArguments.Tests
+        TargetFramework = r.TryGetResult RunArguments.Target_Framework
+        Output = r.TryGetResult RunArguments.Output
+        Sample = r.TryGetResult RunArguments.Sample
+        Seed = r.TryGetResult RunArguments.Seed
+        Verbose = r.Contains RunArguments.Verbose
+    }
+
 let parse (argv: string array) : ParseOutcome =
     try
         let results = parser.ParseCommandLine(argv, raiseOnUsage = true)
@@ -65,7 +104,7 @@ let parse (argv: string array) : ParseOutcome =
         match results.GetAllResults() with
         | all when List.contains Arguments.Version all -> Version
         | [] -> Invalid("ERROR: no command given.\n" + parser.PrintUsage())
-        | [ Arguments.Run ] -> Execute Run
+        | [ Arguments.Run r ] -> Execute(Run(runSettings r))
         | [ Arguments.Estimate ] -> Execute Estimate
         | [ Arguments.Rank ] -> Execute Rank
         | [ Arguments.Report ] -> Execute Report
@@ -84,8 +123,12 @@ let version () =
     | null -> string (assembly.GetName().Version)
     | attribute -> attribute.InformationalVersion
 
-/// Runs the command line, writing to `out` and `err`, and returns the exit code.
-let run (out: TextWriter) (err: TextWriter) (argv: string array) : int =
+let private notImplemented (err: TextWriter) command =
+    err.WriteLine $"instar {Command.name command}: not implemented yet (planned for {Command.plannedFor command})."
+    ExitCode.NotImplemented
+
+/// Runs the command line in `workingDirectory`, writing to `out` and `err`, and returns the exit code.
+let runIn (workingDirectory: string) (out: TextWriter) (err: TextWriter) (argv: string array) : int =
     match parse argv with
     | Help usage ->
         out.WriteLine usage
@@ -96,6 +139,17 @@ let run (out: TextWriter) (err: TextWriter) (argv: string array) : int =
     | Invalid message ->
         err.WriteLine message
         ExitCode.UsageError
-    | Execute command ->
-        err.WriteLine $"instar {Command.name command}: not implemented yet (planned for {Command.plannedFor command})."
-        ExitCode.NotImplemented
+    | Execute(Run cli as command) ->
+        // A bad configuration is a usage error, reported in full before anything runs.
+        match Settings.load workingDirectory Instar.FSharp.Generator.Mutators.names cli with
+        | Error problems ->
+            for problem in problems do
+                err.WriteLine $"ERROR: {problem}"
+
+            ExitCode.UsageError
+        | Ok _ -> notImplemented err command
+    | Execute command -> notImplemented err command
+
+/// Runs the command line in the current directory.
+let run (out: TextWriter) (err: TextWriter) (argv: string array) : int =
+    runIn Environment.CurrentDirectory out err argv

@@ -3,6 +3,14 @@
     <TargetFramework>net10.0</TargetFramework>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="Placeholder.fs" />
+    <Compile Include="Json.fs" />
+    <Compile Include="ConfigFile.fs" />
+    <Compile Include="Glob.fs" />
+    <Compile Include="Settings.fs" />
+    <Compile Include="Discovery.fs" />
+    <Compile Include="Schema.fs" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="instar.schema.json" LogicalName="Instar.Config.instar.schema.json" />
   </ItemGroup>
 </Project>

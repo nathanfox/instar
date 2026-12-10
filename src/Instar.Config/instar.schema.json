@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Instar configuration (instar.json)",
+  "description": "Settings for `instar run`. Command-line options override them; anything left out takes its default.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "This schema's location, for editors."
+    },
+    "mutate": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "description": "F# projects to mutate: paths or globs (*, **, ?) relative to this file. Default: the F# projects the test projects reference."
+    },
+    "tests": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "description": "Test projects to run: paths or globs relative to this file. Default: every Microsoft.Testing.Platform test project in the solution."
+    },
+    "targetFramework": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The target framework to analyse and test when projects target several, for example net10.0."
+    },
+    "mutators": {
+      "type": "object",
+      "additionalProperties": { "type": "boolean" },
+      "description": "Mutators to switch on (true) or off (false) by name, for example { \"String\": false }."
+    },
+    "thresholds": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Mutation score thresholds, as percentages (0 to 100), with break <= low <= high.",
+      "properties": {
+        "high": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100,
+          "default": 80,
+          "description": "At or above this score, the report shows the result as good."
+        },
+        "low": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100,
+          "default": 60,
+          "description": "Below this score, the report shows the result as poor."
+        },
+        "break": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100,
+          "default": 0,
+          "description": "Below this score, instar exits with code 1. 0 never fails."
+        }
+      }
+    },
+    "timeouts": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "baselineSeconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 86400,
+          "default": 600,
+          "description": "The limit for the unmutated test run that mutant runs are measured against."
+        },
+        "extraSeconds": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3600,
+          "default": 30,
+          "description": "Added to a mutant's expected run time before the run counts as a timeout."
+        }
+      }
+    },
+    "output": {
+      "type": "string",
+      "minLength": 1,
+      "default": ".instar",
+      "description": "Instar's folder for builds, reports and logs, relative to this file."
+    }
+  }
+}

@@ -4,7 +4,12 @@
     <OutputType>Exe</OutputType>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="SmokeTests.fs" />
+    <Compile Include="JsonTests.fs" />
+    <Compile Include="ConfigFileTests.fs" />
+    <Compile Include="SettingsTests.fs" />
+    <Compile Include="GlobTests.fs" />
+    <Compile Include="DiscoveryTests.fs" />
+    <Compile Include="SchemaTests.fs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="xunit.v3" />

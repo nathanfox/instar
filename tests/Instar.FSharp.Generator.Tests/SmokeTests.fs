@@ -1,7 +1,9 @@
 module Instar.FSharp.Generator.Tests.SmokeTests
 
 open Xunit
+open Instar.FSharp.Generator
 
 [<Fact>]
-let ``the Instar.FSharp.Generator assembly loads`` () =
-    Assert.Equal("Instar.FSharp.Generator", typeof<Instar.FSharp.Generator.Placeholder>.Assembly.GetName().Name)
+let ``the registry names PoC 2's eleven mutators`` () =
+    Assert.Equal(11, Mutators.names.Count)
+    Assert.Contains("ModuleFunction", Mutators.names)

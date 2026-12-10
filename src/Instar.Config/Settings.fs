@@ -1,0 +1,205 @@
+/// The settings a run uses, merged from the command line (first), instar.json (second) and the defaults.
+module Instar.Config.Settings
+
+open System
+open System.IO
+open Instar.Config.ConfigFile
+
+/// A path or glob, and the folder it's relative to: the working directory for one given on the command line, the
+/// configuration file's folder for one from the file.
+type PathPattern =
+    {
+        Base: string
+        /// Relative to Base, with `/` separators (see Glob.relativeTo).
+        Pattern: string
+    }
+
+type Thresholds = { High: int; Low: int; Break: int }
+
+type Timeouts =
+    {
+        /// The limit for the unmutated test run that every mutant run is measured against.
+        BaselineSeconds: int
+        /// Added to a mutant's expected run time before it counts as a timeout.
+        ExtraSeconds: int
+    }
+
+type Settings =
+    {
+        /// Projects to mutate. Empty: discover them.
+        Mutate: PathPattern list
+        /// Test projects. Empty: discover them.
+        Tests: PathPattern list
+        /// The framework to analyse and test when projects target several.
+        TargetFramework: string option
+        /// Mutators switched on (true) or off (false). Unlisted mutators keep their default.
+        Mutators: Map<string, bool>
+        Thresholds: Thresholds
+        Timeouts: Timeouts
+        /// Instar's folder, as a full path.
+        Output: string
+        /// Run only this many randomly chosen mutants.
+        Sample: int option
+        Seed: int option
+        Verbose: bool
+        /// Where instar runs; messages show paths relative to it.
+        WorkingDirectory: string
+        /// The configuration file used, if any.
+        ConfigFile: string option
+    }
+
+/// What the command line can set. Paths are relative to the working directory.
+type CommandLineSettings =
+    {
+        Config: string option
+        Projects: string list
+        Tests: string list
+        TargetFramework: string option
+        Output: string option
+        Sample: int option
+        Seed: int option
+        Verbose: bool
+    }
+
+let noCommandLineSettings =
+    {
+        Config = None
+        Projects = []
+        Tests = []
+        TargetFramework = None
+        Output = None
+        Sample = None
+        Seed = None
+        Verbose = false
+    }
+
+let defaultThresholds = { High = 80; Low = 60; Break = 0 }
+
+let defaultTimeouts =
+    {
+        BaselineSeconds = 600
+        ExtraSeconds = 30
+    }
+
+[<Literal>]
+let DefaultConfigFile = "instar.json"
+
+[<Literal>]
+let DefaultOutput = ".instar"
+
+/// Merges the three sources and checks the result, returning every problem found. File values are relative to the
+/// configuration file's folder (or the working directory when there's no file); command-line values to the working
+/// directory.
+let merge (workingDirectory: string) (configFile: string option) (file: FileSettings) (cli: CommandLineSettings) =
+    let fileBase =
+        configFile
+        |> Option.map Path.GetDirectoryName
+        |> Option.defaultValue workingDirectory
+
+    let patterns baseDirectory =
+        List.map (fun p ->
+            {
+                Base = baseDirectory
+                Pattern = Glob.relativeTo baseDirectory p
+            })
+
+    let choose (fromCli: string list) (fromFile: string list option) =
+        if List.isEmpty fromCli then
+            fromFile |> Option.defaultValue [] |> patterns fileBase
+        else
+            fromCli |> patterns workingDirectory
+
+    // A threshold the file doesn't set is the default, and a message about it should say so.
+    let threshold (fromFile: int option) (fallback: int) =
+        match fromFile with
+        | Some v -> v, string v
+        | None -> fallback, $"{fallback}, the default"
+
+    let high, highText = threshold file.Thresholds.High defaultThresholds.High
+    let low, lowText = threshold file.Thresholds.Low defaultThresholds.Low
+    let brk, breakText = threshold file.Thresholds.Break defaultThresholds.Break
+
+    let output =
+        match cli.Output, file.Output with
+        | Some o, _ -> Path.GetFullPath(Path.Combine(workingDirectory, o))
+        | None, Some o -> Path.GetFullPath(Path.Combine(fileBase, o))
+        | None, None -> Path.Combine(fileBase, DefaultOutput)
+
+    let settings =
+        {
+            Mutate = choose cli.Projects file.Mutate
+            Tests = choose cli.Tests file.Tests
+            TargetFramework = cli.TargetFramework |> Option.orElse file.TargetFramework
+            Mutators = file.Mutators
+            Thresholds = { High = high; Low = low; Break = brk }
+            Timeouts =
+                {
+                    BaselineSeconds = defaultArg file.Timeouts.BaselineSeconds defaultTimeouts.BaselineSeconds
+                    ExtraSeconds = defaultArg file.Timeouts.ExtraSeconds defaultTimeouts.ExtraSeconds
+                }
+            Output = output
+            Sample = cli.Sample
+            Seed = cli.Seed
+            Verbose = cli.Verbose
+            WorkingDirectory = workingDirectory
+            ConfigFile = configFile
+        }
+
+    let blank (option: string) (value: string) =
+        if String.IsNullOrWhiteSpace value then
+            Some $"{option} needs a value"
+        else
+            None
+
+    let problems =
+        [
+            yield! cli.Projects |> List.choose (blank "--project")
+            yield! cli.Tests |> List.choose (blank "--tests")
+            yield! cli.Output |> Option.bind (blank "--output") |> Option.toList
+            yield! cli.TargetFramework |> Option.bind (blank "--target-framework") |> Option.toList
+            if low > high then
+                $"thresholds: low ({lowText}) must not be above high ({highText})"
+            if brk > low then
+                $"thresholds: break ({breakText}) must not be above low ({lowText})"
+            match cli.Sample with
+            | Some n when n < 1 -> $"--sample must be at least 1, not {n}"
+            | _ -> ()
+            if cli.Seed.IsSome && cli.Sample.IsNone then
+                "--seed only applies with --sample"
+        ]
+
+    if List.isEmpty problems then
+        Ok settings
+    else
+        Error problems
+
+/// Finds and reads the configuration file, then merges it with the command line. `workingDirectory` is where
+/// instar.json is looked for, and what --config and the other command-line paths are relative to.
+let load
+    (workingDirectory: string)
+    (knownMutators: Set<string>)
+    (cli: CommandLineSettings)
+    : Result<Settings, string list> =
+    try
+        let defaultPath = Path.Combine(workingDirectory, DefaultConfigFile)
+
+        let configFile =
+            match cli.Config with
+            | Some p -> Some(Path.GetFullPath(Path.Combine(workingDirectory, p)))
+            | None when File.Exists defaultPath -> Some defaultPath
+            | None -> None
+
+        match configFile with
+        | Some p when not (File.Exists p) -> Error [ $"configuration file not found: {p}" ]
+        | Some p ->
+            let shown = Path.GetRelativePath(workingDirectory, p)
+
+            match ConfigFile.parse shown knownMutators (File.ReadAllText p) with
+            | Error errors -> Error(errors |> List.map string)
+            | Ok file -> merge workingDirectory (Some p) file cli
+        | None -> merge workingDirectory None ConfigFile.empty cli
+    with
+    // An unreadable file or an impossible path is a problem to report, not a crash.
+    | :? IOException
+    | :? UnauthorizedAccessException
+    | :? ArgumentException as e -> Error [ $"cannot read the configuration: {e.Message}" ]
