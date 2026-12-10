@@ -2,8 +2,12 @@ name: DCO
 
 # Developer Certificate of Origin: every commit in a pull request must be signed off by its author (git commit -s).
 # See CONTRIBUTING.md. The check itself is scripts/check-dco.sh, which also runs locally.
+#
+# pull_request_target runs this workflow, and the script, as they are on the base branch, so a pull request can't
+# pass by editing the check. That is safe only because nothing from the pull request is executed: its commits are
+# fetched and read with git log, never checked out or built.
 on:
-  pull_request:
+  pull_request_target:
 
 permissions:
   contents: read
@@ -14,10 +18,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v7
+      - name: Check out the base branch (the trusted check)
+        uses: actions/checkout@v7
         with:
+          ref: ${{ github.event.pull_request.base.sha }}
           fetch-depth: 0
-          ref: ${{ github.event.pull_request.head.sha }}
+
+      - name: Fetch the pull request's commits (read only, not checked out)
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: git fetch --no-tags origin "refs/pull/$PR_NUMBER/head"
 
       - name: Check Signed-off-by trailers
         env:

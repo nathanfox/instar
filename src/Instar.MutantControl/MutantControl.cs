@@ -161,7 +161,11 @@ public static unsafe class MutantControl
                 file.Write(bytes, 0, bytes.Length);
                 return;
             }
-            catch (IOException) when (attempt < MaxFlushAttempts)
+            // Retry only what another process holding the file can cause. A missing directory or a bad path won't
+            // fix itself, so it isn't worth stalling the process's exit.
+            catch (IOException e) when (attempt < MaxFlushAttempts &&
+                                        e is not (DirectoryNotFoundException or PathTooLongException
+                                            or DriveNotFoundException))
             {
                 Thread.Sleep(FlushRetryMilliseconds);
             }

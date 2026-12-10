@@ -29,6 +29,8 @@ let rows =
                 let location = m.GetProperty "location"
                 let startLine = location.GetProperty("start").GetProperty("line").GetInt32()
                 let startColumn = location.GetProperty("start").GetProperty("column").GetInt32()
+                let endLine = location.GetProperty("end").GetProperty("line").GetInt32()
+                let endColumn = location.GetProperty("end").GetProperty("column").GetInt32()
 
                 let replacement =
                     match m.TryGetProperty "replacement" with
@@ -45,7 +47,7 @@ let rows =
                         m.GetProperty("status").GetString()
                     ]
 
-                (file.Name, startLine, startColumn, fields[2], fields[3], fields[4]), String.concat "\t" fields
+                (file.Name, startLine, startColumn, endLine, endColumn, fields[3], fields[4]), String.concat "\t" fields
     ]
     |> List.sortBy fst
     |> List.map snd

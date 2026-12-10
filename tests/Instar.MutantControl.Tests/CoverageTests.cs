@@ -106,5 +106,19 @@ public class CoverageTests
         Assert.Equal(expected, Lines(coverage.Path).Order());
     }
 
+    [Fact]
+    public void An_unwritable_path_gives_up_at_once_without_failing_the_process()
+    {
+        // A missing directory can't be fixed by waiting: retrying it would stall every test process's exit.
+        var path = Path.Combine(Path.GetTempPath(), $"instar-missing-{Guid.NewGuid():N}", "coverage.txt");
+        using var probe = new Probe(("INSTAR_COVERAGE_FILE", path));
+        probe.On(1);
+
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        probe.Exit(); // asserts exit code 0
+        Assert.True(clock.Elapsed < TimeSpan.FromSeconds(5), $"exit took {clock.Elapsed}");
+        Assert.False(File.Exists(path));
+    }
+
     private static string[] Lines(string path) => File.ReadAllLines(path);
 }

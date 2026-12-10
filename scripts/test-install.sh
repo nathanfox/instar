@@ -32,9 +32,12 @@ case "$(uname -s)" in
   MINGW* | MSYS* | CYGWIN*) ;;
   *)
     if [ -z "${DOTNET_ROOT:-}" ]; then
-      dotnet_path="$(command -v dotnet)"
-      DOTNET_ROOT="$(dirname "$(readlink -f "$dotnet_path" 2>/dev/null || echo "$dotnet_path")")"
-      export DOTNET_ROOT
+      # Ask the SDK where its runtimes are: `dotnet` itself may be a symlink or a version manager's shim script.
+      shared="$(dotnet --list-runtimes | sed -n 's/^Microsoft\.NETCore\.App [^ ]* \[\(.*\)\]$/\1/p' | head -1)"
+      if [ -n "$shared" ]; then
+        DOTNET_ROOT="$(dirname "$(dirname "$shared")")"
+        export DOTNET_ROOT
+      fi
     fi
     ;;
 esac
