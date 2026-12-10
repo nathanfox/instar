@@ -10,7 +10,10 @@ feed="$work/feed"
 tools="$work/tools"
 # A private package cache: NuGet caches by version, and the version only changes per commit, so a shared cache
 # could hand back a stale package after an uncommitted change.
-export NUGET_PACKAGES="$work/packages"
+# Git Bash converts POSIX paths in a Windows program's arguments, but not in environment variables: convert this one.
+packages="$work/packages"
+if command -v cygpath >/dev/null 2>&1; then packages="$(cygpath -w "$packages")"; fi
+export NUGET_PACKAGES="$packages"
 
 fail() { echo "FAIL: $*" >&2; exit 1; }
 

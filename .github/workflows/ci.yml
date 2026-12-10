@@ -1,0 +1,91 @@
+name: CI
+
+# M0 decision D1: Linux on every push (cheap, fast signal); Linux, Windows and macOS on pull requests to main, nightly
+# (only when main changed that day), and on demand. Windows and macOS runners use a private repository's Actions
+# minutes faster than Linux.
+on:
+  push:
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "23 5 * * *" # nightly, full matrix
+  workflow_dispatch:
+    inputs:
+      full_matrix:
+        description: Run on Linux, Windows and macOS (otherwise Linux only)
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Nightly runs only when main changed in the last day: a full matrix on unchanged code would spend minutes for nothing.
+  changes:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    outputs:
+      recent: ${{ steps.check.outputs.recent }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: check
+        run: |
+          if [ -n "$(git log --since='25 hours ago' --format=%H -1)" ]; then recent=true; else recent=false; fi
+          echo "recent=$recent" >> "$GITHUB_OUTPUT"
+          echo "Commits on main in the last 25 hours: $recent"
+
+  build:
+    name: Build and test (${{ matrix.os }})
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result == 'skipped' || needs.changes.outputs.recent == 'true') }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON((github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.full_matrix)) && '["ubuntu-latest"]' || '["ubuntu-latest", "windows-latest", "macos-latest"]') }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    env:
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # MinVer counts commits since the last version tag
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x # global.json: SDK 10.0.400 or a later 10.0 feature band
+
+      - name: Restore
+        run: |
+          dotnet tool restore
+          dotnet restore Instar.slnx
+
+      - name: Check formatting
+        run: |
+          dotnet fantomas --check src tests
+          dotnet format Instar.slnx --verify-no-changes --no-restore
+
+      - name: Build
+        run: dotnet build Instar.slnx --configuration Release --no-restore
+
+      - name: Test
+        run: dotnet test --solution Instar.slnx --configuration Release --no-build
+
+      - name: Pack, install and run the tool
+        shell: bash
+        run: scripts/test-install.sh
+
+      - name: Upload test results
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results-${{ matrix.os }}
+          path: "**/TestResults/**"
+          if-no-files-found: ignore

@@ -1,0 +1,6 @@
+# LF everywhere: the formatting checks expect it, and Windows CI runners would otherwise check files out as CRLF.
+* text=auto eol=lf
+
+# Recorded tool output stays byte-for-byte as captured.
+bench/results/** -text
+poc/**/results/** -text
