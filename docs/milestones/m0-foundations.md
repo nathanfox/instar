@@ -1,7 +1,7 @@
 # M0: Foundations
 
 - **Date:** 2026-12-09
-- **Status:** decisions settled 2026-12-10; T1–T4 done
+- **Status:** decisions settled 2026-12-10; T1–T5 done
 - **Parent:** [product plan §5](../product-plan.md#5-milestones), milestone M0 (size S)
 - **Goal:** a repository that builds, tests, packs and installs `instar` as a dotnet tool on Linux, Windows and
   macOS, with the project layout, conventions and CI that M1–M5 build on. No mutation-testing features yet.
@@ -148,4 +148,5 @@ the others go straight ahead.
 | T2 | Done 2026-12-10 | `MutantControl.cs` copied unchanged from `poc/warm-host` (byte-identical). 12 tests run it in a child process (`tests/Instar.MutantControl.Probe`), since it reads its environment once per process and writes coverage at exit: the switch (none, `INSTAR_ACTIVE`, the control file, live switching, precedence), the hit map (marking, clearing, out-of-range ids, no map) and coverage (hits, static-initialiser and `Lazy` once-per-process, appending across processes). Checked by hand-mutating MutantControl four ways: each was caught. The test project's root namespace is `Instar.MutantControlTests`, because a namespace `Instar.MutantControl` clashes with the class |
 | T3 | Done 2026-12-10 | Argu 6.2.5 CLI: `--help`/`-h`, `--version`, and stubs `run`, `estimate`, `rank`, `report`, `doctor` that name the milestone delivering them. Exit codes fixed in `ExitCode.fs`: 0 success, 1 reserved for below-threshold (M1), 2 usage error, 3 not implemented. Help goes to stdout, errors and usage to stderr. 13 tests through `CommandLine.run` with captured output; three hand-made breakages each caught. `--version` shows `1.0.0+<commit>` until MinVer (T4) |
 | T4 | Done 2026-12-10 | Two packages: `Instar` (dotnet tool, command `instar`) and `Instar.MutantControl` (netstandard2.0, no dependencies). MinVer 8.0.0 versions from `v`-prefixed tags; untagged commits are `0.1.0-alpha.<height>` (now `0.1.0-alpha.33`). `scripts/test-install.sh` packs to a temporary feed, installs the tool into a temporary folder with a private package cache, and checks `--version`, `--help`, a stub command and a usage error; a copy with a wrong expectation fails. Notes for T5: CI must check out full history (`fetch-depth: 0`) or MinVer can't count height; the script sets `DOTNET_ROOT` from the `dotnet` in use on Linux and macOS |
-| T5–T8 | Not started | T5 next |
+| T5 | Done 2026-12-10 | `.github/workflows/ci.yml`: restore, format checks (Fantomas, `dotnet format`), Release build, tests, then `scripts/test-install.sh`. Linux on every push; Linux, Windows and macOS on pull requests to `main`, on demand, and nightly, but only when `main` changed in the last 25 hours. First full matrix (run 48571305150) green on all three: 31 tests and the install check each. Job times: Linux 1m45s, Windows 3m46s, macOS 1m26s, so about 30 billed minutes per full matrix (Windows ×2, macOS ×10) and 2 per push. `.gitattributes` keeps text files LF on Windows runners; recorded results are exempt |
+| T6–T8 | Not started | T6 next |
