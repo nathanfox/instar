@@ -1,0 +1,3 @@
+<Project>
+  <!-- Boundary: stops MSBuild from applying the repository root's product build settings here. -->
+</Project>

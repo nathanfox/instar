@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- M1 T1 spike: the PoC 2 generator's source, unchanged (linked, not copied), built against FCS 43.14.102. Running it
+       next to the PoC's own build (FCS 43.13.404) shows whether Ionide.ProjInfo.FCS 0.76.0, built against 43.13.404,
+       works with 43.14.102, and whether the newer compiler service finds the same mutation sites. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>Generator</AssemblyName>
+    <DisableImplicitFSharpCoreReference>true</DisableImplicitFSharpCoreReference>
+    <WarnOn>3390;$(WarnOn)</WarnOn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../poc/typed-schemata/Generator/Program.fs" Link="Program.fs" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="FSharp.Core" Version="11.0.102" />
+    <PackageReference Include="FSharp.Compiler.Service" Version="43.14.102" />
+    <PackageReference Include="Ionide.ProjInfo" Version="0.76.0" />
+    <PackageReference Include="Ionide.ProjInfo.FCS" Version="0.76.0" />
+  </ItemGroup>
+</Project>

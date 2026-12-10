@@ -1,6 +1,6 @@
 <Project>
   <!-- Shared settings for the product projects under src/ and tests/.
-       poc/ and bench/ have their own boundary files so these settings never reach them. -->
+       poc/, bench/ and spikes/ have their own boundary files so these settings never reach them. -->
 
   <PropertyGroup>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>

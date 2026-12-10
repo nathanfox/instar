@@ -1,7 +1,7 @@
 # M1: The F# engine as a product
 
 - **Date:** 2026-12-10
-- **Status:** decisions settled 2026-12-10 (all recommendations accepted); T1 in progress
+- **Status:** decisions settled 2026-12-10 (all recommendations accepted); T1 done
 - **Parent:** [product plan §5](../product-plan.md#5-milestones), milestone M1 (size L)
 - **Goal:** `instar run` mutation-tests F# projects end to end: it loads the projects, generates typed mutant
   schemata, builds them once with rollback, runs the tests warm with per-test selection, and writes a Stryker-schema
@@ -134,8 +134,8 @@ Each task gets a `/code-review` of its diff before it's committed, and M1 ends w
 
 | # | Task | Needs | Done when |
 |---|---|---|---|
-| T1 | **Compiler-service spike:** FSharp.Compiler.Service 43.14.102 with Ionide.ProjInfo 0.76.0, whose FCS adapter was built against 43.13.404. Load and type-check the benchmark and all four acceptance repositories | — | All load and type-check; or the incompatibility is understood and a workaround chosen (such as building the FCS project options without the adapter) |
-| T2 | **Build-isolation spike** (D2): the instrumented build with redirected output, on the benchmark and the four acceptance repositories; test assemblies found through MSBuild | D2 | Each builds and tests with redirected output, and the user's `bin/` and `obj/` stay untouched; or the fallback is chosen per repository |
+| T1 | **Compiler-service spike:** FSharp.Compiler.Service 43.14.102 with Ionide.ProjInfo 0.76.0, whose FCS adapter was built against 43.13.404. Load and type-check the six targets (the benchmark's two suites and the four acceptance repositories) | — | All load and type-check; or the incompatibility is understood and a workaround chosen (such as building the FCS project options without the adapter) |
+| T2 | **Build-isolation spike** (D2): the instrumented build with redirected output, on the six targets (the benchmark's two suites and the four acceptance repositories); test assemblies found through MSBuild | D2 | Each builds and tests with redirected output, and the user's `bin/` and `obj/` stay untouched; or the fallback is chosen per repository |
 | T3 | **Configuration** (`Instar.Config`): the `instar.json` model, parsing with errors that name the key and line, the JSON Schema, discovery, and precedence with the command line; `run`'s options in Argu, with per-command help | D4, D5 | Unit tests for parsing, errors, discovery and precedence; `instar run --help` shows `run`'s own options |
 | T4 | **Generator: analysis** (`Instar.FSharp.Generator`): port PoC 2's site picking and typed-tree filtering into modules, with the trial's fixes (skip compiler-generated members and resumable code, a node budget per declaration, the target framework option) and a mutator registry | T1, D1 | Unit tests per mutator and per filter on small F# sources: sites found, and sites refused (strings, units of measure, `open Checked`, format strings, literals that aren't expressions) |
 | T5 | **Generator: rendering and rollback:** splicing (operators, switches, the `Seq` lambda, conditions), the generated operator module, and mapping compile errors back to sites | T4 | Snapshot tests of rendered code; rollback tests using the compile errors the PoC met, including FS3569 from `[<TailCall>]` |
@@ -161,9 +161,9 @@ T1 and T2 come first because their results can change the design: a dead end in 
 
 | Risk | Mitigation |
 |---|---|
-| FCS 43.14.102 and Ionide.ProjInfo 0.76.0 don't work together | T1 finds out first; the fallback is to build FCS project options without the adapter |
-| The FCS move changes which sites are found | The benchmark scores every marker (T10), and acceptance compares by mutant key (T11) |
-| Redirected output doesn't work for some repositories | T2 checks all five targets early; per-repository fallback to building in place with clean-up |
+| FCS 43.14.102 and Ionide.ProjInfo 0.76.0 don't work together | **Retired by T1:** they work together on all six targets |
+| The FCS move changes which sites are found | T1 found identical output on all six targets; the benchmark (T10) and acceptance (T11) still check the full pipeline |
+| Redirected output doesn't work for some repositories | T2 checks all six targets early; per-repository fallback to building in place with clean-up |
 | Windows behaves differently (processes, file locks, paths) | The host's integration tests and the benchmark run on Windows in CI |
 | Verdicts drift from the trial for reasons other than bugs (timing, machine load) | The class-based comparison tolerates Killed↔Timeout; any other difference gets explained before the criterion counts as met |
 | Laptop heat during acceptance runs | Two short runs, separately, with pauses, and only with the owner's go-ahead (D8) |
@@ -172,5 +172,5 @@ T1 and T2 come first because their results can change the design: a dead end in 
 
 | Task | Status | Notes |
 |---|---|---|
-| T1 | In progress | |
+| T1 | Done 2026-12-10 | Spike [`spikes/fcs-43.14/`](../../spikes/fcs-43.14/): the PoC 2 generator's source, unchanged, built against FCS 43.14.102 and FSharp.Core 11.0.102 with Ionide.ProjInfo(.FCS) 0.76.0. It compiles with no warnings, so no FCS API the PoC uses changed. Run next to the PoC's own FCS 43.13.404 build on the six targets (the benchmark's two suites and the four acceptance repositories) by `spikes/fcs-43.14/run.sh` (results in `results.md` there), it loads and type-checks every project with 0 errors and generates byte-identical output (path-normalized): EdgeCases 231 mutants, EdgeCasesPaket 5, Argu 559, FsToolkit 609, FSharpx 3,602, FSharpLint 2,200. Run-time versions checked from the loaded DLLs. So the adapter works with 43.14.102, and the FCS move changes no sites or rendering on these targets. Not covered: compiling the generated code (T6, T10) and SDK 11's MSBuild (T10) |
 | T2–T12 | Not started | |

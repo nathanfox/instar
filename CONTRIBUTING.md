@@ -65,10 +65,11 @@ scripts/test-install.sh             # pack, install the tool from a local feed, 
 | `scripts/` | The install check and the DCO check |
 | `bench/` | Benchmark suites with expected mutation verdicts |
 | `poc/` | The proofs of concept and the real-world trial. **Frozen:** they're the record behind the plan, so they aren't changed. Product code is copied into `src/` and improved there |
+| `spikes/` | Short experiments that settled a question for a milestone. Frozen, like `poc/` |
 | `docs/` | Synthesis, product plan, milestones |
 
-`poc/` and `bench/` each contain empty `Directory.Build.props` and `Directory.Packages.props` files. They stop the
-root build settings from reaching those projects, so they build exactly as they were recorded.
+`poc/`, `bench/` and `spikes/` each contain empty `Directory.Build.props` and `Directory.Packages.props` files. They
+stop the root build settings from reaching those projects, so they build exactly as they were recorded.
 
 ## Conventions
 
