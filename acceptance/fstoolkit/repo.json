@@ -1,0 +1,37 @@
+{
+  "name": "fstoolkit",
+  "repository": "https://github.com/demystifyfp/FsToolkit.ErrorHandling",
+  "commit": "05df7b898df7dc30872d283d219568af232f9d98",
+  "testFramework": "Expecto via YoloDev.Expecto.TestSdk 0.16.1 (MTP integration)",
+  "patch": "local.patch",
+  "prepare": [],
+  "build": [
+    "tests/FsToolkit.ErrorHandling.Tests/FsToolkit.ErrorHandling.Tests.fsproj",
+    "tests/FsToolkit.ErrorHandling.AsyncSeq.Tests/FsToolkit.ErrorHandling.AsyncSeq.Tests.fsproj",
+    "tests/FsToolkit.ErrorHandling.IcedTasks.Tests/FsToolkit.ErrorHandling.IcedTasks.Tests.fsproj"
+  ],
+  "mutate": [
+    "src/FsToolkit.ErrorHandling/FsToolkit.ErrorHandling.fsproj",
+    "src/FsToolkit.ErrorHandling.AsyncSeq/FsToolkit.ErrorHandling.AsyncSeq.fsproj",
+    "src/FsToolkit.ErrorHandling.IcedTasks/FsToolkit.ErrorHandling.IcedTasks.fsproj"
+  ],
+  "tests": [
+    "tests/FsToolkit.ErrorHandling.Tests/bin/Debug/net10.0/FsToolkit.ErrorHandling.Tests.dll",
+    "tests/FsToolkit.ErrorHandling.AsyncSeq.Tests/bin/Debug/net10.0/FsToolkit.ErrorHandling.AsyncSeq.Tests.dll",
+    "tests/FsToolkit.ErrorHandling.IcedTasks.Tests/bin/Debug/net10.0/FsToolkit.ErrorHandling.IcedTasks.Tests.dll"
+  ],
+  "analysisTargetFramework": "net10.0",
+  "trialHostArguments": [],
+  "reference": {
+    "run": "poc/real-world-trial/results/fstoolkit/20261208-092004",
+    "mutants": 609,
+    "Killed": 415,
+    "Survived": 20,
+    "NoCoverage": 91,
+    "Timeout": 49,
+    "RuntimeError": 34
+  },
+  "expected": "expected-verdicts.tsv",
+  "milestone": "M1: verdicts identical to the reference",
+  "notes": "The patch: SDK 10 instead of 11, net11.0 removed, YoloDev.Expecto.TestSdk 0.16.1 with MTP integration, entry points left to MTP, a RootNamespace that doesn't clash with the test modules. Out of scope: the net11-only test projects (*.RuntimeAsync, Sources.Generator.Tests) and Sources.Tests (needs a packed source package). The libraries multi-target; the tests build against net10.0, so analysis must use that framework. The 34 RuntimeErrors are crashes (exit 134) and the 49 timeouts hangs, both in the task builders' state-machine code; both count as detected. Between the whole-suite run (20261208-080753) and this per-test-selection run, 5 mutants moved from Killed to Timeout: detected either way. IcedTasks was rechecked after the final host changes (20261208-131438): all 117 IcedTasks mutants identical."
+}

@@ -4,3 +4,6 @@
 # Recorded tool output stays byte-for-byte as captured.
 bench/results/** -text
 poc/**/results/** -text
+
+# Patches apply byte-for-byte, including any CRLF lines from the repositories they patch.
+*.patch -text

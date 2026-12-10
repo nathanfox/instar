@@ -1,0 +1,30 @@
+{
+  "name": "argu",
+  "repository": "https://github.com/fsprojects/Argu",
+  "commit": "8dcad5bab1f49dd1eaac77ef9895daa0c9ca5744",
+  "testFramework": "xUnit v3 on Microsoft.Testing.Platform (xunit.v3.mtp-v2)",
+  "patch": null,
+  "prepare": [],
+  "build": [
+    "tests/Argu.Tests/Argu.Tests.fsproj"
+  ],
+  "mutate": [
+    "src/Argu/Argu.fsproj"
+  ],
+  "tests": [
+    "tests/Argu.Tests/bin/Debug/net10.0/Argu.Tests.dll"
+  ],
+  "analysisTargetFramework": null,
+  "trialHostArguments": [],
+  "reference": {
+    "run": "poc/real-world-trial/results/argu/20261208-130939",
+    "mutants": 559,
+    "Killed": 326,
+    "Survived": 149,
+    "NoCoverage": 71,
+    "Timeout": 13
+  },
+  "expected": "expected-verdicts.tsv",
+  "milestone": "M1: verdicts identical to the reference",
+  "notes": "No local changes. Central package management. 141 tests in one project. All four trial runs agree."
+}

@@ -1,0 +1,35 @@
+{
+  "name": "fsharplint",
+  "repository": "https://github.com/fsprojects/FSharpLint",
+  "commit": "411401e76cf8a2be345161ea4d395f26e2e67dd2",
+  "testFramework": "NUnit 5.0.0 through NUnit3TestAdapter 6.4's MTP runner (upgraded from NUnit 3.14 by the patch)",
+  "patch": "local.patch",
+  "prepare": [],
+  "build": [
+    "tests/FSharpLint.Core.Tests/FSharpLint.Core.Tests.fsproj",
+    "tests/FSharpLint.Console.Tests/FSharpLint.Console.Tests.fsproj",
+    "tests/FSharpLint.FunctionalTest/FSharpLint.FunctionalTest.fsproj"
+  ],
+  "mutate": [
+    "src/FSharpLint.Core/FSharpLint.Core.fsproj",
+    "src/FSharpLint.Console/FSharpLint.Console.fsproj"
+  ],
+  "tests": [
+    "tests/FSharpLint.Core.Tests/bin/Debug/net10.0/FSharpLint.Core.Tests.dll",
+    "tests/FSharpLint.Console.Tests/bin/Debug/net10.0/FSharpLint.Console.Tests.dll",
+    "tests/FSharpLint.FunctionalTest/bin/Debug/net10.0/FSharpLint.FunctionalTest.dll"
+  ],
+  "analysisTargetFramework": "net9.0",
+  "trialHostArguments": [
+    "--baseline-timeout-s",
+    "600",
+    "--sample",
+    "150",
+    "--seed",
+    "1"
+  ],
+  "reference": null,
+  "expected": null,
+  "milestone": "M2: Core.Tests runs end to end on CI hardware",
+  "notes": "The patch upgrades NUnit 3.14 to 5.0.0 (3.14 serves only one request per process under the MTP runner, so every later run would be a false kill) with the ClassicAssert rename across 89 files, and fixes an offside error the rename caused. Restore with -p:Configuration=Debug, or NuGet audit warnings (NU1902/NU1903) fail it as errors. The tests (net10.0) use the net9.0 build of Core and Console, so analysis must use net9.0. No reference verdicts: the trial sampled 150 covered mutants each for Console.Tests and FunctionalTest, and stopped Core.Tests after 29 of 150. Core.Tests is the cost problem M2 addresses: 443 of 1,855 covered mutants are once-per-process (~64 s each in a fresh process), and pipeline mutants reach 885 tests."
+}

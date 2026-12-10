@@ -1,0 +1,36 @@
+{
+  "name": "fsharpx",
+  "repository": "https://github.com/fsprojects/FSharpx.Collections",
+  "commit": "679bf64e894abe60d4161f7b39bd0da86dd40d4d",
+  "testFramework": "Expecto + FsCheck 2 on Paket, via YoloDev.Expecto.TestSdk 0.16.1 (MTP integration)",
+  "patch": "local.patch",
+  "prepare": [
+    "dotnet tool restore",
+    "dotnet paket restore"
+  ],
+  "build": [
+    "tests/FSharpx.Collections.Tests/FSharpx.Collections.Tests.fsproj",
+    "tests/FSharpx.Collections.Experimental.Tests/FSharpx.Collections.Experimental.Tests.fsproj"
+  ],
+  "mutate": [
+    "src/FSharpx.Collections/FSharpx.Collections.fsproj",
+    "src/FSharpx.Collections.Experimental/FSharpx.Collections.Experimental.fsproj"
+  ],
+  "tests": [
+    "tests/FSharpx.Collections.Tests/bin/Debug/net10.0/FSharpx.Collections.Tests.dll",
+    "tests/FSharpx.Collections.Experimental.Tests/bin/Debug/net10.0/FSharpx.Collections.Experimental.Tests.dll"
+  ],
+  "analysisTargetFramework": null,
+  "trialHostArguments": [
+    "--baseline-timeout-s",
+    "900",
+    "--sample",
+    "40",
+    "--seed",
+    "1"
+  ],
+  "reference": null,
+  "expected": null,
+  "milestone": "M2: runs end to end on CI hardware",
+  "notes": "The patch: SDK 10, tests on net10.0, YoloDev.Expecto.TestSdk 0.16.1 with MTP integration (Expecto 10.2.3), Paket 12.0.1, no own entry point. No reference verdicts: the trial only sampled it. A whole-suite run per mutant projects to ~11.5 h for the main test project alone (1,007 FsCheck-heavy tests, 36 s warm baseline); the Experimental suite takes 99 s plain."
+}

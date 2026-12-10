@@ -1,0 +1,165 @@
+diff --git a/Directory.Packages.props b/Directory.Packages.props
+index 7ace776..8056835 100644
+--- a/Directory.Packages.props
++++ b/Directory.Packages.props
+@@ -16,7 +16,7 @@
+     <PackageVersion Include="Expecto" Version="10.2.3" />
+     <PackageVersion Include="Expecto.FsCheck" Version="10.2.3" />
+     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="17.4.1" />
+-    <PackageVersion Include="YoloDev.Expecto.TestSdk" Version="0.15.3" />
++    <PackageVersion Include="YoloDev.Expecto.TestSdk" Version="0.16.1" />
+     <PackageVersion Include="Fable.Python" Version="4.3.0" />
+     <PackageVersion Include="Fable.Pyxpecto" Version="1.3.0" />
+     <PackageVersion Include="WebSharper" Version="10.1.10.687" />
+diff --git a/global.json b/global.json
+index 977fcf4..fe954fe 100644
+--- a/global.json
++++ b/global.json
+@@ -1,6 +1,6 @@
+ {
+     "sdk": {
+-        "version": "11.0.100",
++        "version": "10.0.100",
+         "rollForward": "latestMinor"
+     }
+ }
+\ No newline at end of file
+diff --git a/src/FsToolkit.ErrorHandling.AsyncSeq/FsToolkit.ErrorHandling.AsyncSeq.fsproj b/src/FsToolkit.ErrorHandling.AsyncSeq/FsToolkit.ErrorHandling.AsyncSeq.fsproj
+index 21c65e7..a7484dd 100644
+--- a/src/FsToolkit.ErrorHandling.AsyncSeq/FsToolkit.ErrorHandling.AsyncSeq.fsproj
++++ b/src/FsToolkit.ErrorHandling.AsyncSeq/FsToolkit.ErrorHandling.AsyncSeq.fsproj
+@@ -2,7 +2,7 @@
+ <Project Sdk="Microsoft.NET.Sdk">
+   <PropertyGroup>
+     <OutputType>Library</OutputType>
+-    <TargetFrameworks>netstandard2.0;netstandard2.1;net9.0;net10.0;net11.0</TargetFrameworks>
++    <TargetFrameworks>netstandard2.0;netstandard2.1;net9.0;net10.0</TargetFrameworks>
+     <DebugType>portable</DebugType>
+   </PropertyGroup>
+   <!-- Add source files to "fable" folder in Nuget package -->
+diff --git a/src/FsToolkit.ErrorHandling.IcedTasks/FsToolkit.ErrorHandling.IcedTasks.fsproj b/src/FsToolkit.ErrorHandling.IcedTasks/FsToolkit.ErrorHandling.IcedTasks.fsproj
+index 4eaf7c3..4ef656e 100644
+--- a/src/FsToolkit.ErrorHandling.IcedTasks/FsToolkit.ErrorHandling.IcedTasks.fsproj
++++ b/src/FsToolkit.ErrorHandling.IcedTasks/FsToolkit.ErrorHandling.IcedTasks.fsproj
+@@ -2,7 +2,7 @@
+ <Project Sdk="Microsoft.NET.Sdk">
+     <PropertyGroup>
+         <OutputType>Library</OutputType>
+-        <TargetFrameworks>netstandard2.0;netstandard2.1;net6.0;net9.0;net10.0;net11.0</TargetFrameworks>
++        <TargetFrameworks>netstandard2.0;netstandard2.1;net6.0;net9.0;net10.0</TargetFrameworks>
+ 
+         <DebugType>portable</DebugType>
+         <!-- ValueTask returns yield lots of these due to ValueTask being a struct...
+diff --git a/src/FsToolkit.ErrorHandling/FsToolkit.ErrorHandling.fsproj b/src/FsToolkit.ErrorHandling/FsToolkit.ErrorHandling.fsproj
+index 8d3cb2f..67b54ca 100644
+--- a/src/FsToolkit.ErrorHandling/FsToolkit.ErrorHandling.fsproj
++++ b/src/FsToolkit.ErrorHandling/FsToolkit.ErrorHandling.fsproj
+@@ -1,7 +1,7 @@
+ <Project Sdk="Microsoft.NET.Sdk">
+   <PropertyGroup>
+     <OutputType>Library</OutputType>
+-    <TargetFrameworks>netstandard2.1;netstandard2.0;net9.0;net10.0;net11.0</TargetFrameworks>
++    <TargetFrameworks>netstandard2.1;netstandard2.0;net9.0;net10.0</TargetFrameworks>
+     <DebugType>portable</DebugType>
+     <!-- FS3513: Resumable code invocation. Suppress this warning if you are defining new low-level resumable code in terms of existing resumable code. -->
+     <NoWarn>$(NoWarn);FS3513</NoWarn>
+diff --git a/tests/Directory.Build.props b/tests/Directory.Build.props
+index eb1eff8..eb6db9b 100644
+--- a/tests/Directory.Build.props
++++ b/tests/Directory.Build.props
+@@ -4,11 +4,13 @@
+         <IsPackable>false</IsPackable>
+         <IsTestProject>true</IsTestProject>
+         <GenerateProgramFile>false</GenerateProgramFile>
++        <EnableExpectoTestingPlatformIntegration>true</EnableExpectoTestingPlatformIntegration>
++        <!-- Instar trial: MTP generates its entry point in namespace $(RootNamespace), which clashes with test modules named after the assembly (FS0247) -->
++        <RootNamespace>MtpEntryPoint.$(MSBuildProjectName)</RootNamespace>
+     </PropertyGroup>
+ 
+     <ItemGroup>
+         <PackageReference Include="Expecto"/>
+-        <PackageReference Include="Microsoft.NET.Test.Sdk" />
+         <PackageReference Include="YoloDev.Expecto.TestSdk" />
+ 
+         <PackageReference Include="Fable.Pyxpecto"/>
+diff --git a/tests/FsToolkit.ErrorHandling.AsyncSeq.Tests/FsToolkit.ErrorHandling.AsyncSeq.Tests.fsproj b/tests/FsToolkit.ErrorHandling.AsyncSeq.Tests/FsToolkit.ErrorHandling.AsyncSeq.Tests.fsproj
+index 1746951..43b8d08 100644
+--- a/tests/FsToolkit.ErrorHandling.AsyncSeq.Tests/FsToolkit.ErrorHandling.AsyncSeq.Tests.fsproj
++++ b/tests/FsToolkit.ErrorHandling.AsyncSeq.Tests/FsToolkit.ErrorHandling.AsyncSeq.Tests.fsproj
+@@ -2,7 +2,7 @@
+ <Project Sdk="Microsoft.NET.Sdk">
+     <PropertyGroup>
+         <OutputType>Exe</OutputType>
+-        <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
++        <TargetFrameworks>net10.0</TargetFrameworks>
+     </PropertyGroup>
+     <ItemGroup>
+         <ProjectReference Include="../../src/FsToolkit.ErrorHandling.AsyncSeq/FsToolkit.ErrorHandling.AsyncSeq.fsproj" />
+diff --git a/tests/FsToolkit.ErrorHandling.AsyncSeq.Tests/Main.fs b/tests/FsToolkit.ErrorHandling.AsyncSeq.Tests/Main.fs
+index 2883f98..c677f65 100644
+--- a/tests/FsToolkit.ErrorHandling.AsyncSeq.Tests/Main.fs
++++ b/tests/FsToolkit.ErrorHandling.AsyncSeq.Tests/Main.fs
+@@ -20,6 +20,7 @@ open Expecto
+ open Fable.Core.JsInterop
+ #endif
+ 
++#if FABLE_COMPILER // Instar trial: under MTP the platform generates the entry point
+ [<EntryPoint>]
+ let main argv =
+ #if FABLE_COMPILER_JAVASCRIPT || FABLE_COMPILER_TYPESCRIPT || FABLE_COMPILER_PYTHON
+@@ -28,3 +29,4 @@ open Fable.Core.JsInterop
+ #if !FABLE_COMPILER
+     Tests.runTestsWithCLIArgs [] Array.empty allTests
+ #endif
++#endif
+diff --git a/tests/FsToolkit.ErrorHandling.IcedTasks.Tests/FsToolkit.ErrorHandling.IcedTasks.Tests.fsproj b/tests/FsToolkit.ErrorHandling.IcedTasks.Tests/FsToolkit.ErrorHandling.IcedTasks.Tests.fsproj
+index f1f6def..f5d2aa8 100644
+--- a/tests/FsToolkit.ErrorHandling.IcedTasks.Tests/FsToolkit.ErrorHandling.IcedTasks.Tests.fsproj
++++ b/tests/FsToolkit.ErrorHandling.IcedTasks.Tests/FsToolkit.ErrorHandling.IcedTasks.Tests.fsproj
+@@ -2,7 +2,7 @@
+ <Project Sdk="Microsoft.NET.Sdk">
+     <PropertyGroup>
+         <OutputType>Exe</OutputType>
+-        <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
++        <TargetFrameworks>net10.0</TargetFrameworks>
+         <!-- Error FS3261 : Nullness warning: The types 'System.IAsyncDisposable' and 'System.IAsyncDisposable | null' do not have compatible nullability. -->
+         <NoWarn>$(NoWarn);FS3261</NoWarn>
+         <!-- ValueTask returns yield lots of these due to ValueTask being a struct...
+@@ -22,7 +22,6 @@
+         <Compile Include="ValueTaskValueOptionCE.fs" />
+         <Compile Include="CancellableValueTaskResultCE.fs" />
+         <Compile Include="CancellableValueTaskOptionCE.fs" />
+-        <Compile Include="Main.fs" />
+     </ItemGroup>
+     <ItemGroup>
+         <ProjectReference Include="..\..\src\FsToolkit.ErrorHandling.IcedTasks\FsToolkit.ErrorHandling.IcedTasks.fsproj" />
+diff --git a/tests/FsToolkit.ErrorHandling.Tests/FsToolkit.ErrorHandling.Tests.fsproj b/tests/FsToolkit.ErrorHandling.Tests/FsToolkit.ErrorHandling.Tests.fsproj
+index 02d44ed..57e6a61 100644
+--- a/tests/FsToolkit.ErrorHandling.Tests/FsToolkit.ErrorHandling.Tests.fsproj
++++ b/tests/FsToolkit.ErrorHandling.Tests/FsToolkit.ErrorHandling.Tests.fsproj
+@@ -2,7 +2,7 @@
+ <Project Sdk="Microsoft.NET.Sdk">
+     <PropertyGroup>
+         <OutputType>Exe</OutputType>
+-        <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
++        <TargetFrameworks>net10.0</TargetFrameworks>
+         <!-- ValueTask returns yield lots of these due to ValueTask being a struct...
+              Error FS0052 : The value has been copied to ensure the original is not mutated by this operation or because the copy is implicit when returning a struct from a member and another member is then accessed -->
+         <NoWarn>$(NoWarn);FS0052</NoWarn>
+diff --git a/tests/FsToolkit.ErrorHandling.Tests/Main.fs b/tests/FsToolkit.ErrorHandling.Tests/Main.fs
+index 069c96f..427d0d2 100644
+--- a/tests/FsToolkit.ErrorHandling.Tests/Main.fs
++++ b/tests/FsToolkit.ErrorHandling.Tests/Main.fs
+@@ -72,6 +72,7 @@ open Expecto
+ open Fable.Core.JsInterop
+ #endif
+ 
++#if FABLE_COMPILER // Instar trial: under MTP the platform generates the entry point
+ [<EntryPoint>]
+ let main argv =
+ #if FABLE_COMPILER_JAVASCRIPT || FABLE_COMPILER_TYPESCRIPT
+@@ -89,3 +90,4 @@ open Fable.Core.JsInterop
+ #if !FABLE_COMPILER
+     Tests.runTestsWithCLIArgs [] Array.empty allTests
+ #endif
++#endif

@@ -1,0 +1,610 @@
+file	start	end	mutator	replacement	status
+src/FsToolkit.ErrorHandling.AsyncSeq/Library.fs	31:67	31:74	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling.AsyncSeq/Library.fs	38:43	38:50	Result	Ok(Unchecked.defaultof<_>)	NoCoverage
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskOptionBuilderBase.fs	36:28	36:33	Boolean	true	Killed
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskOptionBuilderBase.fs	37:34	37:38	Boolean	false	Timeout
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskOptionBuilderBase.fs	38:30	38:35	Boolean	true	Killed
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskOptionBuilderBase.fs	42:57	42:61	Option	Some(Unchecked.defaultof<_>)	NoCoverage
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskOptionBuilderBase.fs	91:45	91:80	Option	None	Killed
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskOptionBuilderBase.fs	92:17	92:21	Boolean	false	RuntimeError
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskOptionBuilderBase.fs	107:45	107:55	Option	None	Killed
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskOptionBuilderBase.fs	108:17	108:21	Boolean	false	RuntimeError
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskOptionBuilderBase.fs	246:53	246:57	Option	Some(Unchecked.defaultof<_>)	NoCoverage
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskOptionBuilderBase.fs	247:25	247:29	Boolean	false	NoCoverage
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskOptionBuilderBase.fs	251:16	251:43	Conditional	not (Awaiter.IsCompleted awaiter)	Survived
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskOptionBuilderBase.fs	257:17	257:22	Boolean	true	NoCoverage
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskOptionBuilderBase.fs	570:20	570:47	Conditional	not (Awaiter.IsCompleted awaiter)	Survived
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskOptionBuilderBase.fs	577:21	577:26	Boolean	true	Killed
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskOptionBuilderBase.fs	683:20	683:47	Conditional	not (Awaiter.IsCompleted awaiter)	Survived
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskOptionBuilderBase.fs	690:21	690:26	Boolean	true	Killed
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskOptionBuilderBase.fs	849:57	849:61	Option	Some(Unchecked.defaultof<_>)	Timeout
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskOptionBuilderBase.fs	850:29	850:33	Boolean	false	RuntimeError
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskOptionBuilderBase.fs	854:20	854:47	Conditional	not (Awaiter.IsCompleted awaiter)	Survived
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskOptionBuilderBase.fs	861:21	861:26	Boolean	true	NoCoverage
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskOptionCE.fs	48:32	48:36	Conditional	not (step)	RuntimeError
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskOptionCE.fs	74:20	74:46	Conditional	not (ct.IsCancellationRequested)	Killed
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskOptionCE.fs	265:80	265:86	Option	None	Killed
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskOptionCE.fs	268:81	268:85	Option	Some(Unchecked.defaultof<_>)	NoCoverage
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskOptionCE.fs	430:23	430:30	Result	Error(Unchecked.defaultof<_>)	NoCoverage
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskOptionCE.fs	430:26	430:30	Option	Some(Unchecked.defaultof<_>)	NoCoverage
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskResultBuilderBase.fs	105:35	105:43	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskResultBuilderBase.fs	106:17	106:21	Boolean	false	RuntimeError
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskResultBuilderBase.fs	254:43	254:50	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskResultBuilderBase.fs	255:25	255:29	Boolean	false	RuntimeError
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskResultBuilderBase.fs	259:16	259:43	Conditional	not (Awaiter.IsCompleted awaiter)	Survived
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskResultBuilderBase.fs	265:17	265:22	Boolean	true	NoCoverage
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskResultBuilderBase.fs	607:20	607:47	Conditional	not (Awaiter.IsCompleted awaiter)	Survived
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskResultBuilderBase.fs	614:21	614:26	Boolean	true	Survived
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskResultBuilderBase.fs	738:20	738:47	Conditional	not (Awaiter.IsCompleted awaiter)	Survived
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskResultBuilderBase.fs	745:21	745:26	Boolean	true	Survived
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskResultBuilderBase.fs	926:51	926:58	Result	Ok(Unchecked.defaultof<_>)	Timeout
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskResultBuilderBase.fs	927:33	927:37	Boolean	false	RuntimeError
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskResultBuilderBase.fs	931:20	931:47	Conditional	not (Awaiter.IsCompleted awaiter)	Survived
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskResultBuilderBase.fs	938:21	938:26	Boolean	true	NoCoverage
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskResultCE.fs	51:32	51:36	Conditional	not (step)	RuntimeError
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskResultCE.fs	76:20	76:46	Conditional	not (ct.IsCancellationRequested)	Killed
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskResultCE.fs	311:33	311:40	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskResultCE.fs	317:33	317:44	Result	Ok(Unchecked.defaultof<_>)	NoCoverage
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskValidationCE.fs	104:32	104:36	Conditional	not (step)	NoCoverage
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskValidationCE.fs	131:20	131:46	Conditional	not (ct.IsCancellationRequested)	NoCoverage
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskValidationCE.fs	397:33	397:47	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskValidationCE.fs	398:39	398:49	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskValidationCE.fs	399:39	399:49	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskValidationCE.fs	426:39	426:55	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskValidationCE.fs	427:45	427:55	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskValidationCE.fs	428:45	428:55	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskValidationCE.fs	429:45	429:55	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskValidationCE.fs	467:33	467:40	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskValidationCE.fs	469:39	469:49	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskValidationCE.fs	552:44	552:49	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskValidationCE.fs	552:52	552:57	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskValidationCE.fs	570:47	570:52	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskValidationCE.fs	589:44	589:49	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskValidationCE.fs	624:44	624:49	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskValidationCE.fs	624:52	624:57	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskValidationCE.fs	640:47	640:52	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskValidationCE.fs	656:44	656:49	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskValidationCE.fs	688:44	688:49	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskValidationCE.fs	688:52	688:57	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskValidationCE.fs	704:47	704:52	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskValidationCE.fs	720:44	720:49	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskValidationCE.fs	751:44	751:49	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskValidationCE.fs	751:52	751:57	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskValidationCE.fs	765:47	765:52	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskValidationCE.fs	779:44	779:49	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableValueTaskOptionCE.fs	36:28	36:33	Boolean	true	NoCoverage
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableValueTaskOptionCE.fs	37:34	37:38	Boolean	false	NoCoverage
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableValueTaskOptionCE.fs	38:30	38:35	Boolean	true	NoCoverage
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableValueTaskOptionCE.fs	42:57	42:61	Option	Some(Unchecked.defaultof<_>)	NoCoverage
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableValueTaskOptionCE.fs	91:45	91:80	Option	None	NoCoverage
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableValueTaskOptionCE.fs	92:17	92:21	Boolean	false	NoCoverage
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableValueTaskOptionCE.fs	107:45	107:55	Option	None	Killed
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableValueTaskOptionCE.fs	108:17	108:21	Boolean	false	RuntimeError
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableValueTaskOptionCE.fs	245:53	245:57	Option	Some(Unchecked.defaultof<_>)	NoCoverage
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableValueTaskOptionCE.fs	246:25	246:29	Boolean	false	NoCoverage
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableValueTaskOptionCE.fs	250:16	250:43	Conditional	not (Awaiter.IsCompleted awaiter)	Survived
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableValueTaskOptionCE.fs	256:17	256:22	Boolean	true	NoCoverage
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableValueTaskOptionCE.fs	572:20	572:47	Conditional	not (Awaiter.IsCompleted awaiter)	Survived
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableValueTaskOptionCE.fs	579:21	579:26	Boolean	true	NoCoverage
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableValueTaskOptionCE.fs	685:20	685:47	Conditional	not (Awaiter.IsCompleted awaiter)	Survived
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableValueTaskOptionCE.fs	692:21	692:26	Boolean	true	NoCoverage
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableValueTaskOptionCE.fs	855:57	855:61	Option	Some(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableValueTaskOptionCE.fs	856:29	856:33	Boolean	false	RuntimeError
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableValueTaskOptionCE.fs	860:20	860:47	Conditional	not (Awaiter.IsCompleted awaiter)	Survived
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableValueTaskOptionCE.fs	867:21	867:26	Boolean	true	NoCoverage
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableValueTaskOptionCE.fs	1228:32	1228:36	Conditional	not (step)	RuntimeError
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableValueTaskOptionCE.fs	1254:20	1254:46	Conditional	not (ct.IsCancellationRequested)	Killed
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableValueTaskOptionCE.fs	1480:87	1480:93	Option	None	Killed
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableValueTaskOptionCE.fs	1485:37	1485:41	Option	Some(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableValueTaskOptionCE.fs	1619:23	1619:30	Result	Error(Unchecked.defaultof<_>)	NoCoverage
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableValueTaskOptionCE.fs	1619:26	1619:30	Option	Some(Unchecked.defaultof<_>)	NoCoverage
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableValueTaskResultCE.fs	53:32	53:36	Conditional	not (step)	RuntimeError
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableValueTaskResultCE.fs	78:20	78:46	Conditional	not (ct.IsCancellationRequested)	Killed
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableValueTaskResultCE.fs	305:38	305:45	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableValueTaskResultCE.fs	308:38	308:45	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling.IcedTasks/ValueTaskValueOption.fs	118:28	118:40	Result	Error(Unchecked.defaultof<_>)	NoCoverage
+src/FsToolkit.ErrorHandling.IcedTasks/ValueTaskValueOptionCE.fs	27:24	27:29	Boolean	true	Killed
+src/FsToolkit.ErrorHandling.IcedTasks/ValueTaskValueOptionCE.fs	28:35	28:39	Boolean	false	Timeout
+src/FsToolkit.ErrorHandling.IcedTasks/ValueTaskValueOptionCE.fs	29:26	29:31	Boolean	true	Timeout
+src/FsToolkit.ErrorHandling.IcedTasks/ValueTaskValueOptionCE.fs	65:13	65:17	Boolean	false	RuntimeError
+src/FsToolkit.ErrorHandling.IcedTasks/ValueTaskValueOptionCE.fs	71:13	71:17	Boolean	false	RuntimeError
+src/FsToolkit.ErrorHandling.IcedTasks/ValueTaskValueOptionCE.fs	244:28	244:51	Conditional	not (sm.Data.IsTaskCompleted)	Timeout
+src/FsToolkit.ErrorHandling.IcedTasks/ValueTaskValueOptionCE.fs	246:30	246:34	Conditional	not (step)	RuntimeError
+src/FsToolkit.ErrorHandling.IcedTasks/ValueTaskValueOptionCE.fs	344:25	344:29	Boolean	false	NoCoverage
+src/FsToolkit.ErrorHandling.IcedTasks/ValueTaskValueOptionCE.fs	348:16	348:76	Conditional	not ((^Awaiter: (member get_IsCompleted: unit -> bool) (awaiter)))	NoCoverage
+src/FsToolkit.ErrorHandling.IcedTasks/ValueTaskValueOptionCE.fs	353:17	353:22	Boolean	true	NoCoverage
+src/FsToolkit.ErrorHandling.IcedTasks/ValueTaskValueOptionCE.fs	442:16	442:76	Conditional	not ((^Awaiter: (member get_IsCompleted: unit -> bool) (awaiter)))	Timeout
+src/FsToolkit.ErrorHandling.IcedTasks/ValueTaskValueOptionCE.fs	447:17	447:22	Boolean	true	Killed
+src/FsToolkit.ErrorHandling.IcedTasks/ValueTaskValueOptionCE.fs	535:25	535:29	Boolean	false	RuntimeError
+src/FsToolkit.ErrorHandling.IcedTasks/ValueTaskValueOptionCE.fs	539:16	539:35	Conditional	not (awaiter.IsCompleted)	Timeout
+src/FsToolkit.ErrorHandling.IcedTasks/ValueTaskValueOptionCE.fs	544:17	544:22	Boolean	true	Killed
+src/FsToolkit.ErrorHandling/Array.fs	11:22	11:23	Equality	<>	Killed
+src/FsToolkit.ErrorHandling/Array.fs	12:13	12:27	Result	Error(Unchecked.defaultof<_>)	NoCoverage
+src/FsToolkit.ErrorHandling/Array.fs	19:28	19:29	Comparison	<=	Killed
+src/FsToolkit.ErrorHandling/Array.fs	19:28	19:29	Comparison	>=	Killed
+src/FsToolkit.ErrorHandling/Array.fs	23:36	23:37	Arithmetic	-	Killed
+src/FsToolkit.ErrorHandling/Array.fs	27:28	27:45	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Array.fs	28:30	28:37	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Array.fs	39:28	39:29	Comparison	<=	Killed
+src/FsToolkit.ErrorHandling/Array.fs	39:28	39:29	Comparison	>=	Killed
+src/FsToolkit.ErrorHandling/Array.fs	45:36	45:37	Arithmetic	-	Killed
+src/FsToolkit.ErrorHandling/Array.fs	50:32	50:53	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Array.fs	51:34	51:41	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Array.fs	60:22	60:23	Equality	<>	Killed
+src/FsToolkit.ErrorHandling/Array.fs	61:13	61:27	Result	Error(Unchecked.defaultof<_>)	NoCoverage
+src/FsToolkit.ErrorHandling/Array.fs	69:30	69:34	Boolean	false	Killed
+src/FsToolkit.ErrorHandling/Array.fs	73:33	73:35	Conditional	not (ok)	Killed
+src/FsToolkit.ErrorHandling/Array.fs	88:27	88:32	Boolean	true	Killed
+src/FsToolkit.ErrorHandling/Array.fs	90:16	90:18	Conditional	not (ok)	Killed
+src/FsToolkit.ErrorHandling/Array.fs	91:17	91:34	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Array.fs	96:17	96:38	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Array.fs	105:58	105:62	Option	Some(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Array.fs	106:26	106:30	Boolean	false	Killed
+src/FsToolkit.ErrorHandling/Array.fs	110:29	110:31	Conditional	not (ok)	Killed
+src/FsToolkit.ErrorHandling/Array.fs	118:35	118:46	Option	None	Killed
+src/FsToolkit.ErrorHandling/Array.fs	122:23	122:28	Boolean	true	Killed
+src/FsToolkit.ErrorHandling/Array.fs	124:12	124:14	Conditional	not (ok)	Killed
+src/FsToolkit.ErrorHandling/Array.fs	125:13	125:30	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Array.fs	128:30	128:53	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Array.fs	129:23	129:33	Result	Ok(Unchecked.defaultof<_>)	NoCoverage
+src/FsToolkit.ErrorHandling/Array.fs	136:62	136:66	Option	Some(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Array.fs	137:30	137:34	Boolean	false	Killed
+src/FsToolkit.ErrorHandling/Array.fs	143:33	143:35	Conditional	not (ok)	Killed
+src/FsToolkit.ErrorHandling/Array.fs	151:39	151:50	Option	None	Killed
+src/FsToolkit.ErrorHandling/Array.fs	155:27	155:32	Boolean	true	Killed
+src/FsToolkit.ErrorHandling/Array.fs	158:20	158:22	Conditional	not (ok)	Killed
+src/FsToolkit.ErrorHandling/Array.fs	159:21	159:38	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Array.fs	162:38	162:61	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Array.fs	163:31	163:41	Result	Ok(Unchecked.defaultof<_>)	NoCoverage
+src/FsToolkit.ErrorHandling/Array.fs	183:26	183:30	Boolean	false	Killed
+src/FsToolkit.ErrorHandling/Array.fs	186:24	186:25	Comparison	<=	Killed
+src/FsToolkit.ErrorHandling/Array.fs	186:24	186:25	Comparison	>=	Killed
+src/FsToolkit.ErrorHandling/Array.fs	190:32	190:33	Arithmetic	-	Killed
+src/FsToolkit.ErrorHandling/Array.fs	191:29	191:34	Boolean	true	Timeout
+src/FsToolkit.ErrorHandling/Array.fs	193:12	193:14	Conditional	not (ok)	Killed
+src/FsToolkit.ErrorHandling/Array.fs	193:20	193:43	Option	None	Killed
+src/FsToolkit.ErrorHandling/Array.fs	193:49	193:53	Option	Some(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Array.fs	207:30	207:34	Boolean	false	Killed
+src/FsToolkit.ErrorHandling/Array.fs	210:28	210:29	Comparison	<=	Killed
+src/FsToolkit.ErrorHandling/Array.fs	210:28	210:29	Comparison	>=	Killed
+src/FsToolkit.ErrorHandling/Array.fs	216:36	216:37	Arithmetic	-	Killed
+src/FsToolkit.ErrorHandling/Array.fs	217:33	217:38	Boolean	true	Timeout
+src/FsToolkit.ErrorHandling/Array.fs	219:23	219:25	Conditional	not (ok)	Killed
+src/FsToolkit.ErrorHandling/Array.fs	219:31	219:54	Option	None	Killed
+src/FsToolkit.ErrorHandling/Array.fs	219:60	219:64	Option	Some(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Array.fs	239:26	239:30	Boolean	false	Killed
+src/FsToolkit.ErrorHandling/Array.fs	242:24	242:25	Comparison	<=	Killed
+src/FsToolkit.ErrorHandling/Array.fs	242:24	242:25	Comparison	>=	Killed
+src/FsToolkit.ErrorHandling/Array.fs	246:32	246:33	Arithmetic	-	Killed
+src/FsToolkit.ErrorHandling/Array.fs	247:34	247:39	Boolean	true	Timeout
+src/FsToolkit.ErrorHandling/Array.fs	249:12	249:14	Conditional	not (ok)	Killed
+src/FsToolkit.ErrorHandling/Array.fs	267:12	267:54	Conditional	not (System.Object.ReferenceEquals(input, null))	Killed
+src/FsToolkit.ErrorHandling/Async.FSharpCore11.fs	78:81	78:82	Equality	<>	Killed
+src/FsToolkit.ErrorHandling/Async.FSharpCore11.fs	130:81	130:82	Equality	<>	NoCoverage
+src/FsToolkit.ErrorHandling/Async.fs	196:38	196:64	String	""	NoCoverage
+src/FsToolkit.ErrorHandling/AsyncOption.fs	9:39	9:45	Option	None	Killed
+src/FsToolkit.ErrorHandling/AsyncOption.fs	12:59	12:63	Option	Some(Unchecked.defaultof<_>)	Timeout
+src/FsToolkit.ErrorHandling/AsyncOptionCE.fs	15:13	15:19	Option	None	Killed
+src/FsToolkit.ErrorHandling/AsyncOptionCE.fs	52:24	52:53	Conditional	not (vTask.IsCompletedSuccessfully)	Timeout
+src/FsToolkit.ErrorHandling/AsyncResult.fs	11:77	11:85	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/AsyncResult.fs	13:83	13:94	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/AsyncResult.fs	273:40	273:58	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/AsyncResultCE.fs	62:24	62:53	Conditional	not (vTask.IsCompletedSuccessfully)	Timeout
+src/FsToolkit.ErrorHandling/AsyncResultCE.fs	89:16	89:24	Conditional	not (guard ())	Killed
+src/FsToolkit.ErrorHandling/AsyncResultCE.fs	93:58	93:66	Conditional	not (guard ())	Killed
+src/FsToolkit.ErrorHandling/AsyncResultOption.fs	8:45	8:55	Option	None	Killed
+src/FsToolkit.ErrorHandling/AsyncResultOption.fs	11:24	11:28	Option	Some(Unchecked.defaultof<_>)	NoCoverage
+src/FsToolkit.ErrorHandling/AsyncResultOption.fs	36:42	36:46	Option	Some(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/AsyncResultOption.fs	101:23	101:30	Result	Error(Unchecked.defaultof<_>)	NoCoverage
+src/FsToolkit.ErrorHandling/AsyncResultOption.fs	101:26	101:30	Option	Some(Unchecked.defaultof<_>)	NoCoverage
+src/FsToolkit.ErrorHandling/AsyncResultOptionCE.fs	56:24	56:53	Conditional	not (vTask.IsCompletedSuccessfully)	Timeout
+src/FsToolkit.ErrorHandling/AsyncResultOptionCE.fs	83:16	83:24	Conditional	not (guard ())	Killed
+src/FsToolkit.ErrorHandling/AsyncResultOptionCE.fs	87:58	87:66	Conditional	not (guard ())	Killed
+src/FsToolkit.ErrorHandling/AsyncValidation.fs	10:9	10:17	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/AsyncValidation.fs	14:9	14:24	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/AsyncValidation.fs	36:33	36:40	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/AsyncValidation.fs	38:39	38:49	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/AsyncValidation.fs	91:33	91:47	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/AsyncValidation.fs	92:39	92:49	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/AsyncValidation.fs	93:39	93:49	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/AsyncValidation.fs	114:39	114:55	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/AsyncValidation.fs	115:45	115:55	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/AsyncValidation.fs	116:45	116:55	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/AsyncValidation.fs	117:45	117:55	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/AsyncValidation.fs	166:33	166:40	Result	Ok(Unchecked.defaultof<_>)	Timeout
+src/FsToolkit.ErrorHandling/AsyncValidation.fs	179:41	179:57	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/AsyncValidation.fs	180:36	180:43	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/AsyncValidation.fs	181:36	181:43	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/AsyncValidation.fs	182:41	182:55	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/AsyncValidationCE.fs	57:16	57:24	Conditional	not (guard ())	Killed
+src/FsToolkit.ErrorHandling/AsyncValidationCE.fs	61:58	61:66	Conditional	not (guard ())	Killed
+src/FsToolkit.ErrorHandling/List.fs	18:26	18:33	Result	Ok(Unchecked.defaultof<_>)	NoCoverage
+src/FsToolkit.ErrorHandling/List.fs	37:34	37:41	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/List.fs	41:32	41:47	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/List.fs	52:32	52:40	ModuleFunction	id	Killed
+src/FsToolkit.ErrorHandling/List.fs	67:50	67:55	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/List.fs	101:17	101:36	Result	Ok(Unchecked.defaultof<_>)	NoCoverage
+src/FsToolkit.ErrorHandling/List.fs	119:25	119:40	Result	Error(Unchecked.defaultof<_>)	NoCoverage
+src/FsToolkit.ErrorHandling/List.fs	121:34	121:45	Result	Ok(Unchecked.defaultof<_>)	NoCoverage
+src/FsToolkit.ErrorHandling/List.fs	132:38	132:42	Boolean	false	Killed
+src/FsToolkit.ErrorHandling/List.fs	136:37	136:39	Conditional	not (ok)	Killed
+src/FsToolkit.ErrorHandling/List.fs	140:35	140:40	Boolean	true	Killed
+src/FsToolkit.ErrorHandling/List.fs	145:24	145:26	Conditional	not (ok)	Killed
+src/FsToolkit.ErrorHandling/List.fs	145:32	145:47	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/List.fs	145:53	145:72	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/List.fs	152:38	152:46	ModuleFunction	id	Killed
+src/FsToolkit.ErrorHandling/List.fs	152:47	152:55	ModuleFunction	id	Killed
+src/FsToolkit.ErrorHandling/List.fs	167:50	167:55	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/List.fs	175:33	175:41	ModuleFunction	id	Killed
+src/FsToolkit.ErrorHandling/List.fs	175:42	175:50	ModuleFunction	id	Killed
+src/FsToolkit.ErrorHandling/List.fs	180:52	180:63	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/List.fs	190:57	190:67	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/List.fs	192:58	192:63	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/List.fs	205:27	205:35	ModuleFunction	id	Killed
+src/FsToolkit.ErrorHandling/List.fs	222:32	222:40	ModuleFunction	id	Killed
+src/FsToolkit.ErrorHandling/List.fs	246:50	246:57	Option	None	Killed
+src/FsToolkit.ErrorHandling/List.fs	266:32	266:40	ModuleFunction	id	Killed
+src/FsToolkit.ErrorHandling/List.fs	301:29	301:34	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/List.fs	315:47	315:58	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/List.fs	316:46	316:53	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/List.fs	322:31	322:39	ModuleFunction	id	Killed
+src/FsToolkit.ErrorHandling/List.fs	330:29	330:34	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/List.fs	337:43	337:54	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/List.fs	338:51	338:67	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/List.fs	339:45	339:52	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/List.fs	340:45	340:56	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/List.fs	344:37	344:45	ModuleFunction	id	Killed
+src/FsToolkit.ErrorHandling/List.fs	344:46	344:54	ModuleFunction	id	Killed
+src/FsToolkit.ErrorHandling/List.fs	360:12	360:54	Conditional	not (System.Object.ReferenceEquals(input, null))	Killed
+src/FsToolkit.ErrorHandling/Option.fs	17:21	17:27	Option	None	Killed
+src/FsToolkit.ErrorHandling/Option.fs	18:19	18:23	Option	Some(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Option.fs	29:26	29:32	Option	None	NoCoverage
+src/FsToolkit.ErrorHandling/Option.fs	30:24	30:28	Option	Some(Unchecked.defaultof<_>)	NoCoverage
+src/FsToolkit.ErrorHandling/Option.fs	55:19	55:26	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Option.fs	55:22	55:26	Option	Some(Unchecked.defaultof<_>)	Survived
+src/FsToolkit.ErrorHandling/Option.fs	86:19	86:30	Option	None	Killed
+src/FsToolkit.ErrorHandling/Option.fs	87:16	87:20	Option	Some(Unchecked.defaultof<_>)	NoCoverage
+src/FsToolkit.ErrorHandling/Option.fs	108:19	108:30	Option	None	Killed
+src/FsToolkit.ErrorHandling/Option.fs	109:20	109:24	Option	Some(Unchecked.defaultof<_>)	NoCoverage
+src/FsToolkit.ErrorHandling/Option.fs	122:31	122:43	Option	None	Killed
+src/FsToolkit.ErrorHandling/Option.fs	123:16	123:20	Option	Some(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Option.fs	134:19	134:25	Option	None	Killed
+src/FsToolkit.ErrorHandling/Option.fs	135:22	135:26	Option	Some(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Option.fs	150:12	150:54	Conditional	not (System.Object.ReferenceEquals(value, null))	Killed
+src/FsToolkit.ErrorHandling/Option.fs	151:13	151:17	Option	Some(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Option.fs	153:13	153:23	Option	None	Killed
+src/FsToolkit.ErrorHandling/Option.fs	173:19	173:23	Option	Some(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Option.fs	245:16	245:27	Conditional	not (predicate x)	Killed
+src/FsToolkit.ErrorHandling/Option.fs	264:24	264:30	Option	None	Killed
+src/FsToolkit.ErrorHandling/Option.fs	265:30	265:34	Option	Some(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Option.fs	298:30	298:37	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Option.fs	298:33	298:37	Option	Some(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Option.fs	326:24	326:30	Option	None	Killed
+src/FsToolkit.ErrorHandling/Option.fs	327:30	327:34	Option	Some(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Option.fs	359:30	359:37	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Option.fs	359:33	359:37	Option	Some(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Option.fs	386:22	386:28	Option	None	Killed
+src/FsToolkit.ErrorHandling/Option.fs	387:23	387:27	Option	Some(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/OptionCE.fs	65:38	65:42	Boolean	false	Killed
+src/FsToolkit.ErrorHandling/OptionCE.fs	73:35	73:40	Boolean	true	Timeout
+src/FsToolkit.ErrorHandling/OptionCE.fs	119:30	119:36	Option	None	Killed
+src/FsToolkit.ErrorHandling/OptionCE.fs	120:28	120:32	Option	Some(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/ParallelAsyncResult.fs	56:29	56:43	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/ParallelAsyncResult.fs	66:24	66:39	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/ParallelAsyncResult.fs	93:29	93:45	Result	Error(Unchecked.defaultof<_>)	NoCoverage
+src/FsToolkit.ErrorHandling/ParallelAsyncResult.fs	104:24	104:39	Result	Ok(Unchecked.defaultof<_>)	NoCoverage
+src/FsToolkit.ErrorHandling/ParallelAsyncResultCE.fs	60:24	60:53	Conditional	not (vTask.IsCompletedSuccessfully)	Timeout
+src/FsToolkit.ErrorHandling/ParallelAsyncResultCE.fs	87:16	87:24	Conditional	not (guard ())	Killed
+src/FsToolkit.ErrorHandling/ParallelAsyncResultCE.fs	91:58	91:66	Conditional	not (guard ())	Killed
+src/FsToolkit.ErrorHandling/ParallelAsyncValidation.fs	22:33	22:47	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/ParallelAsyncValidation.fs	23:36	23:43	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/ParallelAsyncValidation.fs	24:36	24:43	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/ParallelAsyncValidation.fs	25:39	25:51	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/ParallelAsyncValidationCE.fs	61:16	61:24	Conditional	not (guard ())	Killed
+src/FsToolkit.ErrorHandling/ParallelAsyncValidationCE.fs	65:58	65:66	Conditional	not (guard ())	Killed
+src/FsToolkit.ErrorHandling/ParallelAsyncValidationCE.fs	152:28	152:57	Conditional	not (vTask.IsCompletedSuccessfully)	Timeout
+src/FsToolkit.ErrorHandling/Req.fs	18:8	18:23	Conditional	not (predicate value)	Killed
+src/FsToolkit.ErrorHandling/Req.fs	18:29	18:37	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Req.fs	18:43	18:54	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Req.fs	30:14	30:15	Equality	<>	Killed
+src/FsToolkit.ErrorHandling/Req.fs	30:27	30:31	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Req.fs	30:37	30:48	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Req.fs	48:82	48:86	Boolean	false	Killed
+src/FsToolkit.ErrorHandling/Req.fs	55:83	55:88	Boolean	true	Killed
+src/FsToolkit.ErrorHandling/Req.fs	64:17	64:21	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Req.fs	65:15	65:26	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Req.fs	74:17	74:28	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Req.fs	75:15	75:19	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Req.fs	85:20	85:31	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Req.fs	86:22	86:26	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Req.fs	95:22	95:33	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Req.fs	96:20	96:24	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Req.fs	108:15	108:26	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Req.fs	109:18	109:28	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Req.fs	144:5	144:16	ModuleFunction	Seq.tryLast	Survived
+src/FsToolkit.ErrorHandling/Result.fs	48:15	48:25	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Result.fs	49:20	49:38	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Result.fs	64:21	64:28	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Result.fs	66:21	66:28	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Result.fs	83:21	83:35	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Result.fs	85:21	85:28	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Result.fs	104:27	104:43	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Result.fs	107:24	107:31	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Result.fs	118:23	118:27	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Result.fs	119:23	119:30	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Result.fs	161:15	161:19	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Result.fs	190:15	190:19	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Result.fs	202:15	202:19	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Result.fs	203:18	203:25	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Result.fs	268:17	268:28	Conditional	not (predicate x)	Killed
+src/FsToolkit.ErrorHandling/Result.fs	289:20	289:31	Conditional	not (predicate x)	Killed
+src/FsToolkit.ErrorHandling/Result.fs	306:21	306:25	Boolean	false	Killed
+src/FsToolkit.ErrorHandling/Result.fs	320:26	320:30	Boolean	false	Killed
+src/FsToolkit.ErrorHandling/Result.fs	328:20	328:24	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Result.fs	329:31	329:40	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Result.fs	353:20	353:24	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Result.fs	354:31	354:40	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Result.fs	381:29	381:45	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Result.fs	383:21	383:28	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Result.fs	398:35	398:54	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Result.fs	400:18	400:22	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/ResultCE.fs	9:68	9:76	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/ResultCE.fs	74:38	74:42	Boolean	false	Killed
+src/FsToolkit.ErrorHandling/ResultCE.fs	75:34	75:38	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/ResultCE.fs	82:35	82:40	Boolean	true	Timeout
+src/FsToolkit.ErrorHandling/ResultCE.fs	83:31	83:38	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/ResultOption.fs	14:29	14:43	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/ResultOption.fs	14:32	14:42	Option	None	Killed
+src/FsToolkit.ErrorHandling/ResultOption.fs	15:65	15:72	Result	Error(Unchecked.defaultof<_>)	NoCoverage
+src/FsToolkit.ErrorHandling/ResultOption.fs	15:68	15:72	Option	Some(Unchecked.defaultof<_>)	NoCoverage
+src/FsToolkit.ErrorHandling/ResultOption.fs	64:23	64:30	Result	Error(Unchecked.defaultof<_>)	NoCoverage
+src/FsToolkit.ErrorHandling/ResultOption.fs	64:26	64:30	Option	Some(Unchecked.defaultof<_>)	NoCoverage
+src/FsToolkit.ErrorHandling/ResultOption.fs	82:35	82:50	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/ResultOption.fs	82:38	82:49	Option	None	Killed
+src/FsToolkit.ErrorHandling/ResultOption.fs	83:20	83:27	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/ResultOption.fs	83:23	83:27	Option	Some(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/ResultOption.fs	85:25	85:32	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/ResultOption.fs	105:35	105:57	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/ResultOption.fs	105:38	105:56	Option	None	Killed
+src/FsToolkit.ErrorHandling/ResultOption.fs	106:20	106:27	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/ResultOption.fs	106:23	106:27	Option	Some(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/ResultOption.fs	108:25	108:32	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/ResultOption.fs	129:44	129:69	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/ResultOption.fs	129:47	129:68	Option	None	Killed
+src/FsToolkit.ErrorHandling/ResultOption.fs	130:20	130:27	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/ResultOption.fs	130:23	130:27	Option	Some(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/ResultOption.fs	133:28	133:35	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/ResultOption.fs	148:39	148:55	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/ResultOption.fs	148:42	148:54	Option	None	Killed
+src/FsToolkit.ErrorHandling/ResultOption.fs	149:25	149:32	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/ResultOption.fs	149:28	149:32	Option	Some(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/ResultOption.fs	151:25	151:32	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/ResultOption.fs	166:39	166:58	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/ResultOption.fs	167:22	167:26	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/ResultOption.fs	168:22	168:26	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/ResultOption.fs	186:19	186:29	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/ResultOption.fs	186:22	186:28	Option	None	Killed
+src/FsToolkit.ErrorHandling/ResultOption.fs	187:22	187:29	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/ResultOption.fs	194:75	194:84	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/ResultOption.fs	203:27	203:37	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/ResultOption.fs	203:30	203:36	Option	None	Killed
+src/FsToolkit.ErrorHandling/ResultOption.fs	204:27	204:34	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/ResultOptionCE.fs	12:13	12:19	Option	None	Killed
+src/FsToolkit.ErrorHandling/ResultOptionCE.fs	76:38	76:42	Boolean	false	Killed
+src/FsToolkit.ErrorHandling/ResultOptionCE.fs	77:34	77:44	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/ResultOptionCE.fs	77:37	77:43	Option	None	Killed
+src/FsToolkit.ErrorHandling/ResultOptionCE.fs	86:39	86:44	Boolean	true	NoCoverage
+src/FsToolkit.ErrorHandling/ResultOptionCE.fs	87:35	87:42	Result	Error(Unchecked.defaultof<_>)	NoCoverage
+src/FsToolkit.ErrorHandling/ResultOptionCE.fs	87:38	87:42	Option	Some(Unchecked.defaultof<_>)	NoCoverage
+src/FsToolkit.ErrorHandling/ResultOptionCE.fs	89:35	89:40	Boolean	true	Timeout
+src/FsToolkit.ErrorHandling/ResultOptionCE.fs	90:31	90:38	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Seq.fs	22:8	22:17	Conditional	not (isNull xs)	Killed
+src/FsToolkit.ErrorHandling/Seq.fs	26:18	26:25	Result	Ok(Unchecked.defaultof<_>)	NoCoverage
+src/FsToolkit.ErrorHandling/Seq.fs	48:24	48:39	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Seq.fs	50:26	50:33	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Seq.fs	59:46	59:58	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Seq.fs	82:8	82:17	Conditional	not (isNull xs)	Killed
+src/FsToolkit.ErrorHandling/Seq.fs	102:9	102:28	Result	Ok(Unchecked.defaultof<_>)	NoCoverage
+src/FsToolkit.ErrorHandling/Seq.fs	114:26	114:30	Boolean	false	Killed
+src/FsToolkit.ErrorHandling/Seq.fs	118:25	118:27	Conditional	not (ok)	Killed
+src/FsToolkit.ErrorHandling/Seq.fs	122:23	122:28	Boolean	true	Killed
+src/FsToolkit.ErrorHandling/Seq.fs	127:12	127:14	Conditional	not (ok)	Killed
+src/FsToolkit.ErrorHandling/Seq.fs	127:20	127:35	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Seq.fs	127:41	127:60	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Seq.fs	137:68	137:80	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Seq.fs	159:8	159:17	Conditional	not (isNull xs)	Killed
+src/FsToolkit.ErrorHandling/Seq.fs	164:29	164:36	Result	Ok(Unchecked.defaultof<_>)	NoCoverage
+src/FsToolkit.ErrorHandling/Seq.fs	186:32	186:47	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Seq.fs	188:34	188:41	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Seq.fs	199:43	199:57	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Seq.fs	222:8	222:17	Conditional	not (isNull xs)	Killed
+src/FsToolkit.ErrorHandling/Seq.fs	227:29	227:36	Result	Ok(Unchecked.defaultof<_>)	NoCoverage
+src/FsToolkit.ErrorHandling/Seq.fs	241:32	241:49	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Seq.fs	242:34	242:41	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Seq.fs	297:20	297:39	Result	Ok(Unchecked.defaultof<_>)	NoCoverage
+src/FsToolkit.ErrorHandling/Seq.fs	309:30	309:34	Boolean	false	Killed
+src/FsToolkit.ErrorHandling/Seq.fs	313:29	313:31	Conditional	not (ok)	Killed
+src/FsToolkit.ErrorHandling/Seq.fs	316:27	316:32	Boolean	true	Killed
+src/FsToolkit.ErrorHandling/Seq.fs	322:23	322:25	Conditional	not (ok)	Killed
+src/FsToolkit.ErrorHandling/Seq.fs	322:31	322:46	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Seq.fs	322:52	322:71	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Seq.fs	334:43	334:55	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Seq.fs	370:20	370:39	Result	Ok(Unchecked.defaultof<_>)	NoCoverage
+src/FsToolkit.ErrorHandling/Seq.fs	375:30	375:34	Boolean	false	Killed
+src/FsToolkit.ErrorHandling/Seq.fs	380:29	380:31	Conditional	not (ok)	Killed
+src/FsToolkit.ErrorHandling/Seq.fs	384:27	384:32	Boolean	true	Killed
+src/FsToolkit.ErrorHandling/Seq.fs	386:23	386:25	Conditional	not (ok)	Killed
+src/FsToolkit.ErrorHandling/Seq.fs	386:31	386:46	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Seq.fs	386:52	386:71	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Seq.fs	421:8	421:17	Conditional	not (isNull xs)	Killed
+src/FsToolkit.ErrorHandling/Seq.fs	425:15	425:19	Option	Some(Unchecked.defaultof<_>)	NoCoverage
+src/FsToolkit.ErrorHandling/Seq.fs	428:26	428:30	Boolean	false	Killed
+src/FsToolkit.ErrorHandling/Seq.fs	435:29	435:34	Boolean	true	Killed
+src/FsToolkit.ErrorHandling/Seq.fs	437:12	437:14	Conditional	not (ok)	Killed
+src/FsToolkit.ErrorHandling/Seq.fs	437:20	437:42	Option	None	Killed
+src/FsToolkit.ErrorHandling/Seq.fs	437:48	437:52	Option	Some(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Seq.fs	446:46	446:60	Option	None	Killed
+src/FsToolkit.ErrorHandling/Seq.fs	468:8	468:17	Conditional	not (isNull xs)	Killed
+src/FsToolkit.ErrorHandling/Seq.fs	473:26	473:30	Option	Some(Unchecked.defaultof<_>)	NoCoverage
+src/FsToolkit.ErrorHandling/Seq.fs	476:30	476:34	Boolean	false	Killed
+src/FsToolkit.ErrorHandling/Seq.fs	483:33	483:38	Boolean	true	Killed
+src/FsToolkit.ErrorHandling/Seq.fs	485:23	485:25	Conditional	not (ok)	Killed
+src/FsToolkit.ErrorHandling/Seq.fs	485:31	485:53	Option	None	Killed
+src/FsToolkit.ErrorHandling/Seq.fs	485:59	485:63	Option	Some(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Seq.fs	496:43	496:57	Option	None	Killed
+src/FsToolkit.ErrorHandling/Seq.fs	519:8	519:17	Conditional	not (isNull xs)	Killed
+src/FsToolkit.ErrorHandling/Seq.fs	527:26	527:30	Boolean	false	Killed
+src/FsToolkit.ErrorHandling/Seq.fs	534:34	534:39	Boolean	true	Killed
+src/FsToolkit.ErrorHandling/Seq.fs	536:12	536:14	Conditional	not (ok)	Killed
+src/FsToolkit.ErrorHandling/Seq.fs	564:8	564:20	Conditional	not (isNull input)	Killed
+src/FsToolkit.ErrorHandling/Task.FSharpCore11.fs	69:24	69:25	Equality	<>	Survived
+src/FsToolkit.ErrorHandling/Task.FSharpCore11.fs	95:24	95:25	Equality	<>	Timeout
+src/FsToolkit.ErrorHandling/Task.FSharpCore11.fs	122:24	122:25	Equality	<>	Survived
+src/FsToolkit.ErrorHandling/Task.FSharpCore11.fs	150:24	150:25	Equality	<>	Killed
+src/FsToolkit.ErrorHandling/Task.FSharpCore11.fs	209:12	209:38	Conditional	not (ct.IsCancellationRequested)	Killed
+src/FsToolkit.ErrorHandling/Task.FSharpCore11.fs	245:12	245:38	Conditional	not (ct.IsCancellationRequested)	Killed
+src/FsToolkit.ErrorHandling/Task.FSharpCore11.fs	285:12	285:38	Conditional	not (ct.IsCancellationRequested)	Killed
+src/FsToolkit.ErrorHandling/Task.FSharpCore11.fs	287:37	287:38	Comparison	<=	Killed
+src/FsToolkit.ErrorHandling/Task.FSharpCore11.fs	287:37	287:38	Comparison	>=	Killed
+src/FsToolkit.ErrorHandling/Task.FSharpCore11.fs	290:17	290:64	String	""	NoCoverage
+src/FsToolkit.ErrorHandling/Task.FSharpCore11.fs	297:40	297:41	Equality	<>	Timeout
+src/FsToolkit.ErrorHandling/Task.FSharpCore11.fs	298:31	298:32	Equality	<>	Timeout
+src/FsToolkit.ErrorHandling/Task.FSharpCore11.fs	312:41	312:42	Comparison	<=	Killed
+src/FsToolkit.ErrorHandling/Task.FSharpCore11.fs	312:41	312:42	Comparison	>=	Timeout
+src/FsToolkit.ErrorHandling/Task.FSharpCore11.fs	314:57	314:62	Boolean	true	Survived
+src/FsToolkit.ErrorHandling/Task.FSharpCore11.fs	318:50	318:54	Boolean	false	Timeout
+src/FsToolkit.ErrorHandling/Task.FSharpCore11.fs	456:12	456:40	Conditional	not (task.IsCompletedSuccessfully)	NoCoverage
+src/FsToolkit.ErrorHandling/Task.FSharpCore11.fs	477:12	477:40	Conditional	not (task.IsCompletedSuccessfully)	NoCoverage
+src/FsToolkit.ErrorHandling/Task.FSharpCore11.fs	511:12	511:40	Conditional	not (task.IsCompletedSuccessfully)	NoCoverage
+src/FsToolkit.ErrorHandling/TaskOption.fs	12:38	12:44	Option	None	Killed
+src/FsToolkit.ErrorHandling/TaskOption.fs	15:57	15:61	Option	Some(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/TaskOptionCE.fs	33:24	33:29	Boolean	true	Killed
+src/FsToolkit.ErrorHandling/TaskOptionCE.fs	34:30	34:34	Boolean	false	Timeout
+src/FsToolkit.ErrorHandling/TaskOptionCE.fs	35:26	35:31	Boolean	true	Timeout
+src/FsToolkit.ErrorHandling/TaskOptionCE.fs	39:53	39:57	Option	Some(Unchecked.defaultof<_>)	NoCoverage
+src/FsToolkit.ErrorHandling/TaskOptionCE.fs	65:41	65:76	Option	None	Timeout
+src/FsToolkit.ErrorHandling/TaskOptionCE.fs	66:13	66:17	Boolean	false	RuntimeError
+src/FsToolkit.ErrorHandling/TaskOptionCE.fs	71:41	71:51	Option	None	Killed
+src/FsToolkit.ErrorHandling/TaskOptionCE.fs	72:13	72:17	Boolean	false	RuntimeError
+src/FsToolkit.ErrorHandling/TaskOptionCE.fs	302:28	302:51	Conditional	not (sm.Data.IsTaskCompleted)	Timeout
+src/FsToolkit.ErrorHandling/TaskOptionCE.fs	304:30	304:34	Conditional	not (step)	RuntimeError
+src/FsToolkit.ErrorHandling/TaskOptionCE.fs	469:53	469:57	Option	Some(Unchecked.defaultof<_>)	NoCoverage
+src/FsToolkit.ErrorHandling/TaskOptionCE.fs	470:25	470:29	Boolean	false	NoCoverage
+src/FsToolkit.ErrorHandling/TaskOptionCE.fs	474:16	474:76	Conditional	not ((^Awaiter: (member get_IsCompleted: unit -> bool) (awaiter)))	NoCoverage
+src/FsToolkit.ErrorHandling/TaskOptionCE.fs	479:17	479:22	Boolean	true	NoCoverage
+src/FsToolkit.ErrorHandling/TaskOptionCE.fs	574:16	574:76	Conditional	not ((^Awaiter: (member get_IsCompleted: unit -> bool) (awaiter)))	Timeout
+src/FsToolkit.ErrorHandling/TaskOptionCE.fs	579:17	579:22	Boolean	true	Killed
+src/FsToolkit.ErrorHandling/TaskOptionCE.fs	666:53	666:57	Option	Some(Unchecked.defaultof<_>)	Timeout
+src/FsToolkit.ErrorHandling/TaskOptionCE.fs	667:25	667:29	Boolean	false	RuntimeError
+src/FsToolkit.ErrorHandling/TaskOptionCE.fs	671:16	671:35	Conditional	not (awaiter.IsCompleted)	Timeout
+src/FsToolkit.ErrorHandling/TaskOptionCE.fs	676:17	676:22	Boolean	true	Killed
+src/FsToolkit.ErrorHandling/TaskOptionCE.fs	732:68	732:74	Option	None	Killed
+src/FsToolkit.ErrorHandling/TaskOptionCE.fs	742:71	742:77	Option	None	Killed
+src/FsToolkit.ErrorHandling/TaskOptionCE.fs	757:57	757:63	Option	None	Killed
+src/FsToolkit.ErrorHandling/TaskOptionCE.fs	758:57	758:63	Option	None	Killed
+src/FsToolkit.ErrorHandling/TaskOptionCE.fs	782:24	782:30	Option	None	Timeout
+src/FsToolkit.ErrorHandling/TaskOptionCE.fs	792:24	792:30	Option	None	Killed
+src/FsToolkit.ErrorHandling/TaskResult.fs	8:36	8:40	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/TaskResult.fs	10:39	10:46	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/TaskResult.fs	182:35	182:52	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/TaskResult.fs	193:24	193:40	Result	Ok(Unchecked.defaultof<_>)	NoCoverage
+src/FsToolkit.ErrorHandling/TaskResult.fs	210:24	210:28	Result	Error(Unchecked.defaultof<_>)	NoCoverage
+src/FsToolkit.ErrorHandling/TaskResult.fs	212:24	212:31	Result	Ok(Unchecked.defaultof<_>)	NoCoverage
+src/FsToolkit.ErrorHandling/TaskResultCE.fs	64:31	64:39	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/TaskResultCE.fs	65:13	65:17	Boolean	false	RuntimeError
+src/FsToolkit.ErrorHandling/TaskResultCE.fs	314:28	314:51	Conditional	not (sm.Data.IsTaskCompleted)	Timeout
+src/FsToolkit.ErrorHandling/TaskResultCE.fs	316:30	316:34	Conditional	not (step)	RuntimeError
+src/FsToolkit.ErrorHandling/TaskResultCE.fs	492:43	492:50	Result	Ok(Unchecked.defaultof<_>)	Timeout
+src/FsToolkit.ErrorHandling/TaskResultCE.fs	493:25	493:29	Boolean	false	RuntimeError
+src/FsToolkit.ErrorHandling/TaskResultCE.fs	498:16	498:76	Conditional	not ((^Awaiter: (member get_IsCompleted: unit -> bool) (awaiter)))	Timeout
+src/FsToolkit.ErrorHandling/TaskResultCE.fs	503:17	503:22	Boolean	true	Killed
+src/FsToolkit.ErrorHandling/TaskResultCE.fs	619:16	619:76	Conditional	not ((^Awaiter: (member get_IsCompleted: unit -> bool) (awaiter)))	Timeout
+src/FsToolkit.ErrorHandling/TaskResultCE.fs	624:17	624:22	Boolean	true	Killed
+src/FsToolkit.ErrorHandling/TaskResultCE.fs	733:57	733:61	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/TaskResultCE.fs	746:57	746:61	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/TaskResultCE.fs	761:57	761:61	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/TaskResultCE.fs	762:57	762:61	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/TaskResultOption.fs	8:79	8:89	Option	None	Killed
+src/FsToolkit.ErrorHandling/TaskResultOption.fs	9:85	9:89	Option	Some(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/TaskResultOption.fs	92:23	92:30	Result	Error(Unchecked.defaultof<_>)	NoCoverage
+src/FsToolkit.ErrorHandling/TaskResultOption.fs	92:26	92:30	Option	Some(Unchecked.defaultof<_>)	NoCoverage
+src/FsToolkit.ErrorHandling/TaskResultOptionCE.fs	36:26	36:30	Boolean	false	NoCoverage
+src/FsToolkit.ErrorHandling/TaskResultOptionCE.fs	37:26	37:30	Boolean	false	NoCoverage
+src/FsToolkit.ErrorHandling/TaskResultOptionCE.fs	38:20	38:25	Boolean	true	NoCoverage
+src/FsToolkit.ErrorHandling/TaskResultOptionCE.fs	61:35	61:49	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/TaskResultOptionCE.fs	61:38	61:48	Option	None	Killed
+src/FsToolkit.ErrorHandling/TaskResultOptionCE.fs	63:17	63:21	Boolean	false	RuntimeError
+src/FsToolkit.ErrorHandling/TaskResultOptionCE.fs	82:43	82:50	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/TaskResultOptionCE.fs	82:46	82:50	Option	Some(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/TaskResultOptionCE.fs	83:25	83:29	Boolean	false	RuntimeError
+src/FsToolkit.ErrorHandling/TaskResultOptionCE.fs	85:43	85:50	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/TaskResultOptionCE.fs	86:25	86:29	Boolean	false	RuntimeError
+src/FsToolkit.ErrorHandling/TaskResultOptionCE.fs	90:16	90:35	Conditional	not (awaiter.IsCompleted)	Survived
+src/FsToolkit.ErrorHandling/TaskResultOptionCE.fs	95:17	95:22	Boolean	true	NoCoverage
+src/FsToolkit.ErrorHandling/TaskResultOptionCE.fs	177:32	177:55	Conditional	not (sm.Data.IsTaskCompleted)	Timeout
+src/FsToolkit.ErrorHandling/TaskResultOptionCE.fs	179:34	179:38	Conditional	not (step)	RuntimeError
+src/FsToolkit.ErrorHandling/TaskValidation.fs	12:9	12:17	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/TaskValidation.fs	16:9	16:24	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/TaskValidation.fs	38:33	38:40	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/TaskValidation.fs	40:39	40:49	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/TaskValidation.fs	147:33	147:47	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/TaskValidation.fs	148:39	148:49	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/TaskValidation.fs	149:39	149:49	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/TaskValidation.fs	180:39	180:55	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/TaskValidation.fs	181:45	181:55	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/TaskValidation.fs	182:45	182:55	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/TaskValidation.fs	183:45	183:55	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/TaskValidation.fs	262:33	262:40	Result	Ok(Unchecked.defaultof<_>)	NoCoverage
+src/FsToolkit.ErrorHandling/TaskValidation.fs	286:41	286:57	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/TaskValidation.fs	288:36	288:43	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/TaskValidation.fs	289:41	289:55	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/TaskValidationCE.fs	56:35	56:43	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/TaskValidationCE.fs	57:13	57:17	Boolean	false	RuntimeError
+src/FsToolkit.ErrorHandling/TaskValidationCE.fs	310:28	310:51	Conditional	not (sm.Data.IsTaskCompleted)	Timeout
+src/FsToolkit.ErrorHandling/TaskValidationCE.fs	312:30	312:34	Conditional	not (step)	RuntimeError
+src/FsToolkit.ErrorHandling/TaskValidationCE.fs	475:47	475:54	Result	Ok(Unchecked.defaultof<_>)	Timeout
+src/FsToolkit.ErrorHandling/TaskValidationCE.fs	476:25	476:29	Boolean	false	RuntimeError
+src/FsToolkit.ErrorHandling/TaskValidationCE.fs	481:16	481:74	Conditional	not ((^Awaiter: (member get_IsCompleted: unit -> bool) awaiter))	Timeout
+src/FsToolkit.ErrorHandling/TaskValidationCE.fs	486:17	486:22	Boolean	true	Killed
+src/FsToolkit.ErrorHandling/TaskValidationCE.fs	600:16	600:76	Conditional	not ((^Awaiter: (member get_IsCompleted: unit -> bool) (awaiter)))	Timeout
+src/FsToolkit.ErrorHandling/TaskValidationCE.fs	605:17	605:22	Boolean	true	Killed
+src/FsToolkit.ErrorHandling/TaskValidationCE.fs	716:57	716:61	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/TaskValidationCE.fs	729:57	729:61	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/TaskValidationCE.fs	744:57	744:61	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/TaskValidationCE.fs	745:57	745:61	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/TaskValueOptionCE.fs	28:24	28:29	Boolean	true	Killed
+src/FsToolkit.ErrorHandling/TaskValueOptionCE.fs	29:35	29:39	Boolean	false	Timeout
+src/FsToolkit.ErrorHandling/TaskValueOptionCE.fs	30:26	30:31	Boolean	true	Timeout
+src/FsToolkit.ErrorHandling/TaskValueOptionCE.fs	66:13	66:17	Boolean	false	RuntimeError
+src/FsToolkit.ErrorHandling/TaskValueOptionCE.fs	72:13	72:17	Boolean	false	RuntimeError
+src/FsToolkit.ErrorHandling/TaskValueOptionCE.fs	304:28	304:51	Conditional	not (sm.Data.IsTaskCompleted)	Timeout
+src/FsToolkit.ErrorHandling/TaskValueOptionCE.fs	306:30	306:34	Conditional	not (step)	RuntimeError
+src/FsToolkit.ErrorHandling/TaskValueOptionCE.fs	466:25	466:29	Boolean	false	NoCoverage
+src/FsToolkit.ErrorHandling/TaskValueOptionCE.fs	470:16	470:76	Conditional	not ((^Awaiter: (member get_IsCompleted: unit -> bool) (awaiter)))	NoCoverage
+src/FsToolkit.ErrorHandling/TaskValueOptionCE.fs	475:17	475:22	Boolean	true	NoCoverage
+src/FsToolkit.ErrorHandling/TaskValueOptionCE.fs	573:16	573:76	Conditional	not ((^Awaiter: (member get_IsCompleted: unit -> bool) (awaiter)))	Timeout
+src/FsToolkit.ErrorHandling/TaskValueOptionCE.fs	578:17	578:22	Boolean	true	Killed
+src/FsToolkit.ErrorHandling/TaskValueOptionCE.fs	666:25	666:29	Boolean	false	RuntimeError
+src/FsToolkit.ErrorHandling/TaskValueOptionCE.fs	670:16	670:35	Conditional	not (awaiter.IsCompleted)	Timeout
+src/FsToolkit.ErrorHandling/TaskValueOptionCE.fs	675:17	675:22	Boolean	true	Killed
+src/FsToolkit.ErrorHandling/Validation.fs	9:60	9:68	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Validation.fs	10:66	10:81	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Validation.fs	11:73	11:85	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Validation.fs	26:25	26:32	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Validation.fs	28:31	28:41	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Validation.fs	100:25	100:39	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Validation.fs	101:31	101:41	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Validation.fs	102:31	102:41	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Validation.fs	116:31	116:47	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Validation.fs	119:37	119:47	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Validation.fs	165:33	165:49	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Validation.fs	167:28	167:35	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/Validation.fs	168:33	168:47	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/ValidationCE.fs	77:38	77:42	Boolean	false	Killed
+src/FsToolkit.ErrorHandling/ValidationCE.fs	78:34	78:38	Result	Error(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/ValidationCE.fs	85:35	85:40	Boolean	true	Timeout
+src/FsToolkit.ErrorHandling/ValidationCE.fs	86:31	86:38	Result	Ok(Unchecked.defaultof<_>)	Killed
+src/FsToolkit.ErrorHandling/ValueOption.fs	24:26	24:32	Option	None	NoCoverage
+src/FsToolkit.ErrorHandling/ValueOption.fs	25:24	25:28	Option	Some(Unchecked.defaultof<_>)	NoCoverage
+src/FsToolkit.ErrorHandling/ValueOption.fs	32:24	32:36	Result	Error(Unchecked.defaultof<_>)	NoCoverage
+src/FsToolkit.ErrorHandling/ValueOption.fs	95:12	95:54	Conditional	not (System.Object.ReferenceEquals(value, null))	Killed

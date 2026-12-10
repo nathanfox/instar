@@ -1,0 +1,560 @@
+file	start	end	mutator	replacement	status
+src/Argu/ArgumentParser.fs	24:39	24:40	Comparison	<=	Survived
+src/Argu/ArgumentParser.fs	24:39	24:40	Comparison	>=	Killed
+src/Argu/ArgumentParser.fs	24:59	24:86	String	""	NoCoverage
+src/Argu/ArgumentParser.fs	24:87	24:112	String	""	NoCoverage
+src/Argu/ArgumentParser.fs	33:61	33:74	ModuleFunction	Option.isNone	Killed
+src/Argu/ArgumentParser.fs	48:90	48:100	Option	None	Killed
+src/Argu/ArgumentParser.fs	48:108	48:112	Option	Some(Unchecked.defaultof<_>)	Killed
+src/Argu/ArgumentParser.fs	65:48	65:53	Boolean	true	Killed
+src/Argu/ArgumentParser.fs	78:37	78:39	String	"Instar was here"	NoCoverage
+src/Argu/ArgumentParser.fs	147:54	147:59	Boolean	true	Killed
+src/Argu/ArgumentParser.fs	148:64	148:69	Boolean	true	Killed
+src/Argu/ArgumentParser.fs	149:52	149:56	Boolean	false	Killed
+src/Argu/ArgumentParser.fs	154:62	154:64	Logical	||	Survived
+src/Argu/ArgumentParser.fs	154:83	154:85	Logical	&&	Killed
+src/Argu/ArgumentParser.fs	155:68	155:72	Option	Some(Unchecked.defaultof<_>)	Killed
+src/Argu/ArgumentParser.fs	155:74	155:89	Option	None	Killed
+src/Argu/ArgumentParser.fs	165:54	165:59	Boolean	true	Survived
+src/Argu/ArgumentParser.fs	169:69	169:92	Option	None	Killed
+src/Argu/ArgumentParser.fs	169:94	169:98	Option	Some(Unchecked.defaultof<_>)	Killed
+src/Argu/ArgumentParser.fs	183:54	183:59	Boolean	true	Survived
+src/Argu/ArgumentParser.fs	184:64	184:69	Boolean	true	Survived
+src/Argu/ArgumentParser.fs	185:52	185:56	Boolean	false	Survived
+src/Argu/ArgumentParser.fs	195:69	195:92	Option	None	Survived
+src/Argu/ArgumentParser.fs	195:95	195:110	Option	None	Killed
+src/Argu/ArgumentParser.fs	255:54	255:58	Boolean	false	Killed
+src/Argu/Attributes.fs	129:62	129:67	Boolean	true	Killed
+src/Argu/Attributes.fs	152:39	152:42	String	""	Killed
+src/Argu/Attributes.fs	159:39	159:42	String	""	NoCoverage
+src/Argu/Attributes.fs	179:47	179:50	String	""	NoCoverage
+src/Argu/Attributes.fs	187:47	187:50	String	""	Killed
+src/Argu/ConfigReaders.fs	19:25	19:52	String	""	NoCoverage
+src/Argu/ConfigReaders.fs	31:25	31:69	String	""	NoCoverage
+src/Argu/ConfigReaders.fs	43:32	43:66	String	""	Survived
+src/Argu/ConfigReaders.fs	48:16	48:18	Conditional	not (ok)	Killed
+src/Argu/ConfigReaders.fs	52:32	52:64	String	""	Survived
+src/Argu/ConfigReaders.fs	60:25	60:59	String	""	NoCoverage
+src/Argu/ConfigReaders.fs	75:12	75:35	Conditional	not (not <| File.Exists path)	Killed
+src/Argu/ConfigReaders.fs	106:12	106:25	Conditional	not (isNull prefix)	Killed
+src/Argu/ConfigReaders.fs	120:12	120:37	Conditional	not (String.IsNullOrEmpty path)	NoCoverage
+src/Argu/ConfigReaders.fs	122:58	122:67	String	""	NoCoverage
+src/Argu/ParseResults.fs	24:12	24:21	Conditional	not (hideUsage)	Killed
+src/Argu/ParseResults.fs	35:30	35:40	ModuleFunction	(fun _ xs -> xs)	NoCoverage
+src/Argu/ParseResults.fs	37:68	37:79	ModuleFunction	Seq.tryHead	Survived
+src/Argu/ParseResults.fs	40:40	40:53	ModuleFunction	Array.tryHead	Survived
+src/Argu/ParseResults.fs	44:35	44:59	Conditional	not (r |> filter flags |> not)	NoCoverage
+src/Argu/ParseResults.fs	56:20	56:31	Conditional	not (predicate r)	Killed
+src/Argu/ParseResults.fs	60:30	60:40	ModuleFunction	Seq.sortByDescending	Killed
+src/Argu/ParseResults.fs	197:46	197:50	Boolean	false	Killed
+src/Argu/ParseResults.fs	307:40	307:41	Equality	<>	Killed
+src/Argu/ParseResults.fs	308:17	308:44	Option	None	Killed
+src/Argu/ParseResults.fs	309:18	309:22	Option	Some(Unchecked.defaultof<_>)	NoCoverage
+src/Argu/ParseResults.fs	318:25	318:30	Boolean	true	NoCoverage
+src/Argu/ParseResults.fs	318:53	318:94	String	""	NoCoverage
+src/Argu/ParseResults.fs	328:94	328:98	Boolean	false	Killed
+src/Argu/ParseResults.fs	337:16	337:21	Boolean	true	NoCoverage
+src/Argu/ParseResults.fs	351:31	351:38	String	""	NoCoverage
+src/Argu/ParseResults.fs	351:39	351:81	String	""	NoCoverage
+src/Argu/Parsers/Cli.fs	15:33	15:38	Boolean	true	Killed
+src/Argu/Parsers/Cli.fs	24:44	24:45	Arithmetic	+	Survived
+src/Argu/Parsers/Cli.fs	29:16	29:24	Conditional	not (peekOnly)	Timeout
+src/Argu/Parsers/Cli.fs	31:34	31:38	Boolean	false	Survived
+src/Argu/Parsers/Cli.fs	33:38	33:39	Arithmetic	-	Killed
+src/Argu/Parsers/Cli.fs	34:34	34:39	Boolean	true	Killed
+src/Argu/Parsers/Cli.fs	44:12	44:25	Conditional	not (isPeekedValue)	Killed
+src/Argu/Parsers/Cli.fs	45:23	45:24	Equality	<>	Killed
+src/Argu/Parsers/Cli.fs	50:22	50:56	Conditional	not (argInfo.HelpParam.IsHelpFlag token)	Killed
+src/Argu/Parsers/Cli.fs	54:16	54:79	Conditional	not (argInfo.CliParamIndex.Value.TryGetPrefix(token, &prefix, &case))	Killed
+src/Argu/Parsers/Cli.fs	55:26	55:27	Equality	<>	Killed
+src/Argu/Parsers/Cli.fs	56:22	56:45	Conditional	not (case.IsCustomAssignment)	Killed
+src/Argu/Parsers/Cli.fs	67:21	67:22	Comparison	<=	Survived
+src/Argu/Parsers/Cli.fs	67:21	67:22	Comparison	>=	Timeout
+src/Argu/Parsers/Cli.fs	68:34	68:35	Arithmetic	-	Timeout
+src/Argu/Parsers/Cli.fs	69:30	69:35	Boolean	true	Killed
+src/Argu/Parsers/Cli.fs	72:37	72:38	Equality	<>	Killed
+src/Argu/Parsers/Cli.fs	76:39	76:44	Boolean	true	Killed
+src/Argu/Parsers/Cli.fs	77:40	77:45	Boolean	true	Killed
+src/Argu/Parsers/Cli.fs	78:60	78:64	Option	Some(Unchecked.defaultof<_>)	Killed
+src/Argu/Parsers/Cli.fs	84:35	84:40	Boolean	true	Killed
+src/Argu/Parsers/Cli.fs	91:36	91:38	Logical	||	Killed
+src/Argu/Parsers/Cli.fs	91:51	91:52	Comparison	<=	Killed
+src/Argu/Parsers/Cli.fs	91:51	91:52	Comparison	>=	Killed
+src/Argu/Parsers/Cli.fs	95:36	95:37	Equality	<>	Survived
+src/Argu/Parsers/Cli.fs	95:58	95:60	Logical	||	Survived
+src/Argu/Parsers/Cli.fs	99:12	99:34	Conditional	not (result.CaseInfo.IsLast)	Killed
+src/Argu/Parsers/Cli.fs	99:54	99:65	Option	None	Killed
+src/Argu/Parsers/Cli.fs	100:12	100:41	Conditional	not (result.CaseInfo.IsMainCommand)	Killed
+src/Argu/Parsers/Cli.fs	100:71	100:75	Boolean	false	Killed
+src/Argu/Parsers/Cli.fs	102:36	102:37	Arithmetic	-	Killed
+src/Argu/Parsers/Cli.fs	104:37	104:39	Logical	||	Killed
+src/Argu/Parsers/Cli.fs	104:50	104:51	Comparison	<=	Killed
+src/Argu/Parsers/Cli.fs	104:50	104:51	Comparison	>=	Killed
+src/Argu/Parsers/Cli.fs	107:41	107:42	Equality	<>	Killed
+src/Argu/Parsers/Cli.fs	108:16	108:35	Conditional	not (isSubCommandDefined)	Killed
+src/Argu/Parsers/Cli.fs	110:36	110:40	Boolean	false	Killed
+src/Argu/Parsers/Cli.fs	116:34	116:35	Equality	<>	Killed
+src/Argu/Parsers/Cli.fs	122:16	122:46	Conditional	not (stack.TryDispatchResult result)	Killed
+src/Argu/Parsers/Cli.fs	139:44	139:54	ModuleFunction	(fun _ xs -> xs)	Killed
+src/Argu/Parsers/Cli.fs	139:85	139:87	Logical	||	Killed
+src/Argu/Parsers/Cli.fs	139:118	139:119	Equality	<>	Killed
+src/Argu/Parsers/Cli.fs	154:34	154:35	Comparison	<=	Killed
+src/Argu/Parsers/Cli.fs	154:34	154:35	Comparison	>=	Killed
+src/Argu/Parsers/Cli.fs	154:48	154:53	Boolean	true	Killed
+src/Argu/Parsers/Cli.fs	156:41	156:42	Arithmetic	+	Survived
+src/Argu/Parsers/Cli.fs	157:13	157:17	Boolean	false	Survived
+src/Argu/Parsers/Cli.fs	160:28	160:29	Equality	<>	Killed
+src/Argu/Parsers/Cli.fs	160:44	160:45	Arithmetic	+	Killed
+src/Argu/Parsers/Cli.fs	179:37	179:41	Boolean	false	Killed
+src/Argu/Parsers/Cli.fs	181:28	181:57	Option	None	Killed
+src/Argu/Parsers/Cli.fs	181:68	181:72	Option	Some(Unchecked.defaultof<_>)	NoCoverage
+src/Argu/Parsers/Cli.fs	191:37	191:42	Boolean	true	Timeout
+src/Argu/Parsers/Cli.fs	193:27	193:45	Conditional	not (state.RaiseOnUsage)	Killed
+src/Argu/Parsers/Cli.fs	194:56	194:60	Boolean	false	Killed
+src/Argu/Parsers/Cli.fs	199:78	199:80	Equality	=	Killed
+src/Argu/Parsers/Cli.fs	206:39	206:41	Logical	||	Killed
+src/Argu/Parsers/Cli.fs	217:17	217:30	ModuleFunction	Option.isNone	Killed
+src/Argu/Parsers/Cli.fs	222:26	222:27	Equality	<>	Killed
+src/Argu/Parsers/Cli.fs	224:43	224:45	Logical	||	Killed
+src/Argu/Parsers/Cli.fs	224:48	224:49	Equality	<>	Killed
+src/Argu/Parsers/Cli.fs	226:28	226:35	Conditional	not (isFirst)	Killed
+src/Argu/Parsers/Cli.fs	227:56	227:60	Boolean	false	Killed
+src/Argu/Parsers/Cli.fs	233:58	233:62	Boolean	false	Killed
+src/Argu/Parsers/Cli.fs	235:38	235:56	Conditional	not (handleUnrecognized)	NoCoverage
+src/Argu/Parsers/Cli.fs	235:60	235:65	Boolean	true	NoCoverage
+src/Argu/Parsers/Cli.fs	236:38	236:45	Conditional	not (isFirst)	NoCoverage
+src/Argu/Parsers/Cli.fs	240:28	240:35	Conditional	not (success)	Killed
+src/Argu/Parsers/Cli.fs	243:43	243:45	Logical	||	Survived
+src/Argu/Parsers/Cli.fs	243:75	243:77	Logical	||	Killed
+src/Argu/Parsers/Cli.fs	248:36	248:37	Arithmetic	-	Killed
+src/Argu/Parsers/Cli.fs	260:33	260:34	Equality	<>	Killed
+src/Argu/Parsers/Cli.fs	262:21	262:25	Boolean	false	Survived
+src/Argu/Parsers/Cli.fs	266:33	266:61	Conditional	not (state.IgnoreUnrecognizedArgs)	Killed
+src/Argu/Parsers/Cli.fs	269:21	269:26	Boolean	true	Survived
+src/Argu/Parsers/Cli.fs	271:37	271:41	Boolean	false	Killed
+src/Argu/Parsers/Cli.fs	271:42	271:44	Logical	||	Killed
+src/Argu/Parsers/Cli.fs	272:52	272:54	Logical	||	NoCoverage
+src/Argu/Parsers/Cli.fs	272:76	272:81	Boolean	true	NoCoverage
+src/Argu/Parsers/Cli.fs	279:32	279:39	Conditional	not (isFirst)	Timeout
+src/Argu/Parsers/Cli.fs	280:60	280:64	Boolean	false	Killed
+src/Argu/Parsers/Cli.fs	285:85	285:89	Boolean	false	Killed
+src/Argu/Parsers/Cli.fs	285:100	285:105	Boolean	true	Killed
+src/Argu/Parsers/Cli.fs	286:32	286:39	Conditional	not (success)	Killed
+src/Argu/Parsers/Cli.fs	288:40	288:45	Boolean	true	Timeout
+src/Argu/Parsers/Cli.fs	289:34	289:41	Conditional	not (isFirst)	Killed
+src/Argu/Parsers/Cli.fs	292:45	292:73	Conditional	not (state.IgnoreUnrecognizedArgs)	Killed
+src/Argu/Parsers/Cli.fs	299:43	299:45	Logical	||	Survived
+src/Argu/Parsers/Cli.fs	304:43	304:47	Boolean	false	Killed
+src/Argu/Parsers/Cli.fs	304:54	304:62	ModuleFunction	id	Killed
+src/Argu/Parsers/Cli.fs	306:34	306:39	Boolean	true	Survived
+src/Argu/Parsers/Cli.fs	307:128	307:132	Boolean	false	Survived
+src/Argu/Parsers/Cli.fs	316:21	316:49	Conditional	not (state.IgnoreUnrecognizedArgs)	Killed
+src/Argu/Parsers/Cli.fs	324:68	324:72	Option	Some(Unchecked.defaultof<_>)	NoCoverage
+src/Argu/Parsers/Cli.fs	330:41	330:45	Boolean	false	Killed
+src/Argu/Parsers/Cli.fs	349:33	349:60	Conditional	not (caseInfo.IsCustomAssignment)	Killed
+src/Argu/Parsers/Cli.fs	352:16	352:86	Conditional	not (caseInfo.CustomAssignmentSeparator.Value.Value.TolerateSpacedArguments)	Killed
+src/Argu/Parsers/Cli.fs	363:33	363:60	Conditional	not (caseInfo.IsCustomAssignment)	Killed
+src/Argu/Parsers/Cli.fs	364:41	364:45	Boolean	false	Survived
+src/Argu/Parsers/Cli.fs	392:12	392:27	Conditional	not (caseInfo.IsRest)	Timeout
+src/Argu/Parsers/Cli.fs	396:46	396:73	Conditional	not (caseInfo.IsCustomAssignment)	Killed
+src/Argu/Parsers/Cli.fs	425:53	425:57	Boolean	false	Killed
+src/Argu/Parsers/Cli.fs	428:83	428:87	Boolean	false	Killed
+src/Argu/Parsers/Cli.fs	428:98	428:103	Boolean	true	NoCoverage
+src/Argu/Parsers/Cli.fs	429:28	429:37	Conditional	not (isSuccess)	Killed
+src/Argu/Parsers/Cli.fs	456:40	456:42	Logical	||	Killed
+src/Argu/Parsers/Common.fs	12:53	12:62	String	""	Killed
+src/Argu/Parsers/Common.fs	38:16	38:17	Arithmetic	-	NoCoverage
+src/Argu/Parsers/Common.fs	42:32	42:37	Boolean	true	Survived
+src/Argu/Parsers/Common.fs	68:36	68:61	Conditional	not (caseInfo.GatherAllSources)	NoCoverage
+src/Argu/Parsers/Common.fs	69:39	69:64	Conditional	not (caseInfo.GatherAllSources)	Survived
+src/Argu/Parsers/Common.fs	77:34	77:40	String	""	Killed
+src/Argu/Parsers/Common.fs	80:45	80:47	Logical	||	Killed
+src/Argu/Parsers/KeyValue.fs	43:24	43:26	Conditional	not (ok)	Killed
+src/Argu/Parsers/KeyValue.fs	44:28	44:32	Conditional	not (flag)	Killed
+src/Argu/Parsers/KeyValue.fs	52:52	52:54	Logical	&&	Killed
+src/Argu/Parsers/KeyValue.fs	52:69	52:70	Comparison	<=	Killed
+src/Argu/Parsers/KeyValue.fs	52:69	52:70	Comparison	>=	Survived
+src/Argu/Parsers/KeyValue.fs	58:33	58:34	Comparison	<=	Survived
+src/Argu/Parsers/KeyValue.fs	58:33	58:34	Comparison	>=	Killed
+src/Argu/Parsers/KeyValue.fs	73:28	73:51	Conditional	not (caseInfo.AppSettingsCSV)	Killed
+src/Argu/Parsers/KeyValue.fs	73:71	73:72	Comparison	<=	Killed
+src/Argu/Parsers/KeyValue.fs	73:71	73:72	Comparison	>=	Killed
+src/Argu/PreCompute.fs	13:23	13:35	ModuleFunction	Array.forall	Killed
+src/Argu/PreCompute.fs	16:39	16:41	Logical	&&	Killed
+src/Argu/PreCompute.fs	19:61	19:67	Option	None	Killed
+src/Argu/PreCompute.fs	19:75	19:79	Option	Some(Unchecked.defaultof<_>)	Killed
+src/Argu/PreCompute.fs	26:24	26:30	String	""	Killed
+src/Argu/PreCompute.fs	27:30	27:61	String	""	Survived
+src/Argu/PreCompute.fs	57:44	57:59	String	""	Killed
+src/Argu/PreCompute.fs	60:8	60:46	Conditional	not (defaultLabelRegex.Value.IsMatch p.Name)	Killed
+src/Argu/PreCompute.fs	60:52	60:56	Option	Some(Unchecked.defaultof<_>)	Killed
+src/Argu/PreCompute.fs	61:10	61:39	Option	None	Killed
+src/Argu/PreCompute.fs	64:8	64:23	Conditional	not (t.IsGenericType)	Killed
+src/Argu/PreCompute.fs	66:12	66:51	Conditional	not (typeof<IParseResult>.IsAssignableFrom t)	Killed
+src/Argu/PreCompute.fs	67:17	67:18	Equality	<>	Killed
+src/Argu/PreCompute.fs	68:17	68:18	Equality	<>	Killed
+src/Argu/PreCompute.fs	91:18	91:24	String	""	Survived
+src/Argu/PreCompute.fs	91:52	91:53	Conditional	not (b)	Killed
+src/Argu/PreCompute.fs	91:59	91:65	String	""	Killed
+src/Argu/PreCompute.fs	91:71	91:78	String	""	Killed
+src/Argu/PreCompute.fs	92:18	92:24	String	""	Survived
+src/Argu/PreCompute.fs	93:18	93:25	String	""	Survived
+src/Argu/PreCompute.fs	95:18	95:25	String	""	Survived
+src/Argu/PreCompute.fs	96:18	96:23	String	""	Killed
+src/Argu/PreCompute.fs	97:18	97:25	String	""	Survived
+src/Argu/PreCompute.fs	98:18	98:26	String	""	Survived
+src/Argu/PreCompute.fs	99:18	99:24	String	""	Survived
+src/Argu/PreCompute.fs	100:18	100:26	String	""	Survived
+src/Argu/PreCompute.fs	102:18	102:24	String	""	Survived
+src/Argu/PreCompute.fs	103:18	103:26	String	""	Survived
+src/Argu/PreCompute.fs	105:18	105:25	String	""	Survived
+src/Argu/PreCompute.fs	106:18	106:26	String	""	Survived
+src/Argu/PreCompute.fs	107:18	107:27	String	""	Survived
+src/Argu/PreCompute.fs	108:18	108:26	String	""	Survived
+src/Argu/PreCompute.fs	109:18	109:24	String	""	Survived
+src/Argu/PreCompute.fs	110:18	110:26	String	""	Survived
+src/Argu/PreCompute.fs	115:26	115:30	Option	Some(Unchecked.defaultof<_>)	Killed
+src/Argu/PreCompute.fs	119:39	119:42	String	""	Killed
+src/Argu/PreCompute.fs	123:32	123:42	ModuleFunction	Array.findBack	Survived
+src/Argu/PreCompute.fs	123:63	123:64	Equality	<>	Killed
+src/Argu/PreCompute.fs	128:28	128:49	String	""	NoCoverage
+src/Argu/PreCompute.fs	142:8	142:49	Conditional	not (not <| FSharpType.IsUnion(t, allBindings))	Killed
+src/Argu/PreCompute.fs	142:55	142:59	Option	Some(Unchecked.defaultof<_>)	NoCoverage
+src/Argu/PreCompute.fs	145:8	145:68	Conditional	not (ucis |> Array.exists (fun uci -> uci.GetFields().Length > 0))	Killed
+src/Argu/PreCompute.fs	145:16	145:28	ModuleFunction	Array.forall	Survived
+src/Argu/PreCompute.fs	145:64	145:65	Comparison	<=	Killed
+src/Argu/PreCompute.fs	145:64	145:65	Comparison	>=	Killed
+src/Argu/PreCompute.fs	145:74	145:78	Option	Some(Unchecked.defaultof<_>)	NoCoverage
+src/Argu/PreCompute.fs	158:54	158:57	String	""	Killed
+src/Argu/PreCompute.fs	162:32	162:42	ModuleFunction	Array.findBack	Survived
+src/Argu/PreCompute.fs	162:63	162:64	Equality	<>	Killed
+src/Argu/PreCompute.fs	180:8	180:10	Conditional	not (ok)	Killed
+src/Argu/PreCompute.fs	197:40	197:46	String	""	Survived
+src/Argu/PreCompute.fs	199:13	199:14	Equality	<>	Killed
+src/Argu/PreCompute.fs	199:20	199:22	Logical	&&	Survived
+src/Argu/PreCompute.fs	206:15	206:19	String	""	Killed
+src/Argu/PreCompute.fs	206:37	206:41	String	""	Killed
+src/Argu/PreCompute.fs	209:12	209:13	Equality	<>	Killed
+src/Argu/PreCompute.fs	209:19	209:21	Logical	&&	Survived
+src/Argu/PreCompute.fs	210:109	210:113	String	""	NoCoverage
+src/Argu/PreCompute.fs	232:16	232:26	ModuleFunction	(fun _ xs -> xs)	Survived
+src/Argu/PreCompute.fs	232:52	232:53	Equality	<>	Killed
+src/Argu/PreCompute.fs	232:56	232:58	Logical	||	Survived
+src/Argu/PreCompute.fs	232:67	232:68	Equality	<>	Killed
+src/Argu/PreCompute.fs	232:73	232:75	Logical	||	Survived
+src/Argu/PreCompute.fs	234:16	234:28	ModuleFunction	id	Survived
+src/Argu/PreCompute.fs	238:25	238:26	Equality	<>	Killed
+src/Argu/PreCompute.fs	238:34	238:38	Option	Some(Unchecked.defaultof<_>)	Killed
+src/Argu/PreCompute.fs	240:21	240:26	String	""	Killed
+src/Argu/PreCompute.fs	240:37	240:42	String	""	Killed
+src/Argu/PreCompute.fs	241:9	241:19	Option	None	Killed
+src/Argu/PreCompute.fs	249:20	249:44	Conditional	not (not <| regex.IsMatch arg)	Killed
+src/Argu/PreCompute.fs	250:45	250:46	Arithmetic	+	Killed
+src/Argu/PreCompute.fs	250:80	250:81	Arithmetic	-	Killed
+src/Argu/PreCompute.fs	267:27	267:35	String	""	Killed
+src/Argu/PreCompute.fs	267:59	267:66	String	""	Killed
+src/Argu/PreCompute.fs	268:65	268:68	Bitwise	&&&	Killed
+src/Argu/PreCompute.fs	271:20	271:29	Conditional	not (m.Success)	Killed
+src/Argu/PreCompute.fs	282:68	282:72	Boolean	false	Survived
+src/Argu/PreCompute.fs	289:37	289:39	Logical	&&	Killed
+src/Argu/PreCompute.fs	290:34	290:36	Logical	&&	Killed
+src/Argu/PreCompute.fs	301:19	301:23	Option	Some(Unchecked.defaultof<_>)	Killed
+src/Argu/PreCompute.fs	302:23	302:38	Conditional	not (isNoCommandLine)	Killed
+src/Argu/PreCompute.fs	303:36	303:37	Equality	<>	Killed
+src/Argu/PreCompute.fs	310:30	310:43	ModuleFunction	Option.isNone	Killed
+src/Argu/PreCompute.fs	329:36	329:38	Logical	||	Killed
+src/Argu/PreCompute.fs	329:52	329:53	Equality	<>	NoCoverage
+src/Argu/PreCompute.fs	331:31	331:33	Equality	=	Killed
+src/Argu/PreCompute.fs	331:36	331:38	Logical	||	Killed
+src/Argu/PreCompute.fs	333:31	333:33	Equality	=	Killed
+src/Argu/PreCompute.fs	333:36	333:38	Logical	||	Killed
+src/Argu/PreCompute.fs	333:52	333:54	Equality	=	Killed
+src/Argu/PreCompute.fs	335:18	335:24	Conditional	not (isRest)	Killed
+src/Argu/PreCompute.fs	340:13	340:88	Option	None	Killed
+src/Argu/PreCompute.fs	343:20	343:31	String	""	Survived
+src/Argu/PreCompute.fs	351:20	351:38	String	""	Survived
+src/Argu/PreCompute.fs	351:70	351:75	Boolean	true	Survived
+src/Argu/PreCompute.fs	358:20	358:51	String	""	Survived
+src/Argu/PreCompute.fs	358:83	358:87	Boolean	false	Killed
+src/Argu/PreCompute.fs	359:31	359:35	Option	Some(Unchecked.defaultof<_>)	Killed
+src/Argu/PreCompute.fs	362:12	362:59	Conditional	not (hasAttribute<GatherUnrecognizedAttribute> attrs)	Killed
+src/Argu/PreCompute.fs	364:22	364:41	Conditional	not (isMainCommand.Value)	Killed
+src/Argu/PreCompute.fs	365:28	365:29	Equality	<>	Killed
+src/Argu/PreCompute.fs	365:48	365:52	Boolean	false	Killed
+src/Argu/PreCompute.fs	368:13	368:18	Boolean	true	Killed
+src/Argu/PreCompute.fs	372:21	372:24	String	""	Killed
+src/Argu/PreCompute.fs	373:49	373:50	Equality	<>	Killed
+src/Argu/PreCompute.fs	378:20	378:44	Conditional	not (String.IsNullOrEmpty sep)	Killed
+src/Argu/PreCompute.fs	388:18	388:38	Conditional	not (isExplicitSubCommand)	Killed
+src/Argu/PreCompute.fs	392:12	392:25	ModuleFunction	Option.isNone	Killed
+src/Argu/PreCompute.fs	392:12	392:57	Conditional	not (Option.isSome customAssignmentSeparator.Value)	Killed
+src/Argu/PreCompute.fs	394:12	394:18	Conditional	not (isRest)	Killed
+src/Argu/PreCompute.fs	396:12	396:23	Conditional	not (isMandatory)	Killed
+src/Argu/PreCompute.fs	398:12	398:31	Conditional	not (isMainCommand.Value)	Killed
+src/Argu/PreCompute.fs	400:12	400:23	Conditional	not (isInherited)	Killed
+src/Argu/PreCompute.fs	404:53	404:57	Option	Some(Unchecked.defaultof<_>)	Survived
+src/Argu/PreCompute.fs	420:16	420:22	Conditional	not (isRest)	Killed
+src/Argu/PreCompute.fs	423:16	423:35	Conditional	not (isMainCommand.Value)	Killed
+src/Argu/PreCompute.fs	431:16	431:29	ModuleFunction	Option.isNone	Killed
+src/Argu/PreCompute.fs	431:16	431:61	Conditional	not (Option.isSome customAssignmentSeparator.Value)	Killed
+src/Argu/PreCompute.fs	434:16	434:22	Conditional	not (isRest)	Killed
+src/Argu/PreCompute.fs	442:16	442:36	Conditional	not (isExplicitSubCommand)	Killed
+src/Argu/PreCompute.fs	455:32	455:34	Logical	&&	Survived
+src/Argu/PreCompute.fs	472:12	472:74	Conditional	not (hasAttribute2<NoAppSettingsAttribute> attrs declaringTypeAttrs)	Killed
+src/Argu/PreCompute.fs	472:80	472:84	Option	Some(Unchecked.defaultof<_>)	NoCoverage
+src/Argu/PreCompute.fs	476:46	476:47	Equality	<>	Killed
+src/Argu/PreCompute.fs	477:30	477:72	Conditional	not (not <| String.IsNullOrWhiteSpace attr.Name)	Killed
+src/Argu/PreCompute.fs	477:76	477:90	Option	None	Killed
+src/Argu/PreCompute.fs	484:19	484:38	Conditional	not (isMainCommand.Value)	Survived
+src/Argu/PreCompute.fs	487:52	487:55	String	""	Survived
+src/Argu/PreCompute.fs	487:74	487:77	String	""	Survived
+src/Argu/PreCompute.fs	487:97	487:100	String	""	Survived
+src/Argu/PreCompute.fs	488:20	488:26	Conditional	not (isRest)	Survived
+src/Argu/PreCompute.fs	488:39	488:44	String	""	NoCoverage
+src/Argu/PreCompute.fs	489:33	489:36	String	""	Survived
+src/Argu/PreCompute.fs	489:55	489:61	String	""	Survived
+src/Argu/PreCompute.fs	491:18	491:31	ModuleFunction	Option.isNone	NoCoverage
+src/Argu/PreCompute.fs	491:18	491:47	Conditional	not (Option.isSome appSettingsName)	NoCoverage
+src/Argu/PreCompute.fs	498:25	498:27	Logical	||	Killed
+src/Argu/PreCompute.fs	498:42	498:44	Equality	=	Killed
+src/Argu/PreCompute.fs	515:35	515:36	Arithmetic	+	Killed
+src/Argu/PreCompute.fs	542:16	542:24	Option	None	Killed
+src/Argu/PreCompute.fs	549:8	549:49	Conditional	not (not <| FSharpType.IsUnion(t, allBindings))	Killed
+src/Argu/PreCompute.fs	551:10	551:38	Conditional	not (stack |> List.exists ((=) t))	Killed
+src/Argu/PreCompute.fs	551:19	551:30	ModuleFunction	List.forall	Killed
+src/Argu/PreCompute.fs	553:10	553:25	Conditional	not (t.IsGenericType)	Killed
+src/Argu/PreCompute.fs	575:49	575:53	Option	Some(Unchecked.defaultof<_>)	Survived
+src/Argu/PreCompute.fs	581:62	581:76	Option	None	Survived
+src/Argu/PreCompute.fs	582:12	582:22	ModuleFunction	Seq.sortByDescending	Killed
+src/Argu/PreCompute.fs	585:54	585:66	ModuleFunction	Array.forall	Killed
+src/Argu/PreCompute.fs	585:92	585:93	Equality	<>	Survived
+src/Argu/PreCompute.fs	586:87	586:89	Logical	||	Killed
+src/Argu/PreCompute.fs	596:16	596:26	ModuleFunction	(fun _ xs -> xs)	Killed
+src/Argu/PreCompute.fs	610:79	610:93	Option	None	NoCoverage
+src/Argu/PreCompute.fs	610:104	610:108	Option	Some(Unchecked.defaultof<_>)	NoCoverage
+src/Argu/PreCompute.fs	614:33	614:45	ModuleFunction	(fun _ xs -> xs)	Killed
+src/Argu/PreCompute.fs	615:19	615:23	Option	Some(Unchecked.defaultof<_>)	Killed
+src/Argu/PreCompute.fs	616:21	616:28	Option	None	Killed
+src/Argu/PreCompute.fs	620:33	620:45	ModuleFunction	(fun _ xs -> xs)	Killed
+src/Argu/PreCompute.fs	621:19	621:23	Option	Some(Unchecked.defaultof<_>)	Killed
+src/Argu/PreCompute.fs	622:22	622:30	Option	None	Killed
+src/Argu/PreCompute.fs	645:16	645:27	Option	None	Killed
+src/Argu/PreCompute.fs	649:36	649:40	Option	Some(Unchecked.defaultof<_>)	Killed
+src/Argu/PreCompute.fs	649:52	649:56	Option	Some(Unchecked.defaultof<_>)	Killed
+src/Argu/PreCompute.fs	659:16	659:49	Conditional	not (argInfo.HelpParam.IsHelpFlag name)	Killed
+src/Argu/PreCompute.fs	663:12	663:23	ModuleFunction	Seq.tryFindBack	Survived
+src/Argu/PreCompute.fs	663:57	663:58	Comparison	<=	Killed
+src/Argu/PreCompute.fs	663:57	663:58	Comparison	>=	Killed
+src/Argu/PreCompute.fs	670:26	670:27	Equality	<>	Killed
+src/Argu/PreCompute.fs	674:16	674:27	ModuleFunction	Seq.tryFindBack	Survived
+src/Argu/PreCompute.fs	674:60	674:61	Comparison	<=	Killed
+src/Argu/PreCompute.fs	674:60	674:61	Comparison	>=	Killed
+src/Argu/Types.fs	63:25	63:47	String	""	NoCoverage
+src/Argu/Types.fs	78:28	78:32	Option	Some(Unchecked.defaultof<_>)	NoCoverage
+src/Argu/Types.fs	79:72	79:86	Option	None	NoCoverage
+src/Argu/Types.fs	82:25	82:41	String	""	NoCoverage
+src/Argu/Types.fs	84:39	84:40	Equality	<>	NoCoverage
+src/Argu/Types.fs	110:21	110:30	String	""	Killed
+src/Argu/Types.fs	111:23	111:33	String	""	Killed
+src/Argu/Types.fs	112:27	112:41	String	""	Killed
+src/Argu/Types.fs	113:40	113:96	String	""	Killed
+src/Argu/UnParsers.fs	14:47	14:48	Arithmetic	+	Survived
+src/Argu/UnParsers.fs	20:20	20:21	Comparison	<=	Survived
+src/Argu/UnParsers.fs	20:20	20:21	Comparison	>=	Killed
+src/Argu/UnParsers.fs	20:66	20:76	String	""	NoCoverage
+src/Argu/UnParsers.fs	20:78	20:103	String	""	NoCoverage
+src/Argu/UnParsers.fs	30:26	30:27	Arithmetic	+	Survived
+src/Argu/UnParsers.fs	34:36	34:40	Boolean	false	Survived
+src/Argu/UnParsers.fs	37:45	37:46	Arithmetic	+	Killed
+src/Argu/UnParsers.fs	38:33	38:35	Logical	||	Killed
+src/Argu/UnParsers.fs	38:51	38:52	Arithmetic	-	Survived
+src/Argu/UnParsers.fs	38:66	38:67	Comparison	<=	Killed
+src/Argu/UnParsers.fs	38:66	38:67	Comparison	>=	Survived
+src/Argu/UnParsers.fs	41:50	41:51	Arithmetic	-	Survived
+src/Argu/UnParsers.fs	43:29	43:34	Boolean	true	Survived
+src/Argu/UnParsers.fs	48:12	48:22	ModuleFunction	(fun _ xs -> xs)	Survived
+src/Argu/UnParsers.fs	48:50	48:52	Logical	||	Survived
+src/Argu/UnParsers.fs	49:12	49:22	ModuleFunction	(fun _ xs -> xs)	Survived
+src/Argu/UnParsers.fs	49:50	49:52	Equality	=	Killed
+src/Argu/UnParsers.fs	50:12	50:22	ModuleFunction	Seq.sortByDescending	Survived
+src/Argu/UnParsers.fs	69:62	69:63	Equality	<>	Killed
+src/Argu/UnParsers.fs	72:43	72:44	Equality	<>	Killed
+src/Argu/UnParsers.fs	78:20	78:29	Conditional	not (aI.IsRest)	Survived
+src/Argu/UnParsers.fs	78:41	78:46	String	""	Survived
+src/Argu/UnParsers.fs	85:50	85:62	String	""	NoCoverage
+src/Argu/UnParsers.fs	96:8	96:41	Conditional	not (argInfo.ContainsSubcommands.Value)	Survived
+src/Argu/UnParsers.fs	101:23	101:49	String	""	Survived
+src/Argu/UnParsers.fs	115:39	115:40	Comparison	<=	Killed
+src/Argu/UnParsers.fs	115:39	115:40	Comparison	>=	Survived
+src/Argu/UnParsers.fs	117:45	117:46	Arithmetic	+	Killed
+src/Argu/UnParsers.fs	138:25	138:29	String	""	Survived
+src/Argu/UnParsers.fs	141:31	141:47	Conditional	not (aI.IsMainCommand)	Killed
+src/Argu/UnParsers.fs	142:31	142:32	Comparison	<=	Killed
+src/Argu/UnParsers.fs	142:31	142:32	Comparison	>=	Survived
+src/Argu/UnParsers.fs	144:37	144:38	Arithmetic	+	Killed
+src/Argu/UnParsers.fs	147:12	147:21	Conditional	not (aI.IsRest)	Survived
+src/Argu/UnParsers.fs	147:33	147:38	String	""	NoCoverage
+src/Argu/UnParsers.fs	151:54	151:55	Equality	<>	Killed
+src/Argu/UnParsers.fs	154:36	154:37	Equality	<>	Killed
+src/Argu/UnParsers.fs	160:12	160:21	Conditional	not (aI.IsRest)	Survived
+src/Argu/UnParsers.fs	160:33	160:38	String	""	Survived
+src/Argu/UnParsers.fs	167:33	167:49	Conditional	not (aI.IsMainCommand)	Survived
+src/Argu/UnParsers.fs	174:37	174:49	String	""	Survived
+src/Argu/UnParsers.fs	178:15	178:16	Arithmetic	+	Survived
+src/Argu/UnParsers.fs	178:23	178:25	Comparison	<	Killed
+src/Argu/UnParsers.fs	178:23	178:25	Comparison	>	Survived
+src/Argu/UnParsers.fs	182:57	182:58	Arithmetic	+	Killed
+src/Argu/UnParsers.fs	182:66	182:67	Arithmetic	-	Killed
+src/Argu/UnParsers.fs	206:29	206:33	String	""	Survived
+src/Argu/UnParsers.fs	209:19	209:20	Arithmetic	+	Survived
+src/Argu/UnParsers.fs	209:27	209:28	Comparison	<=	Survived
+src/Argu/UnParsers.fs	209:27	209:28	Comparison	>=	Survived
+src/Argu/UnParsers.fs	213:61	213:62	Arithmetic	+	Survived
+src/Argu/UnParsers.fs	213:70	213:71	Arithmetic	-	Killed
+src/Argu/UnParsers.fs	241:12	241:22	ModuleFunction	(fun _ xs -> xs)	Survived
+src/Argu/UnParsers.fs	242:12	242:22	ModuleFunction	(fun _ xs -> xs)	Survived
+src/Argu/UnParsers.fs	243:53	243:55	Equality	=	Killed
+src/Argu/UnParsers.fs	248:19	248:20	Comparison	<=	Survived
+src/Argu/UnParsers.fs	248:19	248:20	Comparison	>=	Survived
+src/Argu/UnParsers.fs	249:16	249:29	ModuleFunction	Option.isNone	Killed
+src/Argu/UnParsers.fs	255:27	255:28	Comparison	<=	Killed
+src/Argu/UnParsers.fs	255:27	255:28	Comparison	>=	Survived
+src/Argu/UnParsers.fs	257:19	257:20	Comparison	<=	Survived
+src/Argu/UnParsers.fs	257:19	257:20	Comparison	>=	Survived
+src/Argu/UnParsers.fs	276:23	276:24	Comparison	<=	Survived
+src/Argu/UnParsers.fs	276:23	276:24	Comparison	>=	Survived
+src/Argu/UnParsers.fs	276:27	276:29	Logical	&&	Survived
+src/Argu/UnParsers.fs	278:19	278:20	Comparison	<=	Survived
+src/Argu/UnParsers.fs	278:19	278:20	Comparison	>=	Survived
+src/Argu/UnParsers.fs	283:52	283:62	ModuleFunction	(fun _ xs -> xs)	Killed
+src/Argu/UnParsers.fs	301:24	301:33	ModuleFunction	List.last	Survived
+src/Argu/UnParsers.fs	307:58	307:59	Equality	<>	Killed
+src/Argu/UnParsers.fs	310:39	310:40	Equality	<>	Killed
+src/Argu/UnParsers.fs	317:44	317:45	Arithmetic	+	Killed
+src/Argu/UnParsers.fs	346:8	346:18	ModuleFunction	Seq.sortByDescending	Survived
+src/Argu/UnParsers.fs	360:36	360:41	String	""	Killed
+src/Argu/UnParsers.fs	361:42	361:47	String	""	Killed
+src/Argu/UnParsers.fs	362:42	362:49	String	""	Killed
+src/Argu/UnParsers.fs	364:16	364:29	Conditional	not (printComments)	Killed
+src/Argu/UnParsers.fs	378:31	378:37	String	""	Killed
+src/Argu/UnParsers.fs	392:35	392:40	String	""	Survived
+src/Argu/UnParsers.fs	421:39	421:41	String	"Instar was here"	NoCoverage
+src/Argu/UnParsers.fs	429:28	429:43	String	""	Killed
+src/Argu/UnParsers.fs	430:32	430:45	String	""	Killed
+src/Argu/UnionArgInfo.fs	46:21	46:26	Boolean	true	Killed
+src/Argu/UnionArgInfo.fs	47:32	47:33	Equality	<>	Killed
+src/Argu/UnionArgInfo.fs	47:44	47:48	Boolean	false	Killed
+src/Argu/UnionArgInfo.fs	121:37	121:50	ModuleFunction	Option.isNone	Killed
+src/Argu/UnionArgInfo.fs	122:99	122:103	Boolean	false	Killed
+src/Argu/UnionArgInfo.fs	123:42	123:55	ModuleFunction	Option.isNone	Killed
+src/Argu/UnionArgInfo.fs	176:45	176:58	ModuleFunction	Option.isNone	NoCoverage
+src/Argu/UnionArgInfo.fs	211:57	211:58	Equality	<>	Killed
+src/Argu/UnionArgInfo.fs	212:56	212:57	Equality	<>	Killed
+src/Argu/Utils.fs	13:42	13:45	Bitwise	&&&	Killed
+src/Argu/Utils.fs	13:66	13:69	Bitwise	&&&	Killed
+src/Argu/Utils.fs	13:90	13:93	Bitwise	&&&	Killed
+src/Argu/Utils.fs	32:16	32:27	Conditional	not (predicate t)	Killed
+src/Argu/Utils.fs	39:56	39:57	Comparison	<=	Survived
+src/Argu/Utils.fs	39:56	39:57	Comparison	>=	Survived
+src/Argu/Utils.fs	39:89	39:92	String	""	NoCoverage
+src/Argu/Utils.fs	85:43	85:47	Boolean	false	Survived
+src/Argu/Utils.fs	94:49	94:53	Boolean	false	Survived
+src/Argu/Utils.fs	95:19	95:23	Option	Some(Unchecked.defaultof<_>)	Killed
+src/Argu/Utils.fs	96:29	96:39	ModuleFunction	Array.head	Survived
+src/Argu/Utils.fs	101:12	101:14	Conditional	not (ok)	NoCoverage
+src/Argu/Utils.fs	101:20	101:30	Option	None	NoCoverage
+src/Argu/Utils.fs	102:14	102:18	Option	Some(Unchecked.defaultof<_>)	NoCoverage
+src/Argu/Utils.fs	121:24	121:25	Equality	<>	Killed
+src/Argu/Utils.fs	121:44	121:53	Option	None	Killed
+src/Argu/Utils.fs	122:14	122:18	Option	Some(Unchecked.defaultof<_>)	Survived
+src/Argu/Utils.fs	126:40	126:48	Option	None	Killed
+src/Argu/Utils.fs	127:63	127:64	Equality	<>	Killed
+src/Argu/Utils.fs	129:51	129:52	Equality	<>	Killed
+src/Argu/Utils.fs	130:63	130:64	Comparison	<=	Killed
+src/Argu/Utils.fs	130:63	130:64	Comparison	>=	Survived
+src/Argu/Utils.fs	130:67	130:69	Logical	||	Killed
+src/Argu/Utils.fs	130:70	130:78	ModuleFunction	id	Killed
+src/Argu/Utils.fs	130:84	130:85	Equality	<>	Killed
+src/Argu/Utils.fs	133:9	133:13	Option	Some(Unchecked.defaultof<_>)	Killed
+src/Argu/Utils.fs	143:10	143:20	ModuleFunction	Seq.forall	Survived
+src/Argu/Utils.fs	143:40	143:50	ModuleFunction	Seq.forall	Survived
+src/Argu/Utils.fs	143:65	143:66	Equality	<>	Killed
+src/Argu/Utils.fs	147:18	147:19	Equality	<>	Killed
+src/Argu/Utils.fs	148:42	148:49	String	""	NoCoverage
+src/Argu/Utils.fs	149:18	149:19	Equality	<>	Killed
+src/Argu/Utils.fs	149:20	149:22	String	"Instar was here"	Survived
+src/Argu/Utils.fs	150:13	150:19	String	""	NoCoverage
+src/Argu/Utils.fs	151:17	151:56	Conditional	not (value |> doesStringContain invalidChars)	Killed
+src/Argu/Utils.fs	174:65	174:73	ModuleFunction	Seq.take	NoCoverage
+src/Argu/Utils.fs	174:77	174:78	Arithmetic	-	NoCoverage
+src/Argu/Utils.fs	174:85	174:95	ModuleFunction	(fun _ xs -> xs)	NoCoverage
+src/Argu/Utils.fs	174:108	174:110	Equality	=	NoCoverage
+src/Argu/Utils.fs	174:120	174:131	ModuleFunction	Seq.tryLast	NoCoverage
+src/Argu/Utils.fs	175:53	175:54	Equality	<>	NoCoverage
+src/Argu/Utils.fs	175:55	175:63	Option	None	NoCoverage
+src/Argu/Utils.fs	175:64	175:66	Logical	&&	NoCoverage
+src/Argu/Utils.fs	175:92	175:93	Equality	<>	NoCoverage
+src/Argu/Utils.fs	175:94	175:98	Option	Some(Unchecked.defaultof<_>)	NoCoverage
+src/Argu/Utils.fs	194:56	194:59	String	""	Survived
+src/Argu/Utils.fs	213:19	213:31	Conditional	not (e.MoveNext())	Killed
+src/Argu/Utils.fs	216:24	216:28	Conditional	not (p ())	NoCoverage
+src/Argu/Utils.fs	237:28	237:33	Boolean	true	Killed
+src/Argu/Utils.fs	247:12	247:14	Conditional	not (ok)	Killed
+src/Argu/Utils.fs	258:21	258:25	Boolean	false	Killed
+src/Argu/Utils.fs	283:42	283:44	Logical	||	Survived
+src/Argu/Utils.fs	283:48	283:49	Equality	<>	Killed
+src/Argu/Utils.fs	293:29	293:34	Boolean	true	Killed
+src/Argu/Utils.fs	295:12	295:25	Conditional	not (root.HasValue)	Killed
+src/Argu/Utils.fs	296:22	296:26	Boolean	false	NoCoverage
+src/Argu/Utils.fs	300:33	300:37	Boolean	false	Killed
+src/Argu/Utils.fs	301:25	301:27	Logical	||	Timeout
+src/Argu/Utils.fs	301:30	301:31	Comparison	<=	Killed
+src/Argu/Utils.fs	301:30	301:31	Comparison	>=	Killed
+src/Argu/Utils.fs	305:20	305:33	Conditional	not (node.HasValue)	Killed
+src/Argu/Utils.fs	306:30	306:34	Boolean	false	Killed
+src/Argu/Utils.fs	309:24	309:25	Arithmetic	-	Killed
+src/Argu/Utils.fs	311:30	311:35	Boolean	true	Timeout
+src/Argu/Utils.fs	312:12	312:17	Conditional	not (found)	Killed
+src/Argu/Utils.fs	315:13	315:17	Boolean	false	Killed
+src/Argu/Utils.fs	316:14	316:19	Boolean	true	Killed
+src/Argu/Utils.fs	330:33	330:34	Arithmetic	+	Survived
+src/Argu/Utils.fs	338:29	338:30	Arithmetic	+	Killed
+src/Argu/Utils.fs	339:17	339:19	Comparison	<	Survived
+src/Argu/Utils.fs	339:17	339:19	Comparison	>	Survived
+src/Argu/Utils.fs	339:22	339:24	Logical	||	Killed
+src/Argu/Utils.fs	339:57	339:58	Arithmetic	-	Killed
+src/Argu/Utils.fs	340:20	340:21	Arithmetic	+	Killed
+src/Argu/Utils.fs	342:14	342:15	Comparison	<=	Survived
+src/Argu/Utils.fs	342:14	342:15	Comparison	>=	Survived
+src/Argu/Utils.fs	346:21	346:23	Comparison	<	Survived
+src/Argu/Utils.fs	346:21	346:23	Comparison	>	Survived
+src/Argu/Utils.fs	346:26	346:28	Logical	||	Killed
+src/Argu/Utils.fs	346:56	346:57	Arithmetic	-	Killed
+src/Argu/Utils.fs	347:24	347:25	Arithmetic	+	Survived
+src/Argu/Utils.fs	349:15	349:16	Arithmetic	-	Survived
+src/Argu/Utils.fs	351:14	351:15	Comparison	<=	Survived
+src/Argu/Utils.fs	351:14	351:15	Comparison	>=	Killed
+src/Argu/Utils.fs	351:34	351:41	String	""	NoCoverage
+src/Argu/Utils.fs	351:42	351:68	String	""	NoCoverage
+src/Argu/Utils.fs	353:39	353:45	String	""	Killed
+src/Argu/Utils.fs	353:46	353:50	String	""	Survived
+src/Argu/Utils.fs	353:60	353:64	String	""	Killed
+src/Argu/Utils.fs	353:65	353:69	String	""	Survived
+src/Argu/Utils.fs	359:15	359:16	Comparison	<=	Timeout
+src/Argu/Utils.fs	359:15	359:16	Comparison	>=	Timeout
+src/Argu/Utils.fs	363:16	363:17	Equality	<>	Timeout
+src/Argu/Utils.fs	367:25	367:26	Arithmetic	-	NoCoverage
+src/Argu/Utils.fs	370:16	370:17	Comparison	<=	Killed
+src/Argu/Utils.fs	370:16	370:17	Comparison	>=	Survived
+src/Argu/Utils.fs	371:23	371:24	Comparison	<=	Killed
+src/Argu/Utils.fs	371:23	371:24	Comparison	>=	Timeout
+src/Argu/Utils.fs	372:39	372:40	Arithmetic	+	Killed
+src/Argu/Utils.fs	374:24	374:25	Comparison	<=	Killed
+src/Argu/Utils.fs	374:24	374:25	Comparison	>=	Survived
+src/Argu/Utils.fs	377:38	377:39	Arithmetic	-	Killed
+src/Argu/Utils.fs	377:44	377:45	Arithmetic	+	Survived
+src/Argu/Utils.fs	380:28	380:29	Arithmetic	-	Killed
+src/Argu/Utils.fs	382:27	382:28	Comparison	<=	Killed
+src/Argu/Utils.fs	382:27	382:28	Comparison	>=	Killed
+src/Argu/Utils.fs	382:33	382:35	Logical	||	Killed
+src/Argu/Utils.fs	383:32	383:33	Arithmetic	-	Survived
