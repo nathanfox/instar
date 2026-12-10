@@ -24,7 +24,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Nightly runs only when main changed in the last day: a full matrix on unchanged code would spend minutes for nothing.
+  # Nightly runs only when main changed in the last day: a full matrix on unchanged code would spend minutes for
+  # nothing.
   changes:
     if: github.event_name == 'schedule'
     runs-on: ubuntu-latest
