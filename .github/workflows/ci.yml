@@ -4,9 +4,13 @@ name: CI
 # (only when main changed that day), and on demand. Windows and macOS runners use a private repository's Actions
 # minutes faster than Linux.
 on:
+  # Changes to Markdown and docs/ alone can't break the build, so they don't spend minutes here (the DCO check still
+  # runs on every pull request).
   push:
+    paths-ignore: ["**.md", "docs/**"]
   pull_request:
     branches: [main]
+    paths-ignore: ["**.md", "docs/**"]
   schedule:
     - cron: "23 5 * * *" # nightly, full matrix
   workflow_dispatch:

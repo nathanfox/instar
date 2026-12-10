@@ -16,3 +16,4 @@ Prior research and the acceptance benchmark live in the sibling repo
 
 [MIT](LICENSE). Contributions are accepted under the
 [Developer Certificate of Origin](https://developercertificate.org/): sign off each commit (`git commit -s`).
+See [CONTRIBUTING.md](CONTRIBUTING.md) for building, testing and conventions.
