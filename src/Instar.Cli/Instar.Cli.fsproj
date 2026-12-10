@@ -4,8 +4,12 @@
     <RollForward>Major</RollForward>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="Placeholder.fs" />
+    <Compile Include="ExitCode.fs" />
+    <Compile Include="CommandLine.fs" />
     <Compile Include="Program.fs" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Argu" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../Instar.Config/Instar.Config.fsproj" />

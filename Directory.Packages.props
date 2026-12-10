@@ -5,6 +5,7 @@
   <ItemGroup>
     <!-- FSharp.Compiler.Service 43.14.102 (bundled from M1) pins FSharp.Core to exactly this version. -->
     <PackageVersion Include="FSharp.Core" Version="11.0.102" />
+    <PackageVersion Include="Argu" Version="6.2.5" />
     <PackageVersion Include="xunit.v3" Version="4.0.4" />
   </ItemGroup>
 </Project>
