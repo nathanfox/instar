@@ -71,9 +71,9 @@ module Command =
     /// The milestone in the product plan that delivers the command.
     let plannedFor =
         function
-        | Run _
-        | Report -> "M1"
+        | Run _ -> "M1"
         | Estimate -> "M2"
+        | Report -> "M3"
         | Rank -> "M4"
         | Doctor -> "M5"
 
@@ -127,8 +127,39 @@ let private notImplemented (err: TextWriter) command =
     err.WriteLine $"instar {Command.name command}: not implemented yet (planned for {Command.plannedFor command})."
     ExitCode.NotImplemented
 
+/// A folder's path with every symbolic link in it resolved, as the shell's current folder is. MSBuild and NuGet
+/// record project paths as they're given, and one repository reached by two spellings (`/var/...` and
+/// `/private/var/...` on macOS) can lose project references between restore and build. `..` is applied before links
+/// are resolved, unlike `cd -P`; working folders don't contain it. If a folder can't be read, its path is used as it
+/// is.
+let rec physicalPath (folder: string) =
+    try
+        resolveLinks folder
+    with
+    | :? IOException
+    | :? UnauthorizedAccessException -> Path.GetFullPath folder
+
+and private resolveLinks (folder: string) =
+    let full = Path.GetFullPath folder
+    let root = Path.GetPathRoot full
+
+    full
+        .Substring(root.Length)
+        .Split([| Path.DirectorySeparatorChar; Path.AltDirectorySeparatorChar |], StringSplitOptions.RemoveEmptyEntries)
+    |> Array.fold
+        (fun (current: string) part ->
+            let next = Path.Combine(current, part)
+
+            match DirectoryInfo(next).ResolveLinkTarget true with
+            | null -> next
+            // The target's own folders may be links too.
+            | target -> physicalPath target.FullName)
+        root
+
 /// Runs the command line in `workingDirectory`, writing to `out` and `err`, and returns the exit code.
 let runIn (workingDirectory: string) (out: TextWriter) (err: TextWriter) (argv: string array) : int =
+    let workingDirectory = physicalPath workingDirectory
+
     match parse argv with
     | Help usage ->
         out.WriteLine usage
@@ -139,7 +170,7 @@ let runIn (workingDirectory: string) (out: TextWriter) (err: TextWriter) (argv: 
     | Invalid message ->
         err.WriteLine message
         ExitCode.UsageError
-    | Execute(Run cli as command) ->
+    | Execute(Run cli) ->
         // A bad configuration is a usage error, reported in full before anything runs.
         match Settings.load workingDirectory Instar.FSharp.Generator.Mutators.names cli with
         | Error problems ->
@@ -147,7 +178,7 @@ let runIn (workingDirectory: string) (out: TextWriter) (err: TextWriter) (argv: 
                 err.WriteLine $"ERROR: {problem}"
 
             ExitCode.UsageError
-        | Ok _ -> notImplemented err command
+        | Ok settings -> Run.run (version ()) settings out err
     | Execute command -> notImplemented err command
 
 /// Runs the command line in the current directory.

@@ -2,6 +2,7 @@ module Instar.Benchmark.Tests.BenchmarkTests
 
 open System
 open System.IO
+open System.Security.Cryptography
 open NJsonSchema
 open Xunit
 open Instar.Host
@@ -52,6 +53,25 @@ let private assertScores (expected: (string * int) list) (run: Run) =
 
 let private edgeCases = lazy (prepare "EdgeCases")
 
+/// PoC 2's scorecard for the Paket suite.
+let private paketScores =
+    [
+        "Marked sites", 3
+        "Sites that should get a mutant", 3
+        "...of which got none (missed sites)", 0
+        "Mutants reported", 5
+        "Correct verdicts", 3
+        "Equivalent mutants (survived, as expected)", 1
+        "False kills", 0
+        "False survivors", 0
+        "Reported no-coverage, but tests run it", 0
+        "Other unexpected no-coverage", 0
+        "Mutants where none were expected", 0
+        "Dropped (compile error) where a run was expected", 0
+        "Mutants in .fsi files", 0
+        "Mutants on unmarked lines", 1
+    ]
+
 [<Fact>]
 let ``EdgeCases: all five frameworks' verdicts are PoC 2's`` () =
     let run = run edgeCases.Value
@@ -90,25 +110,7 @@ let ``EdgeCasesPaket: the Paket suite's verdicts are PoC 2's`` () =
     let run = run (prepare "EdgeCasesPaket")
     save "EdgeCasesPaket" run
 
-    assertScores
-        [
-            "Marked sites", 3
-            "Sites that should get a mutant", 3
-            "...of which got none (missed sites)", 0
-            "Mutants reported", 5
-            "Correct verdicts", 3
-            "Equivalent mutants (survived, as expected)", 1
-            "False kills", 0
-            "False survivors", 0
-            "Reported no-coverage, but tests run it", 0
-            "Other unexpected no-coverage", 0
-            "Mutants where none were expected", 0
-            "Dropped (compile error) where a run was expected", 0
-            "Mutants in .fsi files", 0
-            "Mutants on unmarked lines", 1
-        ]
-        run
-
+    assertScores paketScores run
     assertReport 5 run
 
 [<Fact>]
@@ -129,3 +131,39 @@ let ``a mutant whose site never runs while it's active gets no verdict`` () =
     Assert.NotEmpty warm
     Assert.All(warm, fun o -> Assert.Equal(MutantStatus.Ignored, o.Status))
     Assert.All(warm, fun o -> Assert.Contains("never ran", o.Note))
+
+/// Every file under `root` outside Instar's folder, with its content's hash.
+let private snapshot (root: string) =
+    Directory.GetFiles(root, "*", SearchOption.AllDirectories)
+    |> Array.map (fun f -> Path.GetRelativePath(root, f))
+    |> Array.filter (fun f -> not (f.StartsWith(".instar" + string Path.DirectorySeparatorChar)))
+    |> Array.sort
+    |> Array.map (fun f -> f, Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(Path.Combine(root, f)))))
+    |> List.ofArray
+
+[<Fact>]
+let ``instar run on EdgeCasesPaket: PoC 2's verdicts, the reports, and nothing changed outside .instar`` () =
+    let root = copySuite "EdgeCasesPaket"
+    restoreTools root
+    let before = snapshot root
+    use out = new StringWriter()
+    use err = new StringWriter()
+    let code = Instar.Cli.CommandLine.runIn root out err [| "run" |]
+    let console = $"{out}\n{err}"
+    Assert.True((code = Instar.Cli.ExitCode.Success), console)
+    Assert.Contains("Mutation score: ", console)
+
+    let run =
+        Assert.Single(Directory.GetDirectories(Path.Combine(root, ".instar", "runs")))
+
+    for file in [ "mutation-report.json"; "mutation-report.html"; "instar.log" ] do
+        Assert.True(File.Exists(Path.Combine(run, file)), file)
+
+    let json = Path.Combine(run, "mutation-report.json")
+    Assert.Empty(schema.Value.Validate(File.ReadAllText json) |> Seq.map string)
+    let text = score root json
+
+    for label, count in paketScores do
+        Assert.True((scorecard text).TryFind label = Some count, $"{label}: expected {count}\n\n{text}\n\n{console}")
+
+    Assert.Equal<(string * string) list>(before, snapshot root)

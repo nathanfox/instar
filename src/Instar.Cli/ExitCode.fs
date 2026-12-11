@@ -5,7 +5,7 @@ module Instar.Cli.ExitCode
 [<Literal>]
 let Success = 0
 
-/// Reserved (M1): the run completed, but the mutation score is below the configured threshold.
+/// The run completed, but the mutation score is below the configured `break` threshold.
 [<Literal>]
 let BelowThreshold = 1
 
@@ -16,3 +16,8 @@ let UsageError = 2
 /// The command exists but isn't implemented yet.
 [<Literal>]
 let NotImplemented = 3
+
+/// The run can't produce verdicts: discovery found nothing to run, a build failed even after rollback, the tests
+/// fail with no mutant active, or a test framework can't run warm (NUnit 3).
+[<Literal>]
+let CannotRun = 4

@@ -1,0 +1,555 @@
+/// `instar run`: discovery, the builds, generation, the tests and the reports, end to end (M1 decision D5).
+module Instar.Cli.Run
+
+open System
+open System.Diagnostics
+open System.IO
+open System.Text.Json.Nodes
+open Instar.Build
+open Instar.Config
+open Instar.Config.Settings
+open Instar.FSharp.Generator
+open Instar.Host
+open Instar.Report
+
+/// The run can't produce verdicts: exit code 4, with what went wrong.
+exception CannotRun of problems: string list
+
+let private fail (problem: string) = raise (CannotRun [ problem ])
+
+let private orFail =
+    function
+    | Ok value -> value
+    | Error(problem: string) -> fail problem
+
+/// The case rule of the file system, for matching paths.
+let ignoreCase = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()
+
+/// How long one restore, build or test-assembly query may take.
+let private buildTimeout = TimeSpan.FromMinutes 30.0
+
+/// Rollback rounds after the first instrumented build.
+let private maxRollbackRounds = 5
+
+/// How many survivors the console lists without --verbose.
+let private survivorsShown = 20
+
+/// The console and the run's log file. Everything goes to the log; progress also to the console, and details too
+/// with --verbose. Safe to use from the host's threads.
+type private Output(out: TextWriter, log: StreamWriter, verbose: bool) =
+    let gate = obj ()
+
+    member _.Say(line: string) =
+        lock gate (fun () ->
+            out.WriteLine line
+            log.WriteLine line)
+
+    member _.Detail(line: string) =
+        lock gate (fun () ->
+            if verbose then
+                out.WriteLine line
+
+            log.WriteLine line)
+
+    /// Lines for the log only, such as a step's full output.
+    member _.Log(lines: string seq) =
+        lock gate (fun () ->
+            for line in lines do
+                log.WriteLine line)
+
+let private seconds (t: TimeSpan) = $"{t.TotalSeconds:F1} s"
+
+let private plural (n: int) (noun: string) =
+    if n = 1 then $"1 {noun}" else $"{n} {noun}s"
+
+/// MSBuild's error lines from a step's output, for the console: the full output goes to the log.
+let private errorLines (step: InstrumentedBuild.Step) =
+    let errors =
+        step.Output
+        |> List.filter (fun l -> l.Contains(": error ", StringComparison.Ordinal))
+        |> List.distinct
+
+    if errors.IsEmpty then
+        step.Output |> List.rev |> List.truncate 20 |> List.rev
+    else
+        errors |> List.truncate 20
+
+/// The mutators switched on: the defaults, changed by the configuration's `mutators`.
+let private mutators (settings: Settings) =
+    settings.Mutators
+    |> Map.fold (fun enabled name on -> if on then Set.add name enabled else Set.remove name enabled) Mutators.names
+
+/// Test projects named by patterns, from the solution's projects (to restore before their facts are read).
+let private matching (patterns: PathPattern list) (projects: string list) =
+    projects
+    |> List.filter (fun p ->
+        patterns
+        |> List.exists (fun pattern ->
+            (Glob.toRegex ignoreCase pattern.Pattern)
+                .IsMatch(Path.GetRelativePath(pattern.Base, p).Replace('\\', '/'))))
+
+/// MSBuild's artifacts folder keys build output by project name, so two projects with one name in a build would
+/// overwrite each other's output.
+let internal checkNames (facts: Discovery.ProjectFacts list) (tests: Discovery.ProjectFacts list) =
+    // One project can be spelt in two cases where the file system ignores case.
+    let key (path: string) =
+        if ignoreCase then path.ToLowerInvariant() else path
+
+    let byPath = facts |> List.map (fun f -> key f.Path, f) |> Map.ofList
+
+    // The projects in the build, by key, each with the first spelling met.
+    let rec closure (seen: Map<string, string>) (pending: string list) =
+        match pending with
+        | [] -> seen
+        | p :: rest when seen.ContainsKey(key p) -> closure seen rest
+        | p :: rest ->
+            let references =
+                byPath
+                |> Map.tryFind (key p)
+                |> Option.map _.References
+                |> Option.defaultValue []
+
+            closure (seen.Add(key p, p)) (references @ rest)
+
+    let built = closure Map.empty (tests |> List.map _.Path) |> Map.values
+
+    let clashes =
+        built
+        |> Seq.groupBy (fun p -> Path.GetFileNameWithoutExtension(p).ToLowerInvariant())
+        |> Seq.filter (fun (_, ps) -> Seq.length ps > 1)
+        |> List.ofSeq
+
+    if not clashes.IsEmpty then
+        raise (
+            CannotRun
+                [
+                    for _, ps in clashes ->
+                        let paths = ps |> Seq.sort |> String.concat ", "
+                        $"two projects in the build have the same name, so their build output would collide: {paths}"
+                ]
+        )
+
+/// Chooses which live mutants to run for `--sample`, and what the rest are reported as.
+let sample (settings: Settings) (live: int list) : int list * Map<int, string> * int option =
+    match settings.Sample with
+    | Some n when n < live.Length ->
+        let seed = settings.Seed |> Option.defaultWith (fun () -> Random.Shared.Next())
+        // Without repeats: the first n of a shuffle, the same for the same seed and mutants.
+        let shuffled = List.toArray live
+        Random(seed).Shuffle shuffled
+        let chosen = Array.take n shuffled
+        let chosenSet = set chosen
+
+        let reason = $"not in the sample (--sample {n} --seed {seed})"
+
+        chosen |> List.ofArray |> List.sort,
+        live
+        |> List.filter (chosenSet.Contains >> not)
+        |> List.map (fun id -> id, reason)
+        |> Map.ofList,
+        Some seed
+    | _ -> live, Map.empty, settings.Seed
+
+/// The settings a report records as its `config`.
+let private config (settings: Settings) (root: string) (seed: int option) =
+    let shown (p: PathPattern) =
+        Path.GetRelativePath(root, Path.Combine(p.Base, p.Pattern)).Replace('\\', '/')
+
+    let list (patterns: PathPattern list) =
+        JsonArray(
+            patterns
+            |> List.map (fun p -> JsonValue.Create(shown p) :> JsonNode)
+            |> Array.ofList
+        )
+
+    let o = JsonObject()
+
+    settings.ConfigFile
+    |> Option.iter (fun f -> o["configFile"] <- JsonValue.Create(Path.GetRelativePath(root, f).Replace('\\', '/')))
+
+    o["mutate"] <- list settings.Mutate
+    o["tests"] <- list settings.Tests
+
+    settings.TargetFramework
+    |> Option.iter (fun f -> o["targetFramework"] <- JsonValue.Create f)
+
+    let mutators = JsonObject()
+
+    for KeyValue(name, on) in settings.Mutators do
+        mutators[name] <- JsonValue.Create on
+
+    o["mutators"] <- mutators
+
+    o["thresholds"] <-
+        JsonObject(
+            dict
+                [
+                    "high", JsonValue.Create settings.Thresholds.High :> JsonNode
+                    "low", JsonValue.Create settings.Thresholds.Low
+                    "break", JsonValue.Create settings.Thresholds.Break
+                ]
+        )
+
+    o["timeouts"] <-
+        JsonObject(
+            dict
+                [
+                    "baselineSeconds", JsonValue.Create settings.Timeouts.BaselineSeconds :> JsonNode
+                    "extraSeconds", JsonValue.Create settings.Timeouts.ExtraSeconds
+                ]
+        )
+
+    settings.Sample |> Option.iter (fun n -> o["sample"] <- JsonValue.Create n)
+    seed |> Option.iter (fun s -> o["seed"] <- JsonValue.Create s)
+    o
+
+/// A test assembly to run: its project, framework and path, and its name in the report.
+type private TestAssembly =
+    {
+        Project: string
+        Framework: string
+        Path: string
+        Name: string
+    }
+
+let private execute (version: string) (settings: Settings) (o: Output) (runFolder: string) (started: Stopwatch) =
+    let root = settings.WorkingDirectory
+
+    let shown (path: string) =
+        Path.GetRelativePath(root, path).Replace('\\', '/')
+
+    let solution = Solution.find root |> orFail
+    o.Say $"Instar {version.Split('+')[0]}: {shown solution}"
+
+    let build: InstrumentedBuild.Settings =
+        {
+            Root = root
+            Output = settings.Output
+            Projects = []
+            Configuration = "Debug"
+            Timeout = buildTimeout
+        }
+
+    let globals = InstrumentedBuild.globalProperties build
+
+    let step (name: string) (result: InstrumentedBuild.Step) =
+        o.Log result.Output
+
+        if not result.Succeeded then
+            raise (CannotRun($"{name} failed:" :: (errorLines result |> List.map (fun l -> "  " + l))))
+
+        o.Say $"{name}: {seconds result.Duration}"
+
+    // 1. Discovery: restore what may hold tests (the whole solution, or the test projects named), then read each
+    //    project's facts through MSBuild.
+    let inSolution = Solution.projects solution |> orFail
+
+    let toRestore =
+        if settings.Tests.IsEmpty then
+            [ solution ]
+        else
+            match matching settings.Tests inSolution with
+            | [] -> [ solution ] // discovery reports the patterns that match nothing
+            | named -> named
+
+    step "Restore" (InstrumentedBuild.restore { build with Projects = toRestore })
+
+    let facts =
+        inSolution
+        |> List.map (fun p -> async { return p, Solution.facts root globals p })
+        |> fun jobs -> Async.Parallel(jobs, max 1 (Environment.ProcessorCount / 2))
+        |> Async.RunSynchronously
+        |> List.ofArray
+        |> List.choose (function
+            | _, Ok f -> Some f
+            | p, Error e ->
+                o.Say $"Skipped {shown p}: MSBuild can't evaluate it (see the log)."
+                o.Log [ e ]
+                None)
+
+    let selection =
+        match Discovery.select ignoreCase settings facts with
+        | Ok s -> s
+        | Error problems -> raise (CannotRun problems)
+
+    checkNames facts selection.Tests
+
+    let names (ps: Discovery.ProjectFacts list) =
+        ps
+        |> List.map (_.Path >> Path.GetFileNameWithoutExtension)
+        |> String.concat ", "
+
+    o.Say $"Test projects: {names selection.Tests}"
+    o.Say $"Mutating: {names selection.Mutate}"
+
+    let build =
+        { build with
+            Projects = selection.Tests |> List.map _.Path
+        }
+
+    // 2. The plain build (analysis reads referenced projects' assemblies), analysis and generation, and the
+    //    instrumented build with rollback.
+    step "Build" (InstrumentedBuild.plainBuild build)
+
+    let watch = Stopwatch.StartNew()
+
+    let analyses =
+        Projects.loadAndAnalyze
+            ignoreCase
+            root
+            globals
+            { Sites.defaultOptions with
+                Mutators = mutators settings
+            }
+            (Projects.isUserSource ignoreCase root [ settings.Output ])
+            [
+                for p in selection.Mutate ->
+                    {
+                        Path = p.Path
+                        TargetFramework = settings.TargetFramework
+                    }
+            ]
+        |> List.map orFail
+
+    for a in analyses do
+        if not a.Errors.IsEmpty then
+            o.Detail $"{shown a.Path}: the compiler service reported {a.Errors.Length} errors (see the log)."
+            o.Log a.Errors
+
+    let generate dropped =
+        Generation.generate root (InstrumentedBuild.generatedPath build) 1 dropped analyses
+
+    let first =
+        try
+            generate Set.empty
+        with :? ArgumentException as e ->
+            fail e.Message
+
+    let mutantCount = first.Sites |> List.sumBy (fun s -> s.Site.Mutants.Length)
+    let fileCount = first.Sites |> List.distinctBy _.File |> List.length
+    let mutants = plural mutantCount "mutant"
+    let files = plural fileCount "file"
+    o.Say $"Analysis: {mutants} in {files}, {seconds watch.Elapsed}"
+
+    if mutantCount = 0 then
+        fail "no mutants: the projects to mutate have no code Instar's mutators change"
+
+    let instrumented =
+        InstrumentedBuild.build build ignoreCase maxRollbackRounds generate
+
+    for round in instrumented.Rounds do
+        o.Log round.Step.Output
+
+    let generation, built =
+        match instrumented.Outcome with
+        | InstrumentedBuild.Built(g, s) -> g, s
+        | InstrumentedBuild.Failed mapping ->
+            raise (
+                CannotRun(
+                    "the instrumented build failed, and rolling back mutants didn't fix it:"
+                    :: [
+                        for e in mapping.Unmapped |> List.truncate 20 ->
+                            $"  {e.File}({e.Line},{e.Column}): {e.Code}: {e.Message}"
+                    ]
+                )
+            )
+
+    let dropped = generation.Sites |> List.filter _.Dropped
+
+    let rolledBack =
+        if dropped.IsEmpty then
+            ""
+        else
+            let count = dropped |> List.sumBy (fun s -> s.Site.Mutants.Length)
+            let rounds = instrumented.Rounds.Length
+            let mutants = plural count "mutant"
+            let builds = plural rounds "failed build"
+            $"; {mutants} rolled back (compile errors), after {builds}"
+
+    o.Say $"Instrumented build: {seconds built.Duration}{rolledBack}"
+
+    // 3. The tests.
+    let assemblies =
+        [
+            for project in selection.Tests do
+                let targets = Msbuild.targets root globals project.Path |> orFail
+
+                let chosen =
+                    match settings.TargetFramework with
+                    | None -> targets
+                    | Some f ->
+                        targets
+                        |> List.filter (fun (framework, _) ->
+                            String.Equals(framework, f, StringComparison.OrdinalIgnoreCase))
+
+                if chosen.IsEmpty then
+                    fail $"{shown project.Path} doesn't build for {settings.TargetFramework.Value}"
+
+                for framework, path in chosen ->
+                    {
+                        Project = project.Path
+                        Framework = framework
+                        Path = path
+                        Name =
+                            if chosen.Length > 1 then
+                                $"{shown project.Path} ({framework})"
+                            else
+                                shown project.Path
+                    }
+        ]
+
+    let live =
+        [
+            for s in generation.Sites do
+                if not s.Dropped then
+                    yield! Generation.mutants s |> List.map fst
+        ]
+
+    let toRun, notRun, seed = sample settings live
+
+    if toRun.Length < live.Length then
+        o.Say $"Sample: {toRun.Length} of {live.Length} mutants (--seed {seed.Value} repeats it)"
+
+    let setup = started.Elapsed
+
+    let options =
+        HostOptions(
+            BaselineTimeout = TimeSpan.FromSeconds(float settings.Timeouts.BaselineSeconds),
+            ExtraTimeout = TimeSpan.FromSeconds(float settings.Timeouts.ExtraSeconds),
+            Log = Action<string> o.Detail
+        )
+
+    let runs =
+        [
+            for i, a in List.indexed assemblies do
+                let shortName =
+                    if a.Name.EndsWith ")" then
+                        $"{Path.GetFileNameWithoutExtension a.Project} ({a.Framework})"
+                    else
+                        Path.GetFileNameWithoutExtension a.Project
+
+                o.Say $"Testing with {shortName} ({i + 1} of {assemblies.Length})"
+                let watch = Stopwatch.StartNew()
+
+                let result =
+                    try
+                        // GetResult throws the task's own exception, not an AggregateException.
+                        ProjectRunner
+                            .RunAsync(a.Path, toRun, generation.NextId, Path.Combine(runFolder, "work"), options)
+                            .GetAwaiter()
+                            .GetResult()
+                    with
+                    | :? BaselineFailedException as e ->
+                        fail
+                            $"{a.Name}: the tests must pass with no mutant active, or no verdict can be trusted: {e.Message}"
+                    | :? FrameworkFailureException as e -> fail $"{a.Name}: {e.Message}"
+
+                let mutantsToRun = plural toRun.Length "mutant"
+
+                let count status =
+                    result.Outcomes |> Seq.filter (fun x -> x.Status = status) |> Seq.length
+
+                o.Say(
+                    $"  {result.Covered.Count} of {mutantsToRun} reached; "
+                    + $"{count MutantStatus.Killed} killed, {count MutantStatus.Survived} survived, "
+                    + $"{count MutantStatus.Timeout} timed out, {count MutantStatus.RuntimeError} crashed, "
+                    + $"{count MutantStatus.Ignored} without a verdict; {seconds watch.Elapsed}"
+                )
+
+                yield ({ Name = a.Name; Result = result }: Results.TestRun)
+        ]
+
+    // 4. The reports.
+    let baselines =
+        runs |> List.sumBy (fun r -> r.Result.ColdBaseline.Ticks) |> TimeSpan.FromTicks
+
+    let testing = started.Elapsed - setup
+
+    let report =
+        { Results.build root settings.Thresholds generation runs notRun with
+            Config = Some(config settings root seed)
+            Performance =
+                Some
+                    {
+                        Setup = setup
+                        InitialRun = baselines
+                        Mutation = max TimeSpan.Zero (testing - baselines)
+                    }
+        }
+
+    let written =
+        Reports.write runFolder (Path.GetFileNameWithoutExtension solution) report
+
+    o.Say ""
+
+    for line in Summary.lines (if settings.Verbose then None else Some survivorsShown) report do
+        o.Say line
+
+    o.Say ""
+    o.Say $"Reports: {shown written.Html}"
+    o.Say $"         {shown written.Json}"
+    o.Say $"Done in {seconds started.Elapsed}."
+
+    if Metrics.belowBreak settings.Thresholds (Metrics.ofReport report) then
+        ExitCode.BelowThreshold
+    else
+        ExitCode.Success
+
+/// Prepares Instar's folder and claims a run folder, `<output>/runs/<local time>`, by creating its log: a second run
+/// started in the same second gets the next suffix.
+let private claimRunFolder (settings: Settings) =
+    InstrumentedBuild.prepareOutput settings.Output
+    // For editors: an instar.json with "$schema": ".instar/instar.schema.json" gets completion and checks.
+    File.WriteAllText(Path.Combine(settings.Output, "instar.schema.json"), Schema.text ())
+    let stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss")
+
+    Seq.initInfinite (fun i -> Path.Combine(settings.Output, "runs", (if i = 0 then stamp else $"{stamp}-{i + 1}")))
+    |> Seq.pick (fun folder ->
+        Directory.CreateDirectory folder |> ignore
+        let logPath = Path.Combine(folder, "instar.log")
+
+        try
+            let stream =
+                new FileStream(logPath, FileMode.CreateNew, FileAccess.Write, FileShare.Read)
+
+            Some(folder, logPath, new StreamWriter(stream, AutoFlush = true))
+        with :? IOException when File.Exists logPath ->
+            None)
+
+/// Runs `instar run` with loaded settings, writing progress to `out` and problems to `err`; returns the exit code.
+let run (version: string) (settings: Settings) (out: TextWriter) (err: TextWriter) : int =
+    let started = Stopwatch.StartNew()
+
+    match
+        (try
+            Ok(claimRunFolder settings)
+         with e ->
+             Error e)
+    with
+    | Error e ->
+        err.WriteLine $"ERROR: can't write to Instar's folder, {settings.Output}: {e.Message}"
+        ExitCode.CannotRun
+    | Ok(folder, logPath, writer) ->
+        use log = writer
+        let o = Output(out, log, settings.Verbose)
+
+        let shownLog =
+            Path.GetRelativePath(settings.WorkingDirectory, logPath).Replace('\\', '/')
+
+        try
+            execute version settings o folder started
+        with
+        | CannotRun problems ->
+            log.WriteLine "Stopped:"
+
+            for p in problems do
+                err.WriteLine(if p.StartsWith "  " then p else $"ERROR: {p}")
+                log.WriteLine p
+
+            err.WriteLine $"The run can't produce verdicts. Details: {shownLog}"
+            ExitCode.CannotRun
+        | e ->
+            log.WriteLine(string e)
+            err.WriteLine $"ERROR: Instar failed unexpectedly: {e.Message}"
+            err.WriteLine $"The run can't produce verdicts. Details: {shownLog}"
+            ExitCode.CannotRun

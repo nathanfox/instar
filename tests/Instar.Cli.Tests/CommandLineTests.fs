@@ -38,10 +38,9 @@ let ``--version prints the tool's version`` () =
     Assert.Equal("", err)
 
 [<Theory>]
-[<InlineData("run", "M1")>]
 [<InlineData("estimate", "M2")>]
 [<InlineData("rank", "M4")>]
-[<InlineData("report", "M1")>]
+[<InlineData("report", "M3")>]
 [<InlineData("doctor", "M5")>]
 let ``each command is a stub that says when it arrives`` (command: string, milestone: string) =
     let code, out, err = instar command
@@ -70,6 +69,7 @@ let ``exit codes are distinct`` () =
             ExitCode.BelowThreshold
             ExitCode.UsageError
             ExitCode.NotImplemented
+            ExitCode.CannotRun
         ]
 
     Assert.Equal(codes.Length, List.distinct codes |> List.length)
@@ -135,11 +135,67 @@ let ``run checks options that depend on each other`` () =
     Assert.Equal("ERROR: --seed only applies with --sample", err.TrimEnd())
 
 [<Fact>]
-let ``run with a valid configuration gets as far as the not-yet-implemented engine`` () =
-    let code, _, err =
+let ``run with a valid configuration starts, and needs a solution`` () =
+    let code, out, err =
         instarIn
             [ "ci.json", "{ \"thresholds\": { \"break\": 50 } }" ]
             "run --config ci.json -p src/**/*.fsproj --sample 10 --seed 1"
 
-    Assert.Equal(ExitCode.NotImplemented, code)
-    Assert.Equal("instar run: not implemented yet (planned for M1).", err.TrimEnd())
+    Assert.Equal(ExitCode.CannotRun, code)
+    Assert.Equal("", out)
+    Assert.StartsWith("ERROR: no solution file (.sln or .slnx) in ", err)
+    Assert.Matches(@"The run can't produce verdicts\. Details: \.instar/runs/\d{8}-\d{6}/instar\.log", err)
+
+[<Fact>]
+let ``run refuses a folder with two solutions`` () =
+    let code, _, err = instarIn [ "A.sln", ""; "B.slnx", "<Solution />" ] "run"
+    Assert.Equal(ExitCode.CannotRun, code)
+    Assert.Contains("several solution files", err)
+    Assert.Contains("(A.sln, B.slnx)", err)
+
+[<Fact>]
+let ``run on a solution without test projects says so, and writes its log in Instar's folder`` () =
+    let dir = Directory.CreateTempSubdirectory("instar-cli-").FullName
+    File.WriteAllText(Path.Combine(dir, "Empty.slnx"), "<Solution />")
+    use out = new StringWriter()
+    use err = new StringWriter()
+    let code = CommandLine.runIn dir out err [| "run" |]
+    Assert.Equal(ExitCode.CannotRun, code)
+    Assert.StartsWith("ERROR: no test projects found", err.ToString())
+    Assert.Equal("*\n", File.ReadAllText(Path.Combine(dir, ".instar", ".gitignore")))
+    Assert.Equal(Instar.Config.Schema.text (), File.ReadAllText(Path.Combine(dir, ".instar", "instar.schema.json")))
+
+    let log =
+        Directory.GetFiles(Path.Combine(dir, ".instar", "runs"), "instar.log", SearchOption.AllDirectories)
+
+    Assert.Single log |> ignore
+    Assert.Contains("no test projects found", File.ReadAllText log[0])
+    Assert.StartsWith("Instar ", out.ToString())
+
+[<Fact>]
+let ``the working folder is used by its real path, with symbolic links resolved`` () =
+    let dir = Directory.CreateTempSubdirectory("instar-cli-").FullName
+    let real = Directory.CreateDirectory(Path.Combine(dir, "real", "repo")).FullName
+    let link = Path.Combine(dir, "link")
+    Directory.CreateSymbolicLink(link, Path.Combine(dir, "real")) |> ignore
+    let physical = CommandLine.physicalPath (Path.GetTempPath())
+    Assert.Equal(CommandLine.physicalPath real, CommandLine.physicalPath (Path.Combine(link, "repo")))
+    Assert.StartsWith(physical, CommandLine.physicalPath real)
+    Assert.Equal(CommandLine.physicalPath real, CommandLine.physicalPath (Path.Combine(link, "repo", "..", "repo")))
+
+[<Fact>]
+let ``a folder that can't be resolved is used as it is`` () =
+    let missing = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"), "gone")
+    Assert.EndsWith(Path.Combine("gone"), CommandLine.physicalPath missing)
+
+[<Fact>]
+let ``--output naming an existing folder leaves its .gitignore alone, and each run gets its own folder`` () =
+    let dir = Directory.CreateTempSubdirectory("instar-cli-").FullName
+    File.WriteAllText(Path.Combine(dir, "Empty.slnx"), "<Solution />")
+    File.WriteAllText(Path.Combine(dir, ".gitignore"), "bin/\n")
+    use out = new StringWriter()
+    use err = new StringWriter()
+    Assert.Equal(ExitCode.CannotRun, CommandLine.runIn dir out err [| "run"; "--output"; "." |])
+    Assert.Equal(ExitCode.CannotRun, CommandLine.runIn dir out err [| "run"; "--output"; "." |])
+    Assert.Equal("bin/\n", File.ReadAllText(Path.Combine(dir, ".gitignore")))
+    Assert.Equal(2, Directory.GetDirectories(Path.Combine(dir, "runs")).Length)

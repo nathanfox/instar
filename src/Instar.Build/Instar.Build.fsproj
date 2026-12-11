@@ -7,8 +7,10 @@
     <Compile Include="Msbuild.fs" />
     <Compile Include="Glue.fs" />
     <Compile Include="InstrumentedBuild.fs" />
+    <Compile Include="Solution.fs" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="../Instar.Config/Instar.Config.fsproj" />
     <ProjectReference Include="../Instar.FSharp.Generator/Instar.FSharp.Generator.fsproj" />
     <!-- The runtime switch ships inside the tool through this reference (M1 decision D3). -->
     <ProjectReference Include="../Instar.MutantControl/Instar.MutantControl.csproj" />

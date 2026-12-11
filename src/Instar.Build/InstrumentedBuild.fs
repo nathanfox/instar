@@ -71,10 +71,21 @@ let private each (settings: Settings) (command: string) (extra: string list) =
         Duration = runs |> List.sumBy (fun r -> r.Duration.Ticks) |> TimeSpan.FromTicks
     }
 
+/// Creates Instar's output folder. A folder Instar creates, or its default `.instar`, gets a `.gitignore` of `*`, so
+/// it's never committed (M1 decision D5). An existing folder by another name (`--output .`) is the user's: its
+/// `.gitignore` is left alone.
+let prepareOutput (output: string) =
+    let isNew = not (Directory.Exists output)
+    Directory.CreateDirectory output |> ignore
+    let gitignore = Path.Combine(output, ".gitignore")
+    let name = Path.GetFileName(Path.TrimEndingDirectorySeparator output)
+
+    if (isNew || name = ".instar") && not (File.Exists gitignore) then
+        File.WriteAllText(gitignore, "*\n")
+
 /// Restores the projects into the artifacts folder, and marks Instar's output folder as never to be committed.
 let restore (settings: Settings) =
-    Directory.CreateDirectory settings.Output |> ignore
-    File.WriteAllText(Path.Combine(settings.Output, ".gitignore"), "*\n")
+    prepareOutput settings.Output
     each settings "restore" []
 
 /// The plain build: the baseline for timing, and what analysis reads referenced projects' assemblies from.

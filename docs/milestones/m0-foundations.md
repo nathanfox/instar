@@ -60,7 +60,9 @@ it must understand the user's F# code, and a newer one reads older language vers
 
 **Recommended:**
 
-- **Instar targets `net10.0` with `RollForward=Major`,** so it runs on .NET 10 and on 11.
+- **Instar targets `net10.0` with `RollForward=Major`,** so it runs on .NET 10 and on 11. *Revised in M1 T9:
+  `RollForward=LatestMajor`, so it runs on the newest runtime installed: project loading brings the MSBuild of the SDK
+  the repository selects into Instar's process, and SDK 11's MSBuild needs .NET 11.*
 - **It bundles FCS 43.14.102,** so it can analyse F# 11 code as well as F# 10.
 - **`global.json` pins SDK 10.0.4xx** for Instar's own build, with `rollForward: latestFeature`.
 - **CI runs with both SDK 10 and SDK 11** from M1, when there is F# analysis to test.

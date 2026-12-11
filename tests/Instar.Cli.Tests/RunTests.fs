@@ -1,0 +1,97 @@
+module Instar.Cli.Tests.RunTests
+
+open Xunit
+open Instar.Cli
+open Instar.Config
+open Instar.Config.Settings
+
+let private settings sample seed =
+    match Settings.merge "/work" None ConfigFile.empty noCommandLineSettings with
+    | Ok s -> { s with Sample = sample; Seed = seed }
+    | Error e -> failwithf "%A" e
+
+let private live = [ 1..100 ]
+
+[<Fact>]
+let ``without --sample every live mutant runs`` () =
+    let run, notRun, seed = Run.sample (settings None None) live
+    Assert.Equal<int list>(live, run)
+    Assert.Empty notRun
+    Assert.Equal(None, seed)
+
+[<Fact>]
+let ``a sample has no repeats, and the rest are reported as not run with the command that repeats it`` () =
+    let run, notRun, seed = Run.sample (settings (Some 10) (Some 7)) live
+    Assert.Equal(10, run.Length)
+    Assert.Equal(10, List.distinct run |> List.length)
+    Assert.Equal<int list>(List.sort run, run)
+    Assert.Equal(90, notRun.Count)
+    Assert.Equal(Some 7, seed)
+    Assert.True(run |> List.forall (notRun.ContainsKey >> not))
+    Assert.Equal("not in the sample (--sample 10 --seed 7)", notRun[notRun.Keys |> Seq.head])
+
+[<Fact>]
+let ``the same seed gives the same sample, another seed another one`` () =
+    let first, _, _ = Run.sample (settings (Some 10) (Some 7)) live
+    let again, _, _ = Run.sample (settings (Some 10) (Some 7)) live
+    let other, _, _ = Run.sample (settings (Some 10) (Some 8)) live
+    Assert.Equal<int list>(first, again)
+    Assert.NotEqual<int list>(first, other)
+
+[<Fact>]
+let ``without --seed a seed is chosen and returned, so the sample can be repeated`` () =
+    let run, _, seed = Run.sample (settings (Some 10) None) live
+    Assert.True seed.IsSome
+    let again, _, _ = Run.sample (settings (Some 10) seed) live
+    Assert.Equal<int list>(run, again)
+
+[<Fact>]
+let ``a sample as large as the mutants runs them all`` () =
+    let run, notRun, _ = Run.sample (settings (Some 100) (Some 1)) live
+    Assert.Equal<int list>(live, run)
+    Assert.Empty notRun
+
+let private project path references : Discovery.ProjectFacts =
+    {
+        Path = path
+        IsFSharp = true
+        IsTestApplication = false
+        References = references
+    }
+
+[<Fact>]
+let ``two projects with one name in the build are refused, ignoring case`` () =
+    let lib = project "/r/src/Lib/Lib.fsproj" []
+    let other = project "/r/other/lib/lib.fsproj" []
+    let tests = project "/r/tests/T/T.fsproj" [ lib.Path; other.Path ]
+
+    let e =
+        Assert.Throws<Run.CannotRun>(fun () -> Run.checkNames [ lib; other; tests ] [ tests ])
+
+    Assert.Contains("/r/other/lib/lib.fsproj, /r/src/Lib/Lib.fsproj", e.problems.Head)
+
+[<Fact>]
+let ``the name check follows references, and ignores projects outside the build`` () =
+    let lib = project "/r/src/Lib/Lib.fsproj" []
+    let core = project "/r/src/Core/Core.fsproj" [ lib.Path ]
+    let unused = project "/r/samples/Lib/Lib.fsproj" []
+    let tests = project "/r/tests/T/T.fsproj" [ core.Path ]
+    Run.checkNames [ lib; core; unused; tests ] [ tests ]
+
+    let deep = project "/r/deep/Lib/Lib.fsproj" []
+
+    let core2 =
+        { core with
+            References = [ lib.Path; deep.Path ]
+        }
+
+    Assert.Throws<Run.CannotRun>(fun () -> Run.checkNames [ lib; core2; deep; tests ] [ tests ])
+    |> ignore
+
+[<Fact>]
+let ``the name check treats one project spelt in two cases as one, where the file system ignores case`` () =
+    if Run.ignoreCase then
+        let lib = project "/r/src/Lib/Lib.fsproj" []
+        let a = project "/r/tests/A/A.fsproj" [ lib.Path ]
+        let b = project "/r/tests/B/B.fsproj" [ "/r/src/lib/Lib.fsproj" ]
+        Run.checkNames [ lib; a; b ] [ a; b ]

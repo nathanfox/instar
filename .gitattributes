@@ -11,3 +11,4 @@ poc/**/results/** -text
 # Vendored third-party files stay byte-for-byte as published (tests check the bundle's hash).
 src/Instar.Report/vendor/** -text
 tests/Instar.Report.Tests/schema/** -text
+src/Instar.Cli/notices/** -text

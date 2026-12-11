@@ -2,7 +2,9 @@
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <OutputType>Exe</OutputType>
-    <RollForward>Major</RollForward>
+    <!-- The latest installed runtime, not only a newer one when .NET 10 is missing: project loading brings the MSBuild
+         of the SDK the repository selects into Instar's process, and SDK 11's MSBuild needs .NET 11 (M1 T7, T9). -->
+    <RollForward>LatestMajor</RollForward>
     <IsPackable>true</IsPackable>
     <PackAsTool>true</PackAsTool>
     <ToolCommandName>instar</ToolCommandName>
@@ -11,8 +13,16 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="ExitCode.fs" />
+    <Compile Include="Run.fs" />
     <Compile Include="CommandLine.fs" />
     <Compile Include="Program.fs" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Notices for what the tool redistributes: THIRD-PARTY-NOTICES.md lists them all. -->
+    <None Include="../../THIRD-PARTY-NOTICES.md" Pack="true" PackagePath="/" />
+    <None Include="notices/*" Pack="true" PackagePath="notices/" />
+    <None Include="../Instar.Report/vendor/mutation-testing-elements/LICENSE;../Instar.Report/vendor/mutation-testing-elements/THIRD-PARTY-NOTICES.txt"
+          Pack="true" PackagePath="notices/mutation-testing-elements/" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Argu" />

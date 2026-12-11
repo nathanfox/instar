@@ -72,6 +72,18 @@ let private dotnet (folder: string) (arguments: string list) =
     proc.WaitForExit()
     proc.ExitCode, output.Result + error.Result
 
+/// Restores the suite's local tools, as a developer has before running anything (the Paket suite's restore runs
+/// `dotnet paket restore`).
+let restoreTools (root: string) =
+    if
+        File.Exists(Path.Combine(root, "dotnet-tools.json"))
+        || File.Exists(Path.Combine(root, ".config", "dotnet-tools.json"))
+    then
+        let code, output = dotnet root [ "tool"; "restore" ]
+
+        if code <> 0 then
+            failwithf "dotnet tool restore failed:\n%s" output
+
 /// A suite built instrumented: its folder, build settings, generation, test applications and live mutants.
 type Prepared =
     {
@@ -117,15 +129,7 @@ let prepare (suite: string) =
         if not step.Succeeded then
             failwithf "%s failed:\n%s" name (String.concat "\n" step.Output)
 
-    // Local tools first, as in a fresh checkout: the Paket suite's restore runs `dotnet paket restore`.
-    if
-        File.Exists(Path.Combine(root, "dotnet-tools.json"))
-        || File.Exists(Path.Combine(root, ".config", "dotnet-tools.json"))
-    then
-        let code, output = dotnet root [ "tool"; "restore" ]
-
-        if code <> 0 then
-            failwithf "dotnet tool restore failed:\n%s" output
+    restoreTools root
 
     check "restore" (InstrumentedBuild.restore settings)
     check "plain build" (InstrumentedBuild.plainBuild settings)
@@ -185,6 +189,32 @@ let host (prepared: Prepared) (hitCapacity: int) (assembly: string) =
     |> Async.AwaitTask
     |> Async.RunSynchronously
 
+/// Scores a report on a suite's copy with compare.fsx, and returns the scorecard's text.
+let score (root: string) (json: string) =
+    let scorecardFile = Path.Combine(Path.GetDirectoryName json, "scorecard.md")
+
+    let code, output =
+        dotnet
+            repository
+            [
+                "fsi"
+                Path.Combine(repository, "tools", "compare", "compare.fsx")
+                "--source"
+                root
+                // The instrumented copies would be scored as sources too.
+                "--exclude"
+                ".instar"
+                "--stryker"
+                json
+                "--out"
+                scorecardFile
+            ]
+
+    if code <> 0 then
+        failwithf "compare.fsx failed:\n%s" output
+
+    File.ReadAllText scorecardFile
+
 /// The outcome of a scored run: the scorecard's counts and text, the per-project results, the report and its files,
 /// and the log.
 type Run =
@@ -221,29 +251,7 @@ let run (prepared: Prepared) =
 
     let written = Reports.write work (Path.GetFileName prepared.Root) report
 
-    let scorecardFile = Path.Combine(work, "scorecard.md")
-
-    let code, output =
-        dotnet
-            repository
-            [
-                "fsi"
-                Path.Combine(repository, "tools", "compare", "compare.fsx")
-                "--source"
-                prepared.Root
-                // The instrumented copies would be scored as sources too.
-                "--exclude"
-                ".instar"
-                "--stryker"
-                written.Json
-                "--out"
-                scorecardFile
-            ]
-
-    if code <> 0 then
-        failwithf "compare.fsx failed:\n%s" output
-
-    let text = File.ReadAllText scorecardFile
+    let text = score prepared.Root written.Json
 
     {
         Scores = scorecard text

@@ -54,6 +54,7 @@ Before you open a pull request, also run what CI runs:
 dotnet fantomas src tests           # format F# (CI runs it with --check)
 dotnet format Instar.slnx           # format C# (CI runs it with --verify-no-changes)
 scripts/test-install.sh             # pack, install the tool from a local feed, and run it
+scripts/test-run.sh                 # install it, run it on a copy of bench/EdgeCases, check it changed nothing else
 ```
 
 ## Repository layout
@@ -62,7 +63,7 @@ scripts/test-install.sh             # pack, install the tool from a local feed, 
 |---|---|
 | `src/` | The product: the CLI and its libraries (one project per layer, see the [plan](docs/product-plan.md#4-architecture)) |
 | `tests/` | One test project per `src/` project, in the same language |
-| `scripts/` | The install check and the DCO check |
+| `scripts/` | The install check, the installed tool's run on the benchmark, and the DCO check |
 | `tools/` | Development checks: `compare/` scores a benchmark run; `poc-parity/` shows the generator's output is exactly PoC 2's; `build-check/` runs the build pipeline on a repository and checks it changed nothing outside `.instar` |
 | `bench/` | Benchmark suites with expected mutation verdicts |
 | `poc/` | The proofs of concept and the real-world trial. **Frozen:** they're the record behind the plan, so they aren't changed. Product code is copied into `src/` and improved there |

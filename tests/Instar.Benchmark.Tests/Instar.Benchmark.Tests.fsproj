@@ -21,5 +21,6 @@
     <ProjectReference Include="../../src/Instar.Build/Instar.Build.fsproj" />
     <ProjectReference Include="../../src/Instar.Host/Instar.Host.csproj" />
     <ProjectReference Include="../../src/Instar.Report/Instar.Report.fsproj" />
+    <ProjectReference Include="../../src/Instar.Cli/Instar.Cli.fsproj" />
   </ItemGroup>
 </Project>

@@ -30,17 +30,25 @@ let propertyArguments (properties: (string * string) list) =
 /// How long a property query may take.
 let private queryTimeout = TimeSpan.FromMinutes 5.0
 
-/// The evaluated values of `names` in `project`, with the global properties. An error carries MSBuild's output when the
-/// project can't be evaluated.
-let properties
+/// What an evaluation query returns: properties by name, and each item type's items by their full paths.
+type Evaluation =
+    {
+        Properties: Map<string, string>
+        Items: Map<string, string list>
+    }
+
+/// Evaluates `project` with the global properties and returns the named properties and items. An error carries
+/// MSBuild's output when the project can't be evaluated.
+let query
     (workingDirectory: string)
     (globalProperties: (string * string) list)
     (project: string)
-    (names: string list)
+    (properties: string list)
+    (items: string list)
     =
-    // Asking for two or more properties makes MSBuild answer in JSON, {"Properties": {"A": "...", ...}}, which can't be
-    // confused with any other line it prints.
-    let asked = names @ [ "MSBuildProjectFullPath" ] |> List.distinct
+    // Asking for two or more values makes MSBuild answer in JSON, {"Properties": {"A": "...", ...}, "Items": {...}},
+    // which can't be confused with any other line it prints.
+    let asked = properties @ [ "MSBuildProjectFullPath" ] |> List.distinct
 
     let run =
         Dotnet.run
@@ -53,6 +61,8 @@ let properties
                 yield! propertyArguments globalProperties
                 for n in asked do
                     $"-getProperty:{n}"
+                for n in items do
+                    $"-getItem:{n}"
             ]
 
     let failure () =
@@ -70,21 +80,45 @@ let properties
         else
             try
                 use doc = JsonDocument.Parse(text.Substring(start, finish - start + 1))
+                let root = doc.RootElement
 
-                Ok(
-                    doc.RootElement.GetProperty("Properties").EnumerateObject()
-                    |> Seq.map (fun p -> p.Name, p.Value.GetString())
-                    |> Map.ofSeq
-                )
+                let itemsOf (name: string) =
+                    match root.TryGetProperty "Items" with
+                    | true, all ->
+                        match all.TryGetProperty name with
+                        | true, list -> [ for i in list.EnumerateArray() -> i.GetProperty("FullPath").GetString() ]
+                        | _ -> []
+                    | _ -> []
+
+                Ok
+                    {
+                        Properties =
+                            root.GetProperty("Properties").EnumerateObject()
+                            |> Seq.map (fun p -> p.Name, p.Value.GetString())
+                            |> Map.ofSeq
+                        Items = items |> List.map (fun n -> n, itemsOf n) |> Map.ofList
+                    }
             with
             | :? JsonException
             | :? InvalidOperationException
             | :? Collections.Generic.KeyNotFoundException -> failure ()
 
-/// The assemblies a project builds: its `TargetPath`, or, for a project with `<TargetFrameworks>` (even listing one
-/// framework, its outer evaluation has no `TargetPath`), one per framework. An error when it builds none.
-let targetPaths (workingDirectory: string) (globalProperties: (string * string) list) (project: string) =
-    properties workingDirectory globalProperties project [ "TargetPath"; "TargetFrameworks" ]
+/// The evaluated values of `names` in `project`, with the global properties. An error carries MSBuild's output when the
+/// project can't be evaluated.
+let properties
+    (workingDirectory: string)
+    (globalProperties: (string * string) list)
+    (project: string)
+    (names: string list)
+    =
+    query workingDirectory globalProperties project names []
+    |> Result.map _.Properties
+
+/// The assemblies a project builds, with the framework of each: its `TargetPath`, or, for a project with
+/// `<TargetFrameworks>` (even listing one framework, its outer evaluation has no `TargetPath`), one per framework. An
+/// error when it builds none.
+let targets (workingDirectory: string) (globalProperties: (string * string) list) (project: string) =
+    properties workingDirectory globalProperties project [ "TargetPath"; "TargetFramework"; "TargetFrameworks" ]
     |> Result.bind (fun outer ->
         match outer["TargetPath"] with
         | "" ->
@@ -103,7 +137,7 @@ let targetPaths (workingDirectory: string) (globalProperties: (string * string) 
                         (globalProperties @ [ "TargetFramework", framework ])
                         project
                         [ "TargetPath" ]
-                    |> Result.map (fun p -> p["TargetPath"]))
+                    |> Result.map (fun p -> framework, p["TargetPath"]))
                 |> List.fold
                     (fun acc r ->
                         match acc, r with
@@ -111,4 +145,8 @@ let targetPaths (workingDirectory: string) (globalProperties: (string * string) 
                         | Error e, _
                         | _, Error e -> Error e)
                     (Ok [])
-        | path -> Ok [ path ])
+        | path -> Ok [ outer["TargetFramework"], path ])
+
+/// The assemblies a project builds (see `targets`).
+let targetPaths (workingDirectory: string) (globalProperties: (string * string) list) (project: string) =
+    targets workingDirectory globalProperties project |> Result.map (List.map snd)

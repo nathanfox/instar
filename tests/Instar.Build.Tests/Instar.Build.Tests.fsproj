@@ -4,7 +4,9 @@
     <OutputType>Exe</OutputType>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="Fixtures.fs" />
     <Compile Include="GlueTests.fs" />
+    <Compile Include="SolutionTests.fs" />
     <Compile Include="InstrumentedBuildTests.fs" />
   </ItemGroup>
   <ItemGroup>
