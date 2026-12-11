@@ -41,6 +41,10 @@ let copySuite (name: string) =
             Directory.CreateDirectory(Path.GetDirectoryName target) |> ignore
             File.Copy(file, target)
 
+    // The repository's SDK, not whichever is newest on the machine: project loading brings MSBuild into this process,
+    // which runs on .NET 10, and SDK 11's MSBuild needs .NET 11. (Its global.json also selects Microsoft.Testing.Platform
+    // for `dotnet test`, as the suites' own do.)
+    File.Copy(Path.Combine(repository, "global.json"), Path.Combine(root, "global.json"), true)
     root
 
 /// The projects of a suite folder (`src/*/*.fsproj` or `tests/*/*.fsproj`).
@@ -166,6 +170,16 @@ let prepare (suite: string) =
 
         if not step.Succeeded then
             failwithf "%s failed:\n%s" name (String.concat "\n" step.Output)
+
+    // Local tools first, as in a fresh checkout: the Paket suite's restore runs `dotnet paket restore`.
+    if
+        File.Exists(Path.Combine(root, "dotnet-tools.json"))
+        || File.Exists(Path.Combine(root, ".config", "dotnet-tools.json"))
+    then
+        let code, output = dotnet root [ "tool"; "restore" ]
+
+        if code <> 0 then
+            failwithf "dotnet tool restore failed:\n%s" output
 
     check "restore" (InstrumentedBuild.restore settings)
     check "plain build" (InstrumentedBuild.plainBuild settings)
