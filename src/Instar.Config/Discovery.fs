@@ -67,10 +67,23 @@ let select (ignoreCase: bool) (settings: Settings) (projects: ProjectFacts list)
 
     let mutate =
         if List.isEmpty settings.Mutate then
-            tests
-            |> List.collect (fun t -> t.References)
-            |> List.choose (fun r -> projects |> List.tryFind (fun p -> System.String.Equals(p.Path, r, comparison)))
-            |> List.distinctBy (fun p -> p.Path)
+            // Every project the tests reach, through any chain of references (M1 T9's revision of D4: a library the
+            // tests use only through another is tested code too). Only the solution's projects are known, so the
+            // walk stops at projects outside it.
+            let find (path: string) =
+                projects
+                |> List.tryFind (fun p -> System.String.Equals(p.Path, path, comparison))
+
+            let rec reach (seen: ProjectFacts list) (pending: string list) =
+                match pending with
+                | [] -> seen
+                | path :: rest ->
+                    match find path with
+                    | Some p when not (seen |> List.exists (fun s -> s.Path = p.Path)) ->
+                        reach (p :: seen) (p.References @ rest)
+                    | _ -> reach seen rest
+
+            reach [] (tests |> List.collect (fun t -> t.References))
             |> List.filter (fun p -> p.IsFSharp && not p.IsTestApplication)
         else
             let chosen = matching "mutate" settings.Mutate
@@ -87,7 +100,7 @@ let select (ignoreCase: bool) (settings: Settings) (projects: ProjectFacts list)
         if List.isEmpty tests then
             problems.Add "no test projects found: Instar runs test projects on Microsoft.Testing.Platform"
         elif List.isEmpty mutate then
-            problems.Add "no F# projects to mutate: the test projects reference none (set \"mutate\" to choose them)"
+            problems.Add "no F# projects to mutate: the test projects reach none (set \"mutate\" to choose them)"
 
     if problems.Count = 0 then
         Ok

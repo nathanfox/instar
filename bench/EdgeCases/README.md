@@ -25,8 +25,7 @@ All test projects use Microsoft.Testing.Platform (`global.json` opts in), as cur
 projects do. Packages are pinned centrally in `Directory.Packages.props`, including FSharp.Core:
 without that pin, FsCheck pulls in FSharp.Core 5.0.2 and three property tests fail at runtime.
 
-Run the tests with `dotnet test EdgeCases.slnx` (146 tests, all passing at baseline). `instar.json` has Instar
-mutate all four libraries, since the tests reach `EdgeCases.Inline` only through `EdgeCases.Core`.
+Run the tests with `dotnet test EdgeCases.slnx` (146 tests, all passing at baseline).
 
 ## Expected-verdict markers
 

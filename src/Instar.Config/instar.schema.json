@@ -12,7 +12,7 @@
     "mutate": {
       "type": "array",
       "items": { "type": "string", "minLength": 1 },
-      "description": "F# projects to mutate: paths or globs (*, **, ?) relative to this file. Default: the F# projects the test projects reference."
+      "description": "F# projects to mutate: paths or globs (*, **, ?) relative to this file. Default: the F# projects the test projects reach through their project references, directly or through other projects in the solution."
     },
     "tests": {
       "type": "array",

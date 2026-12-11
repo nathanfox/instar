@@ -1,5 +1,0 @@
-{
-  // All four libraries: the test projects reference EdgeCases.Inline only through EdgeCases.Core, and discovery
-  // mutates only the projects test projects reference directly (M1 decision D4).
-  "mutate": [ "src/*/*.fsproj" ]
-}

@@ -52,11 +52,57 @@ let private names (ps: ProjectFacts list) =
     ps |> List.map (fun p -> System.IO.Path.GetFileNameWithoutExtension p.Path)
 
 [<Fact>]
-let ``by default: every MTP test project, and the F# projects they reference`` () =
+let ``by default: every MTP test project, and the F# projects they reach`` () =
     match select false (settings [] []) solution with
     | Ok s ->
         Assert.Equal<string list>([ "Props"; "Unit" ], names s.Tests)
         Assert.Equal<string list>([ "Core" ], names s.Mutate) // not the C# helper, not the untested sample
+    | Error e -> failwith $"%A{e}"
+
+[<Fact>]
+let ``projects reached through other projects are mutated, whatever language the link is in`` () =
+    // tests/Api -> src/Api -> src/Domain -> src/Shared, and tests/Api -> src/Interop (C#) -> src/Legacy (F#).
+    let shared = project "src/Shared/Shared.fsproj" true false []
+
+    let domain =
+        project "src/Domain/Domain.fsproj" true false [ "src/Shared/Shared.fsproj" ]
+
+    let api = project "src/Api/Api.fsproj" true false [ "src/Domain/Domain.fsproj" ]
+    let legacy = project "src/Legacy/Legacy.fsproj" true false []
+
+    let interop =
+        project "src/Interop/Interop.csproj" false false [ "src/Legacy/Legacy.fsproj" ]
+
+    let tests =
+        project "tests/Api/Api.Tests.fsproj" true true [ "src/Api/Api.fsproj"; "src/Interop/Interop.csproj" ]
+
+    // Untested: reached only from a project no test reaches.
+    let tool =
+        project "tools/Tool/Tool.fsproj" true false [ "src/Domain/Domain.fsproj" ]
+    // Outside the solution: not known, so neither mutated nor followed.
+    let outside =
+        { domain with
+            References = [ $"{root}/src/Shared/Shared.fsproj"; $"{root}/../other/Lib.fsproj" ]
+        }
+
+    match select false (settings [] []) [ shared; outside; api; legacy; interop; tests; tool ] with
+    | Ok s ->
+        Assert.Equal<string list>([ "Api.Tests" ], names s.Tests)
+        Assert.Equal<string list>([ "Api"; "Domain"; "Legacy"; "Shared" ], names s.Mutate)
+    | Error e -> failwith $"%A{e}"
+
+[<Fact>]
+let ``a test project reached from another is run, not mutated`` () =
+    let helpers =
+        project "tests/Helpers/Helpers.fsproj" true true [ "src/Core/Core.fsproj" ]
+
+    let main =
+        project "tests/Main/Main.fsproj" true true [ "tests/Helpers/Helpers.fsproj" ]
+
+    match select false (settings [] []) [ core; helpers; main ] with
+    | Ok s ->
+        Assert.Equal<string list>([ "Helpers"; "Main" ], names s.Tests)
+        Assert.Equal<string list>([ "Core" ], names s.Mutate)
     | Error e -> failwith $"%A{e}"
 
 [<Fact>]
