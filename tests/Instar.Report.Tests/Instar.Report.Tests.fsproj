@@ -4,10 +4,20 @@
     <OutputType>Exe</OutputType>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="SmokeTests.fs" />
+    <Compile Include="Sample.fs" />
+    <Compile Include="MetricsTests.fs" />
+    <Compile Include="JsonTests.fs" />
+    <Compile Include="SchemaTests.fs" />
+    <Compile Include="HtmlTests.fs" />
+    <Compile Include="SummaryTests.fs" />
+    <Compile Include="ResultsTests.fs" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="schema/mutation-testing-report-schema.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="xunit.v3" />
+    <PackageReference Include="NJsonSchema" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Instar.Report/Instar.Report.fsproj" />

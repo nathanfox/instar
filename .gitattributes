@@ -7,3 +7,7 @@ poc/**/results/** -text
 
 # Patches apply byte-for-byte, including any CRLF lines from the repositories they patch.
 *.patch -text
+
+# Vendored third-party files stay byte-for-byte as published (tests check the bundle's hash).
+src/Instar.Report/vendor/** -text
+tests/Instar.Report.Tests/schema/** -text

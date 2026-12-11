@@ -4,11 +4,11 @@ module Instar.Benchmark.Tests.Pipeline
 open System
 open System.Diagnostics
 open System.IO
-open System.Text.Json.Nodes
 open System.Text.RegularExpressions
 open Instar.Build
 open Instar.FSharp.Generator
 open Instar.Host
+open Instar.Report
 
 /// The repository's folder, found from the test assembly's.
 let repository =
@@ -53,60 +53,6 @@ let projects (root: string) (folder: string) =
     |> Array.collect (fun d -> Directory.GetFiles(d, "*.fsproj"))
     |> Array.sort
     |> List.ofArray
-
-/// One test project's report in the mutation-testing report schema, with the fields compare.fsx reads. Dropped
-/// sites' mutants are CompileError; mutants the host didn't report (none expected) are Pending.
-let report (root: string) (generation: Generation.Generation) (result: ProjectResult) =
-    let statuses =
-        result.Outcomes |> Seq.map (fun o -> o.Id, string o.Status) |> Map.ofSeq
-
-    let files = JsonObject()
-
-    for file, sites in generation.Sites |> List.groupBy _.File do
-        let mutants = JsonArray()
-
-        for site in sites do
-            for id, m in Generation.mutants site do
-                let status =
-                    if site.Dropped then
-                        "CompileError"
-                    else
-                        statuses |> Map.tryFind id |> Option.defaultValue "Pending"
-
-                let position (p: Sites.Position) =
-                    JsonObject(
-                        dict
-                            [
-                                "line", JsonValue.Create p.Line :> JsonNode
-                                "column", JsonValue.Create p.Column
-                            ]
-                    )
-
-                mutants.Add(
-                    JsonObject(
-                        dict
-                            [
-                                "id", JsonValue.Create(string id) :> JsonNode
-                                "mutatorName", JsonValue.Create m.Mutator
-                                "replacement", JsonValue.Create m.Replacement
-                                "status", JsonValue.Create status
-                                "location",
-                                JsonObject(dict [ "start", position m.Start :> JsonNode; "end", position m.End ])
-                            ]
-                    )
-                )
-
-        files[Path.GetRelativePath(root, file).Replace('\\', '/')] <-
-            JsonObject(
-                dict
-                    [
-                        "language", JsonValue.Create "fsharp" :> JsonNode
-                        "source", JsonValue.Create(File.ReadAllText file)
-                        "mutants", mutants
-                    ]
-            )
-
-    JsonObject(dict [ "schemaVersion", JsonValue.Create "2" :> JsonNode; "files", files ]).ToJsonString()
 
 /// Each count in a compare.fsx scorecard's summary table, by its label.
 let scorecard (text: string) =
@@ -239,32 +185,41 @@ let host (prepared: Prepared) (hitCapacity: int) (assembly: string) =
     |> Async.AwaitTask
     |> Async.RunSynchronously
 
-/// The outcome of a scored run: the scorecard's counts and text, the per-project results, and the log.
+/// The outcome of a scored run: the scorecard's counts and text, the per-project results, the report and its files,
+/// and the log.
 type Run =
     {
         Scores: Map<string, int>
         Scorecard: string
         Results: ProjectResult list
+        Report: Model.Report
+        Written: Reports.Written
         Log: string
     }
 
-/// Runs every test application's mutants, writes their reports outside the suite, and scores them with compare.fsx.
+/// Runs every test application's mutants, writes the run's report outside the suite, as `instar run` will, and scores
+/// it with compare.fsx.
 let run (prepared: Prepared) =
     let results =
         prepared.Assemblies |> List.map (host prepared prepared.Generation.NextId)
 
     let work = Path.Combine(Path.GetDirectoryName prepared.Root, "work")
-    Directory.CreateDirectory work |> ignore
 
-    let reports =
-        [
-            for r in results do
-                let path =
-                    Path.Combine(work, Path.GetFileNameWithoutExtension r.TestAssembly + ".json")
+    let report =
+        Results.build
+            prepared.Root
+            Instar.Config.Settings.defaultThresholds
+            prepared.Generation
+            [
+                for r in results ->
+                    {
+                        Name = Path.GetFileNameWithoutExtension r.TestAssembly
+                        Result = r
+                    }
+            ]
+            Map.empty
 
-                File.WriteAllText(path, report prepared.Root prepared.Generation r)
-                path
-        ]
+    let written = Reports.write work (Path.GetFileName prepared.Root) report
 
     let scorecardFile = Path.Combine(work, "scorecard.md")
 
@@ -279,9 +234,8 @@ let run (prepared: Prepared) =
                 // The instrumented copies would be scored as sources too.
                 "--exclude"
                 ".instar"
-                for r in reports do
-                    "--stryker"
-                    r
+                "--stryker"
+                written.Json
                 "--out"
                 scorecardFile
             ]
@@ -295,5 +249,7 @@ let run (prepared: Prepared) =
         Scores = scorecard text
         Scorecard = text
         Results = results
+        Report = report
+        Written = written
         Log = prepared.Log.ToString()
     }

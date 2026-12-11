@@ -1,0 +1,260 @@
+/// Builds a report from what the engine produced: the generation's mutants and each test project's outcomes.
+module Instar.Report.Results
+
+open System
+open System.IO
+open System.Reflection
+open System.Runtime.InteropServices
+open Instar.Config.Settings
+open Instar.FSharp.Generator
+open Instar.Host
+open Instar.Report.Model
+
+/// One test project's run.
+type TestRun =
+    {
+        /// The test project as the report shows it, such as its path relative to the root. Unique in a report.
+        Name: string
+        Result: ProjectResult
+    }
+
+let private ofHost =
+    function
+    | Instar.Host.MutantStatus.Killed -> Killed
+    | Instar.Host.MutantStatus.Survived -> Survived
+    | Instar.Host.MutantStatus.Timeout -> Timeout
+    | Instar.Host.MutantStatus.RuntimeError -> RuntimeError
+    | Instar.Host.MutantStatus.NoCoverage -> NoCoverage
+    | Instar.Host.MutantStatus.Ignored -> Ignored
+    | other -> invalidArg "status" $"Unknown mutant status {other}."
+
+/// How one mutant's outcomes in several test projects combine: the strongest detection wins, the real-world trial's
+/// rule, which the acceptance verdicts were recorded with. RuntimeError ranks as a detection there (the mutant crashed
+/// a test run), as in the acceptance classes, though the score, following the schema's metrics, leaves it out. A
+/// withheld verdict (Ignored) outranks Survived, since a mutant counts as a survivor only when every test project that
+/// reaches it ran it (product plan §6.2).
+let private rank =
+    function
+    | Killed -> 0
+    | Timeout -> 1
+    | RuntimeError -> 2
+    | Ignored -> 3
+    | Survived -> 4
+    | NoCoverage -> 5
+    | CompileError
+    | Pending -> 6
+
+/// "linux", "darwin" or "win32", as Node names them (the schema's examples).
+let private platform () =
+    if OperatingSystem.IsWindows() then "win32"
+    elif OperatingSystem.IsMacOS() then "darwin"
+    elif OperatingSystem.IsLinux() then "linux"
+    else RuntimeInformation.OSDescription
+
+/// Best effort, as the schema allows: the variables common CI services set.
+let private ci () =
+    let set (name: string) =
+        match Environment.GetEnvironmentVariable name with
+        | null
+        | "" -> false
+        | value -> not (value.Equals("false", StringComparison.OrdinalIgnoreCase)) && value <> "0"
+
+    [
+        "CI"
+        "TF_BUILD"
+        "GITHUB_ACTIONS"
+        "GITLAB_CI"
+        "JENKINS_URL"
+        "TEAMCITY_VERSION"
+        "BUILDKITE"
+    ]
+    |> List.exists set
+
+/// The machine the run is on.
+let currentSystem () =
+    {
+        Ci = ci ()
+        Platform = platform ()
+        OsDescription = RuntimeInformation.OSDescription
+        OsVersion = string Environment.OSVersion.Version
+        LogicalCores = Environment.ProcessorCount
+        RamMegabytes = GC.GetGCMemoryInfo().TotalAvailableMemoryBytes / 1024L / 1024L
+    }
+
+let private informationalVersion (assembly: Assembly) =
+    match assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>() with
+    | null -> string (assembly.GetName().Version)
+    // Drop the "+<commit>" build metadata.
+    | a -> a.InformationalVersion.Split('+')[0]
+
+/// Instar, with the compiler service it analyses with and the viewer its HTML report uses.
+let instar () =
+    {
+        Name = "Instar"
+        Version = Some(informationalVersion (Assembly.GetExecutingAssembly()))
+        Dependencies =
+            Map
+                [
+                    "FSharp.Compiler.Service",
+                    informationalVersion typeof<FSharp.Compiler.CodeAnalysis.FSharpChecker>.Assembly
+                    Html.Viewer, Html.ViewerVersion
+                ]
+    }
+
+/// The report for a run. `notRun` gives the mutants deliberately left out of it (such as those outside a sample),
+/// with the reason: they are Ignored, so they don't count towards the score. A mutant no test project ran is
+/// NoCoverage; a rolled-back site's mutants are CompileError.
+let build
+    (root: string)
+    (thresholds: Thresholds)
+    (generation: Generation.Generation)
+    (runs: TestRun list)
+    (notRun: Map<int, string>)
+    : Report =
+    match runs |> List.countBy _.Name |> List.tryFind (fun (_, n) -> n > 1) with
+    | Some(name, _) -> invalidArg (nameof runs) $"Two test runs are named \"{name}\"."
+    | None -> ()
+
+    // Test ids: numbered in run order, then by name.
+    let tests =
+        [
+            for run in runs ->
+                run,
+                run.Result.TestsReaching.Values
+                |> Seq.concat
+                |> Seq.distinct
+                |> Seq.sortWith (fun a b -> String.CompareOrdinal(a, b))
+                |> List.ofSeq
+        ]
+
+    let testIds =
+        tests
+        |> List.collect (fun (run, names) -> names |> List.map (fun n -> run.Name, n))
+        |> List.mapi (fun i key -> key, string (i + 1))
+        |> Map.ofList
+
+    let outcomes =
+        [
+            for run in runs do
+                for o in run.Result.Outcomes -> o.Id, (run, o)
+        ]
+        |> List.groupBy fst
+        |> List.map (fun (id, xs) -> id, List.map snd xs)
+        |> Map.ofList
+
+    /// One report entry for mutants that are the same change at the same place: one mutant, or a file's mutants in
+    /// each project that compiles it (a linked file gets a site per project). Their outcomes combine as one's do
+    /// across test projects; the entry takes the lowest id.
+    let result (same: (Generation.NumberedSite * int * Sites.Mutant) list) =
+        let ids = same |> List.map (fun (_, id, _) -> id)
+        let _, _, m = same.Head
+
+        let live =
+            same
+            |> List.filter (fun (s, _, _) -> not s.Dropped)
+            |> List.map (fun (_, id, _) -> id)
+
+        let status, reason, duration =
+            match
+                live,
+                live
+                |> List.collect (fun id -> outcomes |> Map.tryFind id |> Option.defaultValue [])
+            with
+            | [], _ -> CompileError, "rolled back: the instrumented build didn't compile with it", None
+            | _, [] ->
+                match live |> List.tryPick (fun id -> Map.tryFind id notRun) with
+                | Some why -> Ignored, why, None
+                | None -> NoCoverage, "no test project ran it", None
+            | _, ran ->
+                let combined = ran |> List.map (fun (run, o) -> run, o, ofHost o.Status)
+                let best = combined |> List.map (fun (_, _, s) -> s) |> List.minBy rank
+
+                let reasons =
+                    [
+                        for run, o, s in combined do
+                            if s = best then
+                                if runs.Length = 1 then o.Note else $"{run.Name}: {o.Note}"
+                    ]
+
+                let total = ran |> List.sumBy (fun (_, o) -> o.Duration.Ticks) |> TimeSpan.FromTicks
+
+                best, String.concat "; " (List.distinct reasons), Some total
+
+        {
+            Id = string (List.min ids)
+            MutatorName = m.Mutator
+            Replacement = Some m.Replacement
+            Location =
+                {
+                    Start =
+                        {
+                            Line = m.Start.Line
+                            Column = m.Start.Column
+                        }
+                    End =
+                        {
+                            Line = m.End.Line
+                            Column = m.End.Column
+                        }
+                }
+            Status = status
+            StatusReason = Some reason
+            Static =
+                runs
+                |> List.exists (fun r -> ids |> List.exists r.Result.OncePerProcess.Contains)
+            CoveredBy =
+                [
+                    for run in runs do
+                        for id in ids do
+                            match run.Result.TestsReaching.TryGetValue id with
+                            | true, names ->
+                                for n in names do
+                                    yield testIds[run.Name, n]
+                            | _ -> ()
+                ]
+                |> List.distinct
+            Duration = duration
+        }
+
+    let relative (file: string) =
+        Path.GetRelativePath(root, file).Replace('\\', '/')
+
+    let files =
+        generation.Sites
+        |> List.groupBy _.File
+        |> List.map (fun (file, sites) ->
+            relative file,
+            {
+                Language = "fsharp"
+                Source = File.ReadAllText file
+                Mutants =
+                    sites
+                    |> List.sortBy _.Id
+                    |> List.collect (fun site -> Generation.mutants site |> List.map (fun (id, m) -> site, id, m))
+                    |> List.groupBy (fun (_, _, m) -> m.Start, m.End, m.Mutator, m.Replacement)
+                    |> List.map (snd >> result)
+            })
+
+    match files |> List.countBy fst |> List.tryFind (fun (_, n) -> n > 1) with
+    | Some(path, _) -> invalidArg (nameof generation) $"Two source files map to the report path \"{path}\"."
+    | None -> ()
+
+    {
+        ProjectRoot = Some root
+        Thresholds = thresholds
+        Files = Map.ofList files
+        TestFiles =
+            Map
+                [
+                    for run, names in tests do
+                        if not names.IsEmpty then
+                            run.Name,
+                            {
+                                Tests = names |> List.map (fun n -> { Id = testIds[run.Name, n]; Name = n })
+                            }
+                ]
+        Framework = Some(instar ())
+        System = Some(currentSystem ())
+        Performance = None
+        Config = None
+    }

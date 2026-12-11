@@ -3,6 +3,26 @@
     <TargetFramework>net10.0</TargetFramework>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="Placeholder.fs" />
+    <Compile Include="Model.fs" />
+    <Compile Include="Metrics.fs" />
+    <Compile Include="Json.fs" />
+    <Compile Include="Html.fs" />
+    <Compile Include="Summary.fs" />
+    <Compile Include="Results.fs" />
+    <Compile Include="Reports.fs" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The HTML report's viewer and its notices (M1 decision D6): see vendor/mutation-testing-elements/README.md. -->
+    <EmbeddedResource Include="vendor/mutation-testing-elements/mutation-test-elements.js"
+                      LogicalName="Instar.Report.mutation-test-elements.js" />
+    <EmbeddedResource Include="vendor/mutation-testing-elements/LICENSE"
+                      LogicalName="Instar.Report.mutation-test-elements.LICENSE" />
+    <EmbeddedResource Include="vendor/mutation-testing-elements/THIRD-PARTY-NOTICES.txt"
+                      LogicalName="Instar.Report.mutation-test-elements.THIRD-PARTY-NOTICES.txt" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Instar.Config/Instar.Config.fsproj" />
+    <ProjectReference Include="../Instar.FSharp.Generator/Instar.FSharp.Generator.fsproj" />
+    <ProjectReference Include="../Instar.Host/Instar.Host.csproj" />
   </ItemGroup>
 </Project>

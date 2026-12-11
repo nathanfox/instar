@@ -1,0 +1,104 @@
+/// Counts, the mutation score and the thresholds, computed as mutation-testing-metrics 3.9.0 does, so the console
+/// summary and the HTML report agree.
+module Instar.Report.Metrics
+
+open Instar.Config.Settings
+open Instar.Report.Model
+
+type Counts =
+    {
+        Killed: int
+        Survived: int
+        Timeout: int
+        NoCoverage: int
+        RuntimeError: int
+        CompileError: int
+        Ignored: int
+        Pending: int
+    }
+
+    /// Tests noticed the mutant.
+    member c.Detected = c.Killed + c.Timeout
+    /// No test noticed the mutant.
+    member c.Undetected = c.Survived + c.NoCoverage
+    /// The mutants that count towards the score.
+    member c.Valid = c.Detected + c.Undetected
+    /// The mutants that couldn't be tested: they broke the build or the test run.
+    member c.Invalid = c.RuntimeError + c.CompileError
+    member c.Total = c.Valid + c.Invalid + c.Ignored + c.Pending
+
+let zero =
+    {
+        Killed = 0
+        Survived = 0
+        Timeout = 0
+        NoCoverage = 0
+        RuntimeError = 0
+        CompileError = 0
+        Ignored = 0
+        Pending = 0
+    }
+
+let add (c: Counts) =
+    function
+    | Killed -> { c with Killed = c.Killed + 1 }
+    | Survived -> { c with Survived = c.Survived + 1 }
+    | Timeout -> { c with Timeout = c.Timeout + 1 }
+    | NoCoverage -> { c with NoCoverage = c.NoCoverage + 1 }
+    | RuntimeError ->
+        { c with
+            RuntimeError = c.RuntimeError + 1
+        }
+    | CompileError ->
+        { c with
+            CompileError = c.CompileError + 1
+        }
+    | Ignored -> { c with Ignored = c.Ignored + 1 }
+    | Pending -> { c with Pending = c.Pending + 1 }
+
+let ofMutants (mutants: MutantResult seq) =
+    mutants |> Seq.fold (fun c m -> add c m.Status) zero
+
+let ofReport (report: Report) =
+    report.Files |> Seq.collect _.Value.Mutants |> ofMutants
+
+/// The mutation score, detected / valid, in hundredths of a percent, rounded half up as the HTML report's
+/// `toFixed(2)` does, so both show the same number: 6667 is 66.67%. None when no mutant counts. The threshold checks
+/// use the exact score, so 79.996% shows as 80.00% yet is below a high threshold of 80.
+let score (c: Counts) =
+    if c.Valid = 0 then
+        None
+    else
+        // round(d * 10000 / v) = floor((2 * d * 10000 + v) / (2 * v)), in integers.
+        Some(int ((int64 c.Detected * 20_000L + int64 c.Valid) / (2L * int64 c.Valid)))
+
+/// "66.67%", or "n/a" when no mutant counts.
+let formatScore (c: Counts) =
+    match score c with
+    | Some s -> $"{s / 100}.{s % 100:D2}%%"
+    | None -> "n/a"
+
+/// Where a score falls between the thresholds, as the HTML report colours it.
+type Band =
+    /// At or above `high`.
+    | High
+    /// Below `high`, at or above `low`.
+    | Low
+    /// Below `low`.
+    | Danger
+
+/// None when no mutant counts.
+let band (thresholds: Thresholds) (c: Counts) =
+    // Exact: detected / valid >= t / 100  <=>  detected * 100 >= t * valid.
+    let atLeast t =
+        int64 c.Detected * 100L >= int64 t * int64 c.Valid
+
+    if c.Valid = 0 then None
+    elif atLeast thresholds.High then Some High
+    elif atLeast thresholds.Low then Some Low
+    else Some Danger
+
+/// The score is below `break`: the run fails with exit code 1. A run where no mutant counts has no score, so it
+/// isn't below.
+let belowBreak (thresholds: Thresholds) (c: Counts) =
+    c.Valid > 0 && int64 c.Detected * 100L < int64 thresholds.Break * int64 c.Valid

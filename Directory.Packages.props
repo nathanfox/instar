@@ -14,5 +14,8 @@
     <PackageVersion Include="Argu" Version="6.2.5" />
     <PackageVersion Include="MinVer" Version="8.0.0" />
     <PackageVersion Include="xunit.v3" Version="4.0.4" />
+    <!-- Tests only: validates reports against the mutation-testing report schema. MIT (JsonSchema.Net, the other
+         candidate, now ships under a licence that requires acceptance). -->
+    <PackageVersion Include="NJsonSchema" Version="11.6.2" />
   </ItemGroup>
 </Project>

@@ -1,16 +1,40 @@
 module Instar.Benchmark.Tests.BenchmarkTests
 
+open System
 open System.IO
+open NJsonSchema
 open Xunit
 open Instar.Host
+open Instar.Report
 open Instar.Benchmark.Tests.Pipeline
 
 let private explain (run: Run) = $"{run.Scorecard}\n\n{run.Log}"
 
+/// Keeps the scorecard, log and reports of the last run, for a look after the copy is gone.
 let private save (name: string) (run: Run) =
     let dir = Path.Combine(Path.GetTempPath(), "instar-benchmark-last")
     Directory.CreateDirectory dir |> ignore
     File.WriteAllText(Path.Combine(dir, name + ".md"), explain run)
+    File.Copy(run.Written.Json, Path.Combine(dir, name + ".json"), true)
+    File.Copy(run.Written.Html, Path.Combine(dir, name + ".html"), true)
+
+let private schema =
+    lazy
+        (JsonSchema
+            .FromJsonAsync(
+                File.ReadAllText(
+                    Path.Combine(AppContext.BaseDirectory, "schema", "mutation-testing-report-schema.json")
+                )
+            )
+            .Result)
+
+/// The run's JSON report validates against the mutation-testing report schema and holds every mutant; the HTML
+/// report carries the same JSON.
+let private assertReport (mutants: int) (run: Run) =
+    let json = File.ReadAllText run.Written.Json
+    Assert.Empty(schema.Value.Validate json |> Seq.map string)
+    Assert.Equal(mutants, (Metrics.ofReport run.Report).Total)
+    Assert.Contains($"app.report = {Json.script run.Report};", File.ReadAllText run.Written.Html)
 
 /// PoC 2's scorecard (poc/typed-schemata/results/20261207-151627), and zero for the rows compare.fsx added since.
 let private assertScores (expected: (string * int) list) (run: Run) =
@@ -52,11 +76,14 @@ let ``EdgeCases: all five frameworks' verdicts are PoC 2's`` () =
         ]
         run
 
+    assertReport 231 run
+
     // Five test applications (xUnit v3, NUnit, MSTest, Expecto, FsCheck through xUnit v3), all run warm, with per-test
     // selection (Expecto's by display name).
     Assert.Equal(5, run.Results.Length)
     Assert.All(run.Results, fun r -> Assert.True(r.Tests > 0, r.TestAssembly))
     Assert.All(run.Results, fun r -> Assert.True(r.TestsReaching.Count > 0, $"no per-test coverage: {r.TestAssembly}"))
+    Assert.Equal(5, run.Report.TestFiles.Count)
 
 [<Fact>]
 let ``EdgeCasesPaket: the Paket suite's verdicts are PoC 2's`` () =
@@ -81,6 +108,8 @@ let ``EdgeCasesPaket: the Paket suite's verdicts are PoC 2's`` () =
             "Mutants on unmarked lines", 1
         ]
         run
+
+    assertReport 5 run
 
 [<Fact>]
 let ``a mutant whose site never runs while it's active gets no verdict`` () =

@@ -72,6 +72,10 @@ scripts/test-install.sh             # pack, install the tool from a local feed, 
 `poc/`, `bench/` and `spikes/` each contain empty `Directory.Build.props` and `Directory.Packages.props` files. They
 stop the root build settings from reaching those projects, so they build exactly as they were recorded.
 
+Third-party files kept in the repository sit in a `vendor/` folder (the HTML report's viewer, in
+`src/Instar.Report/vendor/`) or, for tests only, beside their tests. Each comes with its licence and a README giving its
+source and how to update it, and stays byte-for-byte as published.
+
 ## Conventions
 
 - **Languages.** The CLI, configuration, generator and reports are F#. The test host and `MutantControl` are C#, for

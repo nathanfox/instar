@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- The pipeline end to end on the benchmark (bench/): build, analysis, generation, the instrumented build and the
-       test host, scored by tools/compare/compare.fsx against the suites' verdict markers. -->
+  <!-- The pipeline end to end on the benchmark (bench/): build, analysis, generation, the instrumented build, the
+       test host and the reports, scored by tools/compare/compare.fsx against the suites' verdict markers. -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <OutputType>Exe</OutputType>
@@ -10,10 +10,16 @@
     <Compile Include="BenchmarkTests.fs" />
   </ItemGroup>
   <ItemGroup>
+    <None Include="../Instar.Report.Tests/schema/mutation-testing-report-schema.json"
+          Link="schema/mutation-testing-report-schema.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
     <PackageReference Include="xunit.v3" />
+    <PackageReference Include="NJsonSchema" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Instar.Build/Instar.Build.fsproj" />
     <ProjectReference Include="../../src/Instar.Host/Instar.Host.csproj" />
+    <ProjectReference Include="../../src/Instar.Report/Instar.Report.fsproj" />
   </ItemGroup>
 </Project>
