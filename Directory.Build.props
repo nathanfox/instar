@@ -6,7 +6,7 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <Deterministic>true</Deterministic>
     <ContinuousIntegrationBuild Condition="'$(CI)' == 'true'">true</ContinuousIntegrationBuild>
-    <!-- Only the tool (Instar.Cli) and the runtime (Instar.MutantControl) are packed. -->
+    <!-- Only the tool (Instar.Cli) is packed; the runtime switch (Instar.MutantControl) ships inside it. -->
     <IsPackable>false</IsPackable>
   </PropertyGroup>
 

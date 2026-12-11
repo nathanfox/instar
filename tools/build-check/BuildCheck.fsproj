@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Development check, not shipped: runs Instar's build pipeline (Instar.Build) on a repository. `instar run`
+       replaces it in M1 T9. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.fs" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Instar.Build/Instar.Build.fsproj" />
+  </ItemGroup>
+</Project>

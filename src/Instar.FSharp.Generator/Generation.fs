@@ -44,6 +44,8 @@ type InstrumentedFile =
 type OperatorModule =
     {
         Project: string
+        /// The project file's full path.
+        ProjectFile: string
         Path: string
         Text: string
     }
@@ -167,6 +169,7 @@ let generate
         modules.Add
             {
                 Project = name
+                ProjectFile = group.Head.Path
                 Path = Path.GetFullPath(Path.Combine(outDir, "ops", name + ".fs"))
                 Text = Render.operatorModule name (List.ofSeq definitions)
             }

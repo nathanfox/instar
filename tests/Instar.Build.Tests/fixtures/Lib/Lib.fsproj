@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- FS3569 (a [<TailCall>] function's recursive call out of tail position) on and an error, as in repositories
+       that treat warnings as errors. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <WarnOn>FS3569;$(WarnOn)</WarnOn>
+    <WarningsAsErrors>FS3569;$(WarningsAsErrors)</WarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Ops.fs" />
+    <Compile Include="Rules.fs" />
+  </ItemGroup>
+</Project>

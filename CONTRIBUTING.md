@@ -63,7 +63,7 @@ scripts/test-install.sh             # pack, install the tool from a local feed, 
 | `src/` | The product: the CLI and its libraries (one project per layer, see the [plan](docs/product-plan.md#4-architecture)) |
 | `tests/` | One test project per `src/` project, in the same language |
 | `scripts/` | The install check and the DCO check |
-| `tools/` | Development checks: `compare/` scores a benchmark run; `poc-parity/` shows the generator finds exactly the sites PoC 2 found |
+| `tools/` | Development checks: `compare/` scores a benchmark run; `poc-parity/` shows the generator's output is exactly PoC 2's; `build-check/` runs the build pipeline on a repository and checks it changed nothing outside `.instar` |
 | `bench/` | Benchmark suites with expected mutation verdicts |
 | `poc/` | The proofs of concept and the real-world trial. **Frozen:** they're the record behind the plan, so they aren't changed. Product code is copied into `src/` and improved there |
 | `spikes/` | Short experiments that settled a question for a milestone. Frozen, like `poc/` |

@@ -63,4 +63,10 @@ check 0 "USAGE: instar" --help
 check 3 "instar run: not implemented yet" run
 check 2 "ERROR: unrecognized argument: 'bogus'" bogus
 
+# The runtime switch ships inside the tool (M1 decision D3), and is no longer a package of its own.
+switch="$(find "$tools/.store" -name Instar.MutantControl.dll | head -1)"
+[ -n "$switch" ] || fail "Instar.MutantControl.dll isn't in the installed tool"
+echo "ok: the tool carries $(basename "$switch")"
+if ls "$feed"/Instar.MutantControl.*.nupkg > /dev/null 2>&1; then fail "Instar.MutantControl was packed separately"; fi
+
 echo "PASS: Instar $version installs from a local feed and runs."

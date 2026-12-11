@@ -21,6 +21,7 @@
     <Project Path="tests/Instar.Report.Tests/Instar.Report.Tests.fsproj" />
   </Folder>
   <Folder Name="/tools/">
+    <Project Path="tools/build-check/BuildCheck.fsproj" />
     <Project Path="tools/poc-parity/PocParity.fsproj" />
   </Folder>
 </Solution>

@@ -1,12 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- Injected into every mutated project and loaded into the user's test process. It must not depend on
-       FSharp.Core or any other package that could clash with a user dependency (see M0 decision D6). -->
+       FSharp.Core or any other package that could clash with a user dependency (see M0 decision D6). It isn't packed
+       on its own: the DLL ships inside the tool, through Instar.Build's reference (M1 decision D3). -->
   <PropertyGroup>
     <TargetFramework>netstandard2.0</TargetFramework>
     <LangVersion>latest</LangVersion>
     <RootNamespace>Instar</RootNamespace>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <IsPackable>true</IsPackable>
-    <Description>Instar's runtime switch, compiled into mutated builds. Added by the instar tool; not installed by hand.</Description>
   </PropertyGroup>
 </Project>
