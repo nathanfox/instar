@@ -5,6 +5,10 @@
   <ItemGroup>
     <!-- FSharp.Compiler.Service 43.14.102 (bundled from M1) pins FSharp.Core to exactly this version. -->
     <PackageVersion Include="FSharp.Core" Version="11.0.102" />
+    <PackageVersion Include="FSharp.Compiler.Service" Version="43.14.102" />
+    <!-- Ionide.ProjInfo.FCS 0.76.0 was built against FCS 43.13.404; M1 T1 showed it works with 43.14.102. -->
+    <PackageVersion Include="Ionide.ProjInfo" Version="0.76.0" />
+    <PackageVersion Include="Ionide.ProjInfo.FCS" Version="0.76.0" />
     <PackageVersion Include="Argu" Version="6.2.5" />
     <PackageVersion Include="MinVer" Version="8.0.0" />
     <PackageVersion Include="xunit.v3" Version="4.0.4" />

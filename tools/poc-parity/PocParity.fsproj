@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Development check, not shipped: runs Instar's generator on a repository and writes its sites in the same form
+       as poc-sites.py writes PoC 2's, so run.sh can show the port finds exactly what the PoC found (M1 decision D1). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.fs" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Instar.FSharp.Generator/Instar.FSharp.Generator.fsproj" />
+  </ItemGroup>
+</Project>

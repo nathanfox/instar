@@ -1,0 +1,565 @@
+module Instar.FSharp.Generator.Tests.SitesTests
+
+open Xunit
+open Instar.FSharp.Generator
+open Instar.FSharp.Generator.Sites
+open Instar.FSharp.Generator.Tests.Check
+
+let private source (lines: string list) =
+    "module Sample\n\n" + String.concat "\n" lines + "\n"
+
+let private sitesOf lines = analyze (source lines)
+
+let private assertMutants (expected: string list) (analysis: FileAnalysis) =
+    Assert.Equal<string list>(expected, mutants analysis)
+
+let private assertRefused (reason: RefusalReason) (analysis: FileAnalysis) =
+    Assert.Contains(reason, refusals analysis)
+
+// ---------------------------------------------------------------- Arithmetic
+
+[<Fact>]
+let ``arithmetic operators on primitive numbers are swapped`` () =
+    sitesOf
+        [
+            "let f (a: int) (b: int) = a + b"
+            "let g (a: float) (b: float) = a - b"
+            "let h (a: int64) (b: int64) = a * b"
+            "let i (a: decimal) (b: decimal) = a / b"
+            "let j (a: int) (b: int) = a % b"
+        ]
+    |> assertMutants
+        [
+            "Arithmetic: + -> -"
+            "Arithmetic: - -> +"
+            "Arithmetic: * -> /"
+            "Arithmetic: / -> *"
+            "Arithmetic: % -> *"
+        ]
+
+[<Fact>]
+let ``units of measure keep + and - but refuse * and /`` () =
+    let analysis =
+        sitesOf
+            [
+                "[<Measure>] type m"
+                "let f (a: float<m>) (b: float<m>) = a + b"
+                "let g (a: float<m>) (b: float<m>) = a * b"
+            ]
+
+    assertMutants [ "Arithmetic: + -> -" ] analysis
+    Assert.Equal<RefusalReason list>([ OperandType("*", "/") ], refusals analysis)
+
+[<Fact>]
+let ``string concatenation is refused: strings have no subtraction`` () =
+    let analysis = sitesOf [ "let f (a: string) (b: string) = a + b" ]
+
+    assertMutants [] analysis
+    Assert.Equal<RefusalReason list>([ OperandType("+", "-") ], refusals analysis)
+
+[<Fact>]
+let ``a user type keeps only the swaps it defines`` () =
+    let analysis =
+        sitesOf
+            [
+                "type V ="
+                "    { X: int }"
+                "    static member (+)(a: V, b: V) = { X = a.X }"
+                "    static member (-)(a: V, b: V) = { X = b.X }"
+                "    static member (*)(a: V, b: V) = { X = a.X }"
+                "let f (a: V) (b: V) = a + b"
+                "let g (a: V) (b: V) = a * b"
+            ]
+
+    assertMutants [ "Arithmetic: + -> -" ] analysis
+    Assert.Equal<RefusalReason list>([ OperandType("*", "/") ], refusals analysis)
+
+[<Fact>]
+let ``an operator in an inline function on generic operands is generic`` () =
+    let analysis = sitesOf [ "let inline add a b = a + b" ]
+
+    assertMutants [ "Arithmetic: + -> -" ] analysis
+    let site = Assert.Single analysis.Sites
+    Assert.True site.Generic
+    Assert.Equal("add", site.Enclosing)
+
+[<Fact>]
+let ``every site in an inline function is generic, an ordinary one isn't`` () =
+    let analysis =
+        sitesOf
+            [
+                "let inline first (xs: int list) = List.head xs"
+                "let second (xs: int list) = List.head xs"
+            ]
+
+    Assert.Equal<bool list>([ true; false ], analysis.Sites |> List.map _.Generic)
+    Assert.Equal<string list>([ "first"; "second" ], analysis.Sites |> List.map _.Enclosing)
+
+[<Fact>]
+let ``open Checked makes the replacement operators checked`` () =
+    let analysis =
+        sitesOf
+            [
+                "module Checked ="
+                "    open Microsoft.FSharp.Core.Operators.Checked"
+                "    let f (a: int) (b: int) = a + b"
+                "    let g (a: int) (b: int) = a / b"
+                "let h (a: int) (b: int) = a + b"
+            ]
+
+    let kinds = analysis.Sites |> List.map _.Kind
+
+    Assert.Equal<SiteKind list>([ Operator("+", true); Operator("/", true); Operator("+", false) ], kinds)
+
+[<Fact>]
+let ``a local shadowing operator isn't an operator call`` () =
+    let analysis =
+        sitesOf
+            [
+                "let f (x: int) (y: int) ="
+                "    let (+) (a: int) (b: int) = a * b"
+                "    x + y"
+            ]
+
+    assertMutants [ "Arithmetic: * -> /" ] analysis
+    Assert.Equal<RefusalReason list>([ NoOperatorCall ], refusals analysis)
+
+[<Fact>]
+let ``a module-level shadowing operator is a foreign operator`` () =
+    let analysis =
+        sitesOf [ "let (+) (a: int) (b: int) = a * b"; "let f (x: int) (y: int) = x + y" ]
+
+    assertMutants [ "Arithmetic: * -> /" ] analysis
+    Assert.Equal<RefusalReason list>([ ForeignOperator "Sample" ], refusals analysis)
+
+[<Fact>]
+let ``an operator from another module is refused`` () =
+    let analysis =
+        sitesOf
+            [
+                "module Ops ="
+                "    let (-) (a: int list) (b: int list) = a |> List.filter (fun x -> not (List.contains x b))"
+                "open Ops"
+                "let f (xs: int list) (ys: int list) = xs - ys"
+            ]
+
+    assertRefused (ForeignOperator "Sample.Ops") analysis
+    Assert.DoesNotContain("Arithmetic: - -> +", mutants analysis)
+
+[<Fact>]
+let ``a named argument parses as = but isn't an equality`` () =
+    let analysis = sitesOf [ "let s = System.String('x', count = 3)" ]
+
+    assertMutants [] analysis
+    Assert.Equal<RefusalReason list>([ NoOperatorCall ], refusals analysis)
+
+// ---------------------------------------------------------------- Bitwise, Comparison, Equality, Logical
+
+[<Fact>]
+let ``bitwise operators are swapped`` () =
+    sitesOf
+        [
+            "let f (a: int) (b: int) = a &&& b"
+            "let g (a: int) (b: int) = a ||| b"
+            "let h (a: int) (b: int) = a ^^^ b"
+            "let i (a: int) = a <<< 1"
+            "let j (a: int) = a >>> 1"
+        ]
+    |> assertMutants
+        [
+            "Bitwise: &&& -> |||"
+            "Bitwise: ||| -> &&&"
+            "Bitwise: ^^^ -> &&&"
+            "Bitwise: <<< -> >>>"
+            "Bitwise: >>> -> <<<"
+        ]
+
+[<Fact>]
+let ``comparisons get a boundary and a negation mutant`` () =
+    let analysis =
+        sitesOf
+            [
+                "let a (x: int) (y: int) = x < y"
+                "let b (x: int) (y: int) = x <= y"
+                "let c (x: int) (y: int) = x > y"
+                "let d (x: int) (y: int) = x >= y"
+            ]
+
+    assertMutants
+        [
+            "Comparison: < -> <="
+            "Comparison: < -> >="
+            "Comparison: <= -> <"
+            "Comparison: <= -> >"
+            "Comparison: > -> >="
+            "Comparison: > -> <="
+            "Comparison: >= -> >"
+            "Comparison: >= -> <"
+        ]
+        analysis
+
+    Assert.All(analysis.Sites, fun s -> Assert.Equal(2, s.Mutants.Length))
+
+[<Fact>]
+let ``equality operators are swapped, on any type`` () =
+    sitesOf
+        [
+            "let a (x: string) (y: string) = x = y"
+            "let b (x: int list) (y: int list) = x <> y"
+        ]
+    |> assertMutants [ "Equality: = -> <>"; "Equality: <> -> =" ]
+
+[<Fact>]
+let ``logical operators are swapped around the whole expression`` () =
+    let text = "let f (a: bool) (b: bool) = a && b"
+    let analysis = sitesOf [ text; "let g (a: bool) (b: bool) = a || b" ]
+
+    assertMutants [ "Logical: && -> ||"; "Logical: || -> &&" ] analysis
+
+    let site = analysis.Sites.Head
+    let file = analysis.File
+    Assert.Equal("a && b", file.Text.Substring(site.Start, site.End - site.Start))
+
+    match site.Kind with
+    | Logical("&&", os, oe) -> Assert.Equal("&&", file.Text.Substring(os, oe - os))
+    | other -> failwithf "unexpected kind %A" other
+
+[<Fact>]
+let ``a logical expression over several lines gets no site`` () =
+    sitesOf [ "let f (a: bool) (b: bool) ="; "    a"; "    && b" ]
+    |> assertMutants []
+
+// ---------------------------------------------------------------- Boolean and String
+
+[<Fact>]
+let ``boolean literals are swapped`` () =
+    sitesOf [ "let t = true"; "let f = false" ]
+    |> assertMutants [ "Boolean: true -> false"; "Boolean: false -> true" ]
+
+[<Fact>]
+let ``string literals are emptied, and an empty one filled`` () =
+    sitesOf [ "let s = \"abc\""; "let e = \"\"" ]
+    |> assertMutants [ "String: \"abc\" -> \"\""; "String: \"\" -> \"Instar was here\"" ]
+
+[<Fact>]
+let ``format strings are refused`` () =
+    let analysis =
+        sitesOf [ "let s = sprintf \"%d items\" 3"; "let t = System.String.Format(\"{0}\", 3)" ]
+
+    assertMutants [ "String: \"{0}\" -> \"\"" ] analysis
+    Assert.Equal<RefusalReason list>([ InFormatString ], refusals analysis)
+
+[<Fact>]
+let ``attribute arguments and enum values are never visited`` () =
+    let analysis =
+        sitesOf
+            [
+                "[<System.Obsolete(\"old\", true)>]"
+                "let f () = 1"
+                "type E ="
+                "    | A = 1"
+                "    | B = 2"
+            ]
+
+    assertMutants [] analysis
+    Assert.Empty(refusals analysis)
+
+[<Fact>]
+let ``nothing inside a [<Literal>] or a quotation is mutated`` () =
+    let analysis =
+        sitesOf
+            [
+                "[<Literal>]"
+                "let Name = \"abc\""
+                "[<Literal>]"
+                "let Size = 1 + 2"
+                "let q = <@ 1 + 2 = 3 && true @>"
+            ]
+
+    assertMutants [] analysis
+    Assert.Empty(refusals analysis)
+
+// ---------------------------------------------------------------- Option and Result
+
+[<Fact>]
+let ``Some and None are swapped`` () =
+    sitesOf [ "let a = Some 1"; "let b: int option = None" ]
+    |> assertMutants [ "Option: Some 1 -> None"; "Option: None -> Some(Unchecked.defaultof<_>)" ]
+
+[<Fact>]
+let ``Ok and Error are swapped`` () =
+    sitesOf
+        [
+            "let a: Result<int, string> = Ok 1"
+            "let b: Result<int, string> = Error \"no\""
+        ]
+    |> assertMutants
+        [
+            "Result: Ok 1 -> Error(Unchecked.defaultof<_>)"
+            "Result: Error \"no\" -> Ok(Unchecked.defaultof<_>)"
+            "String: \"no\" -> \"\""
+        ]
+
+[<Fact>]
+let ``a user's own case named Some is refused`` () =
+    let analysis =
+        sitesOf [ "type Maybe ="; "    | Some of int"; "    | Nothing"; "let m = Some 3" ]
+
+    assertMutants [] analysis
+    Assert.Equal<RefusalReason list>([ UnconfirmedUnionCase ], refusals analysis)
+
+// ---------------------------------------------------------------- ModuleFunction
+
+[<Fact>]
+let ``module functions are swapped`` () =
+    let analysis =
+        sitesOf
+            [
+                "let a (xs: int list) = List.min xs"
+                "let b (xs: int[]) = Array.filter (fun x -> x > 0) xs"
+                "let c (o: int option) = Option.isSome o"
+            ]
+
+    assertMutants
+        [
+            "ModuleFunction: List.min -> List.max"
+            "ModuleFunction: Array.filter -> (fun _ xs -> xs)"
+            "Comparison: > -> >="
+            "Comparison: > -> <="
+            "ModuleFunction: Option.isSome -> Option.isNone"
+        ]
+        analysis
+
+    Assert.Equal<SiteKind list>(
+        [ ModuleFunction; ModuleFunction; Operator(">", false); ModuleFunction ],
+        analysis.Sites |> List.map _.Kind
+    )
+
+[<Fact>]
+let ``Seq functions go through the helper that matches their arity`` () =
+    let analysis =
+        sitesOf
+            [
+                "let a (xs: int list) = xs |> Seq.head"
+                "let b (xs: int list) = xs |> Seq.take 2"
+            ]
+
+    assertMutants
+        [
+            "ModuleFunction: Seq.head -> Seq.last"
+            "ModuleFunction: Seq.take -> Seq.skip"
+        ]
+        analysis
+
+    Assert.Equal<SiteKind list>(
+        [ SeqFunction "instarSeq1"; SeqFunction "instarSeq2" ],
+        analysis.Sites |> List.map _.Kind
+    )
+
+// ---------------------------------------------------------------- Conditional
+
+[<Fact>]
+let ``conditions are negated unless another mutator covers them`` () =
+    let analysis =
+        sitesOf
+            [
+                "let a (ok: bool) = if ok then 1 else 2"
+                "let b (x: int) = if x > 0 then 1 else 2"
+                "let c (ok: bool) = if not ok then 1 else 2"
+                "let d (ok: unit -> bool) = while ok () do ()"
+                "let e (x: int) (even: int -> bool) ="
+                "    match x with"
+                "    | n when even n -> 1"
+                "    | _ -> 2"
+            ]
+
+    assertMutants
+        [
+            "Conditional: ok -> not (ok)"
+            "Comparison: > -> >="
+            "Comparison: > -> <="
+            "Conditional: ok () -> not (ok ())"
+            "Conditional: even n -> not (even n)"
+        ]
+        analysis
+
+// ---------------------------------------------------------------- filters on the context
+
+[<Fact>]
+let ``nothing in a binding that uses resumable code is mutated`` () =
+    let analysis =
+        sitesOf
+            [
+                "open Microsoft.FSharp.Core.CompilerServices.StateMachineHelpers"
+                "let f (a: int) = if __useResumableCode then a + 1 else a - 1"
+                "let g (a: int) = a + 1"
+            ]
+
+    assertMutants [ "Arithmetic: + -> -" ] analysis
+    Assert.Equal<RefusalReason list>([ ResumableCode ], refusals analysis)
+    Assert.Equal({ Line = 4; Column = 5 }, analysis.Refusals.Head.At)
+
+[<Fact>]
+let ``a class's let functions get no sites yet: PoC 2's known gap, kept for parity`` () =
+    // The compiler marks them as generated, and the typed walk skips generated members (TypedIndex.build). When the
+    // gap is fixed after M1's acceptance runs, this test changes to expect the three sites.
+    let analysis =
+        sitesOf
+            [
+                "type T(n: int) ="
+                "    let f (i: int) = if i = 0 then \"zero\" else \"other\""
+                "    member _.M = f n"
+            ]
+
+    assertMutants [] analysis
+    Assert.Equal<RefusalReason list>([ NoOperatorCall; NoTypedConstant; NoTypedConstant ], refusals analysis)
+
+[<Fact>]
+let ``a when guard in resumable code isn't negated`` () =
+    let analysis =
+        sitesOf
+            [
+                "open Microsoft.FSharp.Core.CompilerServices.StateMachineHelpers"
+                "let f (a: int) (ok: int -> bool) ="
+                "    if __useResumableCode then (match a with n when ok n -> 1 | _ -> 2) else 0"
+            ]
+
+    assertMutants [] analysis
+    Assert.Equal<RefusalReason list>([ ResumableCode ], refusals analysis)
+
+[<Fact>]
+let ``a site in a local function inside an inline function isn't generic yet: PoC 2's rule, kept for T5`` () =
+    // T5 changes this together with rollback's mapping by the inline function's name (see bindingIsInline).
+    let analysis =
+        sitesOf
+            [
+                "let inline outer (x: int) ="
+                "    let inner (y: int) = y + x"
+                "    inner 1"
+            ]
+
+    let site = Assert.Single analysis.Sites
+    Assert.False site.Generic
+    Assert.Equal("inner", site.Enclosing)
+
+[<Fact>]
+let ``open Checked counts only for code after it`` () =
+    let analysis =
+        sitesOf
+            [
+                "module M ="
+                "    let f (a: int) (b: int) = a / b"
+                "    open Microsoft.FSharp.Core.Operators.Checked"
+                "    let g (a: int) (b: int) = a / b"
+            ]
+
+    Assert.Equal<SiteKind list>([ Operator("/", false); Operator("/", true) ], analysis.Sites |> List.map _.Kind)
+
+[<Fact>]
+let ``a user's own module named Checked isn't FSharp.Core's`` () =
+    let analysis =
+        sitesOf
+            [
+                "module MyLib ="
+                "    module Checked ="
+                "        let helper = 1"
+                "open MyLib.Checked"
+                "let f (a: int) (b: int) = a / b"
+                "module Short ="
+                "    open Checked"
+                "    let g (a: int) (b: int) = a / b"
+            ]
+
+    Assert.Equal<SiteKind list>([ Operator("/", false); Operator("/", true) ], analysis.Sites |> List.map _.Kind)
+
+[<Fact>]
+let ``a #line directive doesn't move ranges: sites keep their real positions`` () =
+    // Ranges index this file's text, so a remapped range would slice the wrong text or throw. The compiler service
+    // keeps the real lines (it applies #line to the compiled output only), and this pins that.
+    let analysis =
+        sitesOf
+            [
+                "let a (x: int) = x + 1"
+                "#line 100 \"Other.fsy\""
+                "let b (x: int) = x - 1"
+            ]
+
+    assertMutants [ "Arithmetic: + -> -"; "Arithmetic: - -> +" ] analysis
+    Assert.Equal({ Line = 5; Column = 20 }, analysis.Sites[1].Mutants.Head.Start)
+
+[<Fact>]
+let ``a disabled mutator places no sites and reports no refusals`` () =
+    let options =
+        { defaultOptions with
+            Mutators = Mutators.names |> Set.remove "String" |> Set.remove "Arithmetic"
+        }
+
+    let analysis =
+        analyzeWith options (source [ "let s = sprintf \"%d\" (1 + 2)"; "let t = \"x\""; "let u = true" ])
+
+    assertMutants [ "Boolean: true -> false" ] analysis
+    Assert.Empty(refusals analysis)
+
+[<Fact>]
+let ``positions are 1-based with an exclusive end, as reports give them`` () =
+    let analysis = sitesOf [ "let x = 1 + 2" ]
+    let m = (Assert.Single analysis.Sites).Mutants.Head
+
+    Assert.Equal({ Line = 3; Column = 11 }, m.Start)
+    Assert.Equal({ Line = 3; Column = 12 }, m.End)
+    Assert.Equal("+", m.Original)
+
+[<Fact>]
+let ``the node budget truncates a large declaration but never visits compiler-generated members`` () =
+    let options = { defaultOptions with NodeBudget = 5 }
+
+    let analysis =
+        analyzeWith
+            options
+            (source
+                [
+                    "type U ="
+                    "    | A of int"
+                    "    | B of string"
+                    "let big (a: int) = a + a + a + a + a + a + a + a"
+                ])
+
+    let truncated = Assert.Single analysis.Truncated
+    Assert.StartsWith("big at (6,", truncated)
+    // The innermost additions lost their typed facts, so they are refused rather than guessed.
+    assertRefused NoOperatorCall analysis
+    Assert.True(analysis.Sites.Length < 7)
+
+// ---------------------------------------------------------------- dedupe
+
+let private site kind start finish =
+    {
+        Kind = kind
+        Start = start
+        End = finish
+        Mutants =
+            [
+                {
+                    Mutator = "String"
+                    Replacement = ""
+                    Start = { Line = 1; Column = start + 1 }
+                    End = { Line = 1; Column = finish + 1 }
+                    Original = ""
+                }
+            ]
+        Enclosing = ""
+        Generic = false
+    }
+
+[<Fact>]
+let ``dedupe keeps nested sites, outer first, and removes repeats and partial overlaps`` () =
+    let outer = site Condition 0 20
+    let inner = site StringLiteral 5 10
+    let repeat = site StringLiteral 5 10
+    let sameSpanOtherKind = site BooleanLiteral 5 10
+    let partial = site ModuleFunction 15 25
+
+    let kept, removed = dedupe [ inner; partial; outer; repeat; sameSpanOtherKind ]
+
+    Assert.Equal<Site list>([ outer; inner; sameSpanOtherKind ], kept)
+    Assert.Equal<Site list>([ partial; repeat ], removed |> List.sortBy _.Start |> List.rev)

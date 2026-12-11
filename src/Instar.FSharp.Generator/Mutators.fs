@@ -1,31 +1,165 @@
-/// The mutator registry. M1 ports PoC 2's mutators unchanged (decision D1); T4 attaches their implementations, and
-/// `instar.json`'s `mutators` object switches them by these names, which are also the reports' `mutatorName`.
+/// The mutator registry. M1 ports PoC 2's mutators unchanged (decision D1): the names, what each replaces, and the
+/// replacement tables. `instar.json`'s `mutators` object switches them by these names, which are also the reports'
+/// `mutatorName`.
 module Instar.FSharp.Generator.Mutators
 
+/// One mutator: its name and a one-line description of what it changes.
+type Mutator = { Name: string; Description: string }
+
+/// Every mutator, in name order.
+let all =
+    [
+        {
+            Name = "Arithmetic"
+            Description = "+ - * / % swapped (+ and -, * and /, % to *), filtered by the operand types"
+        }
+        {
+            Name = "Bitwise"
+            Description = "&&& and ||| swapped, ^^^ to &&&, <<< and >>> swapped"
+        }
+        {
+            Name = "Boolean"
+            Description = "true and false swapped"
+        }
+        {
+            Name = "Comparison"
+            Description = "< <= > >= moved across the boundary and negated"
+        }
+        {
+            Name = "Conditional"
+            Description = "an if, elif, while or when condition negated, unless it's already a comparison or logic"
+        }
+        {
+            Name = "Equality"
+            Description = "= and <> swapped"
+        }
+        {
+            Name = "Logical"
+            Description = "&& and || swapped"
+        }
+        {
+            Name = "ModuleFunction"
+            Description = "List, Seq and Array functions swapped (min and max, head and last, filter removed, ...)"
+        }
+        {
+            Name = "Option"
+            Description = "Some x to None, and None to Some"
+        }
+        {
+            Name = "Result"
+            Description = "Ok x to Error, and Error x to Ok"
+        }
+        {
+            Name = "String"
+            Description = "a string literal emptied, or an empty one filled"
+        }
+    ]
+
 /// Every mutator's name, as PoC 2 and the trial's reports use them.
-let names =
+let names = all |> List.map _.Name |> set
+
+/// Infix operator -> its replacements, in the order their mutants are numbered. A comparison gets a boundary
+/// mutant and a negation mutant.
+let operatorReplacements: Map<string, string list> =
+    Map
+        [
+            "+", [ "-" ]
+            "-", [ "+" ]
+            "*", [ "/" ]
+            "/", [ "*" ]
+            "%", [ "*" ]
+            "&&&", [ "|||" ]
+            "|||", [ "&&&" ]
+            "^^^", [ "&&&" ]
+            "<<<", [ ">>>" ]
+            ">>>", [ "<<<" ]
+            "<", [ "<="; ">=" ]
+            "<=", [ "<"; ">" ]
+            ">", [ ">="; "<=" ]
+            ">=", [ ">"; "<" ]
+            "=", [ "<>" ]
+            "<>", [ "=" ]
+        ]
+
+/// The arithmetic operators, whose swaps are filtered by operand type.
+let arithmeticOperators = set [ "+"; "-"; "*"; "/"; "%" ]
+
+/// The compiled name of each arithmetic operator: a non-primitive operand type must define the replacement's.
+let compiledName: Map<string, string> =
+    Map
+        [
+            "+", "op_Addition"
+            "-", "op_Subtraction"
+            "*", "op_Multiply"
+            "/", "op_Division"
+            "%", "op_Modulus"
+        ]
+
+/// The mutator that owns an infix operator in `operatorReplacements`.
+let operatorMutator (op: string) =
+    if arithmeticOperators.Contains op then
+        "Arithmetic"
+    elif op = "&&&" || op = "|||" || op = "^^^" || op = "<<<" || op = ">>>" then
+        "Bitwise"
+    elif op = "=" || op = "<>" then
+        "Equality"
+    else
+        "Comparison"
+
+/// The comparison and logic operators: a condition built from one is left to Comparison, Equality or Logical, not
+/// negated as a whole by Conditional.
+let relationalOperators = set [ "<"; "<="; ">"; ">="; "="; "<>" ]
+
+/// `&&` and `||`, each to the other.
+let logicalReplacements: Map<string, string> = Map [ "&&", "||"; "||", "&&" ]
+
+/// Module function -> replacement, the same type by construction.
+let moduleFunctionReplacements: Map<string, string> =
+    let pairs =
+        [
+            "min", "max"
+            "minBy", "maxBy"
+            "head", "last"
+            "tryHead", "tryLast"
+            "sort", "sortDescending"
+            "sortBy", "sortByDescending"
+            "exists", "forall"
+            "tryFind", "tryFindBack"
+            "find", "findBack"
+            "take", "skip"
+            "takeWhile", "skipWhile"
+        ]
+
+    Map
+        [
+            for m in [ "List"; "Seq"; "Array" ] do
+                for a, b in pairs do
+                    yield $"{m}.{a}", $"{m}.{b}"
+                    yield $"{m}.{b}", $"{m}.{a}"
+
+                yield $"{m}.truncate", $"{m}.skip"
+                yield $"{m}.rev", "id"
+                yield $"{m}.distinct", "id"
+                yield $"{m}.sum", $"{m}.max"
+                yield $"{m}.filter", "(fun _ xs -> xs)"
+            yield "Option.isSome", "Option.isNone"
+            yield "Option.isNone", "Option.isSome"
+        ]
+
+/// The `Seq` functions that take only the sequence (the others take one argument before it). They're rendered
+/// through `instarSeq1`, the rest through `instarSeq2`.
+let seqUnaryFunctions =
     set
         [
-            // + - * / %
-            "Arithmetic"
-            // &&& ||| ^^^ <<< >>>
-            "Bitwise"
-            // true <-> false
-            "Boolean"
-            // < <= > >=, boundary and negation
-            "Comparison"
-            // an if condition negated
-            "Conditional"
-            // = <>
-            "Equality"
-            // && ||
-            "Logical"
-            // List.min <-> max, head <-> last, filter removed, and others
-            "ModuleFunction"
-            // Some x -> None
-            "Option"
-            // Ok <-> Error
-            "Result"
-            // a string literal emptied
-            "String"
+            "min"
+            "max"
+            "head"
+            "last"
+            "tryHead"
+            "tryLast"
+            "sort"
+            "sortDescending"
+            "rev"
+            "distinct"
+            "sum"
         ]

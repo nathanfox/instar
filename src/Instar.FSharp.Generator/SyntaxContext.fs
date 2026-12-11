@@ -1,0 +1,131 @@
+/// Questions about where a syntax node sits: inside a quotation or a `[<Literal>]`, under `open Checked`, in
+/// resumable code, in which binding.
+module Instar.FSharp.Generator.SyntaxContext
+
+open System
+open System.Collections.Generic
+open FSharp.Compiler.Syntax
+open FSharp.Compiler.Text
+open Instar.FSharp.Generator.Source
+open Instar.FSharp.Generator.TypedIndex
+
+/// Inside a quotation `<@ ... @>`, which must stay as written.
+let inQuotation (path: SyntaxVisitorPath) =
+    path
+    |> List.exists (function
+        | SyntaxNode.SynExpr(SynExpr.Quote _) -> true
+        | _ -> false)
+
+/// Inside a binding with a `[<Literal>]` attribute, whose value must stay a constant.
+let inLiteral (path: SyntaxVisitorPath) =
+    path
+    |> List.exists (function
+        | SyntaxNode.SynBinding(SynBinding(attributes = attrs)) ->
+            attrs
+            |> List.exists (fun l ->
+                l.Attributes
+                |> List.exists (fun a ->
+                    (List.last a.TypeName.LongIdent).idText.StartsWith("Literal", StringComparison.Ordinal)))
+        | _ -> false)
+
+/// True when an enclosing module or namespace opens FSharp.Core's `Checked` operators before `site`, so a replacement
+/// operator must be the checked one even when the original (`/`, which Checked doesn't define) resolved to the default
+/// operators. The open may be written `Microsoft.FSharp.Core.Operators.Checked` or any shorter tail of it, down to
+/// `Checked`; a user's own module named `Checked` under another name (`MyLib.Checked`) doesn't count.
+let checkedInScope (path: SyntaxVisitorPath) (site: range) =
+    let checkedModule = "Microsoft.FSharp.Core.Operators.Checked"
+
+    let opensChecked (decls: SynModuleDecl list) =
+        decls
+        |> List.exists (function
+            | SynModuleDecl.Open(
+                target = SynOpenDeclTarget.ModuleOrNamespace(longId = SynLongIdent(id = ids)); range = r) when
+                Position.posLt r.End site.Start
+                ->
+                let name = ids |> List.map _.idText |> String.concat "."
+
+                name = checkedModule
+                || checkedModule.EndsWith("." + name, StringComparison.Ordinal)
+            | _ -> false)
+
+    path
+    |> List.exists (function
+        | SyntaxNode.SynModule(SynModuleDecl.NestedModule(decls = decls)) -> opensChecked decls
+        | SyntaxNode.SynModuleOrNamespace(SynModuleOrNamespace(decls = decls)) -> opensChecked decls
+        | _ -> false)
+
+/// The name of the innermost enclosing binding, or "".
+let bindingName (path: SyntaxVisitorPath) =
+    path
+    |> List.tryPick (function
+        | SyntaxNode.SynBinding(SynBinding(headPat = SynPat.LongIdent(longDotId = SynLongIdent(id = ids)))) ->
+            Some (List.last ids).idText
+        | SyntaxNode.SynBinding(SynBinding(headPat = SynPat.Named(ident = SynIdent(id, _)))) -> Some id.idText
+        | _ -> None)
+    |> Option.defaultValue ""
+
+/// Whether the innermost enclosing binding is `inline`, as PoC 2 decided it. A local function inside an inline function
+/// isn't counted, though it's inlined into callers too: rollback maps an error through the inline function's name,
+/// which such a site doesn't carry (its enclosing binding is the local one), so M1 T5 fixes both together.
+let bindingIsInline (path: SyntaxVisitorPath) =
+    path
+    |> List.tryPick (function
+        | SyntaxNode.SynBinding(SynBinding(isInline = inl)) -> Some inl
+        | _ -> None)
+    |> Option.defaultValue false
+
+/// The operator of an infix application's function part: `+` in `a + b`.
+let operatorIdent (e: SynExpr) =
+    match e with
+    | SynExpr.Ident id -> Some id
+    | SynExpr.LongIdent(longDotId = SynLongIdent(id = [ id ])) -> Some id
+    | _ -> None
+
+/// A condition that another mutator already covers (a comparison, `&&` or `||`, a boolean literal, `not`), so
+/// Conditional doesn't negate it as a whole.
+let rec isComparisonOrLogic (file: SourceFile) (e: SynExpr) =
+    match e with
+    | SynExpr.App(isInfix = false; funcExpr = SynExpr.App(isInfix = true; funcExpr = f)) ->
+        match operatorIdent f with
+        | Some id ->
+            let t = slice file id.idRange
+
+            Mutators.relationalOperators.Contains t
+            || Mutators.logicalReplacements.ContainsKey t
+        | None -> false
+    | SynExpr.Const(SynConst.Bool _, _) -> true
+    | SynExpr.App(funcExpr = SynExpr.Ident id) when id.idText = "not" -> true
+    | SynExpr.Paren(expr = inner) -> isComparisonOrLogic file inner
+    | _ -> false
+
+/// The words that mark resumable code.
+let resumableWords =
+    [
+        "__useResumableCode"
+        "__stateMachine"
+        "__resumeAt"
+        "__resumableEntry"
+        "ResumableCode"
+    ]
+
+/// Real-world trial: resumable code (task-like builders, FsToolkit) compiles to a state machine only when the
+/// intrinsics appear exactly as written: `if __useResumableCode then` with a switch around the condition gave FS3512
+/// "This state machine is not statically compilable". Returns a test, cached per binding, of whether a binding's
+/// text uses any of them.
+let resumableTest (file: SourceFile) =
+    let cache = Dictionary<Key, bool>()
+
+    fun (b: SynBinding) ->
+        let r = b.RangeOfBindingWithRhs
+
+        match cache.TryGetValue(keyOf r) with
+        | true, v -> v
+        | _ ->
+            let text = slice file r
+
+            let v =
+                resumableWords
+                |> List.exists (fun w -> text.Contains(w, StringComparison.Ordinal))
+
+            cache[keyOf r] <- v
+            v

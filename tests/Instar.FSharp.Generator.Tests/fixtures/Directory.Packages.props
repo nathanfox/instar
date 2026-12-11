@@ -1,0 +1,3 @@
+<Project>
+  <!-- Fixtures are user projects, so the root central package versions mustn't reach them. -->
+</Project>
