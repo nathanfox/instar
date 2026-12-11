@@ -145,6 +145,11 @@ let private snapshot (root: string) =
 let ``instar run on EdgeCasesPaket: PoC 2's verdicts, the reports, and nothing changed outside .instar`` () =
     let root = copySuite "EdgeCasesPaket"
     restoreTools root
+
+    // A developer's checkout has been restored: on a fresh one, any restore, Instar's included, has Paket write its
+    // own paket-files/ (git ignores it).
+    let code, output = dotnet root [ "paket"; "restore" ]
+    Assert.True((code = 0), output)
     let before = snapshot root
     use out = new StringWriter()
     use err = new StringWriter()

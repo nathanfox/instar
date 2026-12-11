@@ -61,7 +61,7 @@ let scorecard (text: string) =
     |> Map.ofSeq
 
 /// Runs `dotnet` in a folder and returns its exit code and output.
-let private dotnet (folder: string) (arguments: string list) =
+let dotnet (folder: string) (arguments: string list) =
     let info = ProcessStartInfo("dotnet", arguments)
     info.WorkingDirectory <- folder
     info.RedirectStandardOutput <- true
