@@ -428,8 +428,8 @@ let ``a when guard in resumable code isn't negated`` () =
     Assert.Equal<RefusalReason list>([ ResumableCode ], refusals analysis)
 
 [<Fact>]
-let ``a site in a local function inside an inline function isn't generic yet: PoC 2's rule, kept for T5`` () =
-    // T5 changes this together with rollback's mapping by the inline function's name (see bindingIsInline).
+let ``a site in a local function inside an inline function carries the inline function's name`` () =
+    // Generic keeps PoC 2's rule (innermost binding only) for parity; rollback maps through InlineFunction.
     let analysis =
         sitesOf
             [
@@ -441,6 +441,7 @@ let ``a site in a local function inside an inline function isn't generic yet: Po
     let site = Assert.Single analysis.Sites
     Assert.False site.Generic
     Assert.Equal("inner", site.Enclosing)
+    Assert.Equal(Some "outer", site.InlineFunction)
 
 [<Fact>]
 let ``open Checked counts only for code after it`` () =
@@ -549,6 +550,7 @@ let private site kind start finish =
             ]
         Enclosing = ""
         Generic = false
+        InlineFunction = None
     }
 
 [<Fact>]

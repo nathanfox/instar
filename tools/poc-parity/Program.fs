@@ -1,8 +1,9 @@
-/// Usage: PocParity --root <dir> [--project <relative path>]... [--tfm <framework>] --out <sites.tsv>
+/// Usage: PocParity --root <dir> [--project <relative path>]... [--tfm <framework>] --out <sites.tsv> --generated <dir>
 ///
 /// Takes PoC 2's arguments and its rules for them: with no --project, every .fsproj under <root>/src; --tfm applies
 /// only to projects whose own file lists that framework in <TargetFrameworks>. Writes one line per site, in PoC 2's
-/// order (projects by name, files by path, sites by start), and the refusals to <sites.tsv>.refusals.
+/// order (projects by name, files by path, sites by start), and the refusals to <sites.tsv>.refusals. Writes the
+/// instrumented files and operator modules under <dir>, in PoC 2's layout (files/, ops/).
 module Instar.Tools.PocParity
 
 open System
@@ -32,6 +33,7 @@ let main argv =
     let root = Path.GetFullPath(required "--root")
     let ignoreCase = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()
     let out = Path.GetFullPath(required "--out")
+    let generated = Path.GetFullPath(required "--generated")
     let tfm = arg "--tfm"
 
     let projects =
@@ -75,7 +77,6 @@ let main argv =
             | Ok a -> a
             | Error e -> failwith e)
 
-    let sites = ResizeArray<string>()
     let refusals = ResizeArray<string>()
 
     for a in analyses |> List.sortBy (fun a -> Path.GetFileNameWithoutExtension a.Path) do
@@ -83,22 +84,29 @@ let main argv =
         eprintfn "%s (%s): %d errors, %d files" name a.TargetFramework a.Errors.Length a.Files.Length
 
         for f in a.Files |> List.sortBy (fun f -> f.File.Path) do
-            for s in f.Sites do
-                let mutants =
-                    s.Mutants
-                    |> List.map (fun m ->
-                        $"{m.Start.Line}:{m.Start.Column}-{m.End.Line}:{m.End.Column} {m.Mutator} {m.Replacement} <- {m.Original}")
-                    |> String.concat " | "
-
-                sites.Add $"{name}\t{rel f.File.Path}\t{Sites.kindName s.Kind}\t{s.Enclosing}\t{s.Generic}\t{mutants}"
-
             for r in f.Refusals do
                 refusals.Add $"{name}\t{rel f.File.Path}:{r.At.Line}:{r.At.Column}\t%A{r.Reason}"
 
             for t in f.Truncated do
                 refusals.Add $"{name}\t{rel f.File.Path}\ttruncated: {t}"
 
+    // Numbered from 1 and rendered, as PoC 2 does with no --first-id or --drop.
+    let generation = Generation.generate root generated 1 Set.empty analyses
+    Generation.write generated generation
+
+    let sites =
+        [
+            for s in generation.Sites do
+                let mutants =
+                    s.Site.Mutants
+                    |> List.map (fun m ->
+                        $"{m.Start.Line}:{m.Start.Column}-{m.End.Line}:{m.End.Column} {m.Mutator} {m.Replacement} <- {m.Original}")
+                    |> String.concat " | "
+
+                $"{s.Id}\t{s.Marker}\t{s.Project}\t{rel s.File}\t{Sites.kindName s.Site.Kind}\t{s.Site.Enclosing}\t{s.Site.Generic}\t{mutants}"
+        ]
+
     File.WriteAllLines(out, sites)
     File.WriteAllLines(out + ".refusals", refusals)
-    eprintfn "%d sites, %d mutants" sites.Count (sites |> Seq.sumBy (fun l -> l.Split(" | ").Length))
+    eprintfn "%d sites, %d mutants" sites.Length (generation.NextId - 1)
     0

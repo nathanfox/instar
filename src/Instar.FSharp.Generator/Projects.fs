@@ -105,7 +105,8 @@ let analyze
     (checker: FSharpChecker)
     (options: Sites.Options)
     (isSource: string -> bool)
-    (project: Types.ProjectOptions)
+    (projectPath: string)
+    (targetFramework: string)
     (projectOptions: FSharpProjectOptions)
     : ProjectAnalysis =
     let results = checker.ParseAndCheckProject projectOptions |> Async.RunSynchronously
@@ -139,8 +140,8 @@ let analyze
         ]
 
     {
-        Path = project.ProjectFileName
-        TargetFramework = project.TargetFramework
+        Path = projectPath
+        TargetFramework = targetFramework
         Errors = errors
         Files = files
     }
@@ -180,6 +181,6 @@ let loadAndAnalyze
                         ReferencedProjects = [||]
                     }
 
-                yield Ok(analyze checker options isSource project fcs)
+                yield Ok(analyze checker options isSource project.ProjectFileName project.TargetFramework fcs)
             | None -> yield Error $"{path}: MSBuild didn't load this project"
     ]

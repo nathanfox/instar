@@ -9,7 +9,10 @@
     <Compile Include="TypeFilters.fs" />
     <Compile Include="SyntaxContext.fs" />
     <Compile Include="Sites.fs" />
+    <Compile Include="Render.fs" />
     <Compile Include="Projects.fs" />
+    <Compile Include="Generation.fs" />
+    <Compile Include="Rollback.fs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="FSharp.Compiler.Service" />

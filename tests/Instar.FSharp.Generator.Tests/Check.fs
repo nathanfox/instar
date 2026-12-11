@@ -71,3 +71,132 @@ let mutants (analysis: Sites.FileAnalysis) =
 
 /// Each refusal's reason.
 let refusals (analysis: Sites.FileAnalysis) = analysis.Refusals |> List.map _.Reason
+
+/// A one-file project's generation, numbered from 1, without writing anything.
+let generate (analysis: Sites.FileAnalysis) =
+    let project: Projects.ProjectAnalysis =
+        {
+            Path = Path.Combine(Path.GetDirectoryName path, "Sample.fsproj")
+            TargetFramework = "net10.0"
+            Errors = []
+            Files = [ analysis ]
+        }
+
+    Generation.generate
+        (Path.GetDirectoryName path)
+        (Path.Combine(Path.GetDirectoryName path, "out"))
+        1
+        Set.empty
+        [ project ]
+
+/// A sample project on disk: its folder, its files in compile order, and its analysis.
+type Sample =
+    {
+        Root: string
+        Files: string list
+        Analysis: Projects.ProjectAnalysis
+    }
+
+let private optionsFor (root: string) (files: string list) (extra: string list) =
+    { projectOptions.Value with
+        ProjectFileName = Path.Combine(root, "Sample.fsproj")
+        ProjectId = Some root
+        SourceFiles = Array.ofList files
+        OtherOptions = Array.append projectOptions.Value.OtherOptions (Array.ofList extra)
+    }
+
+let private errorsOf (results: FSharpCheckProjectResults) =
+    results.Diagnostics
+    |> Array.filter (fun d -> d.Severity = FSharpDiagnosticSeverity.Error)
+    |> Array.map (fun d ->
+        // As MSBuild prints the compiler's errors, on one line.
+        $"{d.FileName}({d.StartLine},{d.StartColumn + 1}): error {d.ErrorNumberText}: {d.Message.Replace('\n', ' ')}")
+    |> List.ofArray
+
+/// Writes the files to a new folder and analyses them as one project. Fails if they don't compile.
+let project (files: (string * string) list) =
+    let root =
+        Path.Combine(Path.GetTempPath(), "instar-tests", System.Guid.NewGuid().ToString("N"))
+
+    Directory.CreateDirectory root |> ignore
+
+    let paths =
+        [
+            for name, text in files do
+                let p = Path.Combine(root, name)
+                File.WriteAllText(p, text)
+                p
+        ]
+
+    let options = optionsFor root paths []
+
+    let analysis =
+        Projects.analyze
+            checker.Value
+            Sites.defaultOptions
+            (fun p -> p.EndsWith ".fs")
+            options.ProjectFileName
+            "net10.0"
+            options
+
+    if not analysis.Errors.IsEmpty then
+        failwithf "the sample doesn't compile:\n%s" (String.concat "\n" analysis.Errors)
+
+    {
+        Root = root
+        Files = paths
+        Analysis = analysis
+    }
+
+/// The output folder of a sample's generations.
+let outDir (sample: Sample) = Path.Combine(sample.Root, ".instar")
+
+/// Generates and writes the sample's instrumented code with the `dropped` sites rolled back, compiles it (with a stub
+/// switch and `extra` compiler options), and returns the generation and the compile errors as MSBuild prints them.
+let compile (sample: Sample) (dropped: Set<int>) (extra: string list) =
+    let generation =
+        Generation.generate sample.Root (outDir sample) 1 dropped [ sample.Analysis ]
+
+    Generation.write (outDir sample) generation
+    let stub = Path.Combine(outDir sample, "MutantControl.fs")
+
+    File.WriteAllText(
+        stub,
+        "namespace Instar\n\n[<AbstractClass; Sealed>]\ntype MutantControl =\n    static member On(id: int) = id = 0\n"
+    )
+
+    let instrumented = generation.Files |> List.map (fun f -> f.Source, f.Path) |> dict
+
+    let sources =
+        [
+            stub
+            yield! generation.OperatorModules |> List.map _.Path
+            for f in sample.Files do
+                match instrumented.TryGetValue f with
+                | true, p -> p
+                | _ -> f
+        ]
+
+    let results =
+        checker.Value.ParseAndCheckProject(optionsFor (outDir sample) sources extra)
+        |> Async.RunSynchronously
+
+    generation, errorsOf results
+
+/// Builds with rollback rounds, as the instrumented build does: each round drops the sites the errors map to. Returns
+/// the rounds' dropped sites and the errors left (none when it succeeded).
+let buildWithRollback (sample: Sample) (extra: string list) =
+    let rec round (dropped: Set<int>) (rounds: int list list) =
+        let generation, errors = compile sample dropped extra
+
+        if errors.IsEmpty then
+            List.rev rounds, []
+        else
+            let mapping = Rollback.map false generation (Rollback.parse errors)
+
+            if mapping.Sites.IsEmpty || rounds.Length >= 5 then
+                List.rev rounds, errors
+            else
+                round (dropped + set mapping.Sites) (mapping.Sites :: rounds)
+
+    round Set.empty []

@@ -1,4 +1,5 @@
-"""Writes PoC 2's sites (from its manifest.json and sites.json) in PocParity's form, one line per site, in id order.
+"""Writes PoC 2's sites (from its manifest.json and sites.json) in PocParity's form, one line per site, in id order:
+id, marker, project, file, kind, enclosing binding, generic flag, and the mutants.
 
 Usage: python3 poc-sites.py <PoC output dir> <out.tsv>
 """
@@ -21,5 +22,5 @@ for s in sorted(sites, key=lambda s: s["site"]):
         f'{m["line"]}:{m["column"]}-{m["endLine"]}:{m["endColumn"]} {m["mutator"]} {m["replacement"]} <- {m["original"]}'
         for m in sorted(by_site[s["site"]], key=lambda m: m["id"]))
     generic = "True" if s["generic"] else "False"
-    lines.append(f'{s["project"]}\t{s["file"]}\t{kinds.get(s["kind"], s["kind"])}\t{s["enclosing"]}\t{generic}\t{mutants}')
+    lines.append(f'{s["site"]}\t{s["marker"]}\t{s["project"]}\t{s["file"]}\t{kinds.get(s["kind"], s["kind"])}\t{s["enclosing"]}\t{generic}\t{mutants}')
 open(out, "w").write("".join(line + "\n" for line in lines))

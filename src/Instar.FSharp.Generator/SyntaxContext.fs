@@ -54,19 +54,34 @@ let checkedInScope (path: SyntaxVisitorPath) (site: range) =
         | SyntaxNode.SynModuleOrNamespace(SynModuleOrNamespace(decls = decls)) -> opensChecked decls
         | _ -> false)
 
-/// The name of the innermost enclosing binding, or "".
+/// A binding's name, when its head is a name (`f`, `x`, `Type.Member`, `this.Member`).
+let private nameOf (b: SynBinding) =
+    match b with
+    | SynBinding(headPat = SynPat.LongIdent(longDotId = SynLongIdent(id = ids))) -> Some (List.last ids).idText
+    | SynBinding(headPat = SynPat.Named(ident = SynIdent(id, _))) -> Some id.idText
+    | _ -> None
+
+/// The name of the innermost enclosing named binding, or "".
 let bindingName (path: SyntaxVisitorPath) =
     path
     |> List.tryPick (function
-        | SyntaxNode.SynBinding(SynBinding(headPat = SynPat.LongIdent(longDotId = SynLongIdent(id = ids)))) ->
-            Some (List.last ids).idText
-        | SyntaxNode.SynBinding(SynBinding(headPat = SynPat.Named(ident = SynIdent(id, _)))) -> Some id.idText
+        | SyntaxNode.SynBinding b -> nameOf b
         | _ -> None)
     |> Option.defaultValue ""
 
-/// Whether the innermost enclosing binding is `inline`, as PoC 2 decided it. A local function inside an inline function
-/// isn't counted, though it's inlined into callers too: rollback maps an error through the inline function's name,
-/// which such a site doesn't carry (its enclosing binding is the local one), so M1 T5 fixes both together.
+/// The name of the outermost enclosing `inline` binding, if any, as source code writes it (`+.`, not `op_PlusDot`).
+/// Its body, local functions included, is inlined into callers, even in other assemblies, so a compile error a mutant
+/// causes there names this function, or sits on a line that calls it.
+let inlineFunction (path: SyntaxVisitorPath) =
+    path
+    |> List.rev
+    |> List.tryPick (function
+        | SyntaxNode.SynBinding(SynBinding(isInline = true) as b) -> nameOf b
+        | _ -> None)
+    |> Option.map PrettyNaming.ConvertValLogicalNameToDisplayNameCore
+
+/// Whether the innermost enclosing binding is `inline`, as PoC 2 decided it (part of `Site.Generic`). A local function
+/// inside an inline function isn't counted, though it's inlined too; rollback covers it through `inlineFunction`.
 let bindingIsInline (path: SyntaxVisitorPath) =
     path
     |> List.tryPick (function

@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
-# M1 decision D1: Instar's generator is a port of PoC 2's, so on the same input it must find the same sites. This runs
-# both on the benchmark's two suites and the four acceptance repositories, and compares the sites (kind, enclosing
-# binding, generic flag, and every mutant's span, mutator, replacement and original text), in order. Only reads the
-# target repositories.
+# M1 decision D1: Instar's generator is a port of PoC 2's, so on the same input it must produce the same output. This
+# runs both on the benchmark's two suites and the four acceptance repositories, and compares:
+#   - the sites, in order: id, marker, kind, enclosing binding, generic flag, and every mutant's span, mutator,
+#     replacement and original text;
+#   - the instrumented files and operator modules, byte for byte (the modules' first line, a comment naming the
+#     generator, aside).
+# Only reads the target repositories.
 #
 # Usage: tools/poc-parity/run.sh [work dir] [target...]
 # The acceptance repositories must be cloned under $CHECKOUT (default ~/checkout) at their pinned commits, with their
@@ -34,7 +37,7 @@ targets=(
 
 failed=0
 first=1
-printf '| Target | Sites, PoC | Sites, port | Mutants, PoC | Mutants, port | Same sites, in order |\n|---|---|---|---|---|---|\n'
+printf '| Target | Sites, PoC | Sites, port | Mutants, PoC | Mutants, port | Same sites, in order | Same generated files |\n|---|---|---|---|---|---|---|\n'
 for t in "${targets[@]}"; do
   IFS='|' read -r name target args <<<"$t"
   if [ $# -gt 0 ] && [[ " $* " != *" $name "* ]]; then continue; fi
@@ -46,12 +49,24 @@ for t in "${targets[@]}"; do
     || { echo "PoC generator failed on $name: see $work/poc-$name.log" >&2; failed=1; continue; }
   python3 "$here/poc-sites.py" "$work/poc-out-$name" "$work/poc-$name.tsv"
   # shellcheck disable=SC2086
-  dotnet "$work/port/PocParity.dll" --root "$target" $args --out "$work/port-$name.tsv" > "$work/port-$name.log" 2>&1 \
+  rm -rf "$work/port-out-$name"
+  dotnet "$work/port/PocParity.dll" --root "$target" $args --out "$work/port-$name.tsv" --generated "$work/port-out-$name" \
+    > "$work/port-$name.log" 2>&1 \
     || { echo "port failed on $name: see $work/port-$name.log" >&2; failed=1; continue; }
   count() { wc -l < "$1" | tr -d ' '; }
   mutants() { awk -F' \\| ' '{n += NF} END {print n + 0}' "$1"; }
   if diff "$work/poc-$name.tsv" "$work/port-$name.tsv" > "$work/diff-$name.txt"; then same="yes"; else same="NO"; failed=1; fi
-  printf '| %s | %s | %s | %s | %s | %s |\n' "$name" "$(count "$work/poc-$name.tsv")" "$(count "$work/port-$name.tsv")" \
-    "$(mutants "$work/poc-$name.tsv")" "$(mutants "$work/port-$name.tsv")" "$same"
+  for side in poc port; do
+    rm -rf "$work/cmp-$side-$name"
+    mkdir -p "$work/cmp-$side-$name"
+    cp -R "$work/$side-out-$name/files" "$work/$side-out-$name/ops" "$work/cmp-$side-$name/" 2>/dev/null || true
+    for f in "$work/cmp-$side-$name"/ops/*.fs; do
+      [ -e "$f" ] || continue
+      tail -n +2 "$f" > "$f.tmp" && mv "$f.tmp" "$f"
+    done
+  done
+  if diff -r "$work/cmp-poc-$name" "$work/cmp-port-$name" > "$work/diff-files-$name.txt"; then files="yes"; else files="NO"; failed=1; fi
+  printf '| %s | %s | %s | %s | %s | %s | %s |\n' "$name" "$(count "$work/poc-$name.tsv")" "$(count "$work/port-$name.tsv")" \
+    "$(mutants "$work/poc-$name.tsv")" "$(mutants "$work/port-$name.tsv")" "$same" "$files"
 done
 exit $failed

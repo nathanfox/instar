@@ -1,0 +1,102 @@
+module Instar.FSharp.Generator.Tests.RenderTests
+
+open Xunit
+open Instar.FSharp.Generator
+open Instar.FSharp.Generator.Tests.Check
+
+let private header = "module Sample\n\n"
+
+/// The instrumented text of a one-line body, without the module header, and the operator definitions.
+let private rendered (line: string) =
+    let generation = generate (analyze (header + line + "\n"))
+
+    let text =
+        match generation.Files with
+        | [ f ] -> f.Text.Substring(header.Length).TrimEnd '\n'
+        | [] -> line
+        | _ -> failwith "one file expected"
+
+    let definitions =
+        generation.OperatorModules.Head.Text.Split '\n'
+        |> Array.filter (fun l -> l.Contains "let inline ( ")
+        |> Array.map _.Trim()
+        |> List.ofArray
+
+    text, definitions
+
+[<Fact>]
+let ``an operator becomes a generated operator, spaced so it still parses`` () =
+    let text, definitions = rendered "let f (a: int) (b: int) = a+b"
+
+    Assert.Equal("let f (a: int) (b: int) = a +.% b", text)
+
+    Assert.Equal<string list>([ "let inline ( +.% ) a b = if instarOn 1 then ( - ) a b else ( + ) a b" ], definitions)
+
+[<Fact>]
+let ``a comparison's operator switches between its two mutants`` () =
+    let text, definitions = rendered "let f (a: int) (b: int) = a < b"
+
+    Assert.Equal("let f (a: int) (b: int) = a <.% b", text)
+
+    Assert.Equal<string list>(
+        [
+            "let inline ( <.% ) a b = if instarOn 1 then ( <= ) a b elif instarOn 2 then ( >= ) a b else ( < ) a b"
+        ],
+        definitions
+    )
+
+[<Fact>]
+let ``checked arithmetic stays checked in the generated operator`` () =
+    let _, definitions =
+        rendered "open Microsoft.FSharp.Core.Operators.Checked\nlet f (a: int) (b: int) = a - b"
+
+    Assert.Equal<string list>(
+        [
+            "let inline ( -.% ) a b = if instarOn 1 then Microsoft.FSharp.Core.Operators.Checked.( + ) a b else Microsoft.FSharp.Core.Operators.Checked.( - ) a b"
+        ],
+        definitions
+    )
+
+[<Fact>]
+let ``logic switches the whole expression, with nested sites rendered inside it`` () =
+    let text, _ = rendered "let f (a: int) (ok: bool) = a > 0 && ok"
+
+    Assert.Equal("let f (a: int) (ok: bool) = (if instarOn 1 then (a >.? 0 || ok) else (a >.? 0 && ok))", text)
+
+[<Fact>]
+let ``literals, union cases and module functions are wrapped in a switch`` () =
+    let text, _ = rendered "let f (xs: int list) = (\"a\", true, Some 1, List.min xs)"
+
+    Assert.Equal(
+        "let f (xs: int list) = ((if instarOn 1 then \"\" else \"a\"), (if instarOn 2 then false else true), (if instarOn 3 then None else Some 1), (if instarOn 4 then List.max else List.min) xs)",
+        text
+    )
+
+[<Fact>]
+let ``Seq functions go through their helper`` () =
+    let text, _ = rendered "let f (xs: int list) = xs |> Seq.take 2"
+
+    Assert.Equal("let f (xs: int list) = xs |> (instarSeq2 1 Seq.skip Seq.take) 2", text)
+
+[<Fact>]
+let ``a condition is compared with its switch`` () =
+    let text, _ = rendered "let f (ok: bool) = if ok then 1 else 2"
+
+    Assert.Equal("let f (ok: bool) = if (instarOn 1 <> (ok)) then 1 else 2", text)
+
+[<Fact>]
+let ``operator suffixes are the id in base 4`` () =
+    Assert.Equal<string list>(
+        [ ".!"; ".%"; ".?"; ".&"; ".!%"; ".%%"; ".&&&" ],
+        [ 0; 1; 2; 3; 4; 5; 63 ] |> List.map Render.operatorSuffix
+    )
+
+[<Fact>]
+let ``markers name each site where it appears in the instrumented text`` () =
+    let generation =
+        generate (analyze (header + "let f (a: int) (xs: int list) = (a + 1, xs |> Seq.head, \"s\")\n"))
+
+    Assert.Equal<string list>([ "+.%"; "instarSeq1 2 "; "instarOn 3 " ], generation.Sites |> List.map _.Marker)
+
+    let text = generation.Files.Head.Text
+    Assert.All(generation.Sites, fun s -> Assert.Contains(s.Marker, text))

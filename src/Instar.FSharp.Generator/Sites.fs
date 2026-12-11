@@ -58,8 +58,12 @@ type Site =
         /// The innermost enclosing binding's name.
         Enclosing: string
         /// In an inline function, or an operator on generic operands: such a mutant can break callers in other
-        /// assemblies, where errors carry the function's name but no marker.
+        /// assemblies, where errors carry the function's name but no marker. PoC 2's rule, kept for parity: only the
+        /// innermost binding counts.
         Generic: bool
+        /// The outermost enclosing `inline` function, if any: rollback maps an error in a caller, which names this
+        /// function, to its sites, including those in its local functions.
+        InlineFunction: string option
     }
 
 /// Why a site wasn't placed.
@@ -205,6 +209,7 @@ let analyze
                 // Any site inside an inline function can break callers in other assemblies (an operator's new SRTP
                 // constraint, List.sum -> List.max adding comparison).
                 Generic = generic || bindingIsInline path
+                InlineFunction = inlineFunction path
             }
 
     /// A site whose rendering wraps the span `r` in a switch, with one mutant replacing all of it.
