@@ -1,0 +1,102 @@
+module Instar.Benchmark.Tests.BenchmarkTests
+
+open System.IO
+open Xunit
+open Instar.Host
+open Instar.Benchmark.Tests.Pipeline
+
+let private explain (run: Run) = $"{run.Scorecard}\n\n{run.Log}"
+
+let private save (name: string) (run: Run) =
+    let dir = Path.Combine(Path.GetTempPath(), "instar-benchmark-last")
+    Directory.CreateDirectory dir |> ignore
+    File.WriteAllText(Path.Combine(dir, name + ".md"), explain run)
+
+/// PoC 2's scorecard (poc/typed-schemata/results/20261207-151627), and zero for the rows compare.fsx added since.
+let private assertScores (expected: (string * int) list) (run: Run) =
+    let expected =
+        expected
+        @ [
+            "Killed where no-coverage or a drop was expected", 0
+            "Other wrong verdicts", 0
+        ]
+
+    for label, count in expected do
+        Assert.True(run.Scores.TryFind label = Some count, $"{label}: expected {count}\n\n{explain run}")
+
+    Assert.Equal(expected.Length, run.Scores.Count)
+
+let private edgeCases = lazy (prepare "EdgeCases")
+
+[<Fact>]
+let ``EdgeCases: all five frameworks' verdicts are PoC 2's`` () =
+    let run = run edgeCases.Value
+    save "EdgeCases" run
+
+    assertScores
+        [
+            "Marked sites", 170
+            "Sites that should get a mutant", 162
+            "...of which got none (missed sites)", 13
+            "Mutants reported", 231
+            "Correct verdicts", 215
+            "Equivalent mutants (survived, as expected)", 10
+            "False kills", 0
+            "False survivors", 0
+            "Reported no-coverage, but tests run it", 0
+            "Other unexpected no-coverage", 0
+            "Mutants where none were expected", 0
+            "Dropped (compile error) where a run was expected", 0
+            "Mutants in .fsi files", 0
+            "Mutants on unmarked lines", 6
+        ]
+        run
+
+    // Five test applications (xUnit v3, NUnit, MSTest, Expecto, FsCheck through xUnit v3), all run warm, with per-test
+    // selection (Expecto's by display name).
+    Assert.Equal(5, run.Results.Length)
+    Assert.All(run.Results, fun r -> Assert.True(r.Tests > 0, r.TestAssembly))
+    Assert.All(run.Results, fun r -> Assert.True(r.TestsReaching.Count > 0, $"no per-test coverage: {r.TestAssembly}"))
+
+[<Fact>]
+let ``EdgeCasesPaket: the Paket suite's verdicts are PoC 2's`` () =
+    let run = run (prepare "EdgeCasesPaket")
+    save "EdgeCasesPaket" run
+
+    assertScores
+        [
+            "Marked sites", 3
+            "Sites that should get a mutant", 3
+            "...of which got none (missed sites)", 0
+            "Mutants reported", 5
+            "Correct verdicts", 3
+            "Equivalent mutants (survived, as expected)", 1
+            "False kills", 0
+            "False survivors", 0
+            "Reported no-coverage, but tests run it", 0
+            "Other unexpected no-coverage", 0
+            "Mutants where none were expected", 0
+            "Dropped (compile error) where a run was expected", 0
+            "Mutants in .fsi files", 0
+            "Mutants on unmarked lines", 1
+        ]
+        run
+
+[<Fact>]
+let ``a mutant whose site never runs while it's active gets no verdict`` () =
+    // M0's closing review: a broken control file must not turn into verdicts. A hit map too small to record any
+    // mutant makes every site look unexecuted, as a control file the test process doesn't see would.
+    let prepared = edgeCases.Value
+
+    let assembly =
+        prepared.Assemblies
+        |> List.find (fun a -> a.EndsWith "EdgeCases.Tests.XunitV3.dll")
+
+    let result = host prepared 1 assembly
+
+    let warm =
+        result.Outcomes |> Seq.filter (fun o -> o.Mode = RunMode.Warm) |> List.ofSeq
+
+    Assert.NotEmpty warm
+    Assert.All(warm, fun o -> Assert.Equal(MutantStatus.Ignored, o.Status))
+    Assert.All(warm, fun o -> Assert.Contains("never ran", o.Note))

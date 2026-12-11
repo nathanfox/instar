@@ -44,12 +44,15 @@ public static unsafe class MutantControl
     private const int MaxFlushAttempts = 500;
     private const int FlushRetryMilliseconds = 20;
 
-    // Frames in these assemblies are skipped: runtimes and test frameworks run static initialisers of their own
-    // (FsCheck's, for one) that would otherwise make every mutant look once-per-process.
-    private static readonly string[] FrameworkPrefixes =
+    // Frames in these assemblies are skipped: runtimes, test frameworks and their runners run static initialisers of
+    // their own (FsCheck's, for one) that would otherwise make every mutant look once-per-process. An assembly belongs
+    // to a root when its name is the root, or the root and a dot and more, ignoring case: `NUnit3.TestAdapter` and
+    // `expecto.visualstudio.dotnetcore.testadapter` do, a user's `SystemMonitor.Core` or `NUnitHelpers` doesn't (M0's
+    // review). Other libraries count as user code, which is harmless: they don't call into the code under test.
+    private static readonly string[] FrameworkRoots =
     [
-        "System", "Microsoft", "mscorlib", "netstandard", "FSharp.Core", "xunit", "NUnit", "nunit", "MSTest",
-        "Expecto", "YoloDev", "FsCheck", "TUnit", "CsCheck",
+        "System", "Microsoft", "mscorlib", "netstandard", "FSharp.Core", "xunit", "NUnit", "NUnit3", "MSTest",
+        "MSTestAdapter", "NUnitLite", "Expecto", "YoloDev", "FsCheck", "TUnit", "CsCheck", "testhost", "testcentric",
     ];
 
     static MutantControl()
@@ -93,7 +96,10 @@ public static unsafe class MutantControl
         return ActiveId == id;
     }
 
-    private static bool IsFramework(string asm) => FrameworkPrefixes.Any(p => asm.StartsWith(p, StringComparison.Ordinal));
+    internal static bool IsFramework(string asm) =>
+        FrameworkRoots.Any(r => asm.Equals(r, StringComparison.OrdinalIgnoreCase) ||
+                                (asm.Length > r.Length && asm[r.Length] == '.' &&
+                                 asm.StartsWith(r, StringComparison.OrdinalIgnoreCase)));
 
     // Not inlined: InOncePerProcessCode skips exactly its own frame and this one to start at On.
     [MethodImpl(MethodImplOptions.NoInlining)]

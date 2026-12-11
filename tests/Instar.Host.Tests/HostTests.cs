@@ -1,0 +1,116 @@
+using System.Reflection;
+using System.Reflection.Emit;
+
+namespace Instar.Host.Tests;
+
+public class HostTests
+{
+    private static string NewFolder()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "instar-host-tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(path);
+        return path;
+    }
+
+    [Theory]
+    [InlineData(100, 3_000)] // at least 3 s
+    [InlineData(1_000, 20_000)] // 20 times a short run
+    [InlineData(99_000, 327_000)] // 3 times plus 30 s for a long one (not 33 minutes)
+    public void A_mutants_time_limit_follows_its_expected_time(int expectedMs, int limitMs) =>
+        Assert.Equal(TimeSpan.FromMilliseconds(limitMs), new HostOptions().LimitFor(TimeSpan.FromMilliseconds(expectedMs)));
+
+    [Fact]
+    public void The_extra_timeout_is_configurable() =>
+        Assert.Equal(TimeSpan.FromSeconds(307),
+            new HostOptions { ExtraTimeout = TimeSpan.FromSeconds(10) }.LimitFor(TimeSpan.FromSeconds(99)));
+
+    [Theory]
+    [InlineData(0, false, MutantStatus.Survived)]
+    [InlineData(2, false, MutantStatus.Killed)] // Microsoft.Testing.Platform: a test failed
+    [InlineData(1, false, MutantStatus.RuntimeError)] // Microsoft.Testing.Platform: an unhandled failure
+    [InlineData(134, false, MutantStatus.RuntimeError)] // a crash
+    [InlineData(-1, true, MutantStatus.Timeout)]
+    public void A_cold_runs_verdict_comes_from_its_exit_code(int exitCode, bool timedOut, MutantStatus status) =>
+        Assert.Equal(status, TestProcess.StatusOf(new TestProcess.Result(exitCode, TimeSpan.Zero, timedOut)));
+
+    [Fact]
+    public void The_control_file_starts_with_no_mutant_and_records_hits_until_cleared()
+    {
+        var path = Path.Combine(NewFolder(), "x.control");
+        using (var control = new ControlFile(path, 8))
+        {
+            var bytes = File.ReadAllBytes(path);
+            Assert.Equal(4 + 8, bytes.Length);
+            Assert.Equal(-1, BitConverter.ToInt32(bytes, 0));
+
+            control.SetActive(5);
+            Assert.Equal(5, BitConverter.ToInt32(File.ReadAllBytes(path), 0));
+
+            // As MutantControl.On(3) and On(7) do through the mapped view.
+            using (var fs = new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.ReadWrite))
+            {
+                fs.Position = 4 + 3;
+                fs.WriteByte(1);
+                fs.Position = 4 + 7;
+                fs.WriteByte(1);
+            }
+
+            Assert.Equal([3, 7], control.ReadHits().Order());
+            control.ClearHits();
+            Assert.Empty(control.ReadHits());
+            Assert.Equal(5, BitConverter.ToInt32(File.ReadAllBytes(path), 0));
+        }
+
+        Assert.False(File.Exists(path));
+    }
+
+    /// <summary>Writes an empty assembly named nunit.framework with the version beside a test application.</summary>
+    private static string TestApplicationWithNUnit(Version? version)
+    {
+        var folder = NewFolder();
+        if (version is not null)
+        {
+            var name = new AssemblyName("nunit.framework") { Version = version };
+            var builder = new PersistedAssemblyBuilder(name, typeof(object).Assembly);
+            builder.DefineDynamicModule("nunit.framework");
+            builder.Save(Path.Combine(folder, "nunit.framework.dll"));
+        }
+
+        return Path.Combine(folder, "Tests.dll");
+    }
+
+    [Fact]
+    public void NUnit_3_is_refused_warm_with_an_explanation()
+    {
+        var refusal = ProjectRunner.WarmRefusal(TestApplicationWithNUnit(new Version(3, 14, 0, 0)));
+        Assert.NotNull(refusal);
+        Assert.Contains("NUnit 3.14.0", refusal);
+        Assert.Contains("Update NUnit to 4 or later", refusal);
+    }
+
+    [Fact]
+    public void NUnit_4_and_other_frameworks_run_warm()
+    {
+        Assert.Null(ProjectRunner.WarmRefusal(TestApplicationWithNUnit(new Version(4, 6, 1, 0))));
+        Assert.Null(ProjectRunner.WarmRefusal(TestApplicationWithNUnit(null)));
+    }
+
+    [Fact]
+    public void An_unreadable_nunit_framework_isnt_a_refusal()
+    {
+        var tests = TestApplicationWithNUnit(null);
+        File.WriteAllText(Path.Combine(Path.GetDirectoryName(tests)!, "nunit.framework.dll"), "not an assembly");
+        Assert.Null(ProjectRunner.WarmRefusal(tests));
+    }
+
+    [Fact]
+    public async Task A_refused_framework_stops_the_run_before_any_test_process_starts()
+    {
+        var tests = TestApplicationWithNUnit(new Version(3, 14, 0, 0));
+        var work = Path.Combine(Path.GetDirectoryName(tests)!, "work");
+
+        await Assert.ThrowsAsync<FrameworkFailureException>(() =>
+            ProjectRunner.RunAsync(tests, [1, 2], 3, work, new HostOptions()));
+        Assert.False(Directory.Exists(work));
+    }
+}

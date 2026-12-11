@@ -3,4 +3,8 @@
     <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>Instar.Host</RootNamespace>
   </PropertyGroup>
+  <ItemGroup>
+    <!-- Microsoft's client for test applications in MTP server mode, compiled in from sources. -->
+    <PackageReference Include="Microsoft.Testing.Platform.ServerMode.Client.Sources" PrivateAssets="all" />
+  </ItemGroup>
 </Project>

@@ -11,6 +11,7 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Instar.Ai.Tests/Instar.Ai.Tests.fsproj" />
+    <Project Path="tests/Instar.Benchmark.Tests/Instar.Benchmark.Tests.fsproj" />
     <Project Path="tests/Instar.Build.Tests/Instar.Build.Tests.fsproj" />
     <Project Path="tests/Instar.Cli.Tests/Instar.Cli.Tests.fsproj" />
     <Project Path="tests/Instar.Config.Tests/Instar.Config.Tests.fsproj" />
