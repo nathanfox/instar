@@ -54,13 +54,15 @@ public static class TestProcess
     }
 
     /// <summary>
-    /// A cold run's verdict from its exit code: Microsoft.Testing.Platform exits with 2 when a test failed; anything
-    /// else (1 for an unhandled failure, a crash, a stack overflow) is a runtime error. (xUnit v3's own runner exits
-    /// with 1 when a test fails, but Instar runs only MTP applications, which use MTP's codes.)
+    /// A cold run's verdict from its exit code, as PoC 1 and the real-world trial read it: 1 or 2 means tests failed;
+    /// any other failure (a crash such as exit 134, a stack overflow) is a runtime error. A cold run starts the test
+    /// application with no arguments, so the framework's own runner may answer rather than Microsoft.Testing.Platform:
+    /// xUnit v3's exits with 1 when a test fails (MTP uses 2), as all 189 of Argu's cold Killed mutants showed in M1's
+    /// acceptance run. MTP's 1, an unhandled failure, is a detection too.
     /// </summary>
     public static MutantStatus StatusOf(Result result) =>
         result.TimedOut ? MutantStatus.Timeout
         : result.ExitCode == 0 ? MutantStatus.Survived
-        : result.ExitCode == 2 ? MutantStatus.Killed
+        : result.ExitCode is 1 or 2 ? MutantStatus.Killed
         : MutantStatus.RuntimeError;
 }

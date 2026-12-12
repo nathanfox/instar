@@ -74,7 +74,22 @@ dotnet fsi acceptance/extract-expected.fsx \
    - **Exact status differences inside the detected class are reported, not failed.** The trial saw 5 FsToolkit
      mutants move from Killed to Timeout between whole-suite and per-test runs: they hang in task state-machine
      code, and either outcome detects them.
-5. Run on SDK 10 and SDK 11 (M0 decision D3): generated code must compile with the user's compiler.
+5. Run on SDK 10 and SDK 11 (M0 decision D3): generated code must compile with the user's compiler. *M1 ran SDK 10 only
+   (owner's choice, 2026-12-12): SDK 11 is checked on the benchmark in CI (M1 exit criterion 2), and the acceptance
+   runs on SDK 11 move to M2, with the long-run hardware.*
+
+[`run.fsx`](run.fsx) does steps 1 to 4 with an installed tool (from `scripts/test-install.sh` with `INSTAR_TOOLS` set),
+in a fresh clone under the system's temporary folder (outside this repository, whose build settings would otherwise
+reach it), and writes the comparison next to the clone:
+
+```sh
+INSTAR_TOOLS=/tmp/instar-tool scripts/test-install.sh
+dotnet fsi acceptance/run.fsx argu --instar /tmp/instar-tool/instar --from ~/checkout/fsprojects/Argu
+dotnet fsi acceptance/run.fsx argu --report <mutation-report.json>   # compare an existing report only
+```
+
+`--from` clones from a local clone instead of the URL in `repo.json`; `--sdk` writes an SDK version into the clone's
+`global.json` for step 5. The runs are long enough to heat a laptop: one repository at a time, with a pause between.
 
 **M2** (cost control): FSharpx.Collections and FSharpLint's Core.Tests must run end to end on CI hardware. The trial
 could only sample them: whole-suite runs per mutant projected to many hours (see each `repo.json`'s notes). They have

@@ -27,7 +27,8 @@ public class HostTests
     [Theory]
     [InlineData(0, false, MutantStatus.Survived)]
     [InlineData(2, false, MutantStatus.Killed)] // Microsoft.Testing.Platform: a test failed
-    [InlineData(1, false, MutantStatus.RuntimeError)] // Microsoft.Testing.Platform: an unhandled failure
+    [InlineData(1, false, MutantStatus.Killed)] // xUnit v3's own runner: a test failed (Argu's cold runs)
+    [InlineData(3, false, MutantStatus.RuntimeError)] // Microsoft.Testing.Platform: the session was aborted
     [InlineData(134, false, MutantStatus.RuntimeError)] // a crash
     [InlineData(-1, true, MutantStatus.Timeout)]
     public void A_cold_runs_verdict_comes_from_its_exit_code(int exitCode, bool timedOut, MutantStatus status) =>

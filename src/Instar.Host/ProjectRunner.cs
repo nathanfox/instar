@@ -107,7 +107,9 @@ public static class ProjectRunner
             var r = await TestProcess.RunAsync(testAssembly,
                 new Dictionary<string, string?>(options.Environment) { ["INSTAR_ACTIVE"] = id.ToString() }, coldLimit);
             return new MutantOutcome(id, TestProcess.StatusOf(r), r.Duration, RunMode.Cold,
-                r.TimedOut ? $"{why}; stopped at the time limit" : $"{why}; exit {r.ExitCode}");
+                r.TimedOut ? $"{why}; stopped at the time limit"
+                : r.ExitCode == 1 ? $"{why}; exit 1 (tests failed under the framework's own runner, or an unhandled failure)"
+                : $"{why}; exit {r.ExitCode}");
         }
 
         // 2. The warm process.
