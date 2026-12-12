@@ -1,0 +1,348 @@
+# M2: Cost control
+
+- **Date:** 2026-12-12
+- **Status:** proposed. The decisions are recommendations for the owner, who settles them before any task starts
+- **Parent:** [product plan §5](../product-plan.md#5-milestones), milestone M2 (size L)
+- **Goal:** full runs on real suites become affordable, and partial runs stay honest. Once-per-process mutants, hangs
+  and pipeline mutants stop dominating run time; `instar run` mutates changed code by default; `instar estimate` says
+  what a run will cost before it's spent; `--budget` stops on time; and no mutant is called a survivor unless every
+  test project that covers it ran it. FSharpx.Collections and FSharpLint, which the trial could only sample, run to
+  completion and become reference suites.
+- **Inputs:** [product plan §6.2 and §6.3](../product-plan.md#62-cost-control), M1's
+  [To M2 list](m1-fsharp-engine.md#to-m2) (each item placed [below](#what-m2-inherits-from-m1)), the
+  [acceptance suite's M2 plan](../../acceptance/README.md#how-m1-and-m2-will-run-the-suite), and the
+  [real-world trial's](../../poc/real-world-trial/README.md) timings.
+
+## Where the time goes
+
+From the trial (PoC host, this laptop: Apple M4, 10 cores, 16 GB, macOS) and M1's acceptance runs (the installed
+tool, same laptop). M1's host has the trial's cost structure: only the bugs changed.
+
+| Repository | Mutants now | Test projects | What costs time | Run time so far |
+|---|---|---|---|---|
+| Argu | 569 | 1 (141 tests) | 251 mutants are once-per-process (fresh process, whole suite: median 370 ms), 159 of them from per-instance `Lazy` fields the detector over-flags; 13 timeouts dominate | 5.0 min (M1) |
+| FsToolkit | 609 | 3 (2,293, 2 and 456 tests) | Selection cut mutant time 2,512 → 826 s and 339 → 88 s; 49 hangs and 34 crashes in task state-machine code | 22.2 min (M1) |
+| FSharpx.Collections | 3,623 | 2 (1,007 and 1,286 tests, FsCheck) | Warm baseline 36 s for the main project; the whole suite per mutant projected to ~11.5 h for its 1,163 covered mutants; the Experimental suite takes 99 s. Selection never measured | Sampled only (5 mutants) |
+| FSharpLint | 2,206 | 3 (1,027, 29 and 14 tests) | Core.Tests: 1,855 covered mutants; 443 once-per-process at ~64 s each (~7.9 h); pipeline mutants select 885 of 1,023 tests and take 122–131 s when killed, 216 s when they hang; a hanging once-per-process mutant waits 343 s; the per-test map takes 131 s | Stopped after 29 of 150 sampled mutants in 31 min |
+
+Three observations shape the decisions:
+
+- **A killed mutant runs every selected test.** FSharpLint's mutant #291 ran 885 tests and all 885 failed, taking
+  131 s. One failure was enough (D4).
+- **A hang costs its whole limit,** and the limit grows with the tests run: the whole suite's for once-per-process
+  mutants (D3).
+- **Once-per-process mutants run the whole suite,** because the warm process's per-test map can't see which tests
+  depend on code that ran before them (D2).
+
+## Exit criteria
+
+From the product plan's M2 row, made checkable. Numbers marked *proposed* belong to the decisions named.
+
+1. **Complete runs.** FSharpx.Collections (both test projects) and FSharpLint (all three, Core.Tests included) run
+   with the installed tool and `--full` on the long-run hardware (D1): every covered mutant gets a final verdict,
+   none is left not run, and each run finishes within 3 hours (*proposed*, D12). Each report becomes the repository's
+   `expected-verdicts.tsv` after a survivor audit like the trial's: 20 random survivors, each proved a real gap
+   through the public API or argued equivalent, with no tool errors.
+2. **Once-per-process mutants run selected tests.** On Argu and FSharpLint, mutants reached from once-per-process
+   code run in fresh processes with only the tests that reach them, not the whole suite. Their verdicts match the
+   whole suite's: all of Argu's against its expected verdicts, and 60 random FSharpLint ones run both ways.
+3. **`--since` runs in minutes.** On each acceptance repository, a scripted change to one function, committed on a
+   branch: `instar run` (changed code being the default, D5) mutates only that change's mutants, finishes within
+   5 minutes (*proposed*) on the long-run hardware, and gives those mutants the same verdicts as the complete run.
+4. **Estimates.** `instar estimate`'s figure for a full run is within ±30% of the wall-clock time of the matching
+   `instar run --full`, on the same machine with the same settings, for all four acceptance repositories.
+5. **Budgets.** `instar run --full --budget 10m` on FSharpLint ends within the budget plus 30 s (*proposed*). The
+   report and the console list every mutant it didn't run as not run; none counts as a survivor; the score is
+   labelled partial.
+6. **Nothing lost.** Argu and FsToolkit still match their expected verdicts by key and class (Argu's additions
+   included) on SDK 10 and SDK 11 (D10); the benchmark still meets M1's criteria 1, 2 and 5
+   (`scripts/benchmark.sh`); and FSharpx.Collections and FSharpLint build instrumented under SDK 11.
+
+## Decisions
+
+**Proposed, not settled.** Each has a recommendation; the owner settles them before any task starts. Facts were
+checked on 2026-12-12 ([below](#facts-checked-on-2026-12-12)).
+
+### D1. Where the long runs happen
+
+M2 needs multi-hour runs (FSharpx, FSharpLint), repeated as each cost change lands, with timings stable enough to
+judge estimates (criterion 4). The laptop is ruled out by heat: the owner stopped three trial runs. GitHub-hosted
+runners are ruled out by the product plan (§11): private-repository minutes, small runners and a 6-hour job limit.
+
+The AKS cluster today has one node pool of one `Standard_B2pls_v2` node (2 Arm vCPUs, burstable, 4 GiB), and is
+stopped (read from its configuration, not started). As it stands it can't do these runs: it would need a new node
+pool.
+
+| Option | For | Against |
+|---|---|---|
+| **A. An on-demand Azure VM, created by a script for each session and deleted at its end:** Linux x64, `Standard_D16as_v6` (16 vCPUs, 64 GiB), $0.726 an hour in East US 2. The script installs SDK 10 and 11, copies the packed tool and `acceptance/`, clones the pinned repositories from their public URLs, runs `acceptance/run.fsx`, and copies the results back; auto-shutdown as a backstop (recommended) | One machine with nothing else on it, so timings compare from run to run; no image, registry or Kubernetes objects; the same scripts as on the laptop; a 3-hour run costs about $2 | A provisioning script to write and keep; a few minutes of setup per session; the VM must not be forgotten (the script deletes it, auto-shutdown catches the rest) |
+| B. AKS: add a node pool of that size, scaled to zero between runs, and run each acceptance run as a Kubernetes Job from a container image | Uses the existing cluster; several repositories at once, one per node | An image and a registry to keep; Job specs and getting results out of pods; the system node runs whenever the cluster does; pods sharing a node skew timings unless pinned one per node |
+| C. As A, on Spot (`D16as_v6` $0.134 an hour) | About 80% cheaper | An eviction loses a multi-hour run, and Instar can't resume one. Fine for exploring, not for reference runs |
+| D. As A, on Arm64 (`D16ps_v6`, 16 Cobalt 100 vCPUs, $0.562 an hour) | Cheaper; the laptop's architecture | x64 is what CI and most users run, and the laptop already covers Arm64 |
+
+**Recommended: A, on demand.** The owner approves each session that starts the VM, with its expected hours and cost.
+Timings from the VM are reported as the VM's, apart from laptop timings. The size is a guess until T2's profile; 16
+vCPUs leave room for D8's parallel servers. With the long runs off the laptop, Argu and FsToolkit regression runs can
+move to the VM too, which ends the heat pauses for them.
+
+### D2. Selection for once-per-process mutants
+
+Code that runs once per process (module-level values, static initialisers, a `lazy` bound at module level) runs
+during the first test that touches it. Later tests read the stored value, so the warm per-test map can't say which
+tests depend on it. Today each such mutant gets a fresh process running the whole suite (M1's host: a limit of 5 ×
+the suite, at least 15 s): 251 on Argu, 443 at ~64 s on FSharpLint's Core.Tests.
+
+In F#, a file's top-level values are initialised together, on first access to any of them. A test run alone in a
+fresh process therefore reaches every once-per-process site it depends on, plus the rest of those files' sites: a
+safe over-approximation.
+
+| Option | For | Against |
+|---|---|---|
+| A. Per-test coverage in fresh processes: each test alone in a new process, once per run | The finest selection available | One process per test: about 1,023 for Core.Tests, perhaps 20–30 minutes |
+| **B. Per-group coverage in fresh processes:** one fresh process per test group (a class or fixture for xUnit, NUnit and MSTest; a top-level test list for Expecto), recording which groups reach each once-per-process site; a mutant then runs the tests of those groups (recommended) | Safe; Core.Tests has about 128 fixtures, so a few minutes, spent once and shared by all 443 mutants | Coarser than A: a group that touches a shared table selects all its tests |
+| C. Static analysis: from the typed tree, find the code that reads each module value, probe it, and let the warm map say which tests reach a reader | No extra processes | Misses reads from test code, other assemblies, reflection and inlined values; each miss is a false survivor |
+| D. Keep the whole suite and rely on D4 and D8 | No new code here | Survivors still pay the whole suite: 3 of FSharpLint's 8 sampled fresh-process mutants survived |
+
+**Recommended: B,** with A chosen for a project when the estimate (D6) says it's cheaper (few tests, cheap start-up).
+Two changes go with it:
+
+- **A fresh server, not a plain process.** A once-per-process mutant starts a new MTP server-mode process with the
+  mutant active and runs its selected tests through the same requests as a warm run. Selection, timeouts (D3) and
+  stopping at the first failure (D4) then work the same way, and M1's exit-code ambiguity disappears: verdicts come
+  from test results, not from whether exit code 1 meant xUnit's own runner's failures or an unhandled failure.
+- **Better `Lazy` detection** (plan §6.2.5). The generator knows from the typed tree whether a `lazy` is bound at
+  module level or inside a member, class or closure, so it marks sites in per-instance `Lazy` values (159 of Argu's
+  251 flags), and the host ignores the once-per-process flag for them. The runtime stack check stays for everything
+  else.
+
+### D3. Timeouts
+
+Today a warm run's limit is at least 3 s and at most 20 × the expected time or 3 × it plus 30 s, with the expected
+time from the selected tests' solo times. A fresh process's limit is 5 × the whole suite (343 s on FSharpLint). A hang
+waits out the whole limit, and a pipeline mutant's limit is large because its expected time is. Stryker.NET's rule,
+for comparison: (start-up + the covering tests' time) × 1.5 + 3 s.
+
+| Option | For | Against |
+|---|---|---|
+| A. Scale the fresh-process limit to the selected tests, as the warm one is, plus the start-up time measured in the coverage pass | Small; follows from D2 | A hang still costs its whole limit |
+| **B. A, plus stall detection:** the server reports each test's result as it finishes; if none finishes within a stall limit (a multiple of the slowest selected test's solo time, plus a constant), the run is a Timeout at once, not at the end of its limit (recommended) | A hang in a long selection is caught in seconds, not minutes, and hang costs become predictable for the estimate | Needs per-test results streamed by each framework (to check for Expecto through YoloDev, and NUnit); frameworks that run tests in parallel finish several together; a test that legitimately slows under a mutant could be cut early, so the multiple stays generous |
+| C. Stryker.NET's tighter rule | Cheaper hangs | More false Timeouts under load, which matters with D8's parallel servers |
+
+**Recommended: B.** The multiples come from T2's measurements, and the stall detector's verdicts are compared with
+plain limits on FsToolkit (49 hangs) and Argu (13).
+
+### D4. Stopping at the first failing test (new: not in the plan)
+
+One failing test kills a mutant, but the host runs every selected test. Microsoft.Testing.Platform's server mode has
+`$/cancelRequest` (in the client sources Instar compiles in); whether each framework stops promptly when a run request
+is cancelled is untested.
+
+| Option | For | Against |
+|---|---|---|
+| **A. Cancel the run request at the first failed test** (recommended where a framework honours it) | A killed mutant costs about one test plus the cancellation; most mutants are killed (Argu 326 of 559, FsToolkit 415 of 609) | Only the first killing test is known; a framework that ignores cancellation needs a server restart, which costs more than finishing |
+| B. Run the selected tests in batches, fastest first, and stop between batches | Works without cancellation; allows an order | A request per batch (~40 ms each); smaller savings |
+| C. Run all selected tests, as now | Every killing test is known | Killed mutants pay full price |
+
+**Recommended: A for frameworks that honour cancellation, B for those that don't,** decided by a spike per framework
+(xUnit v3, NUnit, MSTest, Expecto). Verdicts don't change, only cost: a mutant with a failing test is killed either
+way. The report's `killedBy` (an M1 carry-over) records the first failing test.
+
+### D5. `--since` and the changed-code default
+
+The plan makes changed code the default (§6.3.3) with `--full` for everything, and adds `--since <ref>` (§6.2.4). M1
+D5 left the default to M2, before any release.
+
+| Question | Recommendation |
+|---|---|
+| Default scope | **Changed code, as the plan says;** `--full` runs everything. The alternative, Stryker.NET's model (everything unless `--since`), surprises nobody coming from Stryker, but a first local run on a large repository then spends hours, which is the trial's lesson. When nothing has changed, `instar run` says so, prints the full run's estimate, and exits 0 |
+| What changed | The working tree (staged, unstaged and untracked files in the mutated projects) against the merge base of `HEAD` and the base ref. The base ref: `--since <ref>`, else `since` in `instar.json`, else `origin/HEAD`, else `main`, else `master` |
+| Granularity | **A mutant is in scope when its enclosing top-level binding overlaps a changed line** (sites already record their binding). Lines alone miss a changed condition's effect on an unchanged line of the same function; whole files (Stryker.NET's choice) run a 1,000-line file for a one-line edit |
+| Changed tests | Not in M2. Stryker.NET also runs mutants covered by changed test files, but that needs each test's source file, which not every framework reports. Worth having with v0.2's verdict reuse |
+| The rest of the report | **No reuse in v0.1:** out-of-scope sites aren't instrumented, so the report holds only the changed code's mutants, and the score is labelled as changed code's. Plan §6.2.4 says "reuse the last full run's results for the rest", but §6.3.6 puts verdict reuse in v0.2; §6.2.4 gets amended to match |
+| Fixed costs | A `--since` run still restores, builds and runs the coverage pass. The per-test map over every test (131 s on FSharpLint) is skipped when the estimate says running the few in-scope mutants without it is cheaper |
+| Errors | No merge base, as in a shallow CI clone: exit 4, suggesting `fetch-depth: 0`. Not a git repository: changed code can't be found, so `--full` or `--since` is required (exit 2) |
+| Narrowing | `--mutate <glob>` and `exclude` patterns in `instar.json` (§6.3.3), for areas such as a parser or for logging and generated code |
+| Scripts | `scripts/benchmark.sh` and `acceptance/run.fsx` pass `--full` |
+
+### D6. `instar estimate`
+
+After the coverage pass Instar knows each mutant's selected tests and their solo times, which mutants run in fresh
+processes, and start-up times. It can't know which mutants will be killed early (D4) or hang (D3), and those decide
+most of the variance: hangs dominated Argu's run time, and 49 of FsToolkit's 609 mutants hung.
+
+| Option | For | Against |
+|---|---|---|
+| A. A model only: selected tests' times, start-ups, request overheads and a hang allowance, divided by the parallelism | Costs only the coverage pass | Kills and hangs are guesses; ±30% is unlikely across four different repositories |
+| **B. The model, calibrated on a small stratified sample:** a random sample from each cost class (warm, warm with most tests selected, fresh process), about 2% of mutants and at most 2 minutes, scales each class's model by what it measured (recommended) | Measures kill and hang rates on the machine at hand; `instar run` does the same as its first step and keeps the sample's verdicts, so a run wastes nothing | `instar estimate` spends the sample; a small sample can miss rare hangs, so the estimate is printed as a range |
+| C. Per-mutant times from the previous run's report | Accurate for unchanged code | Needs an earlier run; belongs with v0.2's verdict reuse |
+
+**Recommended: B.** The output, as the plan describes: the full run, the default changed-code scope and each project,
+with fixed costs (builds, coverage) apart from mutant time, as a point estimate and a range. Every `instar run` prints
+its estimate first and the remaining time as it goes. Cost hotspots (§6.3.5) come from the same per-mutant numbers:
+every report lists the mutants that took most of the time, grouped by file and binding.
+
+### D7. `--budget`
+
+| Question | Recommendation |
+|---|---|
+| What it covers | The run's whole wall-clock time, builds and coverage included: what a user means by "20 minutes" |
+| Order | **Cheapest first, as the plan says** (changed code first when the scope is wider). That gives the most verdicts per minute, and the classes left out (fresh-process and pipeline mutants) are named in the summary and the hotspot list. The alternative, random order, makes a partial score an unbiased sample, but finds fewer survivors in the same time |
+| At the deadline | Mutants in flight are cancelled and count as not run, so the run ends on time; the reports are then written |
+| A budget used up by builds and coverage | The run still finishes its fixed steps (nothing is known without them), runs no mutants, and says so |
+| Exit code | D9 |
+
+### D8. Parallelism
+
+Today test projects run one after another, each in one warm server, with the framework's own parallelism inside it.
+
+| Option | For | Against |
+|---|---|---|
+| A. Test projects in parallel (plan §6.2.6) | Simple: projects share no server | Most of FSharpLint's cost is one project |
+| **B. Several warm servers per test project, with mutants spread across them; `--parallel <n>` caps the test processes running at once** (recommended, with A) | Scales the project that dominates; Stryker.NET's model | Each server needs its own control file and hit map (MutantControl already takes both per process); tests that share files, ports or folders can interfere across servers of one project, giving false kills or timeouts (FSharpLint's functional tests write fixture `obj/` files); memory |
+| C. Shards across machines (`--shard i/n` and a merge) | No ceiling | A merge step and orchestration that one VM doesn't need; later, with the CI story |
+
+**Recommended: A and B.** The default `--parallel` is half the logical cores, as in Stryker.NET (5 on this laptop);
+`parallel` per test project in `instar.json`, where 1 opts a project out. Timings from runs with a lower cap than the
+estimate assumed are labelled (plan §6.3.4). Verdicts from serial and parallel runs are compared on all four
+repositories before parallel becomes the default.
+
+### D9. Verdict completeness
+
+Plan §6.2.7 and §6.3.7, and M1's carry-overs (Ctrl+C, `killedBy`, rollback errors):
+
+| Case | Recommendation |
+|---|---|
+| Out of scope (`--since`, `--mutate`, `exclude`) | Not instrumented, not listed; the report's `config` names the scope |
+| Not run by choice (`--sample`) | Ignored, with the reason (as in M1) |
+| Not run because of the budget, or interrupted | Pending ("not run: budget reached", "not run: interrupted"); left out of the score, as the schema's metrics do |
+| Covered by several test projects, not all of which ran it | Never Survived: Pending unless a project that ran it detected it. The combining rank gets "not run" above Survived |
+| `--tests` restricted | Every verdict is relative to the tests run; the console and the report's `config` say so |
+| Thresholds on a partial run | **The `break` threshold applies to the verdicts there are,** with the score labelled partial, so a CI step with a budget can still fail. The alternatives: a partial run never fails the threshold (exit 0 with a warning), or a new exit code 5 for "incomplete" |
+| Ctrl+C | The first stops starting mutants, cancels those in flight, stops the test processes through their own handles, writes the reports with the rest Pending, and exits with 130; a second exits at once |
+| Report details | `killedBy` with the failing test (D4); a CompileError mutant's `statusReason` names the compile error that rolled its site back |
+
+### D10. SDK 11 acceptance
+
+M1 moved the SDK 11 acceptance runs here (owner's choice, T11). The SDK 11 risk is at compile time: generated code
+must compile with F# 11's compiler as well as F# 10's. Verdicts don't depend on the SDK while the tests run on the same
+runtime (the repositories' tests target `net10.0`).
+
+| Option | For | Against |
+|---|---|---|
+| **A. Argu and FsToolkit complete runs on SDK 11 on the VM, compared with their expected verdicts; FSharpx.Collections and FSharpLint built instrumented on SDK 11** (`tools/build-check`) (recommended) | The compile risk covered on all four; a full verdict check where references exist; about 30 minutes of VM | No SDK 11 verdicts for FSharpx and FSharpLint |
+| B. All four complete runs on SDK 11 | Complete | Doubles the long runs |
+| C. On the laptop | No VM needed | SDK 11 isn't installed there; heat |
+
+### D11. Where M3 and M6 sit
+
+The plan lets M3 (Stryker.NET merge) and M4 (AI ranking) proceed in parallel with M2, since they need only M1's
+report model, and puts M6 (mutators) after M1 and before M5's release. For one developer, "in parallel" means one
+after another.
+
+| Option | For | Against |
+|---|---|---|
+| **A. M2, then M3, then M6, then M4 and M5** (recommended) | M2 takes the plan's first risk (§10: run time on large suites) first. M6's exit criterion (acceptance verdicts change only where a new mutator adds mutants) needs complete references for all four repositories, which M2 makes, and its new mutants add run time that M2's work pays for. M3 is small and needs no hardware. M4 then ranks the survivors of the final mutator set | The merge, the most visible v0.1 feature after the engine, waits for M2 |
+| B. M3 first, then M2 | A quick, visible result | Delays the main risk; M3 removes none of M2's uncertainty |
+| C. M6 before M2 | The long references are made once, with the final mutators | M6's acceptance check would need the long runs before M2 makes them affordable |
+| D. M3's tasks while M2's long runs execute on the VM | Uses waiting time | Two milestones open at once, with mixed reviews |
+
+With A, product plan §5 gets the order written in when this is settled.
+
+### D12. What "end to end" means for FSharpx and FSharpLint
+
+| Option | For | Against |
+|---|---|---|
+| A. Complete: every covered mutant gets a final verdict, however long it takes | Simple | Says nothing about cost: a 20-hour run would pass |
+| **B. Complete within 3 hours each on D1's machine** (recommended) | Makes cost the thing measured; about $2 a run | The number is a guess until T2's profile: revisit it after T2, before the engine tasks |
+| C. Complete within a bound on the laptop | What a developer has | Heat; the plan says CI hardware |
+
+## Tasks
+
+Each task gets a medium `/code-review` of its diff before it's committed, and `scripts/benchmark.sh` locally on macOS
+at its end; M2 ends with a review of the whole milestone. Every VM session (D1) and every laptop acceptance run needs
+the owner's go-ahead first, with a pause between runs.
+
+| # | Task | Needs | Done when |
+|---|---|---|---|
+| T1 | **Long-run hardware** (D1): a script that creates the VM, installs SDK 10 and 11, copies the packed tool and `acceptance/`, runs `acceptance/run.fsx` on a pinned repository, copies the results back and deletes the VM; auto-shutdown as a backstop | D1 | Argu runs on the VM and matches its expected verdicts by key and class; the VM is gone afterwards |
+| T2 | **Cost profile:** each mutant's time, cost class (warm, warm with most tests selected, fresh process), tests run and outcome in the report's data; then M1's tool on all four repositories on the VM (FSharpx and FSharpLint sampled, stratified by class) | T1 | A table of time per class per repository, recorded here; D3's multiples and D12's bound revisited against it |
+| T3 | **Fresh servers and per-group coverage** (D2): once-per-process mutants in a fresh MTP server with selected tests; per-group (or per-test) coverage in fresh processes; per-instance `Lazy` sites marked by the generator | T2, D2 | Exit criterion 2; Argu and FsToolkit unchanged by key and class; the benchmark unchanged |
+| T4 | **Timeouts** (D3): fresh-process limits scaled to the selection; stall detection where the framework streams results | T3, D3 | Unit tests of the limits; stall detection checked against plain limits on FsToolkit's and Argu's hangs, verdict for verdict |
+| T5 | **Stopping at the first failure** (D4): a spike per framework on `$/cancelRequest`, then cancellation or batches; `killedBy` | T3, D4 | Each benchmark framework's behaviour recorded; killed mutants' time measured before and after on FSharpLint's pipeline mutants; verdicts unchanged on the benchmark, Argu and FsToolkit |
+| T6 | **Parallelism** (D8): test projects in parallel; several servers per project; `--parallel` and per-project `parallel` | T3, D8 | Serial and parallel verdicts identical on all four repositories (or each difference explained and the project opted out); the speed-up recorded |
+| T7 | **Verdict completeness** (D9): Pending for budget-cut and interrupted mutants, the combining rule, Ctrl+C, the partial label, thresholds on partial runs, rollback errors in `statusReason` | D9 | Tests for each row of D9; an interrupted run on the benchmark writes a valid partial report and leaves no test process behind, on Linux and macOS (Windows through the in-process path) |
+| T8 | **Scope** (D5): changed code by default, `--since`, `--full`, `--mutate`, `exclude`; the benchmark and acceptance scripts pass `--full` | D5 | Tests on a scratch git repository for each row of D5; exit criterion 3 on the VM |
+| T9 | **`instar estimate`** (D6): the model, the calibration sample, the range, the estimate printed first by `run`, the remaining time, cost hotspots in the reports | T3–T6, D6 | Exit criterion 4 on the VM (the full runs from T11 and T12 serve as the actual times) |
+| T10 | **`--budget`** (D7) | T7, T9, D7 | Exit criterion 5 on the VM |
+| T11 | **Long acceptance runs:** FSharpx.Collections and FSharpLint complete on the VM; survivor audits (20 random survivors each); `expected-verdicts.tsv` for both; the acceptance README updated. FSharpLint's site 1550 is expected to get a verdict where the trial recorded CompileError (M1 T6); T11b's 27 additions go in with the rest, marked | T3–T7, T9, D12 | Exit criterion 1 |
+| T12 | **Regression and SDK 11** (D10): Argu and FsToolkit on SDK 10 and SDK 11 on the VM; FSharpx.Collections and FSharpLint built instrumented under SDK 11 | T8, D10 | Exit criterion 6 |
+| T13 | **Close M2:** whole-milestone review; README and CONTRIBUTING (the VM script, the new options); this document's results and what M3 inherits; product plan §5 and §6.2.4 updated | T1–T12 | Exit criteria 1–6 checked and recorded |
+
+T1 and T2 come first: every later task is judged against T2's numbers, and T2's profile can change D2, D3 and D12.
+
+## What M2 inherits from M1
+
+| M1's To M2 item | Where it goes |
+|---|---|
+| Criterion 1 on Windows, from the nightly | Checked before M2 starts; recorded in M1's Results |
+| Acceptance on SDK 11 | D10, T12 |
+| FSharpx.Collections and FSharpLint complete runs, with T11b's 27 additions and site 1550 | T11 |
+| Plan §6.2 and §6.3 | D2–D9, T3–T10 |
+| Exit code 1 from a cold run | D2: fresh servers give verdicts from test results |
+| `killedBy` and rollback errors not recorded | D4 and D9, T5 and T7 |
+| Case sensitivity assumed from the operating system | Not in M2: M5 (hardening) |
+| Ctrl+C has no handling | D9, T7 |
+| `--target-framework` defaults to the first framework | Not in M2: M5, with `instar doctor` naming multi-targeted projects |
+| CI costs | Unchanged: the long runs use the VM, not Actions minutes |
+| Before going public | Unchanged, still open |
+
+## Not in M2
+
+- Verdict reuse across runs and running mutants covered by changed tests (v0.2; D5).
+- Shards across machines (D8), and a PR-comment format (v0.3).
+- Merging Stryker.NET reports (M3), AI ranking (M4), new mutators (M6), `instar doctor` and the release (M5).
+- Case sensitivity and the `--target-framework` default (M5).
+- A VSTest fallback (v0.2).
+
+## Risks
+
+| Risk | Mitigation |
+|---|---|
+| Per-group coverage misses a test, giving false survivors | Group selection is a superset of what each test reaches alone; exit criterion 2 runs FSharpLint's mutants both ways; the T11 audits check survivors through the public API |
+| A framework ignores cancellation or doesn't stream results | T5's spike per framework; batches (D4 B) and plain limits (D3 A) as fallbacks |
+| Parallel servers interfere through shared files or ports | Serial and parallel verdicts compared on every repository (T6); the per-project opt-out; the foreign-failure guard |
+| Cost levers pay less than hoped on FSharpLint: its once-per-process tables feed the whole lint pipeline, so many fresh-process mutants may still select most tests | T2 measures first; D12's bound is revisited then; D4 and D8 help regardless of selection |
+| Verdicts differ between the trial's macOS laptop and the Linux VM | The class rule tolerates Killed ↔ Timeout; T1 compares Argu first, and any other difference is explained before it counts |
+| ±30% estimates are out of reach when hangs dominate | Stall detection (D3) makes hangs cheap and predictable; the calibration sample (D6); a range beside the point estimate |
+| Cloud cost overruns or a forgotten VM | The script deletes it; auto-shutdown; the owner approves each session with its expected cost |
+| Changed-code scope misses an effect from an unchanged binding (a type or signature change) | Bindings, not lines; `--full` in scheduled CI runs (plan §3) |
+| Laptop heat during task checks | Long runs on the VM; on the laptop only the benchmark and short runs, with the owner's go-ahead |
+
+## Facts checked on 2026-12-12
+
+- **Packages:** every pin is still NuGet's latest stable: FSharp.Compiler.Service 43.14.102, FSharp.Core 11.0.102,
+  Ionide.ProjInfo 0.76.0, Microsoft.Testing.Platform.ServerMode.Client.Sources 2.5.3 (Microsoft.Testing.Platform
+  2.5.3), Argu 6.2.5, xunit.v3 4.0.4, NJsonSchema 11.6.2 and MinVer 8.0.0; the tools Fantomas 8.1.3 and
+  dotnet-stryker 5.2.0 (2026-11-29, relevant to M3); the viewer `mutation-testing-elements` 3.9.0. M2 needs no
+  upgrade.
+- **SDKs:** 10.0.405 and 11.0.101, both released 2026-12-08 and supported until 2028-11-14; .NET 8 and 9 reached end
+  of support on 2026-11-10. This laptop has SDK 10.0.401 and no SDK 11.
+- **Test frameworks in the acceptance patches:** NUnit 5.0.0 is the latest stable (5.1.0-beta.1 is out),
+  NUnit3TestAdapter 6.4.0, YoloDev.Expecto.TestSdk 0.16.1 (the latest listed; a 1.0.0 is on NuGet but unlisted),
+  Expecto 11.1.1. The patches keep their pins: moving one moves the reference.
+- **Microsoft.Testing.Platform server mode:** the client sources define `$/cancelRequest` (D4).
+- **Stryker.NET** (documentation in a local clone, 2026-12-06): `--since` works per file and gives other mutants no
+  result; `with-baseline` reuses a stored report (v0.2's verdict reuse); concurrency defaults to half the logical
+  processors; timeouts are (start-up + covering tests' time) × 1.5 + 3 s.
+- **Azure** (retail price list, East US 2, Linux, pay as you go): `Standard_D16as_v6` $0.726 an hour (Spot $0.134),
+  `Standard_D16ps_v6` $0.562 (Spot $0.104), `Standard_D8as_v6` $0.363. The AKS cluster: one node pool, one
+  `Standard_B2pls_v2` node, stopped (read with `az aks list`, not started).
+- **FSharpLint's Core.Tests:** 128 `[<TestFixture>]` attributes over 87 files (counted in the local clone, for D2's
+  estimate).
+
+## Progress
+
+| Task | Status | Notes |
+|---|---|---|
+| Decisions | Proposed 2026-12-12 | Waiting for the owner |
+| T1–T13 | Not started | |

@@ -119,7 +119,7 @@ generator. It was split out of M1 (M1 decision D1) so that M1 stays a port: any 
 then a bug, not a new mutator's effect.
 
 Each milestone gets its own document in [`milestones/`](milestones/) with its decisions, tasks and progress:
-[M0](milestones/m0-foundations.md) (done 2026-12-10), [M1](milestones/m1-fsharp-engine.md) (done 2026-12-12).
+[M0](milestones/m0-foundations.md) (done 2026-12-10), [M1](milestones/m1-fsharp-engine.md) (done 2026-12-12), [M2](milestones/m2-cost-control.md) (proposed 2026-12-12).
 
 ## 6. Engine work
 
