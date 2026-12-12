@@ -53,6 +53,14 @@ let private assertScores (expected: (string * int) list) (run: Run) =
 
 let private edgeCases = lazy (prepare "EdgeCases")
 
+/// CI's build job sets INSTAR_SKIP_PIPELINE_TESTS on pushes: its benchmark job covers the same ground with the
+/// installed tool, and these tests take minutes. They run locally, and in the nightly.
+let private skipWhenAsked () =
+    Assert.SkipWhen(
+        Environment.GetEnvironmentVariable "INSTAR_SKIP_PIPELINE_TESTS" = "1",
+        "INSTAR_SKIP_PIPELINE_TESTS=1: the benchmark job covers this"
+    )
+
 /// PoC 2's scorecard for the Paket suite.
 let private paketScores =
     [
@@ -74,6 +82,7 @@ let private paketScores =
 
 [<Fact>]
 let ``EdgeCases: all five frameworks' verdicts are PoC 2's`` () =
+    skipWhenAsked ()
     let run = run edgeCases.Value
     save "EdgeCases" run
 
@@ -107,6 +116,7 @@ let ``EdgeCases: all five frameworks' verdicts are PoC 2's`` () =
 
 [<Fact>]
 let ``EdgeCasesPaket: the Paket suite's verdicts are PoC 2's`` () =
+    skipWhenAsked ()
     let run = run (prepare "EdgeCasesPaket")
     save "EdgeCasesPaket" run
 
@@ -115,6 +125,7 @@ let ``EdgeCasesPaket: the Paket suite's verdicts are PoC 2's`` () =
 
 [<Fact>]
 let ``a mutant whose site never runs while it's active gets no verdict`` () =
+    skipWhenAsked ()
     // M0's closing review: a broken control file must not turn into verdicts. A hit map too small to record any
     // mutant makes every site look unexecuted, as a control file the test process doesn't see would.
     let prepared = edgeCases.Value
@@ -143,6 +154,7 @@ let private snapshot (root: string) =
 
 [<Fact>]
 let ``instar run on EdgeCasesPaket: PoC 2's verdicts, the reports, and nothing changed outside .instar`` () =
+    skipWhenAsked ()
     let root = copySuite "EdgeCasesPaket"
     restoreTools root
 

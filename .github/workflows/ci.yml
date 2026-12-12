@@ -1,8 +1,9 @@
 name: CI
 
-# M0 decision D1: Linux on every push (cheap, fast signal); Linux, Windows and macOS on pull requests to main, nightly
-# (only when main changed that day), and on demand. Windows and macOS runners use a private repository's Actions
-# minutes faster than Linux.
+# M0 decision D1, revised in M1 T10 to save Actions minutes while the repository is private (Windows minutes count
+# twice, macOS ten times): Linux on every push (cheap, fast signal); Linux and Windows on pull requests to main and
+# nightly (only when main changed that day); macOS only on demand (a full-matrix run), with the benchmark script run
+# locally on macOS at the end of each task. Once the repository is public, the full matrix can return.
 on:
   # Changes to Markdown and docs/ alone can't break the build, so they don't spend minutes here (the DCO check still
   # runs on every pull request).
@@ -16,7 +17,7 @@ on:
   workflow_dispatch:
     inputs:
       full_matrix:
-        description: Run on Linux, Windows and macOS (otherwise Linux only)
+        description: Run on Linux, Windows and macOS, with SDK 11 (otherwise Linux only)
         type: boolean
         default: true
 
@@ -52,7 +53,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON((github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.full_matrix)) && '["ubuntu-latest"]' || '["ubuntu-latest", "windows-latest", "macos-latest"]') }}
+        os: ${{ fromJSON((github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.full_matrix)) && '["ubuntu-latest"]' || (github.event_name == 'workflow_dispatch' && '["ubuntu-latest", "windows-latest", "macos-latest"]' || '["ubuntu-latest", "windows-latest"]')) }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     env:
@@ -81,6 +82,10 @@ jobs:
         run: dotnet build Instar.slnx --configuration Release --no-restore
 
       - name: Test
+        # On pushes, the benchmark job covers the pipeline tests (minutes each) with the installed tool: they run
+        # nightly and locally.
+        env:
+          INSTAR_SKIP_PIPELINE_TESTS: ${{ github.event_name == 'push' && '1' || '' }}
         run: dotnet test --solution Instar.slnx --configuration Release --no-build
 
       - name: Pack, install and run the tool
@@ -95,24 +100,18 @@ jobs:
           path: "**/TestResults/**"
           if-no-files-found: ignore
 
-  # M1 decision D7: the installed tool on the benchmark (scripts/benchmark.sh, M1 exit criteria 1, 2 and 5). With the
-  # repository's SDK on the same systems as the build; with SDK 11 (criterion 2: generated code compiles with the
-  # user's compiler) on Linux, on every push.
+  # M1 decision D7 (revised in T10): the installed tool on the benchmark (scripts/benchmark.sh, M1 exit criteria 1, 2
+  # and 5). With the repository's SDK on the same systems as the build; with SDK 11 (criterion 2: generated code
+  # compiles with the user's compiler) on Linux, nightly and on demand.
   benchmark:
     name: Benchmark (${{ matrix.os }}, SDK ${{ matrix.sdk }})
     needs: changes
     if: ${{ !cancelled() && (needs.changes.result == 'skipped' || needs.changes.outputs.recent == 'true') }}
     strategy:
       fail-fast: false
-      matrix:
-        os: ${{ fromJSON((github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.full_matrix)) && '["ubuntu-latest"]' || '["ubuntu-latest", "windows-latest", "macos-latest"]') }}
-        sdk: ["10"]
-        include:
-          - os: ubuntu-latest
-            sdk: "11"
-            dotnet: |
-              10.0.x
-              11.0.x
+      # Pushes and Linux-only on-demand runs: SDK 10 on Linux. Nightly and pull requests: also Windows, and SDK 11
+      # on Linux. A full-matrix on-demand run: also macOS.
+      matrix: ${{ fromJSON((github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.full_matrix)) && '{"include":[{"os":"ubuntu-latest","sdk":"10"}]}' || (github.event_name == 'workflow_dispatch' && '{"include":[{"os":"ubuntu-latest","sdk":"10"},{"os":"windows-latest","sdk":"10"},{"os":"macos-latest","sdk":"10"},{"os":"ubuntu-latest","sdk":"11"}]}' || '{"include":[{"os":"ubuntu-latest","sdk":"10"},{"os":"windows-latest","sdk":"10"},{"os":"ubuntu-latest","sdk":"11"}]}')) }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     env:
@@ -123,10 +122,15 @@ jobs:
         with:
           fetch-depth: 0 # MinVer counts commits since the last version tag
 
+      # SDK 10 builds Instar (global.json) and, on the SDK 10 legs, the suites. The suites' tests run on .NET 10.
       - uses: actions/setup-dotnet@v6
         with:
-          # SDK 10 builds Instar (global.json) and, on the SDK 10 legs, the suites. The suites' tests run on .NET 10.
-          dotnet-version: ${{ matrix.dotnet || '10.0.x' }}
+          dotnet-version: 10.0.x
+
+      - uses: actions/setup-dotnet@v6
+        if: matrix.sdk == '11'
+        with:
+          dotnet-version: 11.0.x
 
       - name: Run the installed tool on the benchmark
         shell: bash

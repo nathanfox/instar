@@ -35,6 +35,11 @@ billing for the exact multipliers).
 | B. Private; all three OSes on every push | Earliest signal | Uses minutes fastest |
 | C. Public now | Free CI; early feedback | Publishing before v0.1 works |
 
+*Revised by the owner on 2026-12-12 (M1 T10), once the benchmark job made full matrices costly: macOS leaves the
+nightly and pull requests and runs only on demand, with the benchmark script run locally on macOS (the owner's
+laptop) at the end of each task. Linux and Windows stay nightly. The full matrix returns when the repository goes
+public.*
+
 Either way, heavy acceptance runs (FSharpLint, FSharpx) don't belong in Actions minutes. They run on demand on
 other hardware, chosen at M1 ([product plan §11](../product-plan.md#11-open-decisions)).
 
