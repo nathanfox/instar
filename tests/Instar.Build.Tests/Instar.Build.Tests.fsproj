@@ -5,6 +5,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Fixtures.fs" />
+    <Compile Include="DotnetTests.fs" />
     <Compile Include="GlueTests.fs" />
     <Compile Include="SolutionTests.fs" />
     <Compile Include="InstrumentedBuildTests.fs" />

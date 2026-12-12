@@ -141,14 +141,19 @@ internal sealed class WarmServer(
         }
         catch (TimeoutException)
         {
+            // Read before recovering, whose baseline writes the hit map: a hang while the site never ran says nothing
+            // about the mutant (M1's closing review), so the caller tries the full suite or withholds the verdict.
+            var ran = control.ReadHits().Contains(id);
             return (new MutantOutcome(id, MutantStatus.Timeout, limit, RunMode.Warm,
-                "stopped at the time limit; " + await RecoverAsync()), true);
+                "stopped at the time limit; " + await RecoverAsync()), ran);
         }
         catch (Exception e)
         {
-            // The process died mid-run (stack overflow, crash) or the connection broke: the mutant changed behaviour.
+            // The process died mid-run (stack overflow, crash) or the connection broke: the mutant changed behaviour,
+            // if its site ran.
+            var ran = control.ReadHits().Contains(id);
             return (new MutantOutcome(id, MutantStatus.RuntimeError, TimeSpan.Zero, RunMode.Warm,
-                $"the test process crashed ({e.GetType().Name}); " + await RecoverAsync()), true);
+                $"the test process crashed ({e.GetType().Name}); " + await RecoverAsync()), ran);
         }
         finally
         {
@@ -183,7 +188,7 @@ internal sealed class WarmServer(
         var failed = states.Count(IsFailure);
         if (failed == 0 && states.Count < expected)
             return (new MutantOutcome(id, MutantStatus.RuntimeError, elapsed, RunMode.Warm,
-                $"only {states.Count}/{expected} results"), true);
+                $"only {states.Count}/{expected} results"), executed);
         return (new MutantOutcome(id, failed > 0 ? MutantStatus.Killed : MutantStatus.Survived, elapsed, RunMode.Warm,
             $"{states.Count} tests, {failed} failed"), executed);
     }

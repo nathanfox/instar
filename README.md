@@ -5,13 +5,81 @@ An *instar* is each stage between an insect's moults: the same creature in a cha
 A side project exploring mechanisms for a mutation testing framework: F# first, ideally
 "universal" across .NET languages and possibly beyond.
 
-Status: building v0.1. M0, the foundations (layout, CLI shell, packaging, CI), is done; M1, the F# engine as a
-product, is next ([milestones](docs/milestones/)). The proofs of concept are in `poc/<name>/`, their synthesis in
-[docs/synthesis.md](docs/synthesis.md), and the product plan in [docs/product-plan.md](docs/product-plan.md).
-The original ideas are in [docs/brainstorm.md](docs/brainstorm.md).
+Status: building v0.1. M0, the foundations, and M1, the F# engine as a product, are done; M2, cost control, is next
+([milestones](docs/milestones/)). The proofs of concept are in `poc/<name>/`, their synthesis in
+[docs/synthesis.md](docs/synthesis.md), and the product plan in [docs/product-plan.md](docs/product-plan.md). The
+original ideas are in [docs/brainstorm.md](docs/brainstorm.md).
 
-Prior research and the acceptance benchmark live in the sibling repo
-`../fsharp-mutate-research` (`samples/EdgeCases`, `tools/compare/compare.fsx`, `tools/sandbox`).
+## Using it
+
+Instar isn't on NuGet yet. Build and install it from a clone (it needs the .NET 10 SDK):
+
+```sh
+dotnet pack Instar.slnx -c Release -o ./feed
+dotnet tool install --global Instar --add-source ./feed --prerelease
+```
+
+Then, in the folder of a solution with F# projects and their tests:
+
+```sh
+instar run
+```
+
+**What it needs:** one solution file (`.sln` or `.slnx`) in the folder; test projects on
+[Microsoft.Testing.Platform](https://learn.microsoft.com/dotnet/core/testing/microsoft-testing-platform-intro) (the
+default for new .NET 10 test projects); and tests that pass. Instar builds everything in its own folder, `.instar/`,
+and leaves your `bin/`, `obj/` and source files alone.
+
+**What it does:** it finds the test projects and the F# projects they reach, builds them once with every mutant
+compiled in behind a runtime switch (mutants that don't compile are rolled back), and runs each mutant with only the
+tests that reach it, in a test process kept warm between mutants. Then it prints a summary:
+
+```text
+File                                  Score  Killed  Timeout  Survived  No cov.  Errors  Ignored
+----------------------------------  -------  ------  -------  --------  -------  ------  -------
+src/EdgeCases.Core/Arithmetic.fs     81.82%       9        0         2        0       0        0
+...
+All files                            91.56%     205        1        17        2       6        0
+
+Mutation score: 91.56% (206 of 225 detected), at or above the high threshold, 80%.
+
+Survived (17):
+  src/EdgeCases.Core/Arithmetic.fs:14:10  Comparison: `<` -> `<=`
+  ...
+```
+
+and writes `.instar/runs/<time>/` with `mutation-report.html` (opens offline), `mutation-report.json` (the
+[mutation-testing report schema](https://github.com/stryker-mutator/mutation-testing-elements), as Stryker writes)
+and `instar.log`.
+
+**Options** (`instar run --help` lists them): `--project <glob>` and `--tests <glob>` choose the projects to mutate
+and the test projects (repeatable); `--target-framework` picks the framework for multi-targeted projects; `--sample
+<n>` and `--seed` run a random sample; `--output` moves `.instar`; `--config` names the configuration file;
+`--verbose` shows more.
+
+**Configuration:** `instar.json` in the folder, with the same settings plus mutators and thresholds. Instar writes its
+JSON Schema to `.instar/instar.schema.json` for editors:
+
+```json
+{
+  "$schema": ".instar/instar.schema.json",
+  "mutate": [ "src/Core/*.fsproj" ],
+  "mutators": { "String": false },
+  "thresholds": { "high": 80, "low": 60, "break": 50 },
+  "timeouts": { "baselineSeconds": 600, "extraSeconds": 30 }
+}
+```
+
+**Exit codes:** 0 done; 1 the score is below `thresholds.break`; 2 the command line or configuration is invalid; 4
+the run can't produce verdicts (no solution, a build that fails even after rollback, tests failing without mutants,
+NUnit 3), with the reason and the log's path.
+
+**Test frameworks:** xUnit v3, NUnit 4, MSTest, Expecto (YoloDev's adapter with MTP) and FsCheck through them, all on
+Microsoft.Testing.Platform. NUnit 3 is refused (its runner can't serve a warm process); VSTest-only projects aren't
+supported yet.
+
+**Not yet:** runs are on all the code, which on large projects can take hours (changed-code runs, estimates and time
+budgets are M2's); no Stryker.NET merging for C# (M3) or AI survivor ranking (M4).
 
 ## Licence
 

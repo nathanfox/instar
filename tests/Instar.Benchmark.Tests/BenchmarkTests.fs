@@ -185,6 +185,17 @@ let ``instar run on EdgeCasesPaket: PoC 2's verdicts, the reports, and nothing c
 
     Assert.Equal<(string * string) list>(before, snapshot root)
 
+    // M1 exit criterion 4: a score below `break` fails the run with exit code 1. The suite scores 60%.
+    File.WriteAllText(Path.Combine(root, "strict.json"), """{ "thresholds": { "high": 90, "low": 70, "break": 61 } }""")
+    use strictOut = new StringWriter()
+    use strictErr = new StringWriter()
+
+    let strict =
+        Instar.Cli.CommandLine.runIn root strictOut strictErr [| "run"; "--config"; "strict.json" |]
+
+    Assert.True((strict = Instar.Cli.ExitCode.BelowThreshold), $"{strictOut}\n{strictErr}")
+    Assert.Contains("The score is below the break threshold, 61%: the run fails.", strictOut.ToString())
+
 [<Fact>]
 let ``scorecard rows are read with either line ending`` () =
     let text =

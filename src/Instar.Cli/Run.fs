@@ -22,7 +22,9 @@ let private orFail =
     | Ok value -> value
     | Error(problem: string) -> fail problem
 
-/// The case rule of the file system, for matching paths.
+/// The case rule of the file system, for matching paths: by operating system, as macOS and Windows volumes ignore case
+/// by default. A case-sensitive APFS volume is matched as if it ignored case (known, for M2: two projects differing
+/// only in case are reported as one name).
 let ignoreCase = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()
 
 /// How long one restore, build or test-assembly query may take.
@@ -293,6 +295,31 @@ let private execute (version: string) (settings: Settings) (o: Output) (runFolde
 
     let watch = Stopwatch.StartNew()
 
+    // The framework to analyse each project for: `targetFramework` only for a project that lists it among several in
+    // `<TargetFrameworks>`. A project with one framework is loaded as it is (given another, MSBuild would evaluate it
+    // for a framework it doesn't build), and a multi-targeted one without the setting for its first framework.
+    let analysisFramework (project: string) =
+        settings.TargetFramework
+        |> Option.filter (fun wanted ->
+            let properties =
+                Msbuild.properties root globals project [ "TargetFrameworks" ] |> orFail
+
+            let frameworks =
+                properties["TargetFrameworks"]
+                    .Split(';', StringSplitOptions.RemoveEmptyEntries ||| StringSplitOptions.TrimEntries)
+
+            let listed =
+                frameworks
+                |> Array.exists (fun f -> String.Equals(f, wanted, StringComparison.OrdinalIgnoreCase))
+
+            if frameworks.Length > 1 && not listed then
+                o.Say(
+                    $"Note: {shown project} doesn't build for {wanted}; it's analysed for its first framework, "
+                    + frameworks[0]
+                )
+
+            listed)
+
     let analyses =
         Projects.loadAndAnalyze
             ignoreCase
@@ -306,7 +333,7 @@ let private execute (version: string) (settings: Settings) (o: Output) (runFolde
                 for p in selection.Mutate ->
                     {
                         Path = p.Path
-                        TargetFramework = settings.TargetFramework
+                        TargetFramework = analysisFramework p.Path
                     }
             ]
         |> List.map orFail

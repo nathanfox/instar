@@ -52,6 +52,8 @@ snapshot() {
   find . -path ./.git -prune -o -path ./.instar -prune -o -type f -print | LC_ALL=C sort |
     while read -r f; do hash "$f"; done
 }
+# A file without terminal colour codes.
+plain() { sed $'s/\e\\[[0-9;]*m//g' "$1"; }
 # The count in a scorecard's summary row: | <label> | <count> |
 row() { tr -d '\r' < "$1" | awk -F' [|] ' -v label="$2" '$1 == "| " label { gsub(/ [|]$/, "", $2); print $2; exit }'; }
 
@@ -177,10 +179,12 @@ bench() {
   diff "$work/$suite.status-before.txt" "$work/$suite.status-after.txt" || fail "$suite: git status changed"
   dotnet test --solution "$solution" > "$work/$suite.test.txt" 2>&1 ||
     { cat "$work/$suite.test.txt"; fail "$suite: the tests fail after the run"; }
-  grep -q "failed: 0" "$work/$suite.test.txt" || { cat "$work/$suite.test.txt"; fail "$suite: the tests fail after the run"; }
+  # CI's output has colour codes around the numbers.
+  plain "$work/$suite.test.txt" > "$work/$suite.test-plain.txt"
+  grep -q "failed: 0" "$work/$suite.test-plain.txt" || { cat "$work/$suite.test.txt"; fail "$suite: the tests fail after the run"; }
   local tests
-  # Anywhere on the line: CI's output has colour codes before it.
-  tests="$(grep -o 'total: *[0-9]*' "$work/$suite.test.txt" | head -1 | grep -o '[0-9]*$')"
+  # Only for the message: never a reason to fail.
+  tests="$(grep -o 'total: *[0-9]*' "$work/$suite.test-plain.txt" | head -1 | grep -o '[0-9]*$' || true)"
   echo "ok: criterion 5: $(wc -l < "$work/$suite.before.txt" | tr -d ' ') files outside .instar unchanged (bin/ and obj/ included), git status unchanged, dotnet test passes ($tests tests)"
   cd "$root"
 }

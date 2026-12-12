@@ -1,0 +1,41 @@
+module Instar.Build.Tests.DotnetTests
+
+open System
+open System.Diagnostics
+open System.IO
+open Xunit
+open Instar.Build
+
+[<Fact>]
+let ``a child that keeps the output open doesn't hold the run past dotnet's exit`` () =
+    Assert.SkipWhen(OperatingSystem.IsWindows(), "uses sleep, a Unix command")
+    let dir = Directory.CreateTempSubdirectory("instar-dotnet-").FullName
+    // The script starts `sleep 60`, which inherits dotnet's redirected output, and exits at once.
+    File.WriteAllText(
+        Path.Combine(dir, "leave.fsx"),
+        "let p = System.Diagnostics.Process.Start(System.Diagnostics.ProcessStartInfo(\"sleep\", \"60\", UseShellExecute = false))\nprintfn \"started %d\" p.Id\n"
+    )
+
+    let watch = Stopwatch.StartNew()
+    let run = Dotnet.run dir (TimeSpan.FromMinutes 2.0) [ "fsi"; "leave.fsx" ]
+    watch.Stop()
+
+    let pid =
+        run.Output
+        |> List.tryPick (fun l ->
+            if l.StartsWith "started " then
+                Some(int (l.Substring 8))
+            else
+                None)
+
+    try
+        Assert.True(run.Succeeded, String.concat "\n" run.Output)
+        Assert.True(pid.IsSome, String.concat "\n" run.Output)
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds 45.0, $"took {watch.Elapsed}")
+    finally
+        pid
+        |> Option.iter (fun p ->
+            try
+                Process.GetProcessById(p).Kill()
+            with _ ->
+                ())

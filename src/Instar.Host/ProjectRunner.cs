@@ -155,6 +155,8 @@ public static class ProjectRunner
             }
 
             if (run.Executed) return run.Outcome;
+            // A timeout or crash whose recovery failed: the warm process is gone, so the retry runs cold.
+            if (warm.Broken) return await Cold(id, "fresh process: the warm process couldn't restart");
 
             // Its site never ran while it was active, so the verdict says nothing about it (M0's closing review: a bad
             // control file, or tests that don't reach it this time). The full suite gets one more try.
@@ -163,12 +165,19 @@ public static class ProjectRunner
                 var full = await warm.RunMutantAsync(id);
                 if (full.Executed)
                     return full.Outcome with { Note = $"full suite, as the tests that reach it didn't run it: {full.Outcome.Note}" };
-                return new MutantOutcome(id, MutantStatus.Ignored, run.Outcome.Duration + full.Outcome.Duration,
-                    RunMode.Warm, "its site never ran while it was active, with its tests or the full suite, so no verdict");
+                if (warm.Broken) return await Cold(id, "fresh process: the warm process couldn't restart");
+                run = full;
             }
 
+            // A hang or crash before the site ran may still be the mutant's doing (in a child process, say, whose hits
+            // the warm hit map doesn't see): a fresh process, judged as once-per-process mutants are, decides it.
+            if (run.Outcome.Status is MutantStatus.Timeout or MutantStatus.RuntimeError)
+                return await Cold(id, "fresh process: the warm run stopped before its site ran");
+
             return new MutantOutcome(id, MutantStatus.Ignored, run.Outcome.Duration, RunMode.Warm,
-                "its site never ran while it was active, so no verdict");
+                selected
+                    ? "its site never ran while it was active, with its tests or the full suite, so no verdict"
+                    : "its site never ran while it was active, so no verdict");
         }
 
         foreach (var id in mutants.Where(covered.Contains))

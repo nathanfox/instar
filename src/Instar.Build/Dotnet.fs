@@ -30,6 +30,9 @@ let private inheritedMsbuild =
         "MSBUILDNOINPROCNODE"
     ]
 
+/// How long to wait for a finished process's output to end.
+let private drainLimit = TimeSpan.FromSeconds 5.0
+
 /// Runs `dotnet` (the first on PATH, as for the user's own builds and for project loading) with the arguments in
 /// `workingDirectory`, and waits for it, at most `timeout`: then the process tree it started is killed. The terminal
 /// logger is off so that MSBuild's errors come one per line, and messages are in English, since rollback reads them.
@@ -54,8 +57,14 @@ let run (workingDirectory: string) (timeout: TimeSpan) (arguments: string list) 
     let standardOutput = ResizeArray<string>()
     let gate = obj ()
 
+    // Complete when each stream reaches its end (its event's data is null).
+    let outputEnded = Threading.Tasks.TaskCompletionSource()
+    let errorEnded = Threading.Tasks.TaskCompletionSource()
+
     let receive (isStandardOutput: bool) (e: DataReceivedEventArgs) =
-        if not (isNull e.Data) then
+        if isNull e.Data then
+            (if isStandardOutput then outputEnded else errorEnded).TrySetResult() |> ignore
+        else
             lock gate (fun () ->
                 output.Add e.Data
 
@@ -76,14 +85,19 @@ let run (workingDirectory: string) (timeout: TimeSpan) (arguments: string list) 
         else
             // Only through the handle that started it.
             proc.Kill(entireProcessTree = true)
+            proc.WaitForExit drainLimit |> ignore
             true
 
-    // Drains the redirected output.
-    proc.WaitForExit()
+    // Drains the redirected output, for a bounded time: a process `dotnet` started (a build server or worker node)
+    // can keep the pipes open after `dotnet` exits, and waiting for them to close would then never end (M1's closing
+    // review; the test host bounds it the same way).
+    Threading.Tasks.Task.WaitAll([| outputEnded.Task; errorEnded.Task |], drainLimit)
+    |> ignore
 
     {
         Arguments = arguments
-        ExitCode = proc.ExitCode
+        // A killed process that hasn't exited within the drain limit has no exit code yet.
+        ExitCode = if proc.HasExited then proc.ExitCode else -1
         Output = lock gate (fun () -> List.ofSeq output)
         StandardOutput = lock gate (fun () -> List.ofSeq standardOutput)
         Duration = watch.Elapsed

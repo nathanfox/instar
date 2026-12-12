@@ -62,10 +62,11 @@ scripts/benchmark.sh                # install it, run it on both bench/ suites, 
 | Path | What it holds |
 |---|---|
 | `src/` | The product: the CLI and its libraries (one project per layer, see the [plan](docs/product-plan.md#4-architecture)) |
-| `tests/` | One test project per `src/` project, in the same language |
+| `tests/` | One test project per `src/` project, in the same language; `Instar.Benchmark.Tests`, the pipeline on the benchmark suites; and `Instar.MutantControl.Probe`, a child process for `MutantControl`'s tests |
 | `scripts/` | The install check, the benchmark with the installed tool (M1's exit criteria), and the DCO check |
 | `tools/` | Development checks: `compare/` scores a benchmark run; `poc-parity/` shows the generator's output is exactly PoC 2's; `build-check/` runs the build pipeline on a repository and checks it changed nothing outside `.instar` |
 | `bench/` | Benchmark suites with expected mutation verdicts |
+| `acceptance/` | Real repositories, pinned, with the trial's verdicts, and `run.fsx`, which runs the installed tool on one and compares (see its [README](acceptance/README.md)). The runs are long: one at a time, by hand |
 | `poc/` | The proofs of concept and the real-world trial. **Frozen:** they're the record behind the plan, so they aren't changed. Product code is copied into `src/` and improved there |
 | `spikes/` | Short experiments that settled a question for a milestone. Frozen, like `poc/` |
 | `docs/` | Synthesis, product plan, milestones |
@@ -87,7 +88,9 @@ source and how to update it, and stays byte-for-byte as published.
     through a raw pointer.
   - The host uses the Microsoft.Testing.Platform server-mode client, which ships only as C# source files.
 - **Tests.** xUnit v3 on Microsoft.Testing.Platform, for both languages. `MutantControl` reads its settings once per
-  process, so its tests drive it in a child process (`tests/Instar.MutantControl.Probe`).
+  process, so its tests drive it in a child process (`tests/Instar.MutantControl.Probe`). The pipeline tests in
+  `Instar.Benchmark.Tests` build and run the benchmark suites, about a minute in all; `INSTAR_SKIP_PIPELINE_TESTS=1`
+  skips them, as CI's build job does on pushes, where the benchmark job covers them.
 - **Build settings.** Warnings are errors. Package versions are set only in `Directory.Packages.props`. Each project
   states its own `TargetFramework`. The root `Directory.Build.props` holds the shared settings.
 - **Formatting.** Fantomas for F#, `dotnet format` for C#, both following `.editorconfig`. Text files use LF line
@@ -99,10 +102,13 @@ source and how to update it, and stays byte-for-byte as published.
 
 | When | What runs |
 |---|---|
-| Every push | Build, format checks, tests and the install check, on Linux |
-| Pull requests to `main` | The same on Linux, Windows and macOS, plus the DCO check |
-| Nightly | The full matrix, if `main` changed in the last day |
-| On demand | `gh workflow run ci.yml -f full_matrix=true` |
+| Every push | On Linux: the build job (format checks, build, tests without the pipeline tests, the install check) and the benchmark job (`scripts/benchmark.sh` with SDK 10) |
+| Pull requests to `main` | Both jobs on Linux and Windows, the benchmark also with SDK 11 on Linux, plus the DCO check |
+| Nightly | As for pull requests, if `main` changed in the last day |
+| On demand | `gh workflow run ci.yml -f full_matrix=true`: also macOS. Linux only without the flag |
+
+While the repository is private, macOS runs only on demand (its minutes count ten times): run
+`scripts/benchmark.sh` on a Mac at the end of each piece of work instead.
 
 Changes to Markdown files and `docs/` alone skip the build (the DCO check still runs).
 
