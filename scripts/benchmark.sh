@@ -179,7 +179,8 @@ bench() {
     { cat "$work/$suite.test.txt"; fail "$suite: the tests fail after the run"; }
   grep -q "failed: 0" "$work/$suite.test.txt" || { cat "$work/$suite.test.txt"; fail "$suite: the tests fail after the run"; }
   local tests
-  tests="$(tr -d '\r' < "$work/$suite.test.txt" | sed -n 's/^ *total: *\([0-9]*\).*/\1/p' | head -1)"
+  # Anywhere on the line: CI's output has colour codes before it.
+  tests="$(grep -o 'total: *[0-9]*' "$work/$suite.test.txt" | head -1 | grep -o '[0-9]*$')"
   echo "ok: criterion 5: $(wc -l < "$work/$suite.before.txt" | tr -d ' ') files outside .instar unchanged (bin/ and obj/ included), git status unchanged, dotnet test passes ($tests tests)"
   cd "$root"
 }
