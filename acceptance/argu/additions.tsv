@@ -1,0 +1,11 @@
+file	start	end	mutator	replacement	status
+src/Argu/ArgumentParser.fs	101:75	101:80	Boolean	true	Killed
+src/Argu/ArgumentParser.fs	106:57	106:89	Option	None	Killed
+src/Argu/ArgumentParser.fs	107:39	107:77	Option	None	Killed
+src/Argu/ArgumentParser.fs	107:67	107:75	Option	None	Killed
+src/Argu/ArgumentParser.fs	108:26	108:85	Option	None	Killed
+src/Argu/ArgumentParser.fs	109:16	109:20	Option	Some(Unchecked.defaultof<_>)	NoCoverage
+src/Argu/ParseResults.fs	20:67	20:71	Boolean	false	Survived
+src/Argu/ParseResults.fs	25:41	25:49	Option	None	Killed
+src/Argu/ParseResults.fs	57:46	57:49	Bitwise	>>>	Survived
+src/Argu/ParseResults.fs	57:54	57:55	Arithmetic	-	Killed

@@ -1,5 +1,6 @@
-// Runs Instar on an acceptance repository and compares its verdicts with expected-verdicts.tsv (M1 exit criterion
-// 3; README "How M1 and M2 will run the suite").
+// Runs Instar on an acceptance repository and compares its verdicts with expected-verdicts.tsv, the trial's, and
+// additions.tsv if present, mutants gained since on purpose (M1 exit criterion 3; README "How M1 and M2 will run the
+// suite").
 //
 //   dotnet fsi acceptance/run.fsx <name> --instar <installed instar> [--from <clone or URL>] [--work <folder>]
 //                                        [--sdk <version>]
@@ -225,15 +226,29 @@ let actual =
                 key, m.GetProperty("status").GetString()
     ]
 
-let expected =
-    File.ReadAllLines(Path.Combine(folder, text repo["expected"]))
+/// A verdict file's rows, (key, status), after its header.
+let readVerdicts (file: string) =
+    File.ReadAllLines(Path.Combine(folder, file))
     |> Array.skip 1
     |> Array.filter (fun l -> l <> "")
     |> Array.map (fun l ->
         match l.LastIndexOf '\t' with
-        | -1 -> fail $"""a line of {text repo["expected"]} has no tab: {l}"""
+        | -1 -> fail $"a line of {file} has no tab: {l}"
         | cut -> l.Substring(0, cut), l.Substring(cut + 1))
     |> List.ofArray
+
+/// The trial's verdicts.
+let trial = readVerdicts (text repo["expected"])
+
+/// Mutants the generator gained since the trial, on purpose, with the verdicts of the first run that had them
+/// (additions.tsv, same format): compared like the trial's, and listed apart from them.
+let additions =
+    if File.Exists(Path.Combine(folder, "additions.tsv")) then
+        readVerdicts "additions.tsv"
+    else
+        []
+
+let expected = trial @ additions
 
 let duplicates (rows: (string * string) list) =
     rows |> List.countBy fst |> List.filter (fun (_, n) -> n > 1) |> List.map fst
@@ -279,7 +294,11 @@ let counts (rows: (string * string) list) =
     |> String.concat ", "
 
 let passed = missing.IsEmpty && extra.IsEmpty && classChanges.IsEmpty
-let shown (key: string) = key.Replace("\t", "  ")
+let added = additions |> List.map fst |> Set.ofList
+
+/// A key as listed: an addition is marked, so a difference says whether it's the trial's or one gained since.
+let shown (key: string) =
+    key.Replace("\t", "  ") + (if added.Contains key then "  [added since the trial]" else "")
 
 let commit = text repo["commit"]
 
@@ -300,7 +319,9 @@ let lines =
         ""
         "| | Mutants | Statuses |"
         "|---|---|---|"
-        $"| Expected | {expected.Length} | {counts expected} |"
+        $"| Expected: the trial's | {trial.Length} | {counts trial} |"
+        if not additions.IsEmpty then
+            $"| Expected: added since (additions.tsv) | {additions.Length} | {counts additions} |"
         $"| Instar | {actual.Length} | {counts actual} |"
         ""
         $"- **Missing** (expected, not reported): {missing.Length}"

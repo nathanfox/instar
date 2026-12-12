@@ -7,6 +7,9 @@
 #     generator, aside).
 # Only reads the target repositories.
 #
+# Since M1 T11b the port deliberately differs on three targets: a class's `let` functions get sites (Argu +10 mutants,
+# FSharpx.Collections +21, FSharpLint +6, all additions). The other three stay identical.
+#
 # Usage: tools/poc-parity/run.sh [work dir] [target...]
 # The acceptance repositories must be cloned under $CHECKOUT (default ~/checkout) at their pinned commits, with their
 # acceptance/<name>/local.patch applied and their "prepare" commands run. PAUSE (default 60) is the number of seconds

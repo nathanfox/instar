@@ -58,6 +58,9 @@ let fullName (t: FSharpType) =
 
 exception private BudgetExceeded
 
+/// The structural equality and comparison members the compiler generates, by compiled name.
+let private structuralMembers = set [ "Equals"; "GetHashCode"; "CompareTo" ]
+
 /// Builds the index of one implementation file's declarations. Each top-level declaration may visit at most
 /// `nodeBudget` typed nodes, a guard against pathological expressions; one that exceeds it is named in `Truncated`.
 let build (nodeBudget: int) (declarations: FSharpImplementationFileDeclaration list) : Index =
@@ -121,13 +124,20 @@ let build (nodeBudget: int) (declarations: FSharpImplementationFileDeclaration l
     let rec walkDeclaration d =
         match d with
         | FSharpImplementationFileDeclaration.Entity(_, subs) -> List.iter walkDeclaration subs
-        // Real-world trial: compiler-generated members (structural Equals, CompareTo, GetHashCode) have no user source
-        // to mutate, and FCS's conversion of some never finishes: Argu's `Assignment`, a three-case union with
-        // UseNullAsTrueValue, hung in its generated Equals.
-        // Known gap, kept from PoC 2 for parity (M1 decision D1) and fixed after M1's acceptance runs: the compiler also
-        // marks a class's `let` functions as generated, so their code gets no facts and no sites. Skipping only the
-        // structural members (Equals, GetHashCode, CompareTo) adds 37 mutants on the acceptance repositories.
-        | FSharpImplementationFileDeclaration.MemberOrFunctionOrValue(v, _, _) when v.IsCompilerGenerated -> ()
+        // Real-world trial: the members the compiler generates for unions, records and exceptions (structural Equals,
+        // GetHashCode and CompareTo, ToString) have no user source to mutate, and FCS's conversion of some never
+        // finishes: Argu's `Assignment`, a three-case union with UseNullAsTrueValue, hung in its generated Equals, and
+        // the node budget can't stop a conversion. PoC 2 skipped every compiler-generated declaration, which also
+        // skipped a class's `let` functions (the compiler marks them generated too), so their code got no sites (M1
+        // T4; fixed in T11b). Skipped now: generated overrides and interface implementations, and anything generated
+        // with a structural member's name (the `Equals(T)` overload is neither). A user's generated binding with one
+        // of those names, such as a class `let` function called `Equals`, is skipped too: rare, and safe.
+        | FSharpImplementationFileDeclaration.MemberOrFunctionOrValue(v, _, _) when
+            v.IsCompilerGenerated
+            && (v.IsOverrideOrExplicitInterfaceImplementation
+                || structuralMembers.Contains v.CompiledName)
+            ->
+            ()
         | FSharpImplementationFileDeclaration.MemberOrFunctionOrValue(v, _, body) ->
             walkWithBudget v.CompiledName body.Range body
         | FSharpImplementationFileDeclaration.InitAction e -> walkWithBudget "an initialization action" e.Range e

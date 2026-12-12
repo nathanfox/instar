@@ -81,9 +81,9 @@ type RefusalReason =
     | UnconfirmedUnionCase
     /// A format string, which must stay a literal.
     | InFormatString
-    /// A literal with no typed constant at its range. (Attribute arguments and enum values never get here: the syntax
-    /// walk doesn't visit them.) On the benchmark and the acceptance repositories, every case is code the typed walk
-    /// skipped: a class's `let` functions (see `TypedIndex.build`).
+    /// A literal with no typed constant at its range: code the typed walk skips (the compiler-generated members of
+    /// `TypedIndex.build`), or a declaration the node budget truncated. (Attribute arguments and enum values never get
+    /// here: the syntax walk doesn't visit them.)
     | NoTypedConstant
     /// A site whose span partly overlaps an earlier one, or repeats one of the same kind.
     | OverlapsAnotherSite

@@ -400,9 +400,9 @@ let ``nothing in a binding that uses resumable code is mutated`` () =
     Assert.Equal({ Line = 4; Column = 5 }, analysis.Refusals.Head.At)
 
 [<Fact>]
-let ``a class's let functions get no sites yet: PoC 2's known gap, kept for parity`` () =
-    // The compiler marks them as generated, and the typed walk skips generated members (TypedIndex.build). When the
-    // gap is fixed after M1's acceptance runs, this test changes to expect the three sites.
+let ``a class's let functions get sites`` () =
+    // The compiler marks them as generated. PoC 2 skipped every generated member, so they got none (M1 T4, fixed in
+    // T11b): only the generated structural members are skipped now.
     let analysis =
         sitesOf
             [
@@ -411,8 +411,8 @@ let ``a class's let functions get no sites yet: PoC 2's known gap, kept for pari
                 "    member _.M = f n"
             ]
 
-    assertMutants [] analysis
-    Assert.Equal<RefusalReason list>([ NoOperatorCall; NoTypedConstant; NoTypedConstant ], refusals analysis)
+    assertMutants [ "Equality: = -> <>"; "String: \"zero\" -> \"\""; "String: \"other\" -> \"\"" ] analysis
+    Assert.Empty(refusals analysis)
 
 [<Fact>]
 let ``a when guard in resumable code isn't negated`` () =
@@ -511,7 +511,7 @@ let ``positions are 1-based with an exclusive end, as reports give them`` () =
     Assert.Equal("+", m.Original)
 
 [<Fact>]
-let ``the node budget truncates a large declaration but never visits compiler-generated members`` () =
+let ``the node budget truncates a large declaration but never visits the generated structural members`` () =
     let options = { defaultOptions with NodeBudget = 5 }
 
     let analysis =
@@ -525,11 +525,28 @@ let ``the node budget truncates a large declaration but never visits compiler-ge
                     "let big (a: int) = a + a + a + a + a + a + a + a"
                 ])
 
+    // U's generated Equals, GetHashCode and CompareTo would exceed a budget of 5 nodes: only `big` is truncated.
     let truncated = Assert.Single analysis.Truncated
     Assert.StartsWith("big at (6,", truncated)
     // The innermost additions lost their typed facts, so they are refused rather than guessed.
     assertRefused NoOperatorCall analysis
     Assert.True(analysis.Sites.Length < 7)
+
+[<Fact>]
+let ``a class's let function is walked within the node budget like any declaration`` () =
+    let options = { defaultOptions with NodeBudget = 5 }
+
+    let analysis =
+        analyzeWith
+            options
+            (source
+                [
+                    "type T(n: int) ="
+                    "    let sum (a: int) = a + a + a + a + a + a + a + a"
+                    "    member _.M = sum n"
+                ])
+
+    Assert.Contains(analysis.Truncated, fun t -> t.StartsWith "sum at")
 
 // ---------------------------------------------------------------- dedupe
 

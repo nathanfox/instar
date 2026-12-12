@@ -25,6 +25,9 @@ Each folder holds:
   repository build and test on .NET 10 under Microsoft.Testing.Platform, for example by upgrading NUnit 3.14, which
   can't serve a warm process. Each applies cleanly to its pinned commit (checked 2026-12-10).
 - **`expected-verdicts.tsv`** (Argu and FsToolkit): one line per mutant from the trial's reference run.
+- **`additions.tsv`** (Argu): mutants the generator gained on purpose since the trial, with the verdicts of the first
+  run that had them, in the same format. M1 T11b added 10 to Argu: the code in a class's `let` functions, which PoC 2's
+  typed walk skipped. They are compared like the trial's and listed apart from them.
 
 ## Setting one up by hand
 
