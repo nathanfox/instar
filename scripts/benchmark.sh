@@ -1,0 +1,194 @@
+#!/usr/bin/env bash
+# M1's benchmark with the installed tool (exit criteria 1, 2 and 5). Packs and installs Instar
+# (scripts/test-install.sh), then for each suite, bench/EdgeCases and bench/EdgeCasesPaket:
+#   - copies it into a git repository and builds it as a developer would (bin/ and obj/ in the tree);
+#   - runs `instar run` and checks the console summary and the reports;
+#   - scores the JSON report with tools/compare/compare.fsx against the suite's verdict markers and checks criterion 1:
+#     at least PoC 2's share of the sites that should get a mutant get one (149 of 162, 91.98%, which the criterion
+#     rounds to 92%), no false kills, no false survivors, and every `none` and `dropped` marker met;
+#   - checks criterion 5: no file outside .instar changed (bin/ and obj/ included), git status unchanged, and a plain
+#     `dotnet test` still passes.
+# Works on Linux, macOS and Windows (Git Bash).
+#
+# Usage: scripts/benchmark.sh [--sdk <version>] [--out <folder>]
+#   --sdk  the SDK the suites build with, written to their global.json (criterion 2's SDK 11 leg passes 11.0.100);
+#          by default the repository's global.json, so the suites build with Instar's own SDK
+#   --out  a folder to keep each suite's console output, scorecard, reports and log in (CI uploads it)
+set -euo pipefail
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+sdk=""
+out=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --sdk | --out)
+      [ $# -ge 2 ] || { echo "usage: scripts/benchmark.sh [--sdk <version>] [--out <folder>]" >&2; exit 2; }
+      if [ "$1" = --sdk ]; then sdk="$2"; else out="$2"; fi
+      shift 2
+      ;;
+    *) echo "usage: scripts/benchmark.sh [--sdk <version>] [--out <folder>]" >&2; exit 2 ;;
+  esac
+done
+work="$(mktemp -d)"
+# Bash 3.2 (macOS's) exits with the EXIT trap's status after a `set -u` error, which is 0: a run that didn't reach
+# its end must not pass, so the last line sets `finished`.
+finish() {
+  local status=$?
+  rm -rf "$work"
+  if [ "${finished:-}" != 1 ] && [ "$status" = 0 ]; then status=1; fi
+  exit "$status"
+}
+trap finish EXIT
+fail() { echo "FAIL: $*" >&2; exit 1; }
+if [ -n "$out" ]; then mkdir -p "$out"; out="$(cd "$out" && pwd)"; fi
+
+INSTAR_TOOLS="$work/tools" "$root/scripts/test-install.sh"
+# shellcheck source=scripts/dotnet-root.sh
+. "$root/scripts/dotnet-root.sh"
+instar="$work/tools/instar"
+
+hash() { if command -v sha256sum > /dev/null 2>&1; then sha256sum "$@"; else shasum -a 256 "$@"; fi; }
+snapshot() {
+  find . -path ./.git -prune -o -path ./.instar -prune -o -type f -print | LC_ALL=C sort |
+    while read -r f; do hash "$f"; done
+}
+# The count in a scorecard's summary row: | <label> | <count> |
+row() { tr -d '\r' < "$1" | awk -F' [|] ' -v label="$2" '$1 == "| " label { gsub(/ [|]$/, "", $2); print $2; exit }'; }
+
+sdkName="${sdk:-10, as global.json selects}"
+summary="$work/summary.md"
+{
+  echo "## Benchmark with the installed tool (SDK: $sdkName)"
+  echo
+  echo "| Suite | Sites that should get a mutant | ...got one | Mutants | Correct | False kills | False survivors | Marker rules broken | Score | Time |"
+  echo "|---|---|---|---|---|---|---|---|---|---|"
+} > "$summary"
+
+# bench <suite> <solution> <marked sites> <sites that should get a mutant> <mutants> <mutants on unmarked lines>
+# The counts are PoC 2's for the suite, so a change in what the generator finds fails here until it's explained and
+# the expectation updated.
+bench() {
+  local suite=$1 solution=$2 expectMarked=$3 expectShould=$4 expectMutants=$5 expectUnmarked=$6
+  local copy="$work/$suite"
+  echo
+  echo "=== $suite"
+  mkdir -p "$copy"
+  # As a fresh clone has it: no build output, no earlier results, none of Paket's restored files.
+  (cd "$root/bench/$suite" &&
+    tar --exclude bin --exclude obj --exclude TestResults --exclude .instar --exclude paket-files -cf - .) |
+    (cd "$copy" && tar -xf -)
+  if [ -n "$sdk" ]; then
+    printf '{\n  "sdk": { "version": "%s", "rollForward": "latestFeature" },\n  "test": { "runner": "Microsoft.Testing.Platform" }\n}\n' \
+      "$sdk" > "$copy/global.json"
+  else
+    # The repository's SDK; its global.json also selects Microsoft.Testing.Platform, as the suites' own do.
+    cp "$root/global.json" "$copy/global.json"
+  fi
+  cd "$copy"
+  echo "SDK: $(dotnet --version)"
+  git init -q
+  git add -A
+  git -c user.name=benchmark -c user.email=benchmark@example.invalid commit -qm "the suite"
+
+  echo "Building it as a developer would"
+  if [ -f .config/dotnet-tools.json ] || [ -f dotnet-tools.json ]; then dotnet tool restore > /dev/null; fi
+  dotnet build "$solution" -nologo -v q > "$work/$suite.build.txt" 2>&1 ||
+    { cat "$work/$suite.build.txt"; fail "$suite: the plain build failed"; }
+  snapshot > "$work/$suite.before.txt"
+  git status --porcelain > "$work/$suite.status-before.txt"
+  grep -q "/bin/" "$work/$suite.before.txt" || fail "$suite: the snapshot has no bin/ files"
+
+  echo "Running instar run"
+  local code=0 started=$SECONDS
+  "$instar" run > "$work/$suite.run.txt" 2>&1 || code=$?
+  local seconds=$((SECONDS - started))
+  cat "$work/$suite.run.txt"
+  [ -n "$out" ] && cp "$work/$suite.run.txt" "$out/$suite.console.txt"
+  [ "$code" = 0 ] || fail "$suite: instar run exited with $code"
+  grep -q "^Mutation score: " "$work/$suite.run.txt" || fail "$suite: no score in the console summary"
+  local runs=(.instar/runs/*)
+  [ "${#runs[@]}" = 1 ] || fail "$suite: expected one run folder, found ${#runs[@]}"
+  local run="${runs[0]}"
+  for f in mutation-report.json mutation-report.html instar.log; do
+    [ -s "$run/$f" ] || fail "$suite: missing $run/$f"
+  done
+  if [ -n "$out" ]; then
+    mkdir -p "$out/$suite"
+    cp "$run/mutation-report.json" "$run/mutation-report.html" "$run/instar.log" "$out/$suite/"
+  fi
+
+  echo "Scoring with compare.fsx"
+  local scorecard="$work/$suite.scorecard.md"
+  (cd "$root" && dotnet fsi tools/compare/compare.fsx --source "$copy" --exclude .instar \
+    --stryker "$copy/$run/mutation-report.json" --out "$scorecard") > "$work/$suite.compare.txt" 2>&1 ||
+    { cat "$work/$suite.compare.txt"; fail "$suite: compare.fsx failed"; }
+  [ -n "$out" ] && cp "$scorecard" "$out/$suite.scorecard.md"
+  tr -d '\r' < "$scorecard" | sed -n '/^## Summary/,/^## By file/p'
+
+  local marked should missed got mutants correct falseKills falseSurvivors unmarked broken=0
+  marked="$(row "$scorecard" "Marked sites")"
+  should="$(row "$scorecard" "Sites that should get a mutant")"
+  missed="$(row "$scorecard" "...of which got none (missed sites)")"
+  mutants="$(row "$scorecard" "Mutants reported")"
+  correct="$(row "$scorecard" "Correct verdicts")"
+  falseKills="$(row "$scorecard" "False kills")"
+  falseSurvivors="$(row "$scorecard" "False survivors")"
+  unmarked="$(row "$scorecard" "Mutants on unmarked lines")"
+  for value in "$marked" "$should" "$missed" "$mutants" "$correct" "$falseKills" "$falseSurvivors" "$unmarked"; do
+    [ -n "$value" ] || fail "$suite: the scorecard couldn't be read"
+  done
+  got=$((should - missed))
+  for label in "Killed where no-coverage or a drop was expected" "Other wrong verdicts" \
+    "Reported no-coverage, but tests run it" "Other unexpected no-coverage" "Mutants where none were expected" \
+    "Dropped (compile error) where a run was expected" "Mutants in .fsi files"; do
+    local n
+    n="$(row "$scorecard" "$label")"
+    [ -n "$n" ] || fail "$suite: no \"$label\" row in the scorecard"
+    if [ "$n" != 0 ]; then echo "  broken: $label: $n"; broken=$((broken + n)); fi
+  done
+  # Only listed when some narrow marker key (`*=killed` and the like) matched no mutant: the mutant it's for never ran.
+  local narrow
+  narrow="$(row "$scorecard" "Narrow marker keys no mutant matched")"
+  if [ -n "$narrow" ] && [ "$narrow" != 0 ]; then echo "  broken: narrow marker keys no mutant matched: $narrow"; broken=$((broken + narrow)); fi
+  local score
+  score="$(sed -n 's/^Mutation score: \([^ ]*\).*/\1/p' "$work/$suite.run.txt")"
+  echo "| $suite | $should | $got | $mutants | $correct | $falseKills | $falseSurvivors | $broken | $score | ${seconds} s |" >> "$summary"
+
+  # The suite as PoC 2 scored it, so no regression hides behind the criteria below.
+  [ "$marked" = "$expectMarked" ] || fail "$suite: $marked marked sites, expected $expectMarked"
+  [ "$should" = "$expectShould" ] || fail "$suite: $should sites should get a mutant, expected $expectShould"
+  [ "$mutants" = "$expectMutants" ] || fail "$suite: $mutants mutants, expected $expectMutants"
+  [ "$unmarked" = "$expectUnmarked" ] || fail "$suite: $unmarked mutants on unmarked lines, expected $expectUnmarked"
+  local jsonMutants
+  jsonMutants="$(grep -c '"mutatorName"' "$copy/$run/mutation-report.json")"
+  [ "$jsonMutants" = "$expectMutants" ] || fail "$suite: the JSON report has $jsonMutants mutants, expected $expectMutants"
+
+  # Criterion 1. PoC 2's share, 149 of 162, compared exactly: got / should >= 149 / 162.
+  [ $((got * 162)) -ge $((149 * should)) ] || fail "$suite: $got of $should sites got a mutant, below PoC 2's 149 of 162"
+  [ "$falseKills" = 0 ] || fail "$suite: $falseKills false kills"
+  [ "$falseSurvivors" = 0 ] || fail "$suite: $falseSurvivors false survivors"
+  [ "$broken" = 0 ] || fail "$suite: $broken mutants break the markers' rules"
+  echo "ok: criterion 1: $got of $should sites got a mutant, no false kills or survivors, every marker rule met"
+
+  # Criterion 5.
+  snapshot > "$work/$suite.after.txt"
+  diff "$work/$suite.before.txt" "$work/$suite.after.txt" || fail "$suite: files outside .instar changed"
+  git status --porcelain > "$work/$suite.status-after.txt"
+  diff "$work/$suite.status-before.txt" "$work/$suite.status-after.txt" || fail "$suite: git status changed"
+  dotnet test --solution "$solution" > "$work/$suite.test.txt" 2>&1 ||
+    { cat "$work/$suite.test.txt"; fail "$suite: the tests fail after the run"; }
+  grep -q "failed: 0" "$work/$suite.test.txt" || { cat "$work/$suite.test.txt"; fail "$suite: the tests fail after the run"; }
+  local tests
+  tests="$(tr -d '\r' < "$work/$suite.test.txt" | sed -n 's/^ *total: *\([0-9]*\).*/\1/p' | head -1)"
+  echo "ok: criterion 5: $(wc -l < "$work/$suite.before.txt" | tr -d ' ') files outside .instar unchanged (bin/ and obj/ included), git status unchanged, dotnet test passes ($tests tests)"
+  cd "$root"
+}
+
+bench EdgeCases EdgeCases.slnx 170 162 231 6
+bench EdgeCasesPaket Inventory.slnx 3 3 5 1
+
+echo
+cat "$summary"
+if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then cat "$summary" >> "$GITHUB_STEP_SUMMARY"; fi
+echo "PASS: the installed tool meets the benchmark criteria on both suites (SDK: $sdkName)."
+finished=1

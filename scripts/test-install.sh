@@ -1,12 +1,20 @@
 #!/usr/bin/env bash
 # Packs Instar to a local feed, installs the tool from it into a temporary folder, and checks that it runs.
 # Works on Linux, macOS and Windows (Git Bash). Usage: scripts/test-install.sh
-# With INSTAR_TOOLS set, the tool is installed into that folder and kept there (scripts/test-run.sh uses it).
+# With INSTAR_TOOLS set, the tool is installed into that folder and kept there (scripts/benchmark.sh uses it).
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 work="$(mktemp -d)"
-trap 'rm -rf "$work"' EXIT
+# Bash 3.2 (macOS's) exits with the EXIT trap's status after a `set -u` error, which is 0: a run that didn't reach
+# its end must not pass, so the last line sets `finished`.
+finish() {
+  local status=$?
+  rm -rf "$work"
+  if [ "${finished:-}" != 1 ] && [ "$status" = 0 ]; then status=1; fi
+  exit "$status"
+}
+trap finish EXIT
 feed="$work/feed"
 tools="${INSTAR_TOOLS:-$work/tools}"
 # A private package cache: NuGet caches by version, and the version only changes per commit, so a shared cache
@@ -63,3 +71,4 @@ echo "ok: the tool carries $(basename "$switch")"
 if ls "$feed"/Instar.MutantControl.*.nupkg > /dev/null 2>&1; then fail "Instar.MutantControl was packed separately"; fi
 
 echo "PASS: Instar $version installs from a local feed and runs."
+finished=1

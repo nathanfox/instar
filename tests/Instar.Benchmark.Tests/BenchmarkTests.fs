@@ -172,3 +172,11 @@ let ``instar run on EdgeCasesPaket: PoC 2's verdicts, the reports, and nothing c
         Assert.True((scorecard text).TryFind label = Some count, $"{label}: expected {count}\n\n{text}\n\n{console}")
 
     Assert.Equal<(string * string) list>(before, snapshot root)
+
+[<Fact>]
+let ``scorecard rows are read with either line ending`` () =
+    let text =
+        "## Summary\n\n| Metric | Count |\n|---|---|\n| Marked sites | 170 |\n| False kills | 0 |\n"
+
+    for t in [ text; text.Replace("\n", "\r\n") ] do
+        Assert.Equal<Map<string, int>>(Map [ "Marked sites", 170; "False kills", 0 ], scorecard t)

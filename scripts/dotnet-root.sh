@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # Sourced by the scripts that run the installed tool. The tool's launcher looks for the .NET runtime in the default
 # install location unless DOTNET_ROOT says otherwise: point it at the dotnet in use, for installs elsewhere (e.g.
 # ~/.dotnet). Windows installs are in the default place.

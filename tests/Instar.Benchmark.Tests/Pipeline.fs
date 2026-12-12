@@ -56,7 +56,8 @@ let projects (root: string) (folder: string) =
 
 /// Each count in a compare.fsx scorecard's summary table, by its label.
 let scorecard (text: string) =
-    Regex.Matches(text, @"^\| (?<label>[^|]+?) \| (?<count>\d+) \|$", RegexOptions.Multiline)
+    // compare.fsx writes the system's line endings: `$` alone wouldn't match before Windows' `\r`.
+    Regex.Matches(text.Replace("\r\n", "\n"), @"^\| (?<label>[^|]+?) \| (?<count>\d+) \|$", RegexOptions.Multiline)
     |> Seq.map (fun m -> m.Groups["label"].Value, int m.Groups["count"].Value)
     |> Map.ofSeq
 

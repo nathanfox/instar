@@ -94,3 +94,48 @@ jobs:
           name: test-results-${{ matrix.os }}
           path: "**/TestResults/**"
           if-no-files-found: ignore
+
+  # M1 decision D7: the installed tool on the benchmark (scripts/benchmark.sh, M1 exit criteria 1, 2 and 5). With the
+  # repository's SDK on the same systems as the build; with SDK 11 (criterion 2: generated code compiles with the
+  # user's compiler) on Linux, on every push.
+  benchmark:
+    name: Benchmark (${{ matrix.os }}, SDK ${{ matrix.sdk }})
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result == 'skipped' || needs.changes.outputs.recent == 'true') }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON((github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.full_matrix)) && '["ubuntu-latest"]' || '["ubuntu-latest", "windows-latest", "macos-latest"]') }}
+        sdk: ["10"]
+        include:
+          - os: ubuntu-latest
+            sdk: "11"
+            dotnet: |
+              10.0.x
+              11.0.x
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # MinVer counts commits since the last version tag
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          # SDK 10 builds Instar (global.json) and, on the SDK 10 legs, the suites. The suites' tests run on .NET 10.
+          dotnet-version: ${{ matrix.dotnet || '10.0.x' }}
+
+      - name: Run the installed tool on the benchmark
+        shell: bash
+        run: scripts/benchmark.sh --out benchmark-results ${{ matrix.sdk == '11' && '--sdk 11.0.100' || '' }}
+
+      - name: Upload the scorecards and reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: benchmark-${{ matrix.os }}-sdk${{ matrix.sdk }}
+          path: benchmark-results
+          if-no-files-found: ignore
