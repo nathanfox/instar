@@ -258,9 +258,19 @@ With A, product plan §5 gets the order written in when this is settled.
 
 ## Tasks
 
-Each task gets a medium `/code-review` of its diff before it's committed, and `scripts/benchmark.sh` locally on macOS
-at its end; M2 ends with a review of the whole milestone. Every VM session (D1) and every laptop acceptance run needs
-the owner's go-ahead first, with a pause between runs.
+Each task gets a `/code-review` of its diff before it's committed, and `scripts/benchmark.sh` locally on macOS at its
+end; M2 ends with a review of the whole milestone. Every VM session (D1) and every laptop acceptance run needs the
+owner's go-ahead first, with a pause between runs.
+
+Review levels (*proposed*):
+
+- **Medium** for most tasks, as in M0 and M1, where it found 5–10 real findings a task at a cost in proportion to the
+  diff.
+- **High for T3, T5 and T6,** where a bug gives wrong verdicts silently: a test missing from a selection is a false
+  survivor, a mishandled cancellation can lose or misread a result, and servers sharing files can cause false kills.
+  High reports more findings, some uncertain, so each is checked before it's fixed or dismissed.
+- **Medium for the whole-milestone review,** as at M0's and M1's close; the high reviews have already covered the
+  riskiest code.
 
 | # | Task | Needs | Done when |
 |---|---|---|---|
