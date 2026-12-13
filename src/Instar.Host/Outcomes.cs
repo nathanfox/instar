@@ -78,7 +78,19 @@ public sealed record MutantOutcome(int Id, MutantStatus Status, TimeSpan Duratio
 }
 
 /// <summary>The baseline failed with no mutant active: verdicts would be meaningless.</summary>
-public sealed class BaselineFailedException(string message) : Exception(message);
+public sealed class BaselineFailedException(string message) : Exception(message)
+{
+    private const int Named = 5;
+
+    /// <summary>
+    /// The failing tests for a message: "" when none are known, else "; failing: " and the first few names, with how
+    /// many more.
+    /// </summary>
+    public static string Failing(IReadOnlyList<string> names) =>
+        names.Count == 0 ? ""
+        : "; failing: " + string.Join(", ", names.Take(Named))
+          + (names.Count > Named ? $" and {names.Count - Named} more" : "");
+}
 
 /// <summary>
 /// The test framework can't run warm, or failed outside any test with no mutant active: warm verdicts can't be

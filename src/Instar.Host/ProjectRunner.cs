@@ -39,6 +39,9 @@ public sealed record ProjectResult(
 /// <summary>Runs one test project's mutants (PoC 1's host, with the real-world trial's changes).</summary>
 public static class ProjectRunner
 {
+    /// <summary>How much of a failed baseline's output the log keeps: a stack trace per failing test adds up.</summary>
+    private const int LoggedOutputLines = 200;
+
     /// <summary>
     /// Why the test framework can't run warm, if it can't: NUnit 3 fails every request after the first under its MTP
     /// runner (real-world trial: its InternalTrace.Initialize throws on a second call, and NUnit3TestAdapter reloads
@@ -98,7 +101,17 @@ public static class ProjectRunner
         if (baseline.TimedOut)
             throw new BaselineFailedException($"{name}: the tests took longer than {options.BaselineTimeout.TotalSeconds:F0} s with no mutant active");
         if (baseline.ExitCode != 0)
-            throw new BaselineFailedException($"{name}: the tests failed with no mutant active (exit code {baseline.ExitCode})");
+        {
+            // The output says why: a suite can fail only under Instar (FSharpLint's functional tests looked for the
+            // console where a build without an artifacts folder puts it).
+            var tail = baseline.Output.TrimEnd().Split('\n').TakeLast(LoggedOutputLines);
+            options.Log($"{name}: coverage run output (its last {LoggedOutputLines} lines at most):{Environment.NewLine}"
+                        + string.Join('\n', tail));
+            throw new BaselineFailedException(
+                $"{name}: the tests failed with no mutant active (exit code {baseline.ExitCode}"
+                + BaselineFailedException.Failing(TestProcess.FailedTests(baseline.Output))
+                + "); the log has their output");
+        }
 
         var lines = File.Exists(coverageFile) ? File.ReadAllLines(coverageFile) : [];
         var covered = lines.Where(l => l.StartsWith("hit ", StringComparison.Ordinal)).Select(l => int.Parse(l[4..])).ToHashSet();

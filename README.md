@@ -28,7 +28,10 @@ instar run
 **What it needs:** one solution file (`.sln` or `.slnx`) in the folder; test projects on
 [Microsoft.Testing.Platform](https://learn.microsoft.com/dotnet/core/testing/microsoft-testing-platform-intro) (the
 default for new .NET 10 test projects); and tests that pass. Instar builds everything in its own folder, `.instar/`,
-and leaves your `bin/`, `obj/` and source files alone.
+and leaves your `bin/`, `obj/` and source files alone. So tests that look for a build output at its usual path
+(`bin/Debug/<framework>/`, for example to start a console app the solution builds) don't find it under Instar and
+fail with no mutant active; the error names the failing tests it can find in their output, and `instar.log` keeps the
+end of that output.
 
 **What it does:** it finds the test projects and the F# projects they reach, builds them once with every mutant
 compiled in behind a runtime switch (mutants that don't compile are rolled back), and runs each mutant with only the

@@ -8366,7 +8366,7 @@ index 635113f1..22765ef0 100644
 +                ClassicAssert.True(false, string err)
  #endif
 diff --git a/tests/FSharpLint.FunctionalTest/TestConsoleApplication.fs b/tests/FSharpLint.FunctionalTest/TestConsoleApplication.fs
-index bd6f9cb0..f767e4e8 100644
+index bd6f9cb0..c74ff2c5 100644
 --- a/tests/FSharpLint.FunctionalTest/TestConsoleApplication.fs
 +++ b/tests/FSharpLint.FunctionalTest/TestConsoleApplication.fs
 @@ -9,6 +9,7 @@ open System
@@ -8377,7 +8377,31 @@ index bd6f9cb0..f767e4e8 100644
  
      let (</>) x y = Path.Combine(x, y)
  
-@@ -92,7 +93,7 @@ member _.InvalidConfig() =
+@@ -33,9 +34,22 @@ override this.ToString() =
+         let binDir =
+             basePath </> "src" </> "FSharpLint.Console" </> "bin" </> configDirName |> DirectoryInfo
+ 
++        // Instar acceptance fixture: a build with an artifacts layout (Instar's, under .instar/build) puts the console
++        // beside this test assembly's folder, as bin/FSharpLint.Console/<config>_<framework> (<config> alone for one
++        // framework), not under src/.../bin.
++        let artifactsDirs =
++            let dir = TestContext.CurrentContext.TestDirectory </> ".." </> ".." </> "FSharpLint.Console" |> DirectoryInfo
++            let config = configDirName.ToLowerInvariant()
++            if dir.Exists then
++                dir.EnumerateDirectories()
++                |> Seq.filter (fun d -> d.Name = config || d.Name.StartsWith(config + "_"))
++                |> List.ofSeq
++            else
++                []
++
+         let dll =
+             let dllDir =
+-                binDir.EnumerateDirectories()
++                (if artifactsDirs.IsEmpty then binDir.EnumerateDirectories() |> List.ofSeq else artifactsDirs)
+                 |> Seq.sortByDescending _.Name
+                 |> Seq.tryHead
+             match dllDir with
+@@ -92,7 +106,7 @@ member _.InvalidConfig() =
  
              File.Delete(projectPath </> "fsharplint.json")
  
@@ -8386,7 +8410,7 @@ index bd6f9cb0..f767e4e8 100644
  
          [<Test>]
          member _.UnableToFindProjectFile() =
-@@ -101,7 +102,7 @@ member _.UnableToFindProjectFile() =
+@@ -101,7 +115,7 @@ member _.UnableToFindProjectFile() =
  
              let output = dotnetFslint arguments
  
@@ -8395,7 +8419,7 @@ index bd6f9cb0..f767e4e8 100644
                  output.Contains($"Could not find the file: %s{projectFile} on disk"),
                  $"Output:%s{Environment.NewLine}%s{output}")
  
-@@ -118,7 +119,7 @@ member _.FunctionalTestConsoleApplication() =
+@@ -118,7 +132,7 @@ member _.FunctionalTestConsoleApplication() =
              let expectedMissingStr = String.concat "," expectedMissing
              let notExpectedStr = String.concat "," notExpected
  
@@ -8404,7 +8428,7 @@ index bd6f9cb0..f767e4e8 100644
                  $"Did not find the following expected errors: [{expectedMissingStr}]\n" +
                  $"Found the following unexpected warnings: [{notExpectedStr}]\n" +
                  $"Complete output: {output}")
-@@ -136,7 +137,7 @@ member _.FunctionalTestConsoleApplicationSolution() =
+@@ -136,7 +150,7 @@ member _.FunctionalTestConsoleApplicationSolution() =
              let expectedMissingStr = String.concat "," expectedMissing
              let notExpectedStr = String.concat "," notExpected
  

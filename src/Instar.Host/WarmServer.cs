@@ -61,7 +61,17 @@ internal sealed class WarmServer(
         var failed = states.Count(IsFailure);
         options.Log($"warm baseline: {states.Count} tests, {failed} failed, {elapsed.TotalMilliseconds:F0} ms");
         if (states.Count == 0) throw new BaselineFailedException("the warm baseline reported no tests");
-        if (failed > 0) throw new BaselineFailedException($"the warm baseline had {failed} failing tests");
+        if (failed > 0)
+        {
+            List<string> failing;
+            lock (_names)
+                failing = finals.Where(kv => IsFailure(kv.Value))
+                    .Select(kv => _names.TryGetValue(kv.Key, out var n) ? n : kv.Key)
+                    .Order(StringComparer.Ordinal)
+                    .ToList();
+            throw new BaselineFailedException(
+                $"the warm baseline had {failed} failing tests{BaselineFailedException.Failing(failing)}");
+        }
         Baseline = elapsed;
         _timeout = options.LimitFor(elapsed);
         return states.Count;

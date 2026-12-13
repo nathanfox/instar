@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Text;
+using System.Text.RegularExpressions;
 
 namespace Instar.Host;
 
@@ -7,8 +9,12 @@ public static class TestProcess
 {
     private static readonly TimeSpan DrainLimit = TimeSpan.FromSeconds(5);
 
-    /// <summary>The result of one run: its exit code (-1 when it timed out) and duration.</summary>
-    public sealed record Result(int ExitCode, TimeSpan Duration, bool TimedOut);
+    /// <summary>
+    /// The result of one run: its exit code (-1 when it timed out), duration, and output (standard output, then
+    /// standard error: what was read by the time the run ended, which a child process holding the pipes open can cut
+    /// short).
+    /// </summary>
+    public sealed record Result(int ExitCode, TimeSpan Duration, bool TimedOut, string Output = "");
 
     /// <summary>
     /// Runs the test application with the environment, and waits at most <paramref name="timeout" />: then the process
@@ -27,9 +33,12 @@ public static class TestProcess
 
         var watch = Stopwatch.StartNew();
         using var process = Process.Start(info)!;
-        // Drained, so a chatty test run can't block on a full pipe.
-        var output = process.StandardOutput.ReadToEndAsync();
-        var error = process.StandardError.ReadToEndAsync();
+        // Drained, so a chatty test run can't block on a full pipe; read as it comes, so what was read survives a pipe a
+        // child process keeps open.
+        var outText = new StringBuilder();
+        var errText = new StringBuilder();
+        var output = Pump(process.StandardOutput, outText);
+        var error = Pump(process.StandardError, errText);
         using var cts = new CancellationTokenSource(timeout);
         try
         {
@@ -44,14 +53,55 @@ public static class TestProcess
             {
             }
 
-            return new Result(process.ExitCode, watch.Elapsed, false);
+            return new Result(process.ExitCode, watch.Elapsed, false, Joined(outText, errText));
         }
         catch (OperationCanceledException)
         {
             process.Kill(entireProcessTree: true);
-            return new Result(-1, watch.Elapsed, true);
+            return new Result(-1, watch.Elapsed, true, Joined(outText, errText));
         }
     }
+
+    // Copies a pipe into the builder until it closes; a pipe that fails (its process killed and disposed) just stops.
+    private static async Task Pump(StreamReader reader, StringBuilder text)
+    {
+        var buffer = new char[4096];
+        try
+        {
+            int n;
+            while ((n = await reader.ReadAsync(buffer)) > 0)
+                lock (text) text.Append(buffer, 0, n);
+        }
+        catch (Exception e) when (e is IOException or ObjectDisposedException or InvalidOperationException)
+        {
+        }
+    }
+
+    private static string Joined(StringBuilder output, StringBuilder error)
+    {
+        string o, e;
+        lock (output) o = output.ToString();
+        lock (error) e = error.ToString();
+        return e.Length == 0 ? o : o.TrimEnd('\r', '\n') + "\n" + e;
+    }
+
+    /// <summary>
+    /// The tests a run's output reports as failed, in order: Microsoft.Testing.Platform's "failed Name (12ms)" lines,
+    /// and xUnit v3's own runner's "[FAIL] Name" (a cold run without arguments may get it, as Argu's does).
+    /// </summary>
+    public static IReadOnlyList<string> FailedTests(string output) =>
+        Ansi.Replace(output, "").Split('\n')
+            .Select(l => l.TrimEnd('\r'))
+            .Select(l => MtpFailed.Match(l) is { Success: true } m ? m.Groups[1].Value
+                : XunitFailed.Match(l) is { Success: true } x ? x.Groups[1].Value
+                : null)
+            .OfType<string>()
+            .Distinct()
+            .ToList();
+
+    private static readonly Regex Ansi = new(@"\x1B\[[0-9;]*[A-Za-z]");
+    private static readonly Regex MtpFailed = new(@"^failed (.+) \([^()]*\)$");
+    private static readonly Regex XunitFailed = new(@"^\s*\[FAIL\] (.+)$");
 
     /// <summary>
     /// A cold run's verdict from its exit code, as PoC 1 and the real-world trial read it: 1 or 2 means tests failed;

@@ -63,6 +63,35 @@ public class HostTests
         Assert.Equal(status, TestProcess.StatusOf(new TestProcess.Result(exitCode, TimeSpan.Zero, timedOut)));
 
     [Fact]
+    public void A_runs_failed_tests_are_read_from_its_output()
+    {
+        // FSharpLint's functional tests under NUnit's MTP runner (VM session 2), and xUnit v3's own runner.
+        var output = string.Join("\r\n",
+            "failed FunctionalTestConsoleApplication (15ms)",
+            "  System.IO.DirectoryNotFoundException : Could not find a part of the path 'src/FSharpLint.Console/bin/Debug'.",
+            "failed InvalidConfig (0ms)",
+            "passed TestApi (12ms)",
+            "failed InvalidConfig (0ms)",
+            "skipped Performance of linting an existing file (0ms)",
+            "    [FAIL] Argu.Tests.Parse rejects (x) twice",
+            "\u001b[31mfailed Coloured (3ms)\u001b[0m",
+            "failed nothing in parentheses");
+        Assert.Equal(
+            ["FunctionalTestConsoleApplication", "InvalidConfig", "Argu.Tests.Parse rejects (x) twice", "Coloured"],
+            TestProcess.FailedTests(output));
+        Assert.Empty(TestProcess.FailedTests(""));
+    }
+
+    [Fact]
+    public void A_baseline_failure_names_at_most_five_failing_tests()
+    {
+        Assert.Equal("", BaselineFailedException.Failing([]));
+        Assert.Equal("; failing: a, b", BaselineFailedException.Failing(["a", "b"]));
+        Assert.Equal("; failing: a, b, c, d, e and 2 more",
+            BaselineFailedException.Failing(["a", "b", "c", "d", "e", "f", "g"]));
+    }
+
+    [Fact]
     public void The_control_file_starts_with_no_mutant_and_records_hits_until_cleared()
     {
         var path = Path.Combine(NewFolder(), "x.control");
