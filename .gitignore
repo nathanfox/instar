@@ -15,3 +15,6 @@ bench/results/**/*.html
 # OS
 .DS_Store
 bench/EdgeCasesPaket/paket-files/
+
+# Results copied back from the long-run VM (scripts/vm-run.sh)
+.vm-runs/

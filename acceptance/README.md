@@ -107,6 +107,16 @@ expected hours and cost. Timings from the VM are reported as the VM's, apart fro
 regression runs can move there too. Not GitHub Actions minutes, not the AKS cluster, and not a laptop for the multi-hour
 ones.
 
+```sh
+scripts/vm-run.sh --hours 1 argu                    # checks quota, shows the cost, asks, runs, deletes the VM
+scripts/vm-run.sh --hours 1 argu fstoolkit:11.0.101 # several runs in one session; <name>:<sdk> passes --sdk
+scripts/vm-run.sh --cleanup                         # deletes a session's resource group left behind
+```
+
+Results land in `.vm-runs/<time>/` (ignored by git): each run's `comparison.md`, console output and Instar run folder,
+the session's log, and `machine.txt` with the VM's processor, memory and SDKs. The script's header lists its checks,
+options and exit codes. Argu's first VM run (M2 T1) passed status for status in 8.4 min, against 5.0 on the laptop.
+
 ## Changing a pin or a reference
 
 Move a pin, change a patch, or re-baseline expected verdicts only on purpose, in a commit that says why. Re-baselining
