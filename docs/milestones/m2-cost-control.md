@@ -294,7 +294,7 @@ T1 and T2 come first: every later task is judged against T2's numbers, and T2's 
 
 | M1's To M2 item | Where it goes |
 |---|---|
-| Criterion 1 on Windows, from the nightly | Checked before M2 starts; recorded in M1's Results |
+| Criterion 1 on Windows, from the nightly | Met in the nightly of 2026-12-12 (run 49025172035); recorded in M1's Results |
 | Acceptance on SDK 11 | D10, T12 |
 | FSharpx.Collections and FSharpLint complete runs, with T11b's 27 additions and site 1550 | T11 |
 | Plan §6.2 and §6.3 | D2–D9, T3–T10 |
