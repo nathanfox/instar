@@ -12,7 +12,7 @@ Nothing here runs in CI yet, and M0 runs none of it. M1 and M2 add the runs (bel
 | Folder | Repository | Commit | Test framework | Local patch | Expected verdicts | Milestone |
 |---|---|---|---|---|---|---|
 | [`argu/`](argu/) | [fsprojects/Argu](https://github.com/fsprojects/Argu) | `8dcad5b` | xUnit v3 | none | 559 mutants | M1 |
-| [`fstoolkit/`](fstoolkit/) | [demystifyfp/FsToolkit.ErrorHandling](https://github.com/demystifyfp/FsToolkit.ErrorHandling) | `05df7b8` | Expecto | yes | 609 mutants | M1 |
+| [`fstoolkit/`](fstoolkit/) | [demystifyfp/FsToolkit.ErrorHandling](https://github.com/demystifyfp/FsToolkit.ErrorHandling) | `05df7b8` | Expecto | yes | 609 mutants (44 changed since) | M1 |
 | [`fsharpx/`](fsharpx/) | [fsprojects/FSharpx.Collections](https://github.com/fsprojects/FSharpx.Collections) | `679bf64` | Expecto + FsCheck, Paket | yes | none (sampled only) | M2 |
 | [`fsharplint/`](fsharplint/) | [fsprojects/FSharpLint](https://github.com/fsprojects/FSharpLint) | `411401e7` | NUnit | yes | none (sampled only) | M2 |
 
@@ -28,6 +28,19 @@ Each folder holds:
 - **`additions.tsv`** (Argu): mutants the generator gained on purpose since the trial, with the verdicts of the first
   run that had them, in the same format. M1 T11b added 10 to Argu: the code in a class's `let` functions, which PoC 2's
   typed walk skipped. They are compared like the trial's and listed apart from them.
+- **`changes.tsv`** (FsToolkit): trial verdicts that changed since for a recorded cause, in the same format, each
+  replacing the trial's verdict for its key; `run.fsx` marks them in its lists. Each must be a trial mutant. FsToolkit's
+  44 changed with the F# compiler (below).
+
+**Verdicts can depend on the compiler.** For inline and resumable code, the compiler and the build configuration
+decide which compiled path the tests run. SDK 10.0.405's compiler moved 44 of FsToolkit's verdicts from SDK
+10.0.401's, on the same runtime and with the same mutants: its Debug builds compile the task builders' state machines,
+so their dynamic fallback, where those mutants sit, no longer runs (42 became NoCoverage, 2 moved from Timeout to
+Survived). The evidence is in [M2's progress notes](../docs/milestones/m2-cost-control.md#progress) (T2), and the build
+configuration question is [M2 decision D13](../docs/milestones/m2-cost-control.md#d13-the-build-configuration-mutation-runs-use).
+So `run.fsx` records the SDK it ran with in `comparison.md` and `run.md`, and after an SDK update a failing comparison
+is first checked for a compiler cause: if the moved mutants all sit in code the compiler now builds differently,
+record them in `changes.tsv` with the cause, in a commit that says why.
 
 ## Setting one up by hand
 
@@ -92,7 +105,11 @@ dotnet fsi acceptance/run.fsx argu --report <mutation-report.json>   # compare a
 ```
 
 `--from` clones from a local clone instead of the URL in `repo.json`; `--sdk` writes an SDK version into the clone's
-`global.json` for step 5. The runs are long enough to heat a laptop: one repository at a time, with a pause between.
+`global.json` for step 5. A `config` object in `repo.json` (FSharpx's longer baseline limit) is written beside the clone
+as `instar.json` and passed with `--config`. `--sample-per-class <n>` (with `--seed`, default 1) runs at most n mutants
+of each cost class in each test project, for M2's cost profile: such a run isn't compared, works without expected
+verdicts, and writes `run.md`; [`tools/cost-profile/profile.fsx`](../tools/cost-profile/profile.fsx) turns its report
+into time per class. The runs are long enough to heat a laptop: one repository at a time, with a pause between.
 
 **M2** (cost control): FSharpx.Collections and FSharpLint's Core.Tests must run end to end on the long-run hardware. The
 trial could only sample them: whole-suite runs per mutant projected to many hours (see each `repo.json`'s notes). They
@@ -110,10 +127,12 @@ ones.
 ```sh
 scripts/vm-run.sh --hours 1 argu                    # checks quota, shows the cost, asks, runs, deletes the VM
 scripts/vm-run.sh --hours 1 argu fstoolkit:11.0.101 # several runs in one session; <name>:<sdk> passes --sdk
+scripts/vm-run.sh --hours 5 fsharpx/20              # <name>/<n> passes --sample-per-class n, for the cost profile
 scripts/vm-run.sh --cleanup                         # deletes a session's resource group left behind
 ```
 
-Results land in `.vm-runs/<time>/` (ignored by git): each run's `comparison.md`, console output and Instar run folder,
+Results land in `.vm-runs/<time>/` (ignored by git): each run's `comparison.md` (or `run.md`), `profile.md`, console
+output and Instar run folder,
 the session's log, and `machine.txt` with the VM's processor, memory and SDKs. The script's header lists its checks,
 options and exit codes. Argu's first VM run (M2 T1) passed status for status in 8.4 min, against 5.0 on the laptop.
 
@@ -121,4 +140,5 @@ options and exit codes. Argu's first VM run (M2 T1) passed status for status in 
 
 Move a pin, change a patch, or re-baseline expected verdicts only on purpose, in a commit that says why. Re-baselining
 means a new reference run, a check of the differences against the old one, and regenerating the TSV with
-`extract-expected.fsx`.
+`extract-expected.fsx`. When only some verdicts move for one explained cause, `changes.tsv` records them instead,
+so the trial's file stays the trial's.

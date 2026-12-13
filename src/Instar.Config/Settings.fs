@@ -40,6 +40,8 @@ type Settings =
         Output: string
         /// Run only this many randomly chosen mutants.
         Sample: int option
+        /// Run at most this many randomly chosen mutants of each cost class in each test project (M2's cost profile).
+        SamplePerClass: int option
         Seed: int option
         Verbose: bool
         /// Where instar runs; messages show paths relative to it.
@@ -57,6 +59,7 @@ type CommandLineSettings =
         TargetFramework: string option
         Output: string option
         Sample: int option
+        SamplePerClass: int option
         Seed: int option
         Verbose: bool
     }
@@ -69,6 +72,7 @@ let noCommandLineSettings =
         TargetFramework = None
         Output = None
         Sample = None
+        SamplePerClass = None
         Seed = None
         Verbose = false
     }
@@ -139,6 +143,7 @@ let merge (workingDirectory: string) (configFile: string option) (file: FileSett
                 }
             Output = output
             Sample = cli.Sample
+            SamplePerClass = cli.SamplePerClass
             Seed = cli.Seed
             Verbose = cli.Verbose
             WorkingDirectory = workingDirectory
@@ -164,8 +169,13 @@ let merge (workingDirectory: string) (configFile: string option) (file: FileSett
             match cli.Sample with
             | Some n when n < 1 -> $"--sample must be at least 1, not {n}"
             | _ -> ()
-            if cli.Seed.IsSome && cli.Sample.IsNone then
-                "--seed only applies with --sample"
+            match cli.SamplePerClass with
+            | Some n when n < 1 -> $"--sample-per-class must be at least 1, not {n}"
+            | _ -> ()
+            if cli.Sample.IsSome && cli.SamplePerClass.IsSome then
+                "--sample and --sample-per-class can't be combined"
+            if cli.Seed.IsSome && cli.Sample.IsNone && cli.SamplePerClass.IsNone then
+                "--seed only applies with --sample or --sample-per-class"
         ]
 
     if List.isEmpty problems then

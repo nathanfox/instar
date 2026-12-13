@@ -16,6 +16,15 @@ public sealed record HostOptions
     /// <summary>Run only the tests that reach each mutant, from a per-test coverage pass (real-world trial).</summary>
     public bool SelectTests { get; init; } = true;
 
+    /// <summary>
+    /// For profiling (M2's cost profile): run at most this many of the covered mutants of each cost class, chosen at
+    /// random from <see cref="Seed" />. The others get no outcome in this test project.
+    /// </summary>
+    public int? SamplePerClass { get; init; }
+
+    /// <summary>The random seed for <see cref="SamplePerClass" />.</summary>
+    public int Seed { get; init; }
+
     /// <summary>Extra environment variables for the test processes.</summary>
     public IReadOnlyDictionary<string, string?> Environment { get; init; } = new Dictionary<string, string?>();
 

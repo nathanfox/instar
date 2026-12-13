@@ -35,13 +35,47 @@ public enum RunMode
     Cold,
 }
 
+/// <summary>
+/// What testing a covered mutant costs in a test project, from what's known before it runs (M2's cost profile, T2).
+/// </summary>
+public enum CostClass
+{
+    /// <summary>In the warm server, with the tests that reach it: fewer than half the suite.</summary>
+    Warm,
+
+    /// <summary>In the warm server with half the suite or more: a wide selection, or the whole suite when the tests
+    /// that reach it can't be run alone.</summary>
+    WarmWide,
+
+    /// <summary>In a fresh process with the whole suite: reached from code that runs once per process.</summary>
+    Fresh,
+}
+
 /// <summary>One mutant's outcome in one test project.</summary>
 /// <param name="Id">The mutant id.</param>
 /// <param name="Status">The verdict.</param>
-/// <param name="Duration">How long its run took.</param>
+/// <param name="Duration">How long the run that gave the verdict took.</param>
 /// <param name="Mode">How it was run.</param>
 /// <param name="Note">Why, in a few words: the tests run, the reason for a cold run or a withheld verdict.</param>
-public sealed record MutantOutcome(int Id, MutantStatus Status, TimeSpan Duration, RunMode Mode, string Note);
+public sealed record MutantOutcome(int Id, MutantStatus Status, TimeSpan Duration, RunMode Mode, string Note)
+{
+    /// <summary>How many tests reported a result in the run that gave the verdict; null when unknown (a fresh
+    /// process, or a run stopped by a timeout or a crash).</summary>
+    public int? Tests { get; init; }
+
+    /// <summary>How many tests that run selected; null for the whole suite.</summary>
+    public int? Selected { get; init; }
+
+    /// <summary>The selected tests' expected time, from their solo runs; null for the whole suite.</summary>
+    public TimeSpan? Expected { get; init; }
+
+    /// <summary>That run's time limit.</summary>
+    public TimeSpan? Limit { get; init; }
+
+    /// <summary>All the time this mutant took in this test project: every attempt, and the restarts after a
+    /// timeout or a crash. Zero for a mutant that wasn't run.</summary>
+    public TimeSpan Elapsed { get; init; }
+}
 
 /// <summary>The baseline failed with no mutant active: verdicts would be meaningless.</summary>
 public sealed class BaselineFailedException(string message) : Exception(message);

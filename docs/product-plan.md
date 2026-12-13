@@ -270,9 +270,14 @@ hardware on 2026-12-13 (§1). Still open:
 
 1. **Name check:** "Instar" was chosen to avoid "Mutagen". Before publishing: a NuGet and trademark search.
 
+2. **Build configuration for mutation runs** (Debug, Release or the user's choice). Raised 2026-12-13 by M2's cost
+   profile: the compiler and configuration decide which compiled path inline code runs, and an SDK update moved 44 of
+   FsToolkit's verdicts. Proposed as [M2 decision D13](milestones/m2-cost-control.md#d13-the-build-configuration-mutation-runs-use);
+   to settle before M2's reference runs.
+
 Settled:
 
-2. **Acceptance hardware** for the long runs (FSharpLint, FSharpx). **Decided** (owner, 2026-12-13,
+3. **Acceptance hardware** for the long runs (FSharpLint, FSharpx). **Decided** (owner, 2026-12-13,
    [M2 decision D1](milestones/m2-cost-control.md#d1-where-the-long-runs-happen)): an on-demand Azure VM, Linux x64,
    `Standard_D16as_v6` (16 vCPUs, 64 GiB), created by a script for each session and deleted at its end, with
    auto-shutdown as a backstop. The owner approves each session with its expected hours and cost, and timings from

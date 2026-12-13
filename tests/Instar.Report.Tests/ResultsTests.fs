@@ -325,3 +325,176 @@ let ``write puts the JSON and the page in the folder`` () =
     Assert.Equal(Path.Combine(folder, "mutation-report.html"), written.Html)
     Assert.Empty(SchemaTests.errors (File.ReadAllText written.Json))
     Assert.StartsWith("<!DOCTYPE html>", File.ReadAllText written.Html)
+
+/// A run with the cost data the host records: mutant 1 warm with 2 of 3 tests, 2 not run (outside a sample) but
+/// classed, 4 cold and once per process, with times; the project's fixed costs.
+let private costedRun name =
+    let warm =
+        MutantOutcome(
+            1,
+            Status.Killed,
+            TimeSpan.FromMilliseconds 20.0,
+            RunMode.Warm,
+            "2 tests, 1 failed",
+            Tests = 2,
+            Selected = 2,
+            Expected = TimeSpan.FromMilliseconds 15.0,
+            Limit = TimeSpan.FromSeconds 3.0,
+            Elapsed = TimeSpan.FromMilliseconds 25.0
+        )
+
+    let cold =
+        MutantOutcome(
+            4,
+            Status.Survived,
+            TimeSpan.FromSeconds 2.0,
+            RunMode.Cold,
+            "fresh process; exit 0",
+            Limit = TimeSpan.FromSeconds 15.0,
+            Elapsed = TimeSpan.FromSeconds 2.1
+        )
+
+    let result =
+        ProjectResult(
+            $"/out/{name}.dll",
+            3,
+            TimeSpan.FromSeconds 1.0,
+            HashSet [ 1; 2; 4 ],
+            HashSet [ 4 ],
+            Dictionary(),
+            List [ warm; cold ],
+            1,
+            WarmStart = TimeSpan.FromSeconds 0.5,
+            WarmBaseline = TimeSpan.FromSeconds 0.25,
+            TestMap = TimeSpan.FromSeconds 0.75,
+            Planned =
+                Dictionary(
+                    dict
+                        [
+                            1, Instar.Host.CostClass.Warm
+                            2, Instar.Host.CostClass.WarmWide
+                            4, Instar.Host.CostClass.Fresh
+                        ]
+                )
+        )
+
+    { Name = name; Result = result }: Results.TestRun
+
+[<Fact>]
+let ``each mutant's cost per covering test project, including those a sample left out`` () =
+    let m = byId (build [ costedRun "T" ] (Map [ 2, "not in the sample" ]))
+
+    match m["1"].Costs with
+    | [ {
+            TestProject = "T"
+            Class = Some Warm
+            Run = Some run
+        } ] ->
+        Assert.Equal("warm", run.Mode)
+        Assert.Equal(Killed, run.Status)
+        Assert.Equal((Some 2, Some 2), (run.Tests, run.Selected))
+        Assert.Equal(Some(TimeSpan.FromMilliseconds 15.0), run.Expected)
+        Assert.Equal(Some(TimeSpan.FromSeconds 3.0), run.Limit)
+        Assert.Equal(TimeSpan.FromMilliseconds 20.0, run.Duration)
+        Assert.Equal(TimeSpan.FromMilliseconds 25.0, run.Elapsed)
+    | other -> failwithf "unexpected costs for mutant 1: %A" other
+
+    Assert.Equal(Some 2, m["1"].TestsCompleted)
+
+    // Not run, but its class is known.
+    Assert.Equal<MutantCost list>(
+        [
+            {
+                TestProject = "T"
+                Class = Some WarmWide
+                Run = None
+            }
+        ],
+        m["2"].Costs
+    )
+
+    Assert.Equal(Ignored, m["2"].Status)
+    Assert.Equal(None, m["2"].TestsCompleted)
+
+    match m["4"].Costs with
+    | [ { Class = Some Fresh; Run = Some run } ] ->
+        Assert.Equal("cold", run.Mode)
+        Assert.Equal(None, run.Tests)
+    | other -> failwithf "unexpected costs for mutant 4: %A" other
+
+    // A fresh process doesn't report its tests.
+    Assert.Equal(None, m["4"].TestsCompleted)
+    // Covered by no test project: no costs.
+    Assert.Empty(m["3"].Costs)
+
+[<Fact>]
+let ``tests completed sum over test projects, and a project's fixed costs are listed`` () =
+    let report = build [ costedRun "T1"; costedRun "T2" ] Map.empty
+    let m = byId report
+    Assert.Equal(Some 4, m["1"].TestsCompleted)
+    Assert.Equal<string list>([ "T1"; "T2" ], m["1"].Costs |> List.map _.TestProject)
+
+    Assert.Equal<TestProjectCost list>(
+        [
+            for name in [ "T1"; "T2" ] ->
+                {
+                    Name = name
+                    Tests = 3
+                    CoverageRun = TimeSpan.FromSeconds 1.0
+                    WarmStart = TimeSpan.FromSeconds 0.5
+                    WarmBaseline = TimeSpan.FromSeconds 0.25
+                    TestMap = TimeSpan.FromSeconds 0.75
+                    Restarts = 1
+                    Mutants = TimeSpan.FromMilliseconds 2125.0
+                }
+        ],
+        report.TestProjects
+    )
+
+    Assert.Empty(SchemaTests.errors (Json.text report))
+
+[<Fact>]
+let ``a covered mutant no project ran is Ignored, not NoCoverage, and a survivor needs every covering project`` () =
+    // Mutant 1: covered by T1 and T2, survived T1, not run by T2. Mutant 4: covered by T1 only, not run there.
+    let t1 =
+        run "T1" [ 1, Status.Survived, "3 tests, 0 failed" ] [ 1, [ "a" ]; 4, [ "b" ] ] []
+
+    let t2 = run "T2" [] [ 1, [ "c" ] ] []
+    let m = byId (build [ t1; t2 ] Map.empty)
+    Assert.Equal(Ignored, m["1"].Status)
+    Assert.Contains("T2 reaches it and didn't run it", m["1"].StatusReason.Value)
+    Assert.Equal(Ignored, m["4"].Status)
+    Assert.StartsWith("not run: outside the per-class sample", m["4"].StatusReason.Value)
+    // A kill in one project stands, whatever the others did.
+    let t1Killed = run "T1" [ 1, Status.Killed, "3 tests, 1 failed" ] [ 1, [ "a" ] ] []
+    let killed = byId (build [ t1Killed; t2 ] Map.empty)
+    Assert.Equal(Killed, killed["1"].Status)
+    // Not covered anywhere: still NoCoverage.
+    Assert.Equal(NoCoverage, m["2"].Status)
+    // A project that doesn't reach it gives NoCoverage, which mustn't stand in for the one that skipped it.
+    let t3 = run "T3" [ 4, Status.NoCoverage, "no test reaches it" ] [] []
+    let mixed = byId (build [ t1; t3 ] Map.empty)
+    Assert.Equal(Ignored, mixed["4"].Status)
+
+[<Fact>]
+let ``with --sample, a linked file's copy outside the sample doesn't withhold the other copy's survival`` () =
+    // Mutant 1 survived in T1; its copy, 6 in T2 (a file linked into two projects), wasn't in the sample.
+    let linked =
+        { generation with
+            Sites =
+                generation.Sites
+                @ [
+                    { site 6 "A.fs" false [ mutant 2 15 "-" ] with
+                        Project = "Lib2"
+                    }
+                ]
+            NextId = 7
+        }
+
+    let t1 = run "T1" [ 1, Status.Survived, "3 tests, 0 failed" ] [ 1, [ "a" ] ] []
+    let t2 = run "T2" [] [ 6, [ "b" ] ] []
+
+    let m =
+        byId (Results.build root Sample.thresholds linked [ t1; t2 ] (Map [ 6, "not in the sample" ]))
+
+    Assert.Equal(Survived, m["1"].Status)

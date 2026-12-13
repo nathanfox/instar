@@ -28,6 +28,29 @@ let private ofHost =
     | Instar.Host.MutantStatus.Ignored -> Ignored
     | other -> invalidArg "status" $"Unknown mutant status {other}."
 
+let private ofHostClass =
+    function
+    | Instar.Host.CostClass.Warm -> Warm
+    | Instar.Host.CostClass.WarmWide -> WarmWide
+    | Instar.Host.CostClass.Fresh -> Fresh
+    | other -> invalidArg "costClass" $"Unknown cost class {other}."
+
+let private runOf (o: MutantOutcome) =
+    {
+        Mode = if o.Mode = RunMode.Cold then "cold" else "warm"
+        Status = ofHost o.Status
+        Tests = Option.ofNullable o.Tests
+        Selected = Option.ofNullable o.Selected
+        Expected = Option.ofNullable o.Expected
+        Limit = Option.ofNullable o.Limit
+        Duration = o.Duration
+        Elapsed = o.Elapsed
+    }
+
+/// Whether a test project ran the mutant: not when no test of the project reaches it (NoCoverage).
+let private tested (o: MutantOutcome) =
+    o.Mode <> RunMode.None && o.Status <> Instar.Host.MutantStatus.NoCoverage
+
 /// How one mutant's outcomes in several test projects combine: the strongest detection wins, the real-world trial's
 /// rule, which the acceptance verdicts were recorded with. RuntimeError ranks as a detection there (the mutant crashed
 /// a test run), as in the acceptance classes, though the score, following the schema's metrics, leaves it out. A
@@ -154,17 +177,36 @@ let build
             |> List.filter (fun (s, _, _) -> not s.Dropped)
             |> List.map (fun (_, id, _) -> id)
 
+        let ranAll =
+            live
+            |> List.collect (fun id -> outcomes |> Map.tryFind id |> Option.defaultValue [])
+
+        // Test projects that reach the mutant but didn't run it: a per-class sample (`--sample-per-class`) chooses per
+        // test project.
+        // Only the ids sent to run: with `--sample`, a linked file's copy left out of the sample isn't skipped.
+        let sent = live |> List.filter (notRun.ContainsKey >> not)
+
+        let covering =
+            runs |> List.filter (fun r -> sent |> List.exists r.Result.Covered.Contains)
+
+        let skipped =
+            covering
+            |> List.filter (fun r -> not (ranAll |> List.exists (fun (r2, o) -> r2.Name = r.Name && tested o)))
+
+        let perClassReason =
+            "not run: outside the per-class sample of each test project that reaches it"
+
         let status, reason, duration =
-            match
-                live,
-                live
-                |> List.collect (fun id -> outcomes |> Map.tryFind id |> Option.defaultValue [])
-            with
+            match live, ranAll with
             | [], _ -> CompileError, "rolled back: the instrumented build didn't compile with it", None
             | _, [] ->
                 match live |> List.tryPick (fun id -> Map.tryFind id notRun) with
                 | Some why -> Ignored, why, None
+                | None when not covering.IsEmpty -> Ignored, perClassReason, None
                 | None -> NoCoverage, "no test project ran it", None
+            // Only NoCoverage from the projects that don't reach it, while those that do skipped it.
+            | _, ran when not covering.IsEmpty && ran |> List.forall (fun (_, o) -> not (tested o)) ->
+                Ignored, perClassReason, None
             | _, ran ->
                 let combined = ran |> List.map (fun (run, o) -> run, o, ofHost o.Status)
                 let best = combined |> List.map (fun (_, _, s) -> s) |> List.minBy rank
@@ -178,7 +220,15 @@ let build
 
                 let total = ran |> List.sumBy (fun (_, o) -> o.Duration.Ticks) |> TimeSpan.FromTicks
 
-                best, String.concat "; " (List.distinct reasons), Some total
+                // A survivor only when every test project that reaches it ran it (product plan §6.2.7).
+                if best = Survived && not skipped.IsEmpty then
+                    let names = skipped |> List.map _.Name |> String.concat ", "
+
+                    Ignored,
+                    $"survived the test projects that ran it, but {names} reaches it and didn't run it (outside its per-class sample), so no verdict",
+                    Some total
+                else
+                    best, String.concat "; " (List.distinct reasons), Some total
 
         {
             Id = string (List.min ids)
@@ -214,6 +264,34 @@ let build
                 ]
                 |> List.distinct
             Duration = duration
+            TestsCompleted =
+                match ranAll |> List.filter (fun (_, o) -> tested o) with
+                | [] -> None
+                | ran when ran |> List.forall (fun (_, o) -> o.Tests.HasValue) ->
+                    Some(ran |> List.sumBy (fun (_, o) -> o.Tests.Value))
+                | _ -> None
+            Costs =
+                [
+                    for run in runs do
+                        let reached = live |> List.filter run.Result.Covered.Contains
+
+                        if not reached.IsEmpty then
+                            {
+                                TestProject = run.Name
+                                Class =
+                                    reached
+                                    |> List.tryPick (fun id ->
+                                        match run.Result.Planned.TryGetValue id with
+                                        | true, c -> Some(ofHostClass c)
+                                        | _ -> None)
+                                // A file linked into several projects has a mutant per project: the first that ran
+                                // stands for the rest.
+                                Run =
+                                    ranAll
+                                    |> List.tryFind (fun (r, o) -> r.Name = run.Name && tested o)
+                                    |> Option.map (snd >> runOf)
+                            }
+                ]
         }
 
     let relative (file: string) =
@@ -257,4 +335,21 @@ let build
         System = Some(currentSystem ())
         Performance = None
         Config = None
+        TestProjects =
+            [
+                for run in runs ->
+                    {
+                        Name = run.Name
+                        Tests = run.Result.Tests
+                        CoverageRun = run.Result.ColdBaseline
+                        WarmStart = run.Result.WarmStart
+                        WarmBaseline = run.Result.WarmBaseline
+                        TestMap = run.Result.TestMap
+                        Restarts = run.Result.Restarts
+                        Mutants =
+                            run.Result.Outcomes
+                            |> Seq.sumBy (fun o -> o.Elapsed.Ticks)
+                            |> TimeSpan.FromTicks
+                    }
+            ]
     }

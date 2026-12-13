@@ -150,6 +150,9 @@ let sample (settings: Settings) (live: int list) : int list * Map<int, string> *
         |> List.map (fun id -> id, reason)
         |> Map.ofList,
         Some seed
+    | _ when settings.SamplePerClass.IsSome ->
+        // The host chooses per test project and cost class, which only it knows: every live mutant goes to it.
+        live, Map.empty, Some(settings.Seed |> Option.defaultWith (fun () -> Random.Shared.Next()))
     | _ -> live, Map.empty, settings.Seed
 
 /// The settings a report records as its `config`.
@@ -202,6 +205,10 @@ let private config (settings: Settings) (root: string) (seed: int option) =
         )
 
     settings.Sample |> Option.iter (fun n -> o["sample"] <- JsonValue.Create n)
+
+    settings.SamplePerClass
+    |> Option.iter (fun n -> o["samplePerClass"] <- JsonValue.Create n)
+
     seed |> Option.iter (fun s -> o["seed"] <- JsonValue.Create s)
     o
 
@@ -437,12 +444,19 @@ let private execute (version: string) (settings: Settings) (o: Output) (runFolde
     if toRun.Length < live.Length then
         o.Say $"Sample: {toRun.Length} of {live.Length} mutants (--seed {seed.Value} repeats it)"
 
+    settings.SamplePerClass
+    |> Option.iter (fun n ->
+        o.Say
+            $"Sample: at most {n} mutants of each cost class in each test project, for profiling (--seed {seed.Value} repeats it)")
+
     let setup = started.Elapsed
 
     let options =
         HostOptions(
             BaselineTimeout = TimeSpan.FromSeconds(float settings.Timeouts.BaselineSeconds),
             ExtraTimeout = TimeSpan.FromSeconds(float settings.Timeouts.ExtraSeconds),
+            SamplePerClass = Option.toNullable settings.SamplePerClass,
+            Seed = defaultArg seed 0,
             Log = Action<string> o.Detail
         )
 
@@ -460,9 +474,10 @@ let private execute (version: string) (settings: Settings) (o: Output) (runFolde
 
                 let result =
                     try
-                        // GetResult throws the task's own exception, not an AggregateException.
+                        // GetResult throws the task's own exception, not an AggregateException. Every live mutant goes
+                        // in, so a sample's report still classes the ones it leaves out (their cost profile).
                         ProjectRunner
-                            .RunAsync(a.Path, toRun, generation.NextId, Path.Combine(runFolder, "work"), options)
+                            .RunAsync(a.Path, live, generation.NextId, Path.Combine(runFolder, "work"), options, toRun)
                             .GetAwaiter()
                             .GetResult()
                     with
@@ -477,7 +492,11 @@ let private execute (version: string) (settings: Settings) (o: Output) (runFolde
                     result.Outcomes |> Seq.filter (fun x -> x.Status = status) |> Seq.length
 
                 o.Say(
-                    $"  {result.Covered.Count} of {mutantsToRun} reached; "
+                    $"  {toRun |> List.filter result.Covered.Contains |> List.length} of {mutantsToRun} reached"
+                    + (if settings.SamplePerClass.IsSome then
+                           $", {result.Outcomes |> Seq.filter (fun x -> x.Mode <> RunMode.None) |> Seq.length} run in the per-class sample; "
+                       else
+                           "; ")
                     + $"{count MutantStatus.Killed} killed, {count MutantStatus.Survived} survived, "
                     + $"{count MutantStatus.Timeout} timed out, {count MutantStatus.RuntimeError} crashed, "
                     + $"{count MutantStatus.Ignored} without a verdict; {seconds watch.Elapsed}"

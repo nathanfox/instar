@@ -17,6 +17,7 @@ type RunArguments =
     | [<Unique>] Target_Framework of tfm: string
     | [<Unique>] Output of path: string
     | [<Unique>] Sample of count: int
+    | [<Unique; Hidden>] Sample_Per_Class of count: int
     | [<Unique>] Seed of seed: int
     | [<Unique; AltCommandLine("-v")>] Verbose
 
@@ -29,6 +30,8 @@ type RunArguments =
             | Target_Framework _ -> "the target framework to analyse and test when projects target several."
             | Output _ -> $"Instar's folder for builds, reports and logs (default: {DefaultOutput})."
             | Sample _ -> "run only this many randomly chosen mutants; the report says it's a sample."
+            | Sample_Per_Class _ ->
+                "run at most this many randomly chosen mutants of each cost class in each test project (for profiling)."
             | Seed _ -> "the random seed for --sample, to repeat a sample."
             | Verbose -> "print more detail while running."
 
@@ -93,6 +96,7 @@ let private runSettings (r: ParseResults<RunArguments>) : CommandLineSettings =
         TargetFramework = r.TryGetResult RunArguments.Target_Framework
         Output = r.TryGetResult RunArguments.Output
         Sample = r.TryGetResult RunArguments.Sample
+        SamplePerClass = r.TryGetResult RunArguments.Sample_Per_Class
         Seed = r.TryGetResult RunArguments.Seed
         Verbose = r.Contains RunArguments.Verbose
     }

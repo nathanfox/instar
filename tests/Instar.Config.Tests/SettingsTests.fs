@@ -90,9 +90,40 @@ let ``threshold problems say which values are defaults`` () =
     )
 
 [<Fact>]
-let ``--seed needs --sample, and a sample needs at least one mutant`` () =
-    Assert.Equal<string list>([ "--seed only applies with --sample" ], problemsOf empty { cli with Seed = Some 1 })
+let ``--seed needs a sample, and a sample needs at least one mutant`` () =
+    Assert.Equal<string list>(
+        [ "--seed only applies with --sample or --sample-per-class" ],
+        problemsOf empty { cli with Seed = Some 1 }
+    )
+
     Assert.Equal<string list>([ "--sample must be at least 1, not 0" ], problemsOf empty { cli with Sample = Some 0 })
+
+    Assert.Equal<string list>(
+        [ "--sample-per-class must be at least 1, not 0" ],
+        problemsOf empty { cli with SamplePerClass = Some 0 }
+    )
+
+    let perClass =
+        mergeOk
+            empty
+            { cli with
+                SamplePerClass = Some 5
+                Seed = Some 1
+            }
+
+    Assert.Equal((Some 5, Some 1), (perClass.SamplePerClass, perClass.Seed))
+
+[<Fact>]
+let ``--sample and --sample-per-class can't be combined`` () =
+    Assert.Equal<string list>(
+        [ "--sample and --sample-per-class can't be combined" ],
+        problemsOf
+            empty
+            { cli with
+                Sample = Some 10
+                SamplePerClass = Some 5
+            }
+    )
 
 [<Fact>]
 let ``blank command-line values are rejected`` () =

@@ -31,6 +31,9 @@ internal sealed class WarmServer(
     /// <summary>The baseline's time, the reference for each mutant's time limit.</summary>
     public TimeSpan Baseline { get; private set; }
 
+    /// <summary>How long the process took to start, before the baseline.</summary>
+    public TimeSpan StartTime { get; private set; }
+
     /// <summary>The display name of each test, by uid.</summary>
     public IReadOnlyDictionary<string, string> Names => _names;
 
@@ -45,7 +48,9 @@ internal sealed class WarmServer(
     public async Task<int> StartAsync()
     {
         control.SetActive(-1);
+        var start = Stopwatch.StartNew();
         await LaunchAsync();
+        StartTime = start.Elapsed;
         var (finals, elapsed) = await RunAsync(null, options.BaselineTimeout);
         var states = finals.Values.ToList();
         // Only tests that ran and passed: selecting a test the full suite skips can run it (NUnit runs an [Explicit]
@@ -145,7 +150,8 @@ internal sealed class WarmServer(
             // about the mutant (M1's closing review), so the caller tries the full suite or withholds the verdict.
             var ran = control.ReadHits().Contains(id);
             return (new MutantOutcome(id, MutantStatus.Timeout, limit, RunMode.Warm,
-                "stopped at the time limit; " + await RecoverAsync()), ran);
+                "stopped at the time limit; " + await RecoverAsync())
+            { Limit = limit }, ran);
         }
         catch (Exception e)
         {
@@ -153,7 +159,8 @@ internal sealed class WarmServer(
             // if its site ran.
             var ran = control.ReadHits().Contains(id);
             return (new MutantOutcome(id, MutantStatus.RuntimeError, TimeSpan.Zero, RunMode.Warm,
-                $"the test process crashed ({e.GetType().Name}); " + await RecoverAsync()), ran);
+                $"the test process crashed ({e.GetType().Name}); " + await RecoverAsync())
+            { Limit = limit }, ran);
         }
         finally
         {
@@ -177,7 +184,8 @@ internal sealed class WarmServer(
             catch (Exception e)
             {
                 return (new MutantOutcome(id, MutantStatus.Ignored, elapsed, RunMode.Warm,
-                    $"a test failed outside any test, and the check with no mutant active failed too ({e.GetType().Name}; {await RecoverAsync()}), so no verdict"), true);
+                    $"a test failed outside any test, and the check with no mutant active failed too ({e.GetType().Name}; {await RecoverAsync()}), so no verdict")
+                { Limit = limit }, true);
             }
 
             if (Foreign(check) is { } again)
@@ -188,9 +196,11 @@ internal sealed class WarmServer(
         var failed = states.Count(IsFailure);
         if (failed == 0 && states.Count < expected)
             return (new MutantOutcome(id, MutantStatus.RuntimeError, elapsed, RunMode.Warm,
-                $"only {states.Count}/{expected} results"), executed);
+                $"only {states.Count}/{expected} results")
+            { Tests = states.Count, Limit = limit }, executed);
         return (new MutantOutcome(id, failed > 0 ? MutantStatus.Killed : MutantStatus.Survived, elapsed, RunMode.Warm,
-            $"{states.Count} tests, {failed} failed"), executed);
+            $"{states.Count} tests, {failed} failed")
+        { Tests = states.Count, Limit = limit }, executed);
     }
 
     /// <summary>

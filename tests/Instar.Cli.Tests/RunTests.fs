@@ -31,6 +31,27 @@ let ``a sample has no repeats, and the rest are reported as not run with the com
     Assert.Equal("not in the sample (--sample 10 --seed 7)", notRun[notRun.Keys |> Seq.head])
 
 [<Fact>]
+let ``a per-class sample leaves the choice to the host: every live mutant goes to it, with a seed`` () =
+    let s =
+        { settings None (Some 3) with
+            SamplePerClass = Some 5
+        }
+
+    let run, notRun, seed = Run.sample s live
+    Assert.Equal<int list>(live, run)
+    Assert.Empty notRun
+    Assert.Equal(Some 3, seed)
+
+    let _, _, chosen =
+        Run.sample
+            { settings None None with
+                SamplePerClass = Some 5
+            }
+            live
+
+    Assert.True(chosen.IsSome)
+
+[<Fact>]
 let ``the same seed gives the same sample, another seed another one`` () =
     let first, _, _ = Run.sample (settings (Some 10) (Some 7)) live
     let again, _, _ = Run.sample (settings (Some 10) (Some 7)) live

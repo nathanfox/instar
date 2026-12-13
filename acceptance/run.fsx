@@ -1,16 +1,22 @@
-// Runs Instar on an acceptance repository and compares its verdicts with expected-verdicts.tsv, the trial's, and
+// Runs Instar on an acceptance repository and compares its verdicts with expected-verdicts.tsv, the trial's, as amended
+// by changes.tsv if present (verdicts that changed since for a recorded cause, such as a compiler update), and with
 // additions.tsv if present, mutants gained since on purpose (M1 exit criterion 3; README "How M1 and M2 will run the
 // suite").
 //
 //   dotnet fsi acceptance/run.fsx <name> --instar <installed instar> [--from <clone or URL>] [--work <folder>]
-//                                        [--sdk <version>]
+//                                        [--sdk <version>] [--sample-per-class <n> [--seed <seed>]]
 //   dotnet fsi acceptance/run.fsx <name> --report <mutation-report.json>
 //
 // The first form clones the repository from `--from` (default: its URL in repo.json) into a new folder under
 // `--work` (default: the system's temporary folder, outside this repository, whose build settings would otherwise
 // reach the clone), checks out the pinned commit, applies local.patch, runs the prepare commands, writes `--sdk`
 // into global.json if given, and runs `instar run` with repo.json's test projects, projects to mutate and target
-// framework. The second form only compares an existing report (to check the comparison itself).
+// framework, and with the Instar settings in repo.json's "config", if any (written to instar.json beside the clone and
+// passed with --config). The second form only compares an existing report (to check the comparison itself).
+//
+// `--sample-per-class` runs at most that many mutants of each cost class in each test project, for M2's cost profile
+// (`--seed`, default 1, repeats the choice). Such a run isn't compared: it writes run.md instead of comparison.md, and
+// works for repositories without expected verdicts.
 //
 // The comparison passes only if the same mutants exist (keyed by file, start, end, mutator and replacement) and each
 // is in the same class: detected (Killed, Timeout, RuntimeError), undetected (Survived) or not covered (NoCoverage).
@@ -29,6 +35,7 @@ let here = __SOURCE_DIRECTORY__
 
 let usage () =
     eprintfn "usage: dotnet fsi acceptance/run.fsx <name> --instar <path> [--from <clone or URL>] [--work <folder>] [--sdk <version>]"
+    eprintfn "                                       [--sample-per-class <n> [--seed <seed>]]"
     eprintfn "       dotnet fsi acceptance/run.fsx <name> --report <mutation-report.json>"
     exit 2
 
@@ -47,7 +54,11 @@ let name, options =
     | _ -> usage ()
 
 for key in options.Keys do
-    if not (List.contains key [ "--instar"; "--from"; "--work"; "--sdk"; "--report" ]) then
+    if
+        not (
+            List.contains key [ "--instar"; "--from"; "--work"; "--sdk"; "--report"; "--sample-per-class"; "--seed" ]
+        )
+    then
         usage ()
 
 let folder = Path.Combine(here, name)
@@ -65,13 +76,33 @@ let fail (message: string) =
     exit 2
 
 // Checked before anything runs: a run can take hours.
-if isNull repo["expected"] then
+let perClass =
+    options.TryFind "--sample-per-class"
+    |> Option.map (fun v ->
+        match Int32.TryParse v with
+        | true, n when n >= 1 -> n
+        | _ -> usage ())
+
+let seed =
+    match options.TryFind "--seed", perClass with
+    | Some _, None -> usage ()
+    | Some v, Some _ ->
+        match Int32.TryParse v with
+        | true, n -> n
+        | _ -> usage ()
+    | None, _ -> 1
+
+if isNull repo["expected"] && perClass.IsNone then
     fail $"{name} has no expected verdicts yet (M2 records its first complete run as the reference)"
 
 if not (isNull repo["trialHostArguments"]) && not (strings repo["trialHostArguments"]).IsEmpty then
     fail $"{name}'s repo.json sets trialHostArguments, which this script doesn't translate into Instar options yet"
 
-if options.ContainsKey "--report" && [ "--instar"; "--from"; "--work"; "--sdk" ] |> List.exists options.ContainsKey then
+if
+    options.ContainsKey "--report"
+    && [ "--instar"; "--from"; "--work"; "--sdk"; "--sample-per-class"; "--seed" ]
+       |> List.exists options.ContainsKey
+then
     usage ()
 
 // The installed tool's launcher finds .NET in its default location unless DOTNET_ROOT says otherwise: point it at the
@@ -109,11 +140,25 @@ let mustRun dir file arguments =
     if code <> 0 then
         fail $"""{file} {String.concat " " arguments} exited with {code}"""
 
+/// The SDK `dotnet` resolves in a folder (its global.json applied): the one Instar's builds use there.
+let sdkIn (dir: string) =
+    let info = ProcessStartInfo("dotnet", [ "--version" ])
+    info.WorkingDirectory <- dir
+    info.RedirectStandardOutput <- true
+    use p = Process.Start info
+    let version = p.StandardOutput.ReadToEnd().Trim()
+    p.WaitForExit()
+
+    if p.ExitCode <> 0 || version = "" then
+        fail $"dotnet --version failed in {dir}"
+
+    version
+
 // ---------- the run ----------
 
-let reportPath, workFolder, minutes =
+let reportPath, workFolder, minutes, sdk =
     match options.TryFind "--report" with
-    | Some report -> Path.GetFullPath report, None, None
+    | Some report -> Path.GetFullPath report, None, None, None
     | None ->
         let instar =
             match options.TryFind "--instar" with
@@ -156,9 +201,39 @@ let reportPath, workFolder, minutes =
             json["sdk"] <- JsonObject(dict [ "version", JsonValue.Create sdk :> JsonNode; "rollForward", JsonValue.Create "latestFeature" ])
             File.WriteAllText(path, json.ToJsonString(JsonSerializerOptions(WriteIndented = true))))
 
+        // Recorded with the results: verdicts in inline and resumable code can change with the compiler (README).
+        let sdk = sdkIn clone
+        printfn "== SDK: %s" sdk
+
+        // Instar settings the repository needs (FSharpx's baseline takes longer than the default limit), beside the
+        // clone so the clone stays as pinned.
+        let config =
+            match repo["config"] with
+            | null -> None
+            | c ->
+                let path = Path.Combine(root, "instar.json")
+                File.WriteAllText(path, c.ToJsonString(JsonSerializerOptions(WriteIndented = true)))
+                Some path
+
         let arguments =
             [
                 "run"
+                match config with
+                | Some path ->
+                    "--config"
+                    path
+                    // Instar's folder is otherwise beside the configuration file, outside the clone, where the
+                    // report is looked for below.
+                    "--output"
+                    Path.Combine(clone, ".instar")
+                | None -> ()
+                match perClass with
+                | Some n ->
+                    "--sample-per-class"
+                    string n
+                    "--seed"
+                    string seed
+                | None -> ()
                 for t in strings repo["build"] do
                     "--tests"
                     t
@@ -188,7 +263,30 @@ let reportPath, workFolder, minutes =
         let latest =
             Directory.GetDirectories runs |> Array.maxBy Directory.GetCreationTimeUtc
 
-        Path.Combine(latest, "mutation-report.json"), Some root, Some elapsed
+        let report = Path.Combine(latest, "mutation-report.json")
+
+        // A per-class sample is for the cost profile: its verdicts cover a few mutants per class, so it isn't compared.
+        perClass
+        |> Option.iter (fun n ->
+            let commit = text repo["commit"]
+
+            let lines =
+                [
+                    $"# Profile run: {name}"
+                    ""
+                    $"- **Commit:** `{commit}`"
+                    $"- **Report:** `{report}`"
+                    $"- **Run time:** {elapsed:F1} min"
+                    $"- **SDK:** {sdk}"
+                    $"- **Sample:** at most {n} mutants per cost class and test project, seed {seed}; not compared"
+                ]
+
+            let summary = String.concat "\n" lines + "\n"
+            printfn "\n%s" summary
+            File.WriteAllText(Path.Combine(root, "run.md"), summary)
+            exit 0)
+
+        report, Some root, Some elapsed, Some sdk
 
 // ---------- the comparison ----------
 
@@ -240,6 +338,23 @@ let readVerdicts (file: string) =
 /// The trial's verdicts.
 let trial = readVerdicts (text repo["expected"])
 
+/// Trial verdicts that changed since for a recorded cause (changes.tsv, same format, the cause in the README and
+/// repo.json's notes): each replaces the trial's verdict for its key, and is listed apart.
+let changes =
+    if File.Exists(Path.Combine(folder, "changes.tsv")) then
+        readVerdicts "changes.tsv"
+    else
+        []
+
+let trialKeys = trial |> List.map fst |> Set.ofList
+
+match changes |> List.tryFind (fun (k, _) -> not (trialKeys.Contains k)) with
+| Some(k, _) -> fail $"changes.tsv changes a mutant the trial doesn't have: {k}"
+| None -> ()
+
+let changed = changes |> List.map fst |> Set.ofList
+let changedMap = Map.ofList changes
+
 /// Mutants the generator gained since the trial, on purpose, with the verdicts of the first run that had them
 /// (additions.tsv, same format): compared like the trial's, and listed apart from them.
 let additions =
@@ -248,13 +363,18 @@ let additions =
     else
         []
 
-let expected = trial @ additions
+let expected =
+    (trial |> List.map (fun (k, s) -> k, changedMap |> Map.tryFind k |> Option.defaultValue s))
+    @ additions
 
 let duplicates (rows: (string * string) list) =
     rows |> List.countBy fst |> List.filter (fun (_, n) -> n > 1) |> List.map fst
 
 if not (duplicates actual).IsEmpty then
     fail $"the report has two mutants with one key: {(duplicates actual).Head}"
+
+if not (duplicates changes).IsEmpty then
+    fail $"changes.tsv lists one key twice: {(duplicates changes).Head}"
 
 if not (duplicates expected).IsEmpty then
     fail $"the expected verdicts list one key twice: {(duplicates expected).Head}"
@@ -296,9 +416,12 @@ let counts (rows: (string * string) list) =
 let passed = missing.IsEmpty && extra.IsEmpty && classChanges.IsEmpty
 let added = additions |> List.map fst |> Set.ofList
 
-/// A key as listed: an addition is marked, so a difference says whether it's the trial's or one gained since.
+/// A key as listed: additions and changes are marked, so a difference says where its expected verdict comes from.
 let shown (key: string) =
-    key.Replace("\t", "  ") + (if added.Contains key then "  [added since the trial]" else "")
+    key.Replace("\t", "  ")
+    + (if added.Contains key then "  [added since the trial]"
+       elif changed.Contains key then "  [changed since the trial]"
+       else "")
 
 let commit = text repo["commit"]
 
@@ -311,8 +434,8 @@ let lines =
         match minutes with
         | Some m -> $"- **Run time:** {m:F1} min"
         | None -> ()
-        match options.TryFind "--sdk" with
-        | Some sdk -> $"- **SDK:** {sdk}"
+        match sdk with
+        | Some v -> $"- **SDK:** {v}"
         | None -> ()
         let result = if passed then "PASS" else "FAIL"
         $"- **Result:** {result}"
@@ -320,6 +443,8 @@ let lines =
         "| | Mutants | Statuses |"
         "|---|---|---|"
         $"| Expected: the trial's | {trial.Length} | {counts trial} |"
+        if not changes.IsEmpty then
+            $"| Expected: changed since (changes.tsv) | {changes.Length} | {counts changes} |"
         if not additions.IsEmpty then
             $"| Expected: added since (additions.tsv) | {additions.Length} | {counts additions} |"
         $"| Instar | {actual.Length} | {counts actual} |"

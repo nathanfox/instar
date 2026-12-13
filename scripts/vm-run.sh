@@ -15,10 +15,12 @@
 #   - deletes the resource group, and with it everything the session created, whether the session passed, failed or
 #     was interrupted, and checks that it's gone.
 #
-# Usage: scripts/vm-run.sh [--hours <h>] [--out <folder>] [--yes] <name>[:<sdk>]...
+# Usage: scripts/vm-run.sh [--hours <h>] [--out <folder>] [--yes] <name>[:<sdk>][/<n>]...
 #        scripts/vm-run.sh --cleanup [--yes]
-#   <name>[:<sdk>]  an acceptance repository with expected verdicts, optionally with the SDK run.fsx writes into its
-#                   global.json (argu, argu:11.0.101)
+#   <name>[:<sdk>][/<n>]  an acceptance repository, optionally with the SDK run.fsx writes into its global.json
+#                   (argu:11.0.101), and optionally a per-class sample of n mutants for the cost profile (fsharplint/20,
+#                   run.fsx --sample-per-class); without a sample the repository needs expected verdicts. Each run's
+#                   report also gets a cost profile (tools/cost-profile)
 #   --hours         the runs' expected length, for the cost shown and the auto-shutdown time (default 1)
 #   --out           where the results go (default .vm-runs/<time>/ in this repository, which git ignores)
 #   --yes           don't ask before creating (or, with --cleanup, before deleting)
@@ -42,7 +44,7 @@ vm="instar-longrun"
 user="instar"
 
 usage() {
-  echo "usage: scripts/vm-run.sh [--hours <h>] [--out <folder>] [--yes] <name>[:<sdk>]..." >&2
+  echo "usage: scripts/vm-run.sh [--hours <h>] [--out <folder>] [--yes] <name>[:<sdk>][/<n>]..." >&2
   echo "       scripts/vm-run.sh --cleanup [--yes]" >&2
   exit 2
 }
@@ -151,14 +153,24 @@ case "$sdks" in *[!0-9a-z.\ -]* | "") fail "INSTAR_VM_SDKS: expected SDK version
 # Each run: an acceptance repository with expected verdicts, and optionally one of the SDKs the VM gets. Checked
 # here, before anything is created; they also go into a remote command line, so only plain characters are allowed.
 for spec in "${specs[@]}"; do
-  case "$spec" in *[!a-z0-9.:-]* | :* | *:*:*) fail "not a run: '$spec' (expected <name> or <name>:<sdk>)" ;; esac
-  name="${spec%%:*}"
+  case "$spec" in
+    *[!a-z0-9.:/-]* | :* | /* | *:*:* | */*/* | */*:* | */ | *:/* | *:)
+      fail "not a run: '$spec' (expected <name>[:<sdk>][/<n>])" ;;
+  esac
+  rest="$spec"
+  per_class=""
+  case "$rest" in */*) per_class="${rest#*/}"; rest="${rest%/*}" ;; esac
+  name="${rest%%:*}"
+  sdk=""
+  if [ "$rest" != "$name" ]; then sdk="${rest#*:}"; fi
   [ -f "$root/acceptance/$name/repo.json" ] || fail "no acceptance/$name/repo.json"
-  if grep -Eq '"expected": *null' "$root/acceptance/$name/repo.json"; then
-    fail "$name has no expected verdicts yet"
+  if [ -n "$per_class" ]; then
+    case "$per_class" in *[!0-9]* | 0*) fail "$spec: the per-class sample must be a whole number from 1" ;; esac
+  elif grep -Eq '"expected": *null' "$root/acceptance/$name/repo.json"; then
+    fail "$name has no expected verdicts yet: run it with a per-class sample ($name/<n>) for the cost profile"
   fi
-  if [ "$spec" != "$name" ]; then
-    case " $sdks " in *" ${spec#*:} "*) ;; *) fail "$spec: SDK ${spec#*:} isn't one the VM gets ($sdks; see INSTAR_VM_SDKS)" ;; esac
+  if [ -n "$sdk" ]; then
+    case " $sdks " in *" $sdk "*) ;; *) fail "$spec: SDK $sdk isn't one the VM gets ($sdks; see INSTAR_VM_SDKS)" ;; esac
   fi
 done
 
@@ -245,11 +257,11 @@ for attempt in $(seq 1 40); do
   sleep 15
 done
 
-say "copying the packed tool, acceptance/, global.json and the session script"
+say "copying the packed tool, acceptance/, global.json, the cost profile and the session script"
 # No macOS extended attributes in the archives (GNU tar warns about them).
 export COPYFILE_DISABLE=1
 tar -C "$work" -czf - feed | remote 'tar -xzf - -C ~ --warning=no-unknown-keyword'
-tar -C "$root" -czf - acceptance global.json scripts/vm-session.sh |
+tar -C "$root" -czf - acceptance global.json tools/cost-profile scripts/vm-session.sh |
   remote 'mkdir -p ~/instar && tar -xzf - -C ~/instar --warning=no-unknown-keyword'
 
 say "starting the session on the VM"
@@ -309,6 +321,10 @@ if remote 'tar -czf - -C ~ results session.log' | tar -xzf - -C "$out"; then
     for comparison in "$out"/results/*/comparison.md; do
       [ -f "$comparison" ] || continue
       echo "$(basename "$(dirname "$comparison")"): $(grep -m1 '^- \*\*Result:\*\*' "$comparison" | sed 's/.*\*\* //')"
+    done
+    for profile in "$out"/results/*/profile.md; do
+      [ -f "$profile" ] || continue
+      echo "$(basename "$(dirname "$profile")"): $(grep -m1 '^Projected for every covered mutant: \*\*' "$profile")"
     done
   fi
 else

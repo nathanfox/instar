@@ -3,14 +3,16 @@
 # ~/feed and acceptance/, global.json and this script to ~/instar. Installs the SDKs and the tool, then runs
 # acceptance/run.fsx for each run given, one after another, and keeps in ~/results:
 #   - machine.txt: the VM's processor, memory, disk, OS and SDKs;
-#   - <run>/: run.fsx's comparison.md and console.txt, and Instar's run folder (report, HTML, log);
+#   - <run>/: run.fsx's comparison.md (or run.md for a sampled run) and console.txt, Instar's run folder (report,
+#     HTML, log), and profile.md, the report's cost profile (tools/cost-profile);
 #   - summary.tsv: each run's run.fsx exit code and minutes.
 # Ends by writing its exit code to ~/session.done, which vm-run.sh polls for: 0 when every run passed, 1 when a
 # comparison failed, 2 when a step failed.
 #
-# Usage (on the VM): INSTAR_SDKS="10.0.405 11.0.101" bash ~/instar/scripts/vm-session.sh <name>[:<sdk>]...
+# Usage (on the VM): INSTAR_SDKS="10.0.405 11.0.101" bash ~/instar/scripts/vm-session.sh <name>[:<sdk>][/<n>]...
 #   <name>  an acceptance repository (acceptance/<name>/repo.json)
 #   <sdk>   passed to run.fsx --sdk (written into the clone's global.json); by default the repository's own choice
+#   <n>     passed to run.fsx --sample-per-class (seed 1): a profiling run, not compared
 set -euo pipefail
 
 results="$HOME/results"
@@ -27,7 +29,7 @@ finish() {
 }
 trap finish EXIT
 
-[ $# -gt 0 ] || { echo "usage: vm-session.sh <name>[:<sdk>]..." >&2; exit 2; }
+[ $# -gt 0 ] || { echo "usage: vm-session.sh <name>[:<sdk>][/<n>]..." >&2; exit 2; }
 [ -n "${INSTAR_SDKS:-}" ] || { echo "INSTAR_SDKS is not set" >&2; exit 2; }
 
 mkdir -p "$results"
@@ -72,13 +74,17 @@ dotnet tool install Instar --version "$version" --add-source "$HOME/feed" --tool
 
 printf 'run\texit\tminutes\n' > "$results/summary.tsv"
 for spec in "$@"; do
-  name="${spec%%:*}"
+  rest="$spec"
+  per_class=""
+  case "$rest" in */*) per_class="${rest#*/}"; rest="${rest%/*}" ;; esac
+  name="${rest%%:*}"
   sdk=""
-  if [ "$spec" != "$name" ]; then sdk="${spec#*:}"; fi
-  label="$name${sdk:+-sdk$sdk}"
+  if [ "$rest" != "$name" ]; then sdk="${rest#*:}"; fi
+  label="$name${sdk:+-sdk$sdk}${per_class:+-per-class$per_class}"
   work="$HOME/work/$label"
   args=(acceptance/run.fsx "$name" --instar "$HOME/tools/instar" --work "$work")
   if [ -n "$sdk" ]; then args+=(--sdk "$sdk"); fi
+  if [ -n "$per_class" ]; then args+=(--sample-per-class "$per_class" --seed 1); fi
 
   echo "== run $label: dotnet fsi ${args[*]}"
   start=$(date +%s)
@@ -94,10 +100,17 @@ for spec in "$@"; do
   # None when run.fsx stopped before making it (a usage error or a refused repository): that run's row still goes in.
   run="$(ls -dt "$work/$name"-*/ 2> /dev/null | head -1 || true)"
   if [ -n "$run" ]; then
-    for f in console.txt comparison.md; do
+    for f in console.txt comparison.md run.md; do
       if [ -f "$run$f" ]; then cp "$run$f" "$out/"; fi
     done
     if [ -d "${run}repo/.instar/runs" ]; then cp -R "${run}repo/.instar/runs" "$out/"; fi
+  fi
+  # The cost profile of the run's report (one run folder per run.fsx run).
+  # shellcheck disable=SC2012 # Instar's run folders are named <yyyyMMdd-HHmmss>
+  report="$(ls -t "$out"/runs/*/mutation-report.json 2> /dev/null | head -1 || true)"
+  if [ -n "$report" ]; then
+    dotnet fsi tools/cost-profile/profile.fsx "$report" --name "$label" --out "$out/profile.md" > /dev/null ||
+      echo "== run $label: the cost profile failed"
   fi
   printf '%s\t%s\t%s\n' "$label" "$code" "$minutes" >> "$results/summary.tsv"
   case "$code" in

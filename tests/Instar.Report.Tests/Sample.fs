@@ -21,6 +21,8 @@ let mutant id status =
         Static = false
         CoveredBy = []
         Duration = None
+        TestsCompleted = None
+        Costs = []
     }
 
 /// A source with text that would break an inlined page if it weren't escaped.
@@ -45,8 +47,43 @@ let full =
                                     StatusReason = Some "3 tests, 1 failed"
                                     CoveredBy = [ "1"; "2" ]
                                     Duration = Some(TimeSpan.FromMilliseconds 12.4)
+                                    TestsCompleted = Some 2
+                                    Costs =
+                                        [
+                                            {
+                                                TestProject = "tests/Lib.Tests"
+                                                Class = Some Warm
+                                                Run =
+                                                    Some
+                                                        {
+                                                            Mode = "warm"
+                                                            Status = Killed
+                                                            Tests = Some 2
+                                                            Selected = Some 2
+                                                            Expected = Some(TimeSpan.FromMilliseconds 9.0)
+                                                            Limit = Some(TimeSpan.FromSeconds 3.0)
+                                                            Duration = TimeSpan.FromMilliseconds 12.4
+                                                            Elapsed = TimeSpan.FromMilliseconds 13.0
+                                                        }
+                                            }
+                                            {
+                                                TestProject = "tests/Other.Tests"
+                                                Class = None
+                                                Run = None
+                                            }
+                                        ]
                                 }
-                                { mutant 2 Survived with Static = true }
+                                { mutant 2 Survived with
+                                    Static = true
+                                    Costs =
+                                        [
+                                            {
+                                                TestProject = "tests/Lib.Tests"
+                                                Class = Some Fresh
+                                                Run = None
+                                            }
+                                        ]
+                                }
                                 mutant 3 NoCoverage
                                 { mutant 4 CompileError with
                                     Replacement = None
@@ -97,6 +134,19 @@ let full =
                     Mutation = TimeSpan.FromSeconds 3.0
                 }
         Config = Some(JsonObject(dict [ "sample", JsonValue.Create 150 :> JsonNode ]))
+        TestProjects =
+            [
+                {
+                    Name = "tests/Lib.Tests"
+                    Tests = 2
+                    CoverageRun = TimeSpan.FromSeconds 1.5
+                    WarmStart = TimeSpan.FromSeconds 0.5
+                    WarmBaseline = TimeSpan.FromSeconds 0.25
+                    TestMap = TimeSpan.FromSeconds 0.75
+                    Restarts = 1
+                    Mutants = TimeSpan.FromMilliseconds 13.0
+                }
+            ]
     }
 
 /// A report with just these statuses, in one file.

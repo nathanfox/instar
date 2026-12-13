@@ -36,6 +36,53 @@ type Position = { Line: int; Column: int }
 /// Start inclusive, end exclusive.
 type Location = { Start: Position; End: Position }
 
+/// What testing a covered mutant costs in a test project, as known before it runs (M2's cost profile).
+type CostClass =
+    /// In the warm server with the tests that reach it: fewer than half the suite.
+    | Warm
+    /// In the warm server with half the suite or more, or the whole suite.
+    | WarmWide
+    /// In a fresh process with the whole suite: reached from code that runs once per process.
+    | Fresh
+
+module CostClass =
+    /// As the report's data names it.
+    let name =
+        function
+        | Warm -> "warm"
+        | WarmWide -> "warmWide"
+        | Fresh -> "fresh"
+
+/// How a mutant's run in one test project went.
+type MutantRun =
+    {
+        /// "warm" (in the warm server) or "cold" (in a fresh process).
+        Mode: string
+        Status: MutantStatus
+        /// Tests that reported a result in the run that gave the verdict, when known.
+        Tests: int option
+        /// Tests that run selected; None for the whole suite.
+        Selected: int option
+        /// The selected tests' expected time, from their solo runs.
+        Expected: TimeSpan option
+        /// That run's time limit.
+        Limit: TimeSpan option
+        /// The run that gave the verdict.
+        Duration: TimeSpan
+        /// Everything the mutant took in this test project: retries and restarts included.
+        Elapsed: TimeSpan
+    }
+
+/// A mutant's cost in one test project that covers it. Instar's own data, outside the schema.
+type MutantCost =
+    {
+        TestProject: string
+        /// None when the test project ran none of a sample's mutants, so only once-per-process ones were classed.
+        Class: CostClass option
+        /// None when it wasn't run (outside a sample).
+        Run: MutantRun option
+    }
+
 type MutantResult =
     {
         /// Unique in the report.
@@ -52,6 +99,10 @@ type MutantResult =
         CoveredBy: string list
         /// How long testing the mutant took.
         Duration: TimeSpan option
+        /// Tests that reported a result in its runs, summed over test projects; None when any run's count is unknown.
+        TestsCompleted: int option
+        /// Its cost in each test project that covers it.
+        Costs: MutantCost list
     }
 
 type FileResult =
@@ -89,6 +140,25 @@ type SystemInfo =
         RamMegabytes: int64
     }
 
+/// A test project's fixed costs, before and around its mutants. Instar's own data, outside the schema.
+type TestProjectCost =
+    {
+        Name: string
+        /// Tests in the warm baseline (0 when no mutant ran here).
+        Tests: int
+        /// The coverage run: all tests in an ordinary process.
+        CoverageRun: TimeSpan
+        /// Starting the warm server.
+        WarmStart: TimeSpan
+        /// The warm baseline: all tests, no mutant active.
+        WarmBaseline: TimeSpan
+        /// The per-test coverage map.
+        TestMap: TimeSpan
+        Restarts: int
+        /// All its mutants' elapsed time.
+        Mutants: TimeSpan
+    }
+
 /// Time spent in each phase.
 type Performance =
     {
@@ -112,6 +182,8 @@ type Report =
         Performance: Performance option
         /// The settings the run used, free-form.
         Config: JsonObject option
+        /// Each test project's fixed costs, in run order.
+        TestProjects: TestProjectCost list
     }
 
 /// The schema version Instar writes.
@@ -128,6 +200,7 @@ let empty thresholds =
         System = None
         Performance = None
         Config = None
+        TestProjects = []
     }
 
 /// Every mutant in the report, with its file's path, in path order.

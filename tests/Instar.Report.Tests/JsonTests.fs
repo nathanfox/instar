@@ -52,7 +52,15 @@ let ``a mutant's fields, and optional ones left out when empty`` () =
 
     let third = mutants[2]
 
-    for name in [ "statusReason"; "coveredBy"; "duration"; "static" ] do
+    for name in
+        [
+            "statusReason"
+            "coveredBy"
+            "duration"
+            "static"
+            "testsCompleted"
+            "instar"
+        ] do
         Assert.False(third.TryGetProperty(name) |> fst, name)
 
     Assert.False(mutants[3].TryGetProperty("replacement") |> fst)
@@ -86,6 +94,71 @@ let ``tests, performance, framework, system and config`` () =
     Assert.Equal("darwin", str (root.GetProperty("system").GetProperty "os") "platform")
     Assert.Equal(8, root.GetProperty("system").GetProperty("cpu").GetProperty("logicalCores").GetInt32())
     Assert.Equal(150, root.GetProperty("config").GetProperty("sample").GetInt32())
+
+[<Fact>]
+let ``a mutant's tests completed, and its costs per test project as Instar's own data`` () =
+    let mutants =
+        (parse (Json.text full)).GetProperty("files").GetProperty("src/Lib/Lib.fs").GetProperty("mutants")
+
+    let first = mutants[0]
+    Assert.Equal(2, first.GetProperty("testsCompleted").GetInt32())
+    let costs = first.GetProperty("instar").GetProperty("costs")
+    Assert.Equal(2, costs.GetArrayLength())
+    Assert.Equal("tests/Lib.Tests", str costs[0] "testProject")
+    Assert.Equal("warm", str costs[0] "class")
+    let run = costs[0].GetProperty "run"
+    Assert.Equal("warm", str run "mode")
+    Assert.Equal("Killed", str run "status")
+
+    Assert.Equal<(string * int64) list>(
+        [
+            "tests", 2L
+            "selected", 2L
+            "expected", 9L
+            "limit", 3000L
+            "duration", 12L
+            "elapsed", 13L
+        ],
+        [
+            for p in run.EnumerateObject() do
+                if p.Value.ValueKind = JsonValueKind.Number then
+                    p.Name, p.Value.GetInt64()
+        ]
+    )
+
+    // Not classed (the project ran none of a sample's mutants) and not run: only the project.
+    Assert.Equal<string list>([ "testProject" ], [ for p in costs[1].EnumerateObject() -> p.Name ])
+    let second = mutants[1].GetProperty("instar").GetProperty("costs")[0]
+    Assert.Equal("fresh", str second "class")
+    Assert.False(second.TryGetProperty("run") |> fst)
+
+[<Fact>]
+let ``each test project's fixed costs`` () =
+    let projects =
+        (parse (Json.text full)).GetProperty("instar").GetProperty("testProjects")
+
+    Assert.Equal(1, projects.GetArrayLength())
+
+    Assert.Equal<(string * string) list>(
+        [
+            "name", "tests/Lib.Tests"
+            "tests", "2"
+            "coverageRun", "1500"
+            "warmStart", "500"
+            "warmBaseline", "250"
+            "testMap", "750"
+            "restarts", "1"
+            "mutants", "13"
+        ],
+        [
+            for p in projects[0].EnumerateObject() ->
+                p.Name,
+                (if p.Value.ValueKind = JsonValueKind.String then
+                     p.Value.GetString()
+                 else
+                     p.Value.GetRawText())
+        ]
+    )
 
 [<Fact>]
 let ``an empty report has only the required fields`` () =

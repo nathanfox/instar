@@ -5,7 +5,7 @@ namespace Instar.Host;
 
 /// <summary>A test project's run.</summary>
 /// <param name="TestAssembly">The test application's path.</param>
-/// <param name="Tests">How many tests the warm baseline ran (0 when no mutant was covered).</param>
+/// <param name="Tests">How many tests the warm baseline ran (0 when no mutant was run here).</param>
 /// <param name="ColdBaseline">The coverage run's time: all tests, in an ordinary process.</param>
 /// <param name="Covered">The mutant ids any test reached.</param>
 /// <param name="OncePerProcess">Covered ids reached from code that runs once per process: they run cold.</param>
@@ -20,7 +20,21 @@ public sealed record ProjectResult(
     IReadOnlySet<int> OncePerProcess,
     IReadOnlyDictionary<int, IReadOnlyList<string>> TestsReaching,
     IReadOnlyList<MutantOutcome> Outcomes,
-    int Restarts);
+    int Restarts)
+{
+    /// <summary>How long the warm process took to start, before its baseline.</summary>
+    public TimeSpan WarmStart { get; init; }
+
+    /// <summary>The warm baseline's time: all tests, no mutant active.</summary>
+    public TimeSpan WarmBaseline { get; init; }
+
+    /// <summary>How long the per-test coverage map took.</summary>
+    public TimeSpan TestMap { get; init; }
+
+    /// <summary>Each covered mutant's cost class, run or not (a sample runs only some), as known before running it.
+    /// Empty for mutants other than once-per-process ones when the warm process didn't start (no mutant to run).</summary>
+    public IReadOnlyDictionary<int, CostClass> Planned { get; init; } = new Dictionary<int, CostClass>();
+}
 
 /// <summary>Runs one test project's mutants (PoC 1's host, with the real-world trial's changes).</summary>
 public static class ProjectRunner
@@ -62,12 +76,13 @@ public static class ProjectRunner
     /// A warm verdict counts only if the mutant's site ran while it was active (the hit map shows it); otherwise the
     /// full suite runs it, and if its site still didn't run, its verdict is withheld (Ignored). Uncovered mutants are
     /// NoCoverage. <paramref name="hitCapacity" /> must exceed every mutant id in the build. Files go in
-    /// <paramref name="workDirectory" />.
+    /// <paramref name="workDirectory" />. With <paramref name="toRun" />, only those of the mutants run and get an
+    /// outcome (a sample); coverage, the tests that reach each and its cost class cover them all.
     /// </summary>
     /// <exception cref="BaselineFailedException">A test failed with no mutant active.</exception>
     /// <exception cref="FrameworkFailureException">The framework can't run warm, or failed outside any test.</exception>
     public static async Task<ProjectResult> RunAsync(string testAssembly, IReadOnlyCollection<int> mutants,
-        int hitCapacity, string workDirectory, HostOptions options)
+        int hitCapacity, string workDirectory, HostOptions options, IReadOnlyCollection<int>? toRun = null)
     {
         if (WarmRefusal(testAssembly) is { } refusal) throw new FrameworkFailureException(refusal);
         var name = Path.GetFileNameWithoutExtension(testAssembly);
@@ -89,16 +104,22 @@ public static class ProjectRunner
         var covered = lines.Where(l => l.StartsWith("hit ", StringComparison.Ordinal)).Select(l => int.Parse(l[4..])).ToHashSet();
         var once = lines.Where(l => l.StartsWith("once ", StringComparison.Ordinal)).Select(l => int.Parse(l[5..])).ToHashSet();
         var wanted = mutants.ToHashSet();
+        var running = toRun is null ? wanted : toRun.Where(wanted.Contains).ToHashSet();
         covered.IntersectWith(wanted);
         once.IntersectWith(covered);
         options.Log($"{name}: {covered.Count} of {wanted.Count} mutants covered, {once.Count} from once-per-process code");
 
-        var outcomes = mutants.Where(id => !covered.Contains(id))
+        var outcomes = mutants.Where(id => running.Contains(id) && !covered.Contains(id))
             .Select(id => new MutantOutcome(id, MutantStatus.NoCoverage, TimeSpan.Zero, RunMode.None, "no test reaches it"))
             .ToList();
         var testsReaching = new Dictionary<int, IReadOnlyList<string>>();
-        if (covered.Count == 0)
-            return new ProjectResult(testAssembly, 0, baseline.Duration, covered, once, testsReaching, outcomes, 0);
+        var planned = once.ToDictionary(id => id, _ => CostClass.Fresh);
+        var toTest = mutants.Where(id => running.Contains(id) && covered.Contains(id)).ToList();
+        // Nothing to run here (no mutant covered, or none of a sample's): no warm process, so the other covered
+        // mutants' classes stay unknown.
+        if (toTest.Count == 0)
+            return new ProjectResult(testAssembly, 0, baseline.Duration, covered, once, testsReaching, outcomes, 0)
+            { Planned = planned };
 
         var coldLimit = TimeSpan.FromMilliseconds(Math.Max(15_000, baseline.Duration.TotalMilliseconds * 5));
 
@@ -109,7 +130,8 @@ public static class ProjectRunner
             return new MutantOutcome(id, TestProcess.StatusOf(r), r.Duration, RunMode.Cold,
                 r.TimedOut ? $"{why}; stopped at the time limit"
                 : r.ExitCode == 1 ? $"{why}; exit 1 (tests failed under the framework's own runner, or an unhandled failure)"
-                : $"{why}; exit {r.ExitCode}");
+                : $"{why}; exit {r.ExitCode}")
+            { Limit = coldLimit };
         }
 
         // 2. The warm process.
@@ -118,9 +140,9 @@ public static class ProjectRunner
         var tests = await warm.StartAsync();
         Dictionary<string, WarmServer.SoloRun>? map = null;
         Dictionary<int, List<string>>? uidsReaching = null;
+        var watch = Stopwatch.StartNew();
         if (options.SelectTests)
         {
-            var watch = Stopwatch.StartNew();
             map = await warm.MapCoverageAsync();
             uidsReaching = new Dictionary<int, List<string>>();
             foreach (var run in map.Values)
@@ -131,13 +153,30 @@ public static class ProjectRunner
             options.Log($"{name}: per-test coverage of {map.Count} tests in {watch.Elapsed.TotalSeconds:F1} s");
         }
 
+        var testMap = options.SelectTests ? watch.Elapsed : TimeSpan.Zero;
+
+        // The tests that reach a mutant, when they can be run alone: null means the whole suite.
+        List<string>? Selection(int id) =>
+            uidsReaching is not null && uidsReaching.TryGetValue(id, out var uids) &&
+            uids.All(u => map![u].Duration is not null)
+                ? uids
+                : null;
+
+        foreach (var id in covered.Where(id => !once.Contains(id)))
+            planned[id] = Selection(id) is { } s ? ClassOf(s.Count, tests) : CostClass.WarmWide;
+
+        if (options.SamplePerClass is { } perClass)
+        {
+            toTest = SamplePerClass(toTest, planned, perClass, options.Seed);
+            options.Log($"{name}: sampling at most {perClass} mutants per cost class: {toTest.Count} to run");
+        }
+
         // 3. The mutants.
         async Task<MutantOutcome> Warm(int id)
         {
             (MutantOutcome Outcome, bool Executed) run;
             var selected = false;
-            if (uidsReaching is not null && uidsReaching.TryGetValue(id, out var uids) &&
-                uids.All(u => map![u].Duration is not null))
+            if (Selection(id) is { } uids)
             {
                 // Solo times include request overhead, so their sum can exceed the whole suite's: a subset never
                 // legitimately takes longer than the full baseline.
@@ -147,6 +186,7 @@ public static class ProjectRunner
                 var selectors = uids.Select(u => map![u].Selector).Distinct().ToList();
                 var expectedCount = uids.SelectMany(u => map![u].Results).Distinct().Count();
                 run = await warm.RunMutantAsync(id, selectors, options.LimitFor(expected), expectedCount);
+                run.Outcome = run.Outcome with { Selected = uids.Count, Expected = expected };
                 selected = true;
             }
             else
@@ -180,17 +220,51 @@ public static class ProjectRunner
                     : "its site never ran while it was active, so no verdict");
         }
 
-        foreach (var id in mutants.Where(covered.Contains))
+        foreach (var id in toTest)
         {
+            var each = Stopwatch.StartNew();
             var outcome =
                 once.Contains(id) ? await Cold(id, "fresh process: reached from once-per-process code")
                 : warm.Broken ? await Cold(id, "fresh process: the warm process couldn't restart")
                 : await Warm(id);
+            outcome = outcome with { Elapsed = each.Elapsed };
             outcomes.Add(outcome);
             options.Log($"  #{id} {outcome.Status} {outcome.Duration.TotalMilliseconds:F0} ms ({outcome.Mode}): {outcome.Note}");
         }
 
         return new ProjectResult(testAssembly, tests, baseline.Duration, covered, once, testsReaching, outcomes,
-            warm.Restarts);
+            warm.Restarts)
+        {
+            WarmStart = warm.StartTime,
+            WarmBaseline = warm.Baseline,
+            TestMap = testMap,
+            Planned = planned,
+        };
     }
+
+    /// <summary>
+    /// At most <paramref name="perClass" /> of the mutants of each cost class, chosen at random from
+    /// <paramref name="seed" /> (the same for the same seed and mutants), kept in their original order.
+    /// </summary>
+    internal static List<int> SamplePerClass(IReadOnlyList<int> mutants, IReadOnlyDictionary<int, CostClass> classes,
+        int perClass, int seed)
+    {
+        var random = new Random(seed);
+        var chosen = new HashSet<int>();
+        foreach (var group in mutants.GroupBy(id => classes[id]).OrderBy(g => g.Key))
+        {
+            var ids = group.Order().ToArray();
+            random.Shuffle(ids);
+            chosen.UnionWith(ids.Take(perClass));
+        }
+
+        return mutants.Where(chosen.Contains).ToList();
+    }
+
+    /// <summary>
+    /// The cost class of a warm mutant that runs <paramref name="selected" /> of the suite's
+    /// <paramref name="suite" /> tests: half or more is a wide selection.
+    /// </summary>
+    internal static CostClass ClassOf(int selected, int suite) =>
+        selected * 2 >= suite ? CostClass.WarmWide : CostClass.Warm;
 }

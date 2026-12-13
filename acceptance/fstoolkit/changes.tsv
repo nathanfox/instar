@@ -1,0 +1,45 @@
+file	start	end	mutator	replacement	status
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskOptionBuilderBase.fs	251:16	251:43	Conditional	not (Awaiter.IsCompleted awaiter)	NoCoverage
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskOptionBuilderBase.fs	570:20	570:47	Conditional	not (Awaiter.IsCompleted awaiter)	NoCoverage
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskOptionBuilderBase.fs	577:21	577:26	Boolean	true	NoCoverage
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskOptionBuilderBase.fs	683:20	683:47	Conditional	not (Awaiter.IsCompleted awaiter)	NoCoverage
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskOptionBuilderBase.fs	690:21	690:26	Boolean	true	NoCoverage
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskOptionBuilderBase.fs	849:57	849:61	Option	Some(Unchecked.defaultof<_>)	NoCoverage
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskOptionBuilderBase.fs	850:29	850:33	Boolean	false	NoCoverage
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskOptionBuilderBase.fs	854:20	854:47	Conditional	not (Awaiter.IsCompleted awaiter)	NoCoverage
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskOptionCE.fs	48:32	48:36	Conditional	not (step)	NoCoverage
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskOptionCE.fs	74:20	74:46	Conditional	not (ct.IsCancellationRequested)	NoCoverage
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskResultBuilderBase.fs	254:43	254:50	Result	Ok(Unchecked.defaultof<_>)	NoCoverage
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskResultBuilderBase.fs	255:25	255:29	Boolean	false	NoCoverage
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskResultBuilderBase.fs	259:16	259:43	Conditional	not (Awaiter.IsCompleted awaiter)	NoCoverage
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskResultBuilderBase.fs	607:20	607:47	Conditional	not (Awaiter.IsCompleted awaiter)	NoCoverage
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskResultBuilderBase.fs	614:21	614:26	Boolean	true	NoCoverage
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskResultBuilderBase.fs	738:20	738:47	Conditional	not (Awaiter.IsCompleted awaiter)	NoCoverage
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskResultBuilderBase.fs	745:21	745:26	Boolean	true	NoCoverage
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskResultBuilderBase.fs	926:51	926:58	Result	Ok(Unchecked.defaultof<_>)	NoCoverage
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskResultBuilderBase.fs	927:33	927:37	Boolean	false	NoCoverage
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskResultBuilderBase.fs	931:20	931:47	Conditional	not (Awaiter.IsCompleted awaiter)	NoCoverage
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskResultCE.fs	51:32	51:36	Conditional	not (step)	NoCoverage
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableTaskResultCE.fs	76:20	76:46	Conditional	not (ct.IsCancellationRequested)	NoCoverage
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableValueTaskOptionCE.fs	250:16	250:43	Conditional	not (Awaiter.IsCompleted awaiter)	NoCoverage
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableValueTaskOptionCE.fs	572:20	572:47	Conditional	not (Awaiter.IsCompleted awaiter)	NoCoverage
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableValueTaskOptionCE.fs	685:20	685:47	Conditional	not (Awaiter.IsCompleted awaiter)	NoCoverage
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableValueTaskOptionCE.fs	855:57	855:61	Option	Some(Unchecked.defaultof<_>)	NoCoverage
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableValueTaskOptionCE.fs	856:29	856:33	Boolean	false	NoCoverage
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableValueTaskOptionCE.fs	860:20	860:47	Conditional	not (Awaiter.IsCompleted awaiter)	NoCoverage
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableValueTaskOptionCE.fs	1228:32	1228:36	Conditional	not (step)	NoCoverage
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableValueTaskOptionCE.fs	1254:20	1254:46	Conditional	not (ct.IsCancellationRequested)	NoCoverage
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableValueTaskResultCE.fs	53:32	53:36	Conditional	not (step)	NoCoverage
+src/FsToolkit.ErrorHandling.IcedTasks/CancellableValueTaskResultCE.fs	78:20	78:46	Conditional	not (ct.IsCancellationRequested)	NoCoverage
+src/FsToolkit.ErrorHandling/TaskResultCE.fs	498:16	498:76	Conditional	not ((^Awaiter: (member get_IsCompleted: unit -> bool) (awaiter)))	Survived
+src/FsToolkit.ErrorHandling/TaskResultCE.fs	503:17	503:22	Boolean	true	NoCoverage
+src/FsToolkit.ErrorHandling/TaskResultOptionCE.fs	82:43	82:50	Result	Error(Unchecked.defaultof<_>)	NoCoverage
+src/FsToolkit.ErrorHandling/TaskResultOptionCE.fs	82:46	82:50	Option	Some(Unchecked.defaultof<_>)	NoCoverage
+src/FsToolkit.ErrorHandling/TaskResultOptionCE.fs	83:25	83:29	Boolean	false	NoCoverage
+src/FsToolkit.ErrorHandling/TaskResultOptionCE.fs	85:43	85:50	Result	Ok(Unchecked.defaultof<_>)	NoCoverage
+src/FsToolkit.ErrorHandling/TaskResultOptionCE.fs	86:25	86:29	Boolean	false	NoCoverage
+src/FsToolkit.ErrorHandling/TaskResultOptionCE.fs	90:16	90:35	Conditional	not (awaiter.IsCompleted)	NoCoverage
+src/FsToolkit.ErrorHandling/TaskResultOptionCE.fs	177:32	177:55	Conditional	not (sm.Data.IsTaskCompleted)	NoCoverage
+src/FsToolkit.ErrorHandling/TaskResultOptionCE.fs	179:34	179:38	Conditional	not (step)	NoCoverage
+src/FsToolkit.ErrorHandling/TaskValidationCE.fs	481:16	481:74	Conditional	not ((^Awaiter: (member get_IsCompleted: unit -> bool) awaiter))	Survived
+src/FsToolkit.ErrorHandling/TaskValidationCE.fs	486:17	486:22	Boolean	true	NoCoverage

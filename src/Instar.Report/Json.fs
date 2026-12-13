@@ -38,6 +38,36 @@ let private mutant (w: Utf8JsonWriter) (m: MutantResult) =
         w.WriteEndArray()
 
     m.Duration |> Option.iter (fun d -> w.WriteNumber("duration", milliseconds d))
+    m.TestsCompleted |> Option.iter (fun n -> w.WriteNumber("testsCompleted", n))
+
+    // Instar's own data, which the schema allows beside its own properties (M2's cost profile). Times in ms.
+    if not m.Costs.IsEmpty then
+        w.WriteStartObject "instar"
+        w.WriteStartArray "costs"
+
+        for c in m.Costs do
+            w.WriteStartObject()
+            w.WriteString("testProject", c.TestProject)
+            c.Class |> Option.iter (fun k -> w.WriteString("class", CostClass.name k))
+
+            c.Run
+            |> Option.iter (fun r ->
+                w.WriteStartObject "run"
+                w.WriteString("mode", r.Mode)
+                w.WriteString("status", MutantStatus.name r.Status)
+                r.Tests |> Option.iter (fun n -> w.WriteNumber("tests", n))
+                r.Selected |> Option.iter (fun n -> w.WriteNumber("selected", n))
+                r.Expected |> Option.iter (fun t -> w.WriteNumber("expected", milliseconds t))
+                r.Limit |> Option.iter (fun t -> w.WriteNumber("limit", milliseconds t))
+                w.WriteNumber("duration", milliseconds r.Duration)
+                w.WriteNumber("elapsed", milliseconds r.Elapsed)
+                w.WriteEndObject())
+
+            w.WriteEndObject()
+
+        w.WriteEndArray()
+        w.WriteEndObject()
+
     w.WriteEndObject()
 
 let private write (w: Utf8JsonWriter) (report: Report) =
@@ -87,6 +117,25 @@ let private write (w: Utf8JsonWriter) (report: Report) =
         w.WriteNumber("initialRun", milliseconds p.InitialRun)
         w.WriteNumber("mutation", milliseconds p.Mutation)
         w.WriteEndObject())
+
+    if not report.TestProjects.IsEmpty then
+        w.WriteStartObject "instar"
+        w.WriteStartArray "testProjects"
+
+        for t in report.TestProjects do
+            w.WriteStartObject()
+            w.WriteString("name", t.Name)
+            w.WriteNumber("tests", t.Tests)
+            w.WriteNumber("coverageRun", milliseconds t.CoverageRun)
+            w.WriteNumber("warmStart", milliseconds t.WarmStart)
+            w.WriteNumber("warmBaseline", milliseconds t.WarmBaseline)
+            w.WriteNumber("testMap", milliseconds t.TestMap)
+            w.WriteNumber("restarts", t.Restarts)
+            w.WriteNumber("mutants", milliseconds t.Mutants)
+            w.WriteEndObject()
+
+        w.WriteEndArray()
+        w.WriteEndObject()
 
     report.Framework
     |> Option.iter (fun f ->

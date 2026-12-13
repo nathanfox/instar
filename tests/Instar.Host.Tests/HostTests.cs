@@ -25,6 +25,34 @@ public class HostTests
             new HostOptions { ExtraTimeout = TimeSpan.FromSeconds(10) }.LimitFor(TimeSpan.FromSeconds(99)));
 
     [Theory]
+    [InlineData(1, 1023, CostClass.Warm)]
+    [InlineData(511, 1023, CostClass.Warm)]
+    [InlineData(512, 1023, CostClass.WarmWide)] // half the suite or more is a wide selection
+    [InlineData(885, 1023, CostClass.WarmWide)] // FSharpLint's pipeline mutants
+    [InlineData(1, 2, CostClass.WarmWide)]
+    [InlineData(1, 3, CostClass.Warm)]
+    public void A_warm_mutants_cost_class_follows_its_share_of_the_suite(int selected, int suite, CostClass expected) =>
+        Assert.Equal(expected, ProjectRunner.ClassOf(selected, suite));
+
+    [Fact]
+    public void A_per_class_sample_takes_at_most_n_of_each_class_in_the_original_order_and_repeats_with_its_seed()
+    {
+        // 1-20 warm, 21-25 wide, 26-40 fresh, in a shuffled order.
+        var classes = Enumerable.Range(1, 40).ToDictionary(id => id,
+            id => id <= 20 ? CostClass.Warm : id <= 25 ? CostClass.WarmWide : CostClass.Fresh);
+        var mutants = Enumerable.Range(1, 40).OrderBy(id => (id * 17) % 41).ToList();
+
+        var chosen = ProjectRunner.SamplePerClass(mutants, classes, 8, seed: 3);
+
+        Assert.Equal(8, chosen.Count(id => classes[id] == CostClass.Warm));
+        Assert.Equal(5, chosen.Count(id => classes[id] == CostClass.WarmWide)); // all there are
+        Assert.Equal(8, chosen.Count(id => classes[id] == CostClass.Fresh));
+        Assert.Equal(mutants.Where(chosen.Contains), chosen); // original order
+        Assert.Equal(chosen, ProjectRunner.SamplePerClass(mutants, classes, 8, seed: 3));
+        Assert.NotEqual(chosen, ProjectRunner.SamplePerClass(mutants, classes, 8, seed: 4));
+    }
+
+    [Theory]
     [InlineData(0, false, MutantStatus.Survived)]
     [InlineData(2, false, MutantStatus.Killed)] // Microsoft.Testing.Platform: a test failed
     [InlineData(1, false, MutantStatus.Killed)] // xUnit v3's own runner: a test failed (Argu's cold runs)

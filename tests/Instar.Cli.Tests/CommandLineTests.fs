@@ -132,7 +132,16 @@ let ``run reports every configuration problem, with positions, as a usage error`
 let ``run checks options that depend on each other`` () =
     let code, _, err = instarIn [] "run --seed 7"
     Assert.Equal(ExitCode.UsageError, code)
-    Assert.Equal("ERROR: --seed only applies with --sample", err.TrimEnd())
+    Assert.Equal("ERROR: --seed only applies with --sample or --sample-per-class", err.TrimEnd())
+
+[<Fact>]
+let ``--sample-per-class is accepted but kept out of run's help: it's for profiling`` () =
+    let _, out, _ = instar "run --help"
+    Assert.DoesNotContain("--sample-per-class", out)
+    let code, _, err = instarIn [] "run --sample-per-class 5 --seed 1"
+    // Past option checking, to the missing solution.
+    Assert.Equal(ExitCode.CannotRun, code)
+    Assert.StartsWith("ERROR: no solution file", err)
 
 [<Fact>]
 let ``run with a valid configuration starts, and needs a solution`` () =
