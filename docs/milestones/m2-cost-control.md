@@ -1,7 +1,7 @@
 # M2: Cost control
 
 - **Date:** 2026-12-12
-- **Status:** proposed. The decisions are recommendations for the owner, who settles them before any task starts
+- **Status:** decisions settled 2026-12-13 (all recommendations accepted); T1 in progress
 - **Parent:** [product plan §5](../product-plan.md#5-milestones), milestone M2 (size L)
 - **Goal:** full runs on real suites become affordable, and partial runs stay honest. Once-per-process mutants, hangs
   and pipeline mutants stop dominating run time; `instar run` mutates changed code by default; `instar estimate` says
@@ -36,11 +36,12 @@ Three observations shape the decisions:
 
 ## Exit criteria
 
-From the product plan's M2 row, made checkable. Numbers marked *proposed* belong to the decisions named.
+From the product plan's M2 row, made checkable. The numbers (3 hours, 5 minutes, 30 s) were proposed with the
+decisions and settled with them on 2026-12-13.
 
 1. **Complete runs.** FSharpx.Collections (both test projects) and FSharpLint (all three, Core.Tests included) run
    with the installed tool and `--full` on the long-run hardware (D1): every covered mutant gets a final verdict,
-   none is left not run, and each run finishes within 3 hours (*proposed*, D12). Each report becomes the repository's
+   none is left not run, and each run finishes within 3 hours (D12). Each report becomes the repository's
    `expected-verdicts.tsv` after a survivor audit like the trial's: 20 random survivors, each proved a real gap
    through the public API or argued equivalent, with no tool errors.
 2. **Once-per-process mutants run selected tests.** On Argu and FSharpLint, mutants reached from once-per-process
@@ -48,10 +49,10 @@ From the product plan's M2 row, made checkable. Numbers marked *proposed* belong
    whole suite's: all of Argu's against its expected verdicts, and 60 random FSharpLint ones run both ways.
 3. **`--since` runs in minutes.** On each acceptance repository, a scripted change to one function, committed on a
    branch: `instar run` (changed code being the default, D5) mutates only that change's mutants, finishes within
-   5 minutes (*proposed*) on the long-run hardware, and gives those mutants the same verdicts as the complete run.
+   5 minutes on the long-run hardware, and gives those mutants the same verdicts as the complete run.
 4. **Estimates.** `instar estimate`'s figure for a full run is within ±30% of the wall-clock time of the matching
    `instar run --full`, on the same machine with the same settings, for all four acceptance repositories.
-5. **Budgets.** `instar run --full --budget 10m` on FSharpLint ends within the budget plus 30 s (*proposed*). The
+5. **Budgets.** `instar run --full --budget 10m` on FSharpLint ends within the budget plus 30 s. The
    report and the console list every mutant it didn't run as not run; none counts as a survivor; the score is
    labelled partial.
 6. **Nothing lost.** Argu and FsToolkit still match their expected verdicts by key and class (Argu's additions
@@ -60,7 +61,8 @@ From the product plan's M2 row, made checkable. Numbers marked *proposed* belong
 
 ## Decisions
 
-**Proposed, not settled.** Each has a recommendation; the owner settles them before any task starts. Facts were
+**Settled by the owner on 2026-12-13: every decision takes the recommended option,** along with the exit criteria's
+numbers and the review levels under [Tasks](#tasks). The options considered are kept below as the record. Facts were
 checked on 2026-12-12 ([below](#facts-checked-on-2026-12-12)).
 
 ### D1. Where the long runs happen
@@ -158,7 +160,7 @@ D5 left the default to M2, before any release.
 | What changed | The working tree (staged, unstaged and untracked files in the mutated projects) against the merge base of `HEAD` and the base ref. The base ref: `--since <ref>`, else `since` in `instar.json`, else `origin/HEAD`, else `main`, else `master` |
 | Granularity | **A mutant is in scope when its enclosing top-level binding overlaps a changed line** (sites already record their binding). Lines alone miss a changed condition's effect on an unchanged line of the same function; whole files (Stryker.NET's choice) run a 1,000-line file for a one-line edit |
 | Changed tests | Not in M2. Stryker.NET also runs mutants covered by changed test files, but that needs each test's source file, which not every framework reports. Worth having with v0.2's verdict reuse |
-| The rest of the report | **No reuse in v0.1:** out-of-scope sites aren't instrumented, so the report holds only the changed code's mutants, and the score is labelled as changed code's. Plan §6.2.4 says "reuse the last full run's results for the rest", but §6.3.6 puts verdict reuse in v0.2; §6.2.4 gets amended to match |
+| The rest of the report | **No reuse in v0.1:** out-of-scope sites aren't instrumented, so the report holds only the changed code's mutants, and the score is labelled as changed code's. Plan §6.2.4 says "reuse the last full run's results for the rest", but §6.3.6 puts verdict reuse in v0.2; §6.2.4 was amended to match on 2026-12-13 |
 | Fixed costs | A `--since` run still restores, builds and runs the coverage pass. The per-test map over every test (131 s on FSharpLint) is skipped when the estimate says running the few in-scope mutants without it is cheaper |
 | Errors | No merge base, as in a shallow CI clone: exit 4, suggesting `fetch-depth: 0`. Not a git repository: changed code can't be found, so `--full` or `--since` is required (exit 2) |
 | Narrowing | `--mutate <glob>` and `exclude` patterns in `instar.json` (§6.3.3), for areas such as a parser or for logging and generated code |
@@ -246,7 +248,7 @@ after another.
 | C. M6 before M2 | The long references are made once, with the final mutators | M6's acceptance check would need the long runs before M2 makes them affordable |
 | D. M3's tasks while M2's long runs execute on the VM | Uses waiting time | Two milestones open at once, with mixed reviews |
 
-With A, product plan §5 gets the order written in when this is settled.
+With A, product plan §5 gets the order written in: done on 2026-12-13.
 
 ### D12. What "end to end" means for FSharpx and FSharpLint
 
@@ -262,7 +264,7 @@ Each task gets a `/code-review` of its diff before it's committed, and `scripts/
 end; M2 ends with a review of the whole milestone. Every VM session (D1) and every laptop acceptance run needs the
 owner's go-ahead first, with a pause between runs.
 
-Review levels (*proposed*):
+Review levels (settled 2026-12-13):
 
 - **Medium** for most tasks, as in M0 and M1, where it found 5–10 real findings a task at a cost in proportion to the
   diff.
@@ -286,7 +288,7 @@ Review levels (*proposed*):
 | T10 | **`--budget`** (D7) | T7, T9, D7 | Exit criterion 5 on the VM |
 | T11 | **Long acceptance runs:** FSharpx.Collections and FSharpLint complete on the VM; survivor audits (20 random survivors each); `expected-verdicts.tsv` for both; the acceptance README updated. FSharpLint's site 1550 is expected to get a verdict where the trial recorded CompileError (M1 T6); T11b's 27 additions go in with the rest, marked | T3–T7, T9, D12 | Exit criterion 1 |
 | T12 | **Regression and SDK 11** (D10): Argu and FsToolkit on SDK 10 and SDK 11 on the VM; FSharpx.Collections and FSharpLint built instrumented under SDK 11 | T8, D10 | Exit criterion 6 |
-| T13 | **Close M2:** whole-milestone review; README and CONTRIBUTING (the VM script, the new options); this document's results and what M3 inherits; product plan §5 and §6.2.4 updated | T1–T12 | Exit criteria 1–6 checked and recorded |
+| T13 | **Close M2:** whole-milestone review; README and CONTRIBUTING (the VM script, the new options); this document's results and what M3 inherits; product plan §5's milestone list updated | T1–T12 | Exit criteria 1–6 checked and recorded |
 
 T1 and T2 come first: every later task is judged against T2's numbers, and T2's profile can change D2, D3 and D12.
 
@@ -354,5 +356,6 @@ T1 and T2 come first: every later task is judged against T2's numbers, and T2's 
 
 | Task | Status | Notes |
 |---|---|---|
-| Decisions | Proposed 2026-12-12 | Waiting for the owner |
-| T1–T13 | Not started | |
+| Decisions | Settled 2026-12-13 | Proposed 2026-12-12; the owner accepted every recommendation, the exit criteria's numbers and the review levels. Product plan §5 (order), §6.2.4 (no verdict reuse in v0.1) and §11 (long-run hardware), and the acceptance README, updated to match |
+| T1 | In progress | |
+| T2–T13 | Not started | |

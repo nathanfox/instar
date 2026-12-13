@@ -18,6 +18,8 @@
 | Runtime and FCS | **Decided:** `net10.0` with `RollForward=Major`; bundle FCS 43.14.102 (F# 11); generated code stays within the user's language version | Owner, 2026-12-10 ([M0 D3](milestones/m0-foundations.md#d3-net-version-and-fsharpcompilerservice)) |
 | Config format | **Decided:** `instar.json` | Owner, 2026-12-10 |
 | Telemetry | **Decided:** none | Owner, 2026-12-10 |
+| Long-run hardware | **Decided:** an on-demand Azure VM (Linux x64, `Standard_D16as_v6`), created by a script for each session and deleted at its end (§11) | Owner, 2026-12-13 ([M2 D1](milestones/m2-cost-control.md#d1-where-the-long-runs-happen)) |
+| Milestone order | **Decided:** M2, M3, M6, then M4 and M5 (§5) | Owner, 2026-12-13 ([M2 D11](milestones/m2-cost-control.md#d11-where-m3-and-m6-sit)) |
 
 ## 2. What v0.1 is
 
@@ -52,8 +54,8 @@ list for mixed F#/C# solutions.**
 |---|---|---|---|
 | **Local check** | A developer improving tests | `instar run` in the solution folder | Mutants on the code changed since the default branch (plus uncommitted edits); HTML report; survivors ranked if AI is enabled |
 | **Cost check** | Anyone, before a big run | `instar estimate` (also the first line of every run) | Expected run time for the full run and for narrower scopes (`--since`, `--project`, `--budget`) |
-| **Pull request** | CI on every PR | `instar run --since main` | Only changed lines mutated; survivors on the diff; non-zero exit if a threshold is broken |
-| **Scheduled full run** | CI, nightly or weekly | `instar run --full` | Trend data; the baseline the PR runs reuse; the cost hotspot report |
+| **Pull request** | CI on every PR | `instar run --since main` | Only changed code mutated (bindings that overlap a changed line); survivors on the diff; non-zero exit if a threshold is broken |
+| **Scheduled full run** | CI, nightly or weekly | `instar run --full` | Trend data; the cost hotspot report; from v0.2, the baseline that PR runs reuse (§6.3) |
 | **Mixed solution** | A team with F# and C# | `dotnet stryker` for C#, then `instar run --stryker-report <path>` | One combined report and survivor list |
 | **Survivor review** | A developer or reviewer | `instar rank` (or `--ai` on `run`) | Ranked survivors with reasons, distinguishing inputs, and the prompt and model used |
 
@@ -108,18 +110,22 @@ side project, and the trial showed that real-code surprises dominate estimates.
 |---|---|---|---|
 | M0 | **Foundations:** repo layout above, CI on Linux, Windows and macOS, packaging as a dotnet tool, `CONTRIBUTING.md` with the DCO | S | `dotnet tool install` works from a local feed on all three OSes; CI runs unit tests |
 | M1 | **F# engine as a product:** generator and host as libraries behind `instar run`; `instar.json`; HTML report | L | Benchmark: ≥ 92% of sites, 0 wrong verdicts (as PoC 2). Argu and FsToolkit: verdicts identical to the trial runs |
-| M2 | **Cost control** (§6.2, §6.3) | L | FSharpLint Core.Tests and FSharpx.Collections run end to end on CI hardware; once-per-process mutants run selected tests; `--since` runs in minutes; `instar estimate` within ±30% of the actual run time on the acceptance repositories; `--budget` stops on time and lists what it didn't run |
+| M2 | **Cost control** (§6.2, §6.3) | L | FSharpLint Core.Tests and FSharpx.Collections run end to end on the long-run hardware (§11); once-per-process mutants run selected tests; `--since` runs in minutes; `instar estimate` within ±30% of the actual run time on the acceptance repositories; `--budget` stops on time and lists what it didn't run |
 | M3 | **Stryker.NET merge** (§8) | M | A Stryker.NET report for the C# benchmark merges with an Instar F# report: one HTML report, one score, no lost mutants; round-trips through the schema validator |
 | M4 | **AI ranking** (§7) | M | On the F# benchmark's survivor sites, ranking quality at least PoC 4's (AUC ≈ 1.0 with Sonnet); runs over Stryker.NET survivors too; consent and isolation tested |
 | M5 | **Hardening and release** | M | Acceptance suite green on all three OSes; docs; `instar doctor`; v0.1 published |
 | M6 | **Mutators** (§6.1), after M1 and before M5's release | M | Each new mutator has benchmark markers and scores them correctly; the benchmark's 13 missed sites are covered; acceptance verdicts change only where a new mutator adds mutants |
 
-M3 and M4 depend only on M1's report model, so they can proceed in parallel with M2. M6 depends only on M1's
-generator. It was split out of M1 (M1 decision D1) so that M1 stays a port: any verdict change against the PoC is
+**Order** (owner, 2026-12-13, [M2 decision D11](milestones/m2-cost-control.md#d11-where-m3-and-m6-sit)): **M2, then
+M3, then M6, then M4 and M5.** M3 and M4 depend only on M1's report model and M6 only on M1's generator, but for one
+developer "in parallel" means one after another. M2 takes the main risk (§10: run time on large suites) first; M6's
+exit criterion needs the complete acceptance references that M2 makes, and its new mutants add run time that M2's
+work pays for; M3 is small and needs no hardware; M4 then ranks the survivors of the final mutator set. M6 was split
+out of M1 (M1 decision D1) so that M1 stays a port: any verdict change against the PoC is
 then a bug, not a new mutator's effect.
 
 Each milestone gets its own document in [`milestones/`](milestones/) with its decisions, tasks and progress:
-[M0](milestones/m0-foundations.md) (done 2026-12-10), [M1](milestones/m1-fsharp-engine.md) (done 2026-12-12), [M2](milestones/m2-cost-control.md) (proposed 2026-12-12).
+[M0](milestones/m0-foundations.md) (done 2026-12-10), [M1](milestones/m1-fsharp-engine.md) (done 2026-12-12), [M2](milestones/m2-cost-control.md) (decisions settled 2026-12-13).
 
 ## 6. Engine work
 
@@ -148,7 +154,11 @@ The trial's main finding (synthesis §8). In order of expected payoff:
    by test fixture or module.
 3. **Timeouts scaled to the selected tests** for fresh-process runs too (now 5 × the whole suite: 342 s on
    FSharpLint).
-4. **`--since <ref>`:** mutate only changed lines; reuse the last full run's results for the rest.
+4. **`--since <ref>`:** mutate only changed code: mutants whose enclosing top-level binding overlaps a changed line.
+   No verdict reuse in v0.1: the report holds only the changed code's mutants, and its score is labelled as changed
+   code's. Reusing the last full run's results for the rest is verdict reuse, which is v0.2 (§6.3.6). *Amended
+   2026-12-13 ([M2 decision D5](milestones/m2-cost-control.md#d5---since-and-the-changed-code-default)): this said
+   "reuse the last full run's results for the rest", which contradicted §6.3.6.*
 5. **Better `Lazy` detection:** per-instance `Lazy` fields aren't once-per-process (159 of Argu's 251 flags).
 6. **Parallelism:** test projects in parallel; optionally mutants sharded across CI agents.
 7. **Verdict completeness rules:** a sampled or partial run reports what it didn't run, and a mutant counts as a
@@ -251,17 +261,24 @@ runner and regex mutators, so neither is a gap for Instar to fill on C#.
 | Windows and Linux untested | M0 CI on all three; the PoC 1 `SIGSTOP` trap is Unix-specific and must stay guarded |
 | AI cost, non-determinism, confident mistakes | Opt-in, capped, cached, advisory only; the report shows model and prompt |
 | Stryker.NET schema or behaviour changes | Version check; CI against its current release |
-| Laptop-only hardware for heavy runs | CI runners (Linux, macOS, Windows); the owner's AKS cluster for long verdict-only runs, with its timings reported separately |
+| Laptop-only hardware for heavy runs | CI runners (Linux, macOS, Windows); an on-demand Azure VM for the long runs (§11), with its timings reported separately from the laptop's |
 
 ## 11. Open decisions
 
-Visibility, platforms, FCS version, config format and telemetry were settled on 2026-12-10 (§1). Still open:
+Visibility, platforms, FCS version, config format and telemetry were settled on 2026-12-10, and the long-run
+hardware on 2026-12-13 (§1). Still open:
 
 1. **Name check:** "Instar" was chosen to avoid "Mutagen". Before publishing: a NuGet and trademark search.
-2. **Acceptance hardware** for the long runs (FSharpLint, FSharpx): the AKS cluster or an on-demand cloud VM.
-   Not GitHub Actions, given private-repository minute limits and multi-hour runs. Decided in part (M1 decision D8,
-   2026-12-10): M1's short runs (Argu, FsToolkit) happen on the owner's laptop, the trial's platform. The long-run
-   hardware is decided at M2's start.
+
+Settled:
+
+2. **Acceptance hardware** for the long runs (FSharpLint, FSharpx). **Decided** (owner, 2026-12-13,
+   [M2 decision D1](milestones/m2-cost-control.md#d1-where-the-long-runs-happen)): an on-demand Azure VM, Linux x64,
+   `Standard_D16as_v6` (16 vCPUs, 64 GiB), created by a script for each session and deleted at its end, with
+   auto-shutdown as a backstop. The owner approves each session with its expected hours and cost, and timings from
+   the VM are reported apart from the laptop's. Not the AKS cluster (it would need a new node pool, an image and a
+   registry) and not GitHub Actions (private-repository minute limits and multi-hour runs). M1's short runs (Argu,
+   FsToolkit) happened on the owner's laptop (M1 decision D8); in M2 they can move to the VM too.
 
 FCS note: the PoCs pin FSharp.Compiler.Service 43.13.404. Instar moves to 43.14.102 (§1); M1 confirms the
 benchmark and acceptance suite pass on it.

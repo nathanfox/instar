@@ -94,12 +94,18 @@ dotnet fsi acceptance/run.fsx argu --report <mutation-report.json>   # compare a
 `--from` clones from a local clone instead of the URL in `repo.json`; `--sdk` writes an SDK version into the clone's
 `global.json` for step 5. The runs are long enough to heat a laptop: one repository at a time, with a pause between.
 
-**M2** (cost control): FSharpx.Collections and FSharpLint's Core.Tests must run end to end on CI hardware. The trial
-could only sample them: whole-suite runs per mutant projected to many hours (see each `repo.json`'s notes). They have
-no expected verdicts yet. M2's first complete runs become their reference, after a survivor audit like the trial's.
+**M2** (cost control): FSharpx.Collections and FSharpLint's Core.Tests must run end to end on the long-run hardware. The
+trial could only sample them: whole-suite runs per mutant projected to many hours (see each `repo.json`'s notes). They
+have no expected verdicts yet. M2's first complete runs become their reference, after a survivor audit like the trial's.
 
-**Where the long runs happen** is open (product plan §11): the AKS cluster or an on-demand cloud VM, decided at M1. Not
-GitHub Actions minutes, and not a laptop for the multi-hour ones.
+**Where the long runs happen** (product plan §11; [M2 decision
+D1](../docs/milestones/m2-cost-control.md#d1-where-the-long-runs-happen), settled 2026-12-13): on an on-demand Azure VM,
+Linux x64 `Standard_D16as_v6` (16 vCPUs, 64 GiB). A script creates it for each session, installs SDK 10 and 11, copies
+the packed tool and this folder, clones the pinned repositories from their public URLs, runs `run.fsx`, copies the
+results back and deletes the VM, with auto-shutdown as a backstop (M2 T1). The owner approves each session with its
+expected hours and cost. Timings from the VM are reported as the VM's, apart from laptop timings. Argu and FsToolkit
+regression runs can move there too. Not GitHub Actions minutes, not the AKS cluster, and not a laptop for the multi-hour
+ones.
 
 ## Changing a pin or a reference
 
