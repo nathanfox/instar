@@ -116,3 +116,17 @@ let ``the name check treats one project spelt in two cases as one, where the fil
         let a = project "/r/tests/A/A.fsproj" [ lib.Path ]
         let b = project "/r/tests/B/B.fsproj" [ "/r/src/lib/Lib.fsproj" ]
         Run.checkNames [ lib; a; b ] [ a; b ]
+
+[<Fact>]
+let ``a test project with one framework runs as built, whatever --target-framework names`` () =
+    let one = [ "net10.0", "/t/bin/net10.0/T.dll" ]
+    Assert.Equal<(string * string) list>(one, Run.testTargets (Some "net9.0") one)
+    Assert.Equal<(string * string) list>(one, Run.testTargets None one)
+
+[<Fact>]
+let ``--target-framework picks among a test project's frameworks, ignoring case, and none is empty`` () =
+    let several = [ "net9.0", "/t/bin/net9.0/T.dll"; "net10.0", "/t/bin/net10.0/T.dll" ]
+
+    Assert.Equal<(string * string) list>([ several[1] ], Run.testTargets (Some "NET10.0") several)
+    Assert.Equal<(string * string) list>(several, Run.testTargets None several)
+    Assert.Empty(Run.testTargets (Some "net8.0") several)

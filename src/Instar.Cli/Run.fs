@@ -155,6 +155,16 @@ let sample (settings: Settings) (live: int list) : int list * Map<int, string> *
         live, Map.empty, Some(settings.Seed |> Option.defaultWith (fun () -> Random.Shared.Next()))
     | _ -> live, Map.empty, settings.Seed
 
+/// One test project's assemblies to run, from its (framework, path) targets. `targetFramework` picks among several, as
+/// for analysis; a project with one framework runs as built (FSharpLint's tests target net10.0 only, while its
+/// libraries are analysed for net9.0). Empty when the setting names none of several.
+let testTargets (wanted: string option) (targets: (string * string) list) =
+    match wanted with
+    | Some f when targets.Length > 1 ->
+        targets
+        |> List.filter (fun (framework, _) -> String.Equals(framework, f, StringComparison.OrdinalIgnoreCase))
+    | _ -> targets
+
 /// The settings a report records as its `config`.
 let private config (settings: Settings) (root: string) (seed: int option) =
     let shown (p: PathPattern) =
@@ -408,16 +418,14 @@ let private execute (version: string) (settings: Settings) (o: Output) (runFolde
             for project in selection.Tests do
                 let targets = Msbuild.targets root globals project.Path |> orFail
 
-                let chosen =
-                    match settings.TargetFramework with
-                    | None -> targets
-                    | Some f ->
-                        targets
-                        |> List.filter (fun (framework, _) ->
-                            String.Equals(framework, f, StringComparison.OrdinalIgnoreCase))
+                let chosen = testTargets settings.TargetFramework targets
 
                 if chosen.IsEmpty then
-                    fail $"{shown project.Path} doesn't build for {settings.TargetFramework.Value}"
+                    match settings.TargetFramework with
+                    | Some f ->
+                        let built = targets |> List.map fst |> String.concat ", "
+                        fail $"{shown project.Path} doesn't build for {f} (it builds for {built})"
+                    | None -> fail $"{shown project.Path} has no target framework to test"
 
                 for framework, path in chosen ->
                     {
