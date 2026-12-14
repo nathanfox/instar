@@ -86,10 +86,9 @@ let ``two projects with one name in the build are refused, ignoring case`` () =
     let other = project "/r/other/lib/lib.fsproj" []
     let tests = project "/r/tests/T/T.fsproj" [ lib.Path; other.Path ]
 
-    let e =
-        Assert.Throws<Run.CannotRun>(fun () -> Run.checkNames [ lib; other; tests ] [ tests ])
-
-    Assert.Contains("/r/other/lib/lib.fsproj, /r/src/Lib/Lib.fsproj", e.problems.Head)
+    match Run.checkNames [ lib; other; tests ] [ tests ] with
+    | Error [ problem ] -> Assert.Contains("/r/other/lib/lib.fsproj, /r/src/Lib/Lib.fsproj", problem)
+    | other -> failwith $"%A{other}"
 
 [<Fact>]
 let ``the name check follows references, and ignores projects outside the build`` () =
@@ -97,7 +96,7 @@ let ``the name check follows references, and ignores projects outside the build`
     let core = project "/r/src/Core/Core.fsproj" [ lib.Path ]
     let unused = project "/r/samples/Lib/Lib.fsproj" []
     let tests = project "/r/tests/T/T.fsproj" [ core.Path ]
-    Run.checkNames [ lib; core; unused; tests ] [ tests ]
+    Assert.Equal(Ok(), Run.checkNames [ lib; core; unused; tests ] [ tests ])
 
     let deep = project "/r/deep/Lib/Lib.fsproj" []
 
@@ -106,8 +105,7 @@ let ``the name check follows references, and ignores projects outside the build`
             References = [ lib.Path; deep.Path ]
         }
 
-    Assert.Throws<Run.CannotRun>(fun () -> Run.checkNames [ lib; core2; deep; tests ] [ tests ])
-    |> ignore
+    Assert.True(Result.isError (Run.checkNames [ lib; core2; deep; tests ] [ tests ]))
 
 [<Fact>]
 let ``the name check treats one project spelt in two cases as one, where the file system ignores case`` () =
@@ -115,7 +113,7 @@ let ``the name check treats one project spelt in two cases as one, where the fil
         let lib = project "/r/src/Lib/Lib.fsproj" []
         let a = project "/r/tests/A/A.fsproj" [ lib.Path ]
         let b = project "/r/tests/B/B.fsproj" [ "/r/src/lib/Lib.fsproj" ]
-        Run.checkNames [ lib; a; b ] [ a; b ]
+        Assert.Equal(Ok(), Run.checkNames [ lib; a; b ] [ a; b ])
 
 [<Fact>]
 let ``a test project with one framework runs as built, whatever --target-framework names`` () =

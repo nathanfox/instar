@@ -18,9 +18,6 @@ exception CannotRun of problems: string list
 /// The run needs an option it wasn't given (exit 2): changed code outside a git repository needs --full.
 exception NeedsOption of problem: string
 
-/// Changed code holds no mutant: said, and the run ends successfully before building anything.
-exception NothingToMutate of message: string
-
 let private fail (problem: string) = raise (CannotRun [ problem ])
 
 let private orFail =
@@ -110,7 +107,7 @@ let private matching (patterns: PathPattern list) (projects: string list) =
                 .IsMatch(Path.GetRelativePath(pattern.Base, p).Replace('\\', '/'))))
 
 /// MSBuild's artifacts folder keys build output by project name, so two projects with one name in a build would
-/// overwrite each other's output.
+/// overwrite each other's output: an error for each name that clashes.
 let internal checkNames (facts: Discovery.ProjectFacts list) (tests: Discovery.ProjectFacts list) =
     // One project can be spelt in two cases where the file system ignores case.
     let key (path: string) =
@@ -140,15 +137,15 @@ let internal checkNames (facts: Discovery.ProjectFacts list) (tests: Discovery.P
         |> Seq.filter (fun (_, ps) -> Seq.length ps > 1)
         |> List.ofSeq
 
-    if not clashes.IsEmpty then
-        raise (
-            CannotRun
-                [
-                    for _, ps in clashes ->
-                        let paths = ps |> Seq.sort |> String.concat ", "
-                        $"two projects in the build have the same name, so their build output would collide: {paths}"
-                ]
-        )
+    if clashes.IsEmpty then
+        Ok()
+    else
+        Error
+            [
+                for _, ps in clashes ->
+                    let paths = ps |> Seq.sort |> String.concat ", "
+                    $"two projects in the build have the same name, so their build output would collide: {paths}"
+            ]
 
 /// Chooses which live mutants to run for `--sample`, and what the rest are reported as.
 let sample (settings: Settings) (live: int list) : int list * Map<int, string> * int option =
@@ -268,11 +265,35 @@ type private TestAssembly =
         Name: string
     }
 
-let private execute (version: string) (settings: Settings) (o: Output) (runFolder: string) (started: Stopwatch) =
-    let root = settings.WorkingDirectory
+/// A path as the console shows it: relative to the working directory, with `/`.
+let private relativeTo (root: string) (path: string) =
+    Path.GetRelativePath(root, path).Replace('\\', '/')
 
-    let shown (path: string) =
-        Path.GetRelativePath(root, path).Replace('\\', '/')
+/// What the first phase leaves for the instrumented build and the tests.
+type private Planned =
+    {
+        Solution: string
+        /// The code changed since the base branch; None with --full.
+        Changed: Changes.Changed option
+        /// The build's settings, for the test projects.
+        Build: InstrumentedBuild.Settings
+        Globals: (string * string) list
+        Selection: Discovery.Selection
+        /// The instrumented code, with the given sites rolled back.
+        Generate: Set<int> -> Generation.Generation
+    }
+
+/// The first phase's outcome.
+type private Plan =
+    /// The changed code holds no mutant: the run ends successfully, saying so, before the instrumented build.
+    | NothingToMutate of message: string
+    /// Mutants to build instrumented and test.
+    | Mutants of Planned
+
+/// The first phase: the solution, changed code, discovery, the plain build, analysis and the first generation.
+let private plan (version: string) (settings: Settings) (o: Output) : Plan =
+    let root = settings.WorkingDirectory
+    let shown = relativeTo root
 
     let solution = Solution.find root |> orFail
     o.Say $"Instar {version.Split('+')[0]}: {shown solution}"
@@ -358,7 +379,9 @@ let private execute (version: string) (settings: Settings) (o: Output) (runFolde
         | Ok s -> s
         | Error problems -> raise (CannotRun problems)
 
-    checkNames facts selection.Tests
+    match checkNames facts selection.Tests with
+    | Ok() -> ()
+    | Error problems -> raise (CannotRun problems)
 
     let names (ps: Discovery.ProjectFacts list) =
         ps
@@ -519,14 +542,36 @@ let private execute (version: string) (settings: Settings) (o: Output) (runFolde
 
     match changed with
     | Some c when mutantCount = 0 ->
-        raise (
-            NothingToMutate
-                $"Nothing to mutate: no code Instar's mutators change has changed since {c.BaseRef}{filtersNote}. --full mutates everything."
-        )
-    | _ -> ()
+        NothingToMutate
+            $"Nothing to mutate: no code Instar's mutators change has changed since {c.BaseRef}{filtersNote}. --full mutates everything."
+    | _ ->
+        if mutantCount = 0 then
+            fail "no mutants: the projects to mutate have no code Instar's mutators change"
 
-    if mutantCount = 0 then
-        fail "no mutants: the projects to mutate have no code Instar's mutators change"
+        Mutants
+            {
+                Solution = solution
+                Changed = changed
+                Build = build
+                Globals = globals
+                Selection = selection
+                Generate = generate
+            }
+
+/// The second phase: the instrumented build with rollback, the tests and the reports. Returns the exit code.
+let private test (settings: Settings) (o: Output) (runFolder: string) (started: Stopwatch) (planned: Planned) =
+    let root = settings.WorkingDirectory
+    let shown = relativeTo root
+
+    let {
+            Solution = solution
+            Changed = changed
+            Build = build
+            Globals = globals
+            Selection = selection
+            Generate = generate
+        } =
+        planned
 
     let instrumented =
         InstrumentedBuild.build build ignoreCase maxRollbackRounds generate
@@ -737,6 +782,14 @@ let private execute (version: string) (settings: Settings) (o: Output) (runFolde
     else
         ExitCode.Success
 
+/// The run, phase by phase. Returns the exit code.
+let private execute (version: string) (settings: Settings) (o: Output) (runFolder: string) (started: Stopwatch) =
+    match plan version settings o with
+    | NothingToMutate message ->
+        o.Say message
+        ExitCode.Success
+    | Mutants planned -> test settings o runFolder started planned
+
 /// Prepares Instar's folder and claims a run folder, `<output>/runs/<local time>`, by creating its log: a second run
 /// started in the same second gets the next suffix.
 let private claimRunFolder (settings: Settings) =
@@ -781,9 +834,6 @@ let run (version: string) (settings: Settings) (out: TextWriter) (err: TextWrite
         try
             execute version settings o folder started
         with
-        | NothingToMutate message ->
-            o.Say message
-            ExitCode.Success
         | NeedsOption problem ->
             log.WriteLine $"Stopped: {problem}"
             err.WriteLine $"ERROR: {problem}"
