@@ -76,7 +76,7 @@ scaffolding.
 | L1 Generate (F#) | FCS typed-schemata generator | PoC 2 + trial fixes | Library, not a script. Mutator registry with on/off config. New mutators (§6.1). Multi-target analysis per framework. Incremental: only changed files (`--since`) |
 | L2 Apply | Injected MSBuild target, rollback | PoC 2 | Robust error mapping (incl. inference ripples, `[<TailCall>]`); a build log users can read |
 | L3 Run | Warm MTP host, per-test selection, once-per-process detection, restart baselines, framework guards | PoC 1 + trial | Cost control (§6.2); scope, estimates and budgets (§6.3); framework compatibility list (§6.4); parallel test projects; cold fallback per mutant |
-| L4 Evaluate | AI survivor ranking | PoC 4 | Provider interface, consent, caching, isolation, output format (§7) |
+| L4 Evaluate | AI survivor ranking | PoC 4 | Provider (a record of functions), consent, caching, isolation, output format (§7) |
 | L5 Report | Stryker schema v2 JSON + `mutation-testing-elements` HTML | All PoCs | Merge with Stryker.NET reports (§8); thresholds; a console summary; a PR-comment format |
 | — | `MutantControl` runtime | PoC 1 | Stays tiny, netstandard2.0, permissively licensed (it is compiled into users' test builds) |
 
@@ -213,9 +213,10 @@ Common migration traps to document: MTP's generated entry point and `RootNamespa
 
 ## 7. AI survivor ranking
 
-- **Providers:** an interface with one implementation in v0.1: the user's agent CLI. The command is configurable;
-  the default is `claude -p` with PoC 4's isolation flags (empty working folder, no tools, no MCP, no settings files,
-  no session persistence, a fixed system prompt). An API-key provider can follow behind the same interface.
+- **Providers:** a record of functions (not an F# interface), with one implementation in v0.1: the user's agent
+  CLI. The command is configurable; the default is `claude -p` with PoC 4's isolation flags (empty working folder,
+  no tools, no MCP, no settings files, no session persistence, a fixed system prompt). An API-key provider can
+  follow as another value of the same record type.
 - **Consent:** off by default. Enabling it shows exactly what is sent (the source file, the mutant as before/after,
   excerpts of the covering tests) and to which command. No code leaves the machine otherwise.
 - **Prompt and output:** as PoC 4: a verdict (likely gap or likely equivalent), a confidence, a distinguishing input,
