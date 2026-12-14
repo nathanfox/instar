@@ -1,5 +1,25 @@
 namespace Instar.Host;
 
+/// <summary>Which tests a mutant that needs a fresh process runs (M2 decision D2).</summary>
+public enum FreshTests
+{
+    /// <summary>The tests that reach it in the fresh-process coverage map, when building the map costs less than
+    /// running the whole suite for each such mutant; otherwise the whole suite.</summary>
+    Auto,
+
+    /// <summary>The tests that reach it, always (the map is built whatever it costs).</summary>
+    Selected,
+
+    /// <summary>The whole suite, always: for checking selected runs against it (M2 exit criterion 2).</summary>
+    All,
+
+    /// <summary>
+    /// Both, for checks (M2 exit criterion 2): the selected tests give the verdict, the whole suite runs too, and the
+    /// project's result counts where the two disagree.
+    /// </summary>
+    Both,
+}
+
 /// <summary>How a test project's mutants are run.</summary>
 public sealed record HostOptions
 {
@@ -22,8 +42,23 @@ public sealed record HostOptions
     /// </summary>
     public int? SamplePerClass { get; init; }
 
+    /// <summary>
+    /// With <see cref="SamplePerClass" />, only these classes are sampled; the others run no mutant (null: every class).
+    /// </summary>
+    public IReadOnlySet<CostClass>? SampleClasses { get; init; }
+
     /// <summary>The random seed for <see cref="SamplePerClass" />.</summary>
     public int Seed { get; init; }
+
+    /// <summary>Which tests a mutant that needs a fresh process runs.</summary>
+    public FreshTests FreshTests { get; init; } = FreshTests.Auto;
+
+    /// <summary>
+    /// Mutant ids whose sites sit inside a <c>lazy</c> evaluated per call or per object (the generator's
+    /// <c>InstanceLazy</c>): when coverage finds them only through a Lazy factory, they run warm first, and fresh only if
+    /// their site didn't run (M2 decision D2).
+    /// </summary>
+    public IReadOnlySet<int> InstanceLazy { get; init; } = new HashSet<int>();
 
     /// <summary>Extra environment variables for the test processes.</summary>
     public IReadOnlyDictionary<string, string?> Environment { get; init; } = new Dictionary<string, string?>();

@@ -64,6 +64,8 @@ type Site =
         /// The outermost enclosing `inline` function, if any: rollback maps an error in a caller, which names this
         /// function, to its sites, including those in its local functions.
         InlineFunction: string option
+        /// Inside a `lazy` that's evaluated per call or per object, not once per process (`inInstanceLazy`).
+        InstanceLazy: bool
     }
 
 /// Why a site wasn't placed.
@@ -210,6 +212,7 @@ let analyze
                 // constraint, List.sum -> List.max adding comparison).
                 Generic = generic || bindingIsInline path
                 InlineFunction = inlineFunction path
+                InstanceLazy = inInstanceLazy path
             }
 
     /// A site whose rendering wraps the span `r` in a switch, with one mutant replacing all of it.

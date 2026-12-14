@@ -249,3 +249,39 @@ let ``file errors are reported with the file's path relative to the working dire
     match load dir.Path Set.empty cli with
     | Error [ problem ] -> Assert.Equal("instar.json(1,3): unknown key \"outptu\". Did you mean \"output\"?", problem)
     | other -> failwith $"%A{other}"
+
+[<Fact>]
+let ``--fresh-tests takes auto, selected, all or both`` () =
+    Assert.Equal<string list>(
+        [ "--fresh-tests must be auto, selected, all or both, not some" ],
+        problemsOf empty { cli with FreshTests = Some "some" }
+    )
+
+    Assert.Equal(Some "both", (mergeOk empty { cli with FreshTests = Some "both" }).FreshTests)
+
+[<Fact>]
+let ``--sample-class names cost classes, and needs --sample-per-class`` () =
+    Assert.Equal<string list>(
+        [ "--sample-class must be warm, warmWide or fresh, not cold" ],
+        problemsOf
+            empty
+            { cli with
+                SamplePerClass = Some 5
+                SampleClasses = [ "cold" ]
+            }
+    )
+
+    Assert.Equal<string list>(
+        [ "--sample-class only applies with --sample-per-class" ],
+        problemsOf empty { cli with SampleClasses = [ "fresh" ] }
+    )
+
+    let s =
+        mergeOk
+            empty
+            { cli with
+                SamplePerClass = Some 5
+                SampleClasses = [ "fresh"; "warm" ]
+            }
+
+    Assert.Equal<string list>([ "fresh"; "warm" ], s.SampleClasses)

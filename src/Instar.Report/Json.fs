@@ -130,6 +130,8 @@ let private write (w: Utf8JsonWriter) (report: Report) =
             w.WriteNumber("warmStart", milliseconds t.WarmStart)
             w.WriteNumber("warmBaseline", milliseconds t.WarmBaseline)
             w.WriteNumber("testMap", milliseconds t.TestMap)
+            w.WriteNumber("freshMap", milliseconds t.FreshMap)
+            w.WriteNumber("freshUnits", t.FreshUnits)
             w.WriteNumber("restarts", t.Restarts)
             w.WriteNumber("mutants", milliseconds t.Mutants)
             w.WriteEndObject()

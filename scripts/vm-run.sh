@@ -15,12 +15,14 @@
 #   - deletes the resource group, and with it everything the session created, whether the session passed, failed or
 #     was interrupted, and checks that it's gone.
 #
-# Usage: scripts/vm-run.sh [--hours <h>] [--out <folder>] [--yes] <name>[:<sdk>][/<n>]...
+# Usage: scripts/vm-run.sh [--hours <h>] [--out <folder>] [--yes] <name>[:<sdk>][/<n>[,<class>...]][+<fresh-tests>]...
 #        scripts/vm-run.sh --cleanup [--yes]
-#   <name>[:<sdk>][/<n>]  an acceptance repository, optionally with the SDK run.fsx writes into its global.json
-#                   (argu:11.0.101), and optionally a per-class sample of n mutants for the cost profile (fsharplint/20,
-#                   run.fsx --sample-per-class); without a sample the repository needs expected verdicts. Each run's
-#                   report also gets a cost profile (tools/cost-profile)
+#   <name>[:<sdk>][/<n>[,<class>...]][+<fresh-tests>]  an acceptance repository, optionally with the SDK run.fsx
+#                   writes into its global.json (argu:11.0.101), a per-class sample of n mutants for the cost profile
+#                   (fsharplint/20, run.fsx --sample-per-class), limited to some cost classes (fsharplint/60,fresh,
+#                   --sample-class), and Instar's --fresh-tests mode (argu+both: fresh runs checked against the whole
+#                   suite); without a sample the repository needs expected verdicts. Each run's report also gets a
+#                   cost profile (tools/cost-profile)
 #   --hours         the runs' expected length, for the cost shown and the auto-shutdown time (default 1)
 #   --out           where the results go (default .vm-runs/<time>/ in this repository, which git ignores)
 #   --yes           don't ask before creating (or, with --cleanup, before deleting)
@@ -154,16 +156,29 @@ case "$sdks" in *[!0-9a-z.\ -]* | "") fail "INSTAR_VM_SDKS: expected SDK version
 # here, before anything is created; they also go into a remote command line, so only plain characters are allowed.
 for spec in "${specs[@]}"; do
   case "$spec" in
-    *[!a-z0-9.:/-]* | :* | /* | *:*:* | */*/* | */*:* | */ | *:/* | *:)
-      fail "not a run: '$spec' (expected <name>[:<sdk>][/<n>])" ;;
+    *[!a-zA-Z0-9.:/,+-]* | :* | /* | +* | *:*:* | */*/* | */*:* | */ | *:/* | *:) bad_spec=1 ;;
+    *+*+* | *+*/* | *+*:* | *+*,* | *+ | *,*/* | *,*:*) bad_spec=1 ;;
+    *) bad_spec="" ;;
   esac
+  [ -z "$bad_spec" ] || fail "not a run: '$spec' (expected <name>[:<sdk>][/<n>[,<class>...]][+<fresh-tests>])"
   rest="$spec"
+  fresh=""
+  case "$rest" in *+*) fresh="${rest#*+}"; rest="${rest%%+*}" ;; esac
   per_class=""
   case "$rest" in */*) per_class="${rest#*/}"; rest="${rest%/*}" ;; esac
+  classes=""
+  case "$per_class" in *,*) classes="${per_class#*,}"; per_class="${per_class%%,*}" ;; esac
+  case "$rest" in *,*) fail "$spec: sampled classes follow a per-class sample size (<name>/<n>,<class>)" ;; esac
+  case ",$classes," in *,,*) [ -z "$classes" ] || fail "$spec: an empty class in the list" ;; esac
+  if [ -n "$classes" ] && [ -z "$per_class" ]; then fail "$spec: sampled classes need a per-class sample size"; fi
   name="${rest%%:*}"
   sdk=""
   if [ "$rest" != "$name" ]; then sdk="${rest#*:}"; fi
   [ -f "$root/acceptance/$name/repo.json" ] || fail "no acceptance/$name/repo.json"
+  case "$fresh" in "" | auto | selected | all | both) ;; *) fail "$spec: the fresh-tests mode must be auto, selected, all or both" ;; esac
+  for class in ${classes//,/ }; do
+    case "$class" in warm | warmWide | fresh) ;; *) fail "$spec: a sampled class must be warm, warmWide or fresh" ;; esac
+  done
   if [ -n "$per_class" ]; then
     case "$per_class" in *[!0-9]* | 0*) fail "$spec: the per-class sample must be a whole number from 1" ;; esac
   elif grep -Eq '"expected": *null' "$root/acceptance/$name/repo.json"; then

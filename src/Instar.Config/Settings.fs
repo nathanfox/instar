@@ -43,6 +43,11 @@ type Settings =
         /// Run at most this many randomly chosen mutants of each cost class in each test project (M2's cost profile).
         SamplePerClass: int option
         Seed: int option
+        /// With SamplePerClass, only these cost classes ("warm", "warmWide", "fresh"); empty: all.
+        SampleClasses: string list
+        /// Which tests a mutant that needs a fresh process runs: "auto", "selected", "all" or "both" (M2 decision D2;
+        /// for checks). None: auto.
+        FreshTests: string option
         Verbose: bool
         /// Where instar runs; messages show paths relative to it.
         WorkingDirectory: string
@@ -61,6 +66,8 @@ type CommandLineSettings =
         Sample: int option
         SamplePerClass: int option
         Seed: int option
+        SampleClasses: string list
+        FreshTests: string option
         Verbose: bool
     }
 
@@ -74,6 +81,8 @@ let noCommandLineSettings =
         Sample = None
         SamplePerClass = None
         Seed = None
+        SampleClasses = []
+        FreshTests = None
         Verbose = false
     }
 
@@ -145,6 +154,8 @@ let merge (workingDirectory: string) (configFile: string option) (file: FileSett
             Sample = cli.Sample
             SamplePerClass = cli.SamplePerClass
             Seed = cli.Seed
+            SampleClasses = cli.SampleClasses
+            FreshTests = cli.FreshTests
             Verbose = cli.Verbose
             WorkingDirectory = workingDirectory
             ConfigFile = configFile
@@ -176,6 +187,15 @@ let merge (workingDirectory: string) (configFile: string option) (file: FileSett
                 "--sample and --sample-per-class can't be combined"
             if cli.Seed.IsSome && cli.Sample.IsNone && cli.SamplePerClass.IsNone then
                 "--seed only applies with --sample or --sample-per-class"
+            match cli.FreshTests with
+            | Some v when not (List.contains v [ "auto"; "selected"; "all"; "both" ]) ->
+                $"--fresh-tests must be auto, selected, all or both, not {v}"
+            | _ -> ()
+            for c in cli.SampleClasses do
+                if not (List.contains c [ "warm"; "warmWide"; "fresh" ]) then
+                    $"--sample-class must be warm, warmWide or fresh, not {c}"
+            if not cli.SampleClasses.IsEmpty && cli.SamplePerClass.IsNone then
+                "--sample-class only applies with --sample-per-class"
         ]
 
     if List.isEmpty problems then

@@ -136,12 +136,50 @@ let ``a mutant whose site never runs while it's active gets no verdict`` () =
 
     let result = host prepared 1 assembly
 
-    let warm =
-        result.Outcomes |> Seq.filter (fun o -> o.Mode = RunMode.Warm) |> List.ofSeq
+    // Every mutant that ran, warm or in a fresh process (where warm runs that didn't reach their site go, M2 T3).
+    let ran =
+        result.Outcomes |> Seq.filter (fun o -> o.Mode <> RunMode.None) |> List.ofSeq
 
-    Assert.NotEmpty warm
-    Assert.All(warm, fun o -> Assert.Equal(MutantStatus.Ignored, o.Status))
-    Assert.All(warm, fun o -> Assert.Contains("never ran", o.Note))
+    Assert.NotEmpty ran
+    Assert.Contains(ran, fun o -> o.Mode = RunMode.Fresh)
+    Assert.All(ran, fun o -> Assert.Equal(MutantStatus.Ignored, o.Status))
+    Assert.All(ran, fun o -> Assert.Contains("never ran", o.Note))
+
+[<Fact>]
+let ``once-per-process mutants get the same verdicts with their selected tests in fresh processes as with the whole suite``
+    ()
+    =
+    skipWhenAsked ()
+    // M2 T3 (exit criterion 2 on the benchmark): xUnit v3's suite has a module value reached from once-per-process
+    // code. With the fresh-process map forced, it runs only the tests that reach it.
+    let prepared = edgeCases.Value
+
+    let assembly =
+        prepared.Assemblies
+        |> List.find (fun a -> a.EndsWith "EdgeCases.Tests.XunitV3.dll")
+
+    let fresh (r: ProjectResult) =
+        r.Outcomes
+        |> Seq.filter (fun o -> o.Mode = RunMode.Fresh)
+        |> Seq.map (fun o -> o.Id, o)
+        |> Map.ofSeq
+
+    let selectedRun =
+        hostWith FreshTests.Selected prepared prepared.Generation.NextId assembly
+
+    let selected = fresh selectedRun
+
+    let all =
+        fresh (hostWith FreshTests.All prepared prepared.Generation.NextId assembly)
+
+    Assert.NotEmpty selected
+    Assert.True(selectedRun.FreshUnits > 0)
+    Assert.Equal<int list>(Map.keys all |> List.ofSeq, Map.keys selected |> List.ofSeq)
+
+    for KeyValue(id, o) in selected do
+        Assert.Equal(all[id].Status, o.Status)
+        Assert.True(o.Selected.HasValue && o.Selected.Value < selectedRun.Tests, $"#{id}: {o.Note}")
+        Assert.False(all[id].Selected.HasValue, $"#{id} was selected under All: {all[id].Note}")
 
 /// Every file under `root` outside Instar's folder, with its content's hash.
 let private snapshot (root: string) =

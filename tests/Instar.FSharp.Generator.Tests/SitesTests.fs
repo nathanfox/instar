@@ -568,6 +568,7 @@ let private site kind start finish =
         Enclosing = ""
         Generic = false
         InlineFunction = None
+        InstanceLazy = false
     }
 
 [<Fact>]
@@ -582,3 +583,44 @@ let ``dedupe keeps nested sites, outer first, and removes repeats and partial ov
 
     Assert.Equal<Site list>([ outer; inner; sameSpanOtherKind ], kept)
     Assert.Equal<Site list>([ partial; repeat ], removed |> List.sortBy _.Start |> List.rev)
+
+// ---------------------------------------------------------------- Lazy values (M2 decision D2)
+
+let private lazyFlags lines =
+    (sitesOf lines).Sites
+    |> List.map (fun s -> s.Mutants.Head.Original, s.InstanceLazy)
+
+[<Fact>]
+let ``a lazy held at module level or in a static let is once per process`` () =
+    Assert.Equal<(string * bool) list>(
+        [ "+", false; "-", false ],
+        lazyFlags
+            [
+                "let table = lazy (1 + 2)"
+                "type Parser() ="
+                "    static let shared = lazy (3 - 4)"
+                "    member _.Value = shared.Value"
+            ]
+    )
+
+[<Fact>]
+let ``a lazy in a function, a member, a lambda or an instance let is per call or per object`` () =
+    Assert.Equal<(string * bool) list>(
+        [ "+", true; "-", true; "*", true; "/", true; "%", true ],
+        lazyFlags
+            [
+                "let make (x: int) = lazy (x + 1)"
+                "type Holder(x: int) ="
+                "    let cached = lazy (x - 1)"
+                "    member _.Lazy = lazy (x * 2)"
+                "    member val Auto = lazy (x / 2)"
+                "let makers = [ fun (x: int) -> lazy (x % 2) ]"
+            ]
+    )
+
+[<Fact>]
+let ``code outside any lazy, or a function called from one, isn't marked`` () =
+    Assert.Equal<(string * bool) list>(
+        [ "+", false; "-", true ],
+        lazyFlags [ "let compute (x: int) = x + 1"; "let make (x: int) = lazy (compute x - 1)" ]
+    )

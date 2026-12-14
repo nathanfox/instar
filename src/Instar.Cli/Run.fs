@@ -220,6 +220,18 @@ let private config (settings: Settings) (root: string) (seed: int option) =
     |> Option.iter (fun n -> o["samplePerClass"] <- JsonValue.Create n)
 
     seed |> Option.iter (fun s -> o["seed"] <- JsonValue.Create s)
+
+    if not settings.SampleClasses.IsEmpty then
+        o["sampleClasses"] <-
+            JsonArray(
+                settings.SampleClasses
+                |> List.map (fun c -> JsonValue.Create c :> JsonNode)
+                |> Array.ofList
+            )
+
+    settings.FreshTests
+    |> Option.iter (fun v -> o["freshTests"] <- JsonValue.Create v)
+
     o
 
 /// A test assembly to run: its project, framework and path, and its name in the report.
@@ -465,6 +477,31 @@ let private execute (version: string) (settings: Settings) (o: Output) (runFolde
             ExtraTimeout = TimeSpan.FromSeconds(float settings.Timeouts.ExtraSeconds),
             SamplePerClass = Option.toNullable settings.SamplePerClass,
             Seed = defaultArg seed 0,
+            FreshTests =
+                (match settings.FreshTests with
+                 | Some "selected" -> FreshTests.Selected
+                 | Some "all" -> FreshTests.All
+                 | Some "both" -> FreshTests.Both
+                 | _ -> FreshTests.Auto),
+            SampleClasses =
+                (if settings.SampleClasses.IsEmpty then
+                     null
+                 else
+                     Collections.Generic.HashSet(
+                         settings.SampleClasses
+                         |> List.map (function
+                             | "warm" -> CostClass.Warm
+                             | "warmWide" -> CostClass.WarmWide
+                             | _ -> CostClass.Fresh)
+                     )),
+            InstanceLazy =
+                Collections.Generic.HashSet(
+                    [
+                        for s in generation.Sites do
+                            if s.Site.InstanceLazy && not s.Dropped then
+                                yield! Generation.mutants s |> List.map fst
+                    ]
+                ),
             Log = Action<string> o.Detail
         )
 
@@ -509,6 +546,16 @@ let private execute (version: string) (settings: Settings) (o: Output) (runFolde
                     + $"{count MutantStatus.Timeout} timed out, {count MutantStatus.RuntimeError} crashed, "
                     + $"{count MutantStatus.Ignored} without a verdict; {seconds watch.Elapsed}"
                 )
+
+                if result.FreshCompared > 0 then
+                    let differing =
+                        if result.FreshDiffering.Count = 0 then
+                            "all in the same class"
+                        else
+                            let ids = result.FreshDiffering |> Seq.map (sprintf "#%d") |> String.concat ", "
+                            $"{result.FreshDiffering.Count} in another class: {ids}"
+
+                    o.Say $"  fresh runs both ways: {result.FreshCompared} compared, {differing}"
 
                 yield ({ Name = a.Name; Result = result }: Results.TestRun)
         ]

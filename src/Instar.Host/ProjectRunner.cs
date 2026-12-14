@@ -8,7 +8,8 @@ namespace Instar.Host;
 /// <param name="Tests">How many tests the warm baseline ran (0 when no mutant was run here).</param>
 /// <param name="ColdBaseline">The coverage run's time: all tests, in an ordinary process.</param>
 /// <param name="Covered">The mutant ids any test reached.</param>
-/// <param name="OncePerProcess">Covered ids reached from code that runs once per process: they run cold.</param>
+/// <param name="OncePerProcess">Covered ids reached from code that runs once per process: they run in fresh
+/// processes.</param>
 /// <param name="TestsReaching">Each mutant id's tests, by display name, from per-test coverage.</param>
 /// <param name="Outcomes">One per mutant asked for.</param>
 /// <param name="Restarts">How many times the warm process was restarted.</param>
@@ -34,6 +35,21 @@ public sealed record ProjectResult(
     /// <summary>Each covered mutant's cost class, run or not (a sample runs only some), as known before running it.
     /// Empty for mutants other than once-per-process ones when the warm process didn't start (no mutant to run).</summary>
     public IReadOnlyDictionary<int, CostClass> Planned { get; init; } = new Dictionary<int, CostClass>();
+
+    /// <summary>How long the fresh-process coverage map took (zero when no mutant needed a fresh process).</summary>
+    public TimeSpan FreshMap { get; init; }
+
+    /// <summary>The fresh-process coverage map's units: one per test, or one per group (0: not built).</summary>
+    public int FreshUnits { get; init; }
+
+    /// <summary>With <see cref="FreshTests.Both" />: how many fresh runs were checked against the whole suite.</summary>
+    public int FreshCompared { get; init; }
+
+    /// <summary>
+    /// With <see cref="FreshTests.Both" />: the mutants whose verdict with their selected tests is in another class
+    /// (detected, survived, no verdict) than with the whole suite.
+    /// </summary>
+    public IReadOnlyList<int> FreshDiffering { get; init; } = [];
 }
 
 /// <summary>Runs one test project's mutants (PoC 1's host, with the real-world trial's changes).</summary>
@@ -41,6 +57,31 @@ public static class ProjectRunner
 {
     /// <summary>How much of a failed baseline's output the log keeps: a stack trace per failing test adds up.</summary>
     private const int LoggedOutputLines = 200;
+
+    /// <summary>
+    /// The fresh-process coverage map runs each test alone when that many launches cost at most this (M2 decision D2's
+    /// option A: the finest selection, for small or cheap-to-start suites); otherwise it runs each group (option B).
+    /// Provisional until estimates (D6) can weigh the two.
+    /// </summary>
+    private static readonly TimeSpan PerTestBudget = TimeSpan.FromSeconds(30);
+
+    /// <summary>One unit of the fresh-process coverage map: a test or a group, run alone in a new process.</summary>
+    /// <param name="Uids">Its tests.</param>
+    /// <param name="Selectors">What selects them (uids, or display names where uids select nothing).</param>
+    /// <param name="Usable">It passed alone, so a selection may name it.</param>
+    /// <param name="Results">The uids its run reported.</param>
+    /// <param name="Elapsed">Launch to last result.</param>
+    /// <param name="Hits">The sites it reached.</param>
+    private sealed record FreshUnit(
+        List<string> Uids,
+        List<string> Selectors,
+        bool Usable,
+        HashSet<string> Results,
+        TimeSpan Elapsed,
+        HashSet<int> Hits);
+
+    /// <summary>What a fresh run selects: the tests (null: all), how many results to expect, and its expected time.</summary>
+    private sealed record FreshSelection(List<string>? Selectors, List<string>? Uids, int ExpectedResults, TimeSpan Expected);
 
     /// <summary>
     /// Why the test framework can't run warm, if it can't: NUnit 3 fails every request after the first under its MTP
@@ -114,13 +155,26 @@ public static class ProjectRunner
         }
 
         var lines = File.Exists(coverageFile) ? File.ReadAllLines(coverageFile) : [];
-        var covered = lines.Where(l => l.StartsWith("hit ", StringComparison.Ordinal)).Select(l => int.Parse(l[4..])).ToHashSet();
-        var once = lines.Where(l => l.StartsWith("once ", StringComparison.Ordinal)).Select(l => int.Parse(l[5..])).ToHashSet();
+        HashSet<int> Ids(string prefix) => lines.Where(l => l.StartsWith(prefix, StringComparison.Ordinal))
+            .Select(l => int.Parse(l[prefix.Length..])).ToHashSet();
+        var covered = Ids("hit ");
         var wanted = mutants.ToHashSet();
         var running = toRun is null ? wanted : toRun.Where(wanted.Contains).ToHashSet();
         covered.IntersectWith(wanted);
-        once.IntersectWith(covered);
-        options.Log($"{name}: {covered.Count} of {wanted.Count} mutants covered, {once.Count} from once-per-process code");
+        // Reached from a static initialiser: once per process. Reached only through a Lazy factory: once per Lazy
+        // value, which is once per process unless the generator places the site in a per-instance lazy; those run
+        // warm first and move to a fresh process if their site didn't run (an object can hold its lazy for the whole
+        // process: Argu keeps its parsers in a static let).
+        var fromStatic = Ids("once ");
+        fromStatic.IntersectWith(covered);
+        var fromLazy = Ids("lazy ");
+        fromLazy.IntersectWith(covered);
+        fromLazy.ExceptWith(fromStatic);
+        var lazyWarm = fromLazy.Where(options.InstanceLazy.Contains).ToHashSet();
+        var once = fromStatic.Union(fromLazy.Except(lazyWarm)).ToHashSet();
+        options.Log($"{name}: {covered.Count} of {wanted.Count} mutants covered, {once.Count} run in fresh processes "
+                    + $"({fromStatic.Count} from static initialisers, {fromLazy.Count - lazyWarm.Count} from lazy values), "
+                    + $"{lazyWarm.Count} in per-instance lazy values tried warm first");
 
         var outcomes = mutants.Where(id => running.Contains(id) && !covered.Contains(id))
             .Select(id => new MutantOutcome(id, MutantStatus.NoCoverage, TimeSpan.Zero, RunMode.None, "no test reaches it"))
@@ -181,7 +235,193 @@ public static class ProjectRunner
         if (options.SamplePerClass is { } perClass)
         {
             toTest = SamplePerClass(toTest, planned, perClass, options.Seed);
+            if (options.SampleClasses is { } only)
+                toTest = toTest.Where(id => only.Contains(planned[id])).ToList();
             options.Log($"{name}: sampling at most {perClass} mutants per cost class: {toTest.Count} to run");
+        }
+
+        // Fresh processes (M2 decision D2), each with a control file of its own, and a coverage map of which tests
+        // reach what when each runs in a new process, built the first time a mutant needs one.
+        var fresh = new FreshServer(testAssembly, workDirectory, name, hitCapacity, options);
+        List<FreshUnit>? freshUnits = null;
+        Dictionary<int, List<FreshUnit>>? reachingUnits = null;
+        var freshMapTime = TimeSpan.Zero;
+
+        // The map pays only when it saves more than it costs: each unit is a launch and a process's start-up (about
+        // twice the warm server's start), and the units run every test once between them; without it, each mutant
+        // that needs a fresh process runs the whole suite in one. Decided once, from the mutants known to need one
+        // or likely to (per-instance lazies go fresh unless killed warm).
+        var freshPlanned = toTest.Count(id => once.Contains(id) || lazyWarm.Contains(id));
+        bool? mapPays = null;
+
+        async Task<List<FreshUnit>?> FreshMap()
+        {
+            if (freshUnits is not null) return freshUnits;
+            if (mapPays == false) return null;
+            var mapWatch = Stopwatch.StartNew();
+            try
+            {
+                return await BuildFreshMap();
+            }
+            catch (Exception e) when (e is not FrameworkFailureException)
+            {
+                // Built whole or not at all: whatever failed, the mutants run the whole suite.
+                options.Log($"{name}: the fresh-process map failed ({e.GetType().Name}: {e.Message}); fresh runs use the whole suite");
+                mapPays = false;
+                return null;
+            }
+            finally
+            {
+                freshMapTime = mapWatch.Elapsed;
+            }
+        }
+
+        async Task<List<FreshUnit>?> BuildFreshMap()
+        {
+            var passing = warm.Passing;
+            var perTest = passing.Count * Math.Max(warm.StartTime.TotalSeconds, 0.05) <= PerTestBudget.TotalSeconds;
+            var groups = new Dictionary<string, string>();
+            if (!perTest)
+            {
+                try
+                {
+                    groups = await fresh.DiscoverGroupsAsync(options.LimitFor(baseline.Duration));
+                }
+                catch (Exception e) when (e is not FrameworkFailureException)
+                {
+                    // Too many tests to run each alone: without groups, the whole suite is the cheaper choice.
+                    options.Log($"{name}: test discovery failed ({e.InnerException?.GetType().Name ?? e.GetType().Name}); fresh runs use the whole suite");
+                    mapPays = false;
+                    return null;
+                }
+            }
+
+            var units = passing
+                .GroupBy(uid => perTest ? uid : groups.GetValueOrDefault(uid, $"test {uid}"))
+                .Select(g => g.ToList())
+                .ToList();
+            var unitCost = 2 * Math.Max(warm.StartTime.TotalSeconds, 0.05);
+            var mapCost = units.Count * unitCost + baseline.Duration.TotalSeconds;
+            var wholeCost = freshPlanned * (baseline.Duration.TotalSeconds + unitCost);
+            mapPays = options.FreshTests is FreshTests.Selected or FreshTests.Both || mapCost < wholeCost;
+            if (mapPays == false)
+            {
+                options.Log($"{name}: no fresh-process map: {units.Count} {(perTest ? "tests" : "groups")} would cost about "
+                            + $"{mapCost:F0} s, more than {freshPlanned} whole-suite runs (about {wholeCost:F0} s)");
+                return null;
+            }
+
+            var unitLimit = options.LimitFor(baseline.Duration);
+            var built = new List<FreshUnit>();
+            foreach (var uids in units)
+            {
+                // Select as the per-test map found works (uid, or display name for Expecto); without it, by uid first.
+                var selectors = uids.Select(u => map?.GetValueOrDefault(u)?.Selector ?? u).Distinct().ToList();
+                var r = await fresh.RunAsync(-1, selectors, unitLimit);
+                if (r.Finals.Count == 0 && !r.TimedOut && r.Crash is null)
+                {
+                    selectors = uids.Select(u => warm.Names.GetValueOrDefault(u, u)).Distinct().ToList();
+                    r = await fresh.RunAsync(-1, selectors, unitLimit);
+                }
+
+                var usable = !r.TimedOut && r.Crash is null && r.Finals.Count >= uids.Count &&
+                             !r.Finals.Values.Any(WarmServer.IsFailure);
+                if (!usable)
+                    options.Log($"  fresh-process map: {uids.Count} test(s) from '{warm.Names.GetValueOrDefault(uids[0], uids[0])}' "
+                                + (r.TimedOut ? "timed out" : r.Crash is { } c ? $"crashed ({c})" : $"gave {r.Finals.Count} results, {r.Finals.Values.Count(WarmServer.IsFailure)} failing")
+                                + " alone; the mutants they reach run the whole suite");
+                built.Add(new FreshUnit(uids, selectors, usable, r.Finals.Keys.ToHashSet(), r.Elapsed, r.Hits));
+            }
+
+            var reaching = new Dictionary<int, List<FreshUnit>>();
+            foreach (var unit in built)
+                foreach (var id in unit.Hits)
+                    (reaching.TryGetValue(id, out var l) ? l : reaching[id] = []).Add(unit);
+            (freshUnits, reachingUnits) = (built, reaching);
+            options.Log($"{name}: fresh-process map of {built.Count} {(perTest ? "tests" : "groups")}");
+            return built;
+        }
+
+        var wholeSuite = new FreshSelection(null, null, tests, baseline.Duration);
+
+        async Task<FreshSelection> FreshTestsFor(int id)
+        {
+            if (!options.SelectTests || options.FreshTests == FreshTests.All || await FreshMap() is null)
+                return wholeSuite;
+            if (!reachingUnits!.TryGetValue(id, out var units) || units.Count == 0 || units.Any(u => !u.Usable))
+                return wholeSuite;
+            var uids = units.SelectMany(u => u.Uids).Distinct().ToList();
+            testsReaching[id] = uids.Select(u => warm.Names.GetValueOrDefault(u, u)).Order(StringComparer.Ordinal).ToList();
+            var expected = TimeSpan.FromTicks(Math.Min(units.Sum(u => u.Elapsed.Ticks), baseline.Duration.Ticks));
+            return new FreshSelection(units.SelectMany(u => u.Selectors).Distinct().ToList(), uids,
+                units.SelectMany(u => u.Results).Distinct().Count(), expected);
+        }
+
+        var freshCompared = 0;
+        var freshDiffering = new List<int>();
+
+        // With FreshTests.Both: the selected tests' verdict, checked against the whole suite's.
+        async Task<MutantOutcome> Fresh(int id, string why)
+        {
+            var outcome = await FreshOnce(id, why, selectedTests: true);
+            if (options.FreshTests != FreshTests.Both || outcome.Selected is null) return outcome;
+            var whole = await FreshOnce(id, why, selectedTests: false);
+            freshCompared++;
+            var agree = VerdictClass(outcome.Status) == VerdictClass(whole.Status);
+            if (!agree) freshDiffering.Add(id);
+            options.Log($"  #{id} both ways: selected {outcome.Status}, whole suite {whole.Status}{(agree ? "" : " (DIFFERENT)")}");
+            return outcome with { Note = $"{outcome.Note}; the whole suite: {whole.Status}" };
+        }
+
+        async Task<MutantOutcome> FreshOnce(int id, string why, bool selectedTests)
+        {
+            var selection = selectedTests ? await FreshTestsFor(id) : wholeSuite;
+            var limit = options.LimitFor(selection.Expected);
+            var r = await fresh.RunAsync(id, selection.Selectors, limit);
+            if (!r.Hits.Contains(id) && !r.TimedOut && r.Crash is null && selection.Selectors is not null)
+            {
+                // The tests that reached it alone didn't reach it with the mutant active: the whole suite decides.
+                selection = wholeSuite;
+                limit = options.LimitFor(selection.Expected);
+                r = await fresh.RunAsync(id, null, limit);
+                why += "; the whole suite, as the tests that reach it didn't run it";
+            }
+
+            MutantOutcome Outcome(MutantStatus status, string note) =>
+                new(id, status, r.Elapsed, RunMode.Fresh, $"{why}; {note}")
+                {
+                    Tests = r.Finals.Count,
+                    Selected = selection.Uids?.Count,
+                    Expected = selection.Expected,
+                    Limit = limit,
+                };
+
+            var ran = r.Hits.Contains(id);
+            // A hang or crash counts even when the hit map doesn't show the site (M1's cold runs, judged by exit code,
+            // counted it too): a child process the tests start may not share the map.
+            if (r.TimedOut)
+                return Outcome(MutantStatus.Timeout, ran ? "stopped at the time limit" : "stopped at the time limit, its site not seen to run");
+            if (r.Crash is { } crash)
+                return Outcome(MutantStatus.RuntimeError, $"the test process failed ({crash})" + (ran ? "" : ", its site not seen to run"));
+            // Its site never ran while it was active: the tests' results say nothing about it.
+            if (!ran) return Outcome(MutantStatus.Ignored, "its site never ran while it was active, so no verdict");
+
+            if (WarmServer.Foreign(r.Finals, warm.Known) is { } node)
+            {
+                // A failure outside the baseline's tests: the mutant broke test loading (a kill), unless the same
+                // selection fails that way with no mutant active too.
+                var check = await fresh.RunAsync(-1, selection.Selectors, limit);
+                return !check.TimedOut && check.Crash is null && WarmServer.Foreign(check.Finals, warm.Known) is null &&
+                       !check.Finals.Values.Any(WarmServer.IsFailure)
+                    ? Outcome(MutantStatus.Killed, $"a failure outside any test (node '{node}'), which the run with no mutant active didn't have")
+                    : Outcome(MutantStatus.Ignored, $"a failure outside any test (node '{node}'), and the run with no mutant active failed too, so no verdict");
+            }
+
+            var failed = r.Finals.Values.Count(WarmServer.IsFailure);
+            if (failed > 0) return Outcome(MutantStatus.Killed, $"{r.Finals.Count} tests, {failed} failed");
+            if (r.Finals.Count < selection.ExpectedResults)
+                return Outcome(MutantStatus.RuntimeError, $"only {r.Finals.Count}/{selection.ExpectedResults} results");
+            return Outcome(MutantStatus.Survived, $"{r.Finals.Count} tests, 0 failed");
         }
 
         // 3. The mutants.
@@ -207,6 +447,13 @@ public static class ProjectRunner
                 run = await warm.RunMutantAsync(id);
             }
 
+            // A per-instance lazy: only a kill counts warm. Another object may hold a value computed earlier in this
+            // process, unmutated, so anything else is decided in a fresh one.
+            if (lazyWarm.Contains(id))
+                return run.Executed && run.Outcome.Status == MutantStatus.Killed ? run.Outcome
+                    : warm.Broken ? await Cold(id, "fresh process: the warm process couldn't restart")
+                    : await Fresh(id, "fresh process: in a lazy value the warm process may have computed already");
+
             if (run.Executed) return run.Outcome;
             // A timeout or crash whose recovery failed: the warm process is gone, so the retry runs cold.
             if (warm.Broken) return await Cold(id, "fresh process: the warm process couldn't restart");
@@ -219,28 +466,23 @@ public static class ProjectRunner
                 if (full.Executed)
                     return full.Outcome with { Note = $"full suite, as the tests that reach it didn't run it: {full.Outcome.Note}" };
                 if (warm.Broken) return await Cold(id, "fresh process: the warm process couldn't restart");
-                run = full;
             }
 
-            // A hang or crash before the site ran may still be the mutant's doing (in a child process, say, whose hits
-            // the warm hit map doesn't see): a fresh process, judged as once-per-process mutants are, decides it.
-            if (run.Outcome.Status is MutantStatus.Timeout or MutantStatus.RuntimeError)
-                return await Cold(id, "fresh process: the warm run stopped before its site ran");
-
-            return new MutantOutcome(id, MutantStatus.Ignored, run.Outcome.Duration, RunMode.Warm,
-                selected
-                    ? "its site never ran while it was active, with its tests or the full suite, so no verdict"
-                    : "its site never ran while it was active, so no verdict");
+            // Still not run warm: code that runs once per process without coverage seeing it so, a hang or crash
+            // before the site ran (in a child process, say, whose hits the warm hit map doesn't see), or tests that
+            // don't reach it this time. A fresh process, with the mutant active from the start, decides it.
+            return await Fresh(id, "fresh process: its site never ran in the warm process");
         }
 
         foreach (var id in toTest)
         {
             var each = Stopwatch.StartNew();
+            var mapBefore = freshMapTime; // a map built during this mutant is reported apart (FreshMap), not as its time
             var outcome =
-                once.Contains(id) ? await Cold(id, "fresh process: reached from once-per-process code")
+                once.Contains(id) ? await Fresh(id, "fresh process: reached from once-per-process code")
                 : warm.Broken ? await Cold(id, "fresh process: the warm process couldn't restart")
                 : await Warm(id);
-            outcome = outcome with { Elapsed = each.Elapsed };
+            outcome = outcome with { Elapsed = each.Elapsed - (freshMapTime - mapBefore) };
             outcomes.Add(outcome);
             options.Log($"  #{id} {outcome.Status} {outcome.Duration.TotalMilliseconds:F0} ms ({outcome.Mode}): {outcome.Note}");
         }
@@ -252,6 +494,10 @@ public static class ProjectRunner
             WarmBaseline = warm.Baseline,
             TestMap = testMap,
             Planned = planned,
+            FreshMap = freshMapTime,
+            FreshUnits = freshUnits?.Count ?? 0,
+            FreshCompared = freshCompared,
+            FreshDiffering = freshDiffering,
         };
     }
 
@@ -273,6 +519,13 @@ public static class ProjectRunner
 
         return mutants.Where(chosen.Contains).ToList();
     }
+
+    /// <summary>A verdict's class, as the acceptance comparison groups them: detected, survived, or the status itself.</summary>
+    internal static string VerdictClass(MutantStatus status) => status switch
+    {
+        MutantStatus.Killed or MutantStatus.Timeout or MutantStatus.RuntimeError => "detected",
+        _ => status.ToString(),
+    };
 
     /// <summary>
     /// The cost class of a warm mutant that runs <paramref name="selected" /> of the suite's

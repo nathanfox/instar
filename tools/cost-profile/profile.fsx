@@ -99,6 +99,9 @@ type Fixed =
         WarmStart: float
         WarmBaseline: float
         TestMap: float
+        /// The fresh-process coverage map (M2 T3; 0 in older reports).
+        FreshMap: float
+        FreshUnits: int
         Restarts: int
         Mutants: float
     }
@@ -118,6 +121,8 @@ let fixedCosts =
                     WarmStart = p.GetProperty("warmStart").GetDouble()
                     WarmBaseline = p.GetProperty("warmBaseline").GetDouble()
                     TestMap = p.GetProperty("testMap").GetDouble()
+                    FreshMap = tryProp p "freshMap" |> Option.map _.GetDouble() |> Option.defaultValue 0.0
+                    FreshUnits = tryProp p "freshUnits" |> Option.map _.GetInt32() |> Option.defaultValue 0
                     Restarts = p.GetProperty("restarts").GetInt32()
                     Mutants = p.GetProperty("mutants").GetDouble()
                 }
@@ -189,13 +194,14 @@ let lines =
 
         for p in fixedCosts do
             let mine = costs |> List.filter (fun c -> c.Project = p.Name)
-            let fixedTotal = p.CoverageRun + p.WarmStart + p.WarmBaseline + p.TestMap
+            let fixedTotal = p.CoverageRun + p.WarmStart + p.WarmBaseline + p.TestMap + p.FreshMap
             fixedAll <- fixedAll + fixedTotal
 
             $"## {p.Name}"
             ""
             $"- **Tests:** {p.Tests}; **restarts:** {p.Restarts}"
             $"- **Fixed costs:** {seconds fixedTotal}: coverage run {seconds p.CoverageRun}, warm start {seconds p.WarmStart}, warm baseline {seconds p.WarmBaseline}, per-test map {seconds p.TestMap}"
+                + (if p.FreshUnits > 0 then $", fresh-process map {seconds p.FreshMap} ({p.FreshUnits} units)" else "")
             ""
             "| Class | Covered | Run | Elapsed (run) | Median | 90th | Max | Timeouts' share | Outcomes | Projected, all covered |"
             "|---|---|---|---|---|---|---|---|---|---|"
@@ -215,11 +221,11 @@ let lines =
                     let timeouts =
                         runs |> List.filter (fun r -> r.Status = "Timeout") |> List.sumBy _.Elapsed
 
-                    // A warm-class mutant runs cold when the warm server couldn't restart, or its warm run hung or
-                    // crashed before its site ran: part of what the class costs, but counted, as it's not the norm.
+                    // A warm-class mutant moves to a fresh or cold process when the warm server couldn't restart, or
+                    // its site didn't run warm: part of what the class costs, but counted, as it's not the norm.
                     let fallbacks =
                         if k = "fresh" then 0
-                        else runs |> List.filter (fun r -> r.Mode = "cold") |> List.length
+                        else runs |> List.filter (fun r -> r.Mode <> "warm") |> List.length
 
                     let outcomes =
                         statusOrder
@@ -227,7 +233,8 @@ let lines =
                             match runs |> List.filter (fun r -> r.Status = s) |> List.length with
                             | 0 -> None
                             | n -> Some $"{s} {n}")
-                        |> fun parts -> if fallbacks > 0 then parts @ [ $"{fallbacks} ran cold" ] else parts
+                        |> fun parts ->
+                            if fallbacks > 0 then parts @ [ $"{fallbacks} moved to a fresh process" ] else parts
                         |> String.concat ", "
 
                     let projected =
@@ -269,6 +276,8 @@ let lines =
                 |> Array.ofList
                 |> Array.sort
 
+            // Before M2 T3, fresh-class mutants ran cold, against the coverage run; since, in fresh servers, against
+            // their expected time (the fresh-process map's units, or the coverage run for the whole suite).
             let freshRatios =
                 if p.CoverageRun > 0.0 then
                     finished
@@ -279,7 +288,16 @@ let lines =
                 else
                     [||]
 
-            if warmRatios.Length > 0 || freshRatios.Length > 0 then
+            let freshServerRatios =
+                finished
+                |> List.choose (fun (k, r) ->
+                    match k, r.Mode, r.Expected with
+                    | Some "fresh", "fresh", Some e when e > 0.0 -> Some(r.Duration / e)
+                    | _ -> None)
+                |> Array.ofList
+                |> Array.sort
+
+            if warmRatios.Length > 0 || freshRatios.Length > 0 || freshServerRatios.Length > 0 then
                 "| Time over expected (runs without a timeout) | Runs | Median | 90th | 99th | Max |"
                 "|---|---|---|---|---|---|"
 
@@ -287,7 +305,10 @@ let lines =
                     $"| Warm, against the selected tests' solo times | {warmRatios.Length} | {ratio (percentile 50.0 warmRatios)} | {ratio (percentile 90.0 warmRatios)} | {ratio (percentile 99.0 warmRatios)} | {ratio (Array.last warmRatios)} |"
 
                 if freshRatios.Length > 0 then
-                    $"| Fresh, against the coverage run | {freshRatios.Length} | {ratio (percentile 50.0 freshRatios)} | {ratio (percentile 90.0 freshRatios)} | {ratio (percentile 99.0 freshRatios)} | {ratio (Array.last freshRatios)} |"
+                    $"| Fresh, cold, against the coverage run | {freshRatios.Length} | {ratio (percentile 50.0 freshRatios)} | {ratio (percentile 90.0 freshRatios)} | {ratio (percentile 99.0 freshRatios)} | {ratio (Array.last freshRatios)} |"
+
+                if freshServerRatios.Length > 0 then
+                    $"| Fresh, in a server, against the expected time | {freshServerRatios.Length} | {ratio (percentile 50.0 freshServerRatios)} | {ratio (percentile 90.0 freshServerRatios)} | {ratio (percentile 99.0 freshServerRatios)} | {ratio (Array.last freshServerRatios)} |"
 
                 ""
 

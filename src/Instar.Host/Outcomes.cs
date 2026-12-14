@@ -31,8 +31,14 @@ public enum RunMode
     /// <summary>In the warm server, switched through the control file.</summary>
     Warm,
 
-    /// <summary>In a fresh process of its own.</summary>
+    /// <summary>In a fresh process of its own, run as an ordinary process: its verdict comes from the exit code.</summary>
     Cold,
+
+    /// <summary>
+    /// In a fresh server-mode process of its own, with the mutant active from the start and its selected tests run
+    /// through requests (M2 decision D2): its verdict comes from the tests' results.
+    /// </summary>
+    Fresh,
 }
 
 /// <summary>

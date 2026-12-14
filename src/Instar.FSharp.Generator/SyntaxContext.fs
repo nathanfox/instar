@@ -89,6 +89,39 @@ let bindingIsInline (path: SyntaxVisitorPath) =
         | _ -> None)
     |> Option.defaultValue false
 
+/// Inside a `lazy` whose value isn't held at module or type level: one in a function, lambda, object expression,
+/// member, or a class's instance `let` or auto-property, which is evaluated per call or per object rather than once per
+/// process (M2 decision D2). It's a hint, not a promise: an object holding the `lazy` may itself be cached for the
+/// process (Argu keeps its parsers in a `static let`), so the host runs such a mutant warm first and moves it to a fresh
+/// process when its site didn't run.
+let inInstanceLazy (path: SyntaxVisitorPath) =
+    let isFunction (b: SynBinding) =
+        match b with
+        | SynBinding(headPat = SynPat.LongIdent(argPats = SynArgPats.Pats(_ :: _))) -> true
+        | SynBinding(headPat = SynPat.LongIdent(argPats = SynArgPats.NamePatPairs(pats = _ :: _))) -> true
+        | _ -> false
+
+    // From the innermost `lazy` outward: the first holder decides.
+    let rec holder (nodes: SyntaxNode list) =
+        match nodes with
+        | [] -> false
+        | SyntaxNode.SynExpr(SynExpr.Lambda _ | SynExpr.MatchLambda _ | SynExpr.ObjExpr _) :: _ -> true
+        | SyntaxNode.SynBinding b :: _ when isFunction b -> true
+        | SyntaxNode.SynMemberDefn(SynMemberDefn.Member _) :: _ -> true
+        | SyntaxNode.SynMemberDefn(SynMemberDefn.LetBindings(isStatic = isStatic)) :: _ -> not isStatic
+        | SyntaxNode.SynMemberDefn(SynMemberDefn.AutoProperty(isStatic = isStatic)) :: _ -> not isStatic
+        | SyntaxNode.SynModule(SynModuleDecl.Let _) :: _ -> false
+        | _ :: rest -> holder rest
+
+    match
+        path
+        |> List.skipWhile (function
+            | SyntaxNode.SynExpr(SynExpr.Lazy _) -> false
+            | _ -> true)
+    with
+    | [] -> false
+    | _lazy :: outer -> holder outer
+
 /// The operator of an infix application's function part: `+` in `a + b`.
 let operatorIdent (e: SynExpr) =
     match e with

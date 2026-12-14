@@ -179,16 +179,26 @@ let prepare (suite: string) =
         Log = log
     }
 
-/// Runs one test application's live mutants through the host.
-let host (prepared: Prepared) (hitCapacity: int) (assembly: string) =
-    let options = HostOptions(Log = Action<string> prepared.Say)
+/// Runs one test application's live mutants through the host, choosing the tests of fresh-process runs, in a work
+/// folder of its own.
+let hostWith (freshTests: FreshTests) (prepared: Prepared) (hitCapacity: int) (assembly: string) =
+    let options =
+        HostOptions(Log = Action<string> prepared.Say, FreshTests = freshTests)
 
     let work =
-        Path.Combine(Path.GetDirectoryName prepared.Root, "work", Path.GetFileNameWithoutExtension assembly)
+        Path.Combine(
+            Path.GetDirectoryName prepared.Root,
+            $"work-{freshTests}",
+            Path.GetFileNameWithoutExtension assembly
+        )
 
     ProjectRunner.RunAsync(assembly, prepared.Live, hitCapacity, work, options)
     |> Async.AwaitTask
     |> Async.RunSynchronously
+
+/// Runs one test application's live mutants through the host.
+let host (prepared: Prepared) (hitCapacity: int) (assembly: string) =
+    hostWith FreshTests.Auto prepared hitCapacity assembly
 
 /// Scores a report on a suite's copy with compare.fsx, and returns the scorecard's text.
 let score (root: string) (json: string) =

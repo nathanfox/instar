@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using Microsoft.Testing.Platform.ServerMode.Client;
 
 namespace Instar.Host;
 
@@ -14,8 +13,7 @@ internal sealed class WarmServer(
     ControlFile control,
     HostOptions options) : IAsyncDisposable
 {
-    private MtpServerProcess? _process;
-    private MtpServerClient? _client;
+    private MtpSession? _session;
     private TimeSpan _timeout = TimeSpan.FromSeconds(10);
     private int _expectedTests;
     private List<string> _passing = [];
@@ -37,8 +35,14 @@ internal sealed class WarmServer(
     /// <summary>The display name of each test, by uid.</summary>
     public IReadOnlyDictionary<string, string> Names => _names;
 
+    /// <summary>The tests that passed in the baseline, by uid: the only ones a selection may name.</summary>
+    public IReadOnlyList<string> Passing => _passing;
+
+    /// <summary>Every test the baseline reported, by uid: a failure outside them is foreign.</summary>
+    public IReadOnlySet<string> Known => _known;
+
     // Skipped and other non-failing states don't count against a run.
-    private static bool IsFailure(string state) => state is "failed" or "error" or "timed-out" or "cancelled";
+    internal static bool IsFailure(string state) => state is "failed" or "error" or "timed-out" or "cancelled";
 
     /// <summary>One test run alone: the mutant ids it reached, its time (null: unusable alone), the selector that ran
     /// it (its uid, or its display name when the framework ignores uids) and the uids reported back.</summary>
@@ -238,60 +242,25 @@ internal sealed class WarmServer(
     }
 
     /// <summary>A failed node that is not one of the baseline's tests, if any.</summary>
-    private string? Foreign(Dictionary<string, string> finals) =>
-        finals.FirstOrDefault(kv => !_known.Contains(kv.Key) && IsFailure(kv.Value)).Key;
+    private string? Foreign(Dictionary<string, string> finals) => Foreign(finals, _known);
+
+    /// <summary>A failed node that is not one of the <paramref name="known" /> tests, if any.</summary>
+    internal static string? Foreign(Dictionary<string, string> finals, IReadOnlySet<string> known) =>
+        finals.FirstOrDefault(kv => !known.Contains(kv.Key) && IsFailure(kv.Value)).Key;
 
     /// <summary>Runs the given tests (null: all) and returns each test's final state by uid.</summary>
-    private async Task<(Dictionary<string, string> Finals, TimeSpan Elapsed)> RunAsync(
-        IReadOnlyCollection<string>? selectors, TimeSpan timeout)
-    {
-        var final = new Dictionary<string, string>();
-
-        void OnUpdate(object? _, MtpTestNodeUpdateEventArgs e)
-        {
-            foreach (var c in e.Changes)
-            {
-                if (c.Uid is { } uid && c.DisplayName is { } name)
-                    lock (_names) _names[uid] = name;
-                if (c.Uid is { } uid2 && c.ExecutionState is { } s && s is not ("in-progress" or "discovered"))
-                    lock (final) final[uid2] = s;
-            }
-        }
-
-        var client = _client ?? throw new InvalidOperationException("the test process isn't running");
-        client.TestNodesUpdated += OnUpdate;
-        var watch = Stopwatch.StartNew();
-        try
-        {
-            // On the thread pool, so a request that blocks before returning its task can't evade the timeout.
-            var run = selectors is null
-                ? Task.Run(() => client.RunTestsAsync())
-                : Task.Run(() => client.RunTestsAsync(selectors));
-            if (await Task.WhenAny(run, Task.Delay(timeout)) != run)
-            {
-                // The abandoned request faults once the process is stopped; observe that, so it isn't reported as
-                // an unobserved task exception.
-                _ = run.ContinueWith(t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted);
-                throw new TimeoutException();
-            }
-
-            await run;
-            lock (final) return (new Dictionary<string, string>(final), watch.Elapsed);
-        }
-        finally
-        {
-            client.TestNodesUpdated -= OnUpdate;
-        }
-    }
+    private Task<(Dictionary<string, string> Finals, TimeSpan Elapsed)> RunAsync(
+        IReadOnlyCollection<string>? selectors, TimeSpan timeout) =>
+        (_session ?? throw new InvalidOperationException("the test process isn't running"))
+        .RunAsync(selectors, timeout, _names);
 
     private async Task LaunchAsync()
     {
-        var clientOptions = new MtpServerClientOptions { ClientName = "instar", IsStateful = true };
-        clientOptions.EnvironmentVariables["INSTAR_MUTANT_FILE"] = control.Path;
-        foreach (var (k, v) in options.Environment) clientOptions.EnvironmentVariables[k] = v;
-        _process = await MtpServerProcess.StartAsync(testAssembly, clientOptions);
-        _client = new MtpServerClient(_process.Connection, clientOptions);
-        await _client.InitializeAsync();
+        var environment = new Dictionary<string, string?>(options.Environment)
+        {
+            ["INSTAR_MUTANT_FILE"] = control.Path,
+        };
+        _session = await MtpSession.LaunchAsync(testAssembly, environment);
     }
 
     private async Task RestartAsync()
@@ -316,33 +285,14 @@ internal sealed class WarmServer(
 
     private async Task StopAsync()
     {
-        // Never by process id. MtpServerProcess.ProcessId returns 0 once the server has exited, and a crashing server
-        // can exit between any check and the read. Process.GetProcessById(0) succeeds on macOS (kernel_task), and
-        // Kill(entireProcessTree: true) then sends kill(0, SIGSTOP): it stops every process in the host's own process
-        // group, the host included. Dispose() kills through its own Process handle instead (bounded, 5 s).
-        var client = _client;
-        var process = _process;
-        _client = null;
-        _process = null;
-        // Disposal waits for the transport and the process; off this thread so Bounded() can time it out.
-        await Task.Run(() =>
-        {
-            client?.Dispose();
-            process?.Dispose();
-        });
+        var session = _session;
+        _session = null;
+        if (session is not null) await session.StopAsync();
     }
 
     public async ValueTask DisposeAsync()
     {
-        try
-        {
-            if (_client is not null) await _client.ExitAsync().WaitAsync(TimeSpan.FromSeconds(10));
-        }
-        catch (Exception)
-        {
-            // Stopped below either way.
-        }
-
+        if (_session is not null) await _session.ExitAsync(TimeSpan.FromSeconds(10));
         await StopAsync();
     }
 }

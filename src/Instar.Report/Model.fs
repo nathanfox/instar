@@ -56,7 +56,8 @@ module CostClass =
 /// How a mutant's run in one test project went.
 type MutantRun =
     {
-        /// "warm" (in the warm server) or "cold" (in a fresh process).
+        /// "warm" (in the warm server), "fresh" (in a server-mode process of its own, the mutant active from the start)
+        /// or "cold" (in an ordinary process of its own, judged by its exit code).
         Mode: string
         Status: MutantStatus
         /// Tests that reported a result in the run that gave the verdict, when known.
@@ -154,6 +155,10 @@ type TestProjectCost =
         WarmBaseline: TimeSpan
         /// The per-test coverage map.
         TestMap: TimeSpan
+        /// The fresh-process coverage map, for mutants that run in fresh processes (zero when none did).
+        FreshMap: TimeSpan
+        /// Its units: tests run alone, or groups (0 when it wasn't built).
+        FreshUnits: int
         Restarts: int
         /// All its mutants' elapsed time.
         Mutants: TimeSpan

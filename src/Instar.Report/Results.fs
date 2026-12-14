@@ -37,7 +37,11 @@ let private ofHostClass =
 
 let private runOf (o: MutantOutcome) =
     {
-        Mode = if o.Mode = RunMode.Cold then "cold" else "warm"
+        Mode =
+            match o.Mode with
+            | RunMode.Cold -> "cold"
+            | RunMode.Fresh -> "fresh"
+            | _ -> "warm"
         Status = ofHost o.Status
         Tests = Option.ofNullable o.Tests
         Selected = Option.ofNullable o.Selected
@@ -345,6 +349,8 @@ let build
                         WarmStart = run.Result.WarmStart
                         WarmBaseline = run.Result.WarmBaseline
                         TestMap = run.Result.TestMap
+                        FreshMap = run.Result.FreshMap
+                        FreshUnits = run.Result.FreshUnits
                         Restarts = run.Result.Restarts
                         Mutants =
                             run.Result.Outcomes

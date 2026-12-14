@@ -22,7 +22,9 @@ namespace Instar;
 ///
 /// With INSTAR_COVERAGE_FILE set, every id passed to On is recorded and written out at process exit,
 /// one line per id: "hit 42", plus "once 42" when any hit (of the first MaxOnceChecks) happened inside a
-/// static initialiser or a Lazy value, i.e. code that only runs once per process.
+/// static initialiser, code that only runs once per process, or else "lazy 42" when one happened inside a Lazy
+/// factory, which runs once per Lazy value: once per process for a module's or a type's static Lazy, once per object
+/// for one held by an instance. The host decides which (M2 decision D2).
 /// </summary>
 public static unsafe class MutantControl
 {
@@ -34,8 +36,8 @@ public static unsafe class MutantControl
     private static readonly long HitCapacity; // number of ids the hit map holds (0: no hit map)
     private static readonly int FixedId = -1;
     private static readonly string? CoverageFile;
-    private static readonly ConcurrentDictionary<int, (bool Once, int Checks)> Hits = new();
-    private static readonly ConcurrentDictionary<int, string> OnceWhy = new(); // the frame that made it "once"
+    private static readonly ConcurrentDictionary<int, (Reason Once, int Checks)> Hits = new();
+    private static readonly ConcurrentDictionary<int, (Reason Once, string Why)> OnceWhy = new(); // the deciding frame
 
     // The stack walk is costly, so each id is checked on at most this many hits during the coverage run.
     private const int MaxOnceChecks = 1000;
@@ -101,28 +103,38 @@ public static unsafe class MutantControl
                                 (asm.Length > r.Length && asm[r.Length] == '.' &&
                                  asm.StartsWith(r, StringComparison.OrdinalIgnoreCase)));
 
+    /// <summary>Why a hit may not happen again in the same process; a static initialiser outranks a Lazy.</summary>
+    private enum Reason : byte
+    {
+        None,
+        Lazy,
+        StaticInitialiser,
+    }
+
     // Not inlined: InOncePerProcessCode skips exactly its own frame and this one to start at On.
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static void Record(int id)
     {
-        var current = Hits.GetOrAdd(id, (false, 0));
-        if (current.Once || current.Checks >= MaxOnceChecks) return;
-        var why = InOncePerProcessCode();
-        var once = why is not null;
-        if (once) OnceWhy.TryAdd(id, why!);
-        Hits.AddOrUpdate(id, (once, 1), (_, prev) => (prev.Once || once, prev.Checks + 1));
+        var current = Hits.GetOrAdd(id, (Reason.None, 0));
+        // A Lazy-only reason keeps checking: a later hit may come from a static initialiser.
+        if (current.Once == Reason.StaticInitialiser || current.Checks >= MaxOnceChecks) return;
+        var (reason, why) = InOncePerProcessCode();
+        if (reason != Reason.None)
+            OnceWhy.AddOrUpdate(id, (reason, why!), (_, prev) => reason > prev.Once ? (reason, why!) : prev);
+        Hits.AddOrUpdate(id, (reason, 1), (_, prev) => (reason > prev.Once ? reason : prev.Once, prev.Checks + 1));
     }
 
-    // True when any frame on the stack, outside runtime and test-framework assemblies, is a static initialiser
-    // (.cctor, which is also how F# initialises module values, in libraries and test executables alike) or a
-    // Lazy factory. That covers the mutated library's own initialisation and a test assembly's module value
-    // that calls into it (`let expected = add 2 3`).
+    // A static initialiser when any frame on the stack, outside runtime and test-framework assemblies, is one (.cctor,
+    // which is also how F# initialises module values, in libraries and test executables alike); else a Lazy when any
+    // frame is a user Lazy factory. That covers the mutated library's own initialisation and a test assembly's
+    // module value that calls into it (`let expected = add 2 3`).
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static string? InOncePerProcessCode()
+    private static (Reason, string?) InOncePerProcessCode()
     {
         var frames = new StackTrace(2, false).GetFrames();
-        if (frames is null) return null;
+        if (frames is null) return (Reason.None, null);
         string? factoryAsm = null; // nearest frame inside a Lazy that isn't runtime plumbing: the factory's code
+        string? lazy = null; // the innermost user Lazy, if any
         foreach (var f in frames)
         {
             var m = f.GetMethod();
@@ -133,24 +145,28 @@ public static unsafe class MutantControl
             // tests inside Lazy factories of their own, which say nothing about the code under test.
             if (type.FullName?.StartsWith("System.Lazy", StringComparison.Ordinal) == true)
             {
-                if (factoryAsm is not null && !IsFramework(factoryAsm)) return $"{type.FullName} with a factory in {factoryAsm}";
+                if (lazy is null && factoryAsm is not null && !IsFramework(factoryAsm))
+                    lazy = $"{type.FullName} with a factory in {factoryAsm}";
                 continue;
             }
 
             if (asm != "System.Private.CoreLib") factoryAsm = asm;
             if (IsFramework(asm)) continue;
-            if (m!.Name == ".cctor") return $"{type.FullName}..cctor in {asm}";
+            if (m!.Name == ".cctor") return (Reason.StaticInitialiser, $"{type.FullName}..cctor in {asm}");
         }
 
-        return null;
+        return lazy is null ? (Reason.None, null) : (Reason.Lazy, lazy);
     }
 
     private static void Flush()
     {
-        var lines = Hits.SelectMany(kv => kv.Value.Once
-            ? new[] { $"hit {kv.Key}", $"once {kv.Key}" }
-            : new[] { $"hit {kv.Key}" })
-            .Concat(OnceWhy.Select(kv => $"why {kv.Key} {kv.Value}"));
+        var lines = Hits.SelectMany(kv => kv.Value.Once switch
+            {
+                Reason.StaticInitialiser => new[] { $"hit {kv.Key}", $"once {kv.Key}" },
+                Reason.Lazy => new[] { $"hit {kv.Key}", $"lazy {kv.Key}" },
+                _ => new[] { $"hit {kv.Key}" },
+            })
+            .Concat(OnceWhy.Select(kv => $"why {kv.Key} {kv.Value.Why}"));
         var bytes = Encoding.UTF8.GetBytes(string.Concat(lines.Select(l => l + "\n")));
 
         // Append: test code may start child processes that load the same instrumented assembly and inherit

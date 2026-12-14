@@ -1,0 +1,137 @@
+using System.Diagnostics;
+
+namespace Instar.Host;
+
+/// <summary>
+/// Test runs in a new server-mode process each (M2 decision D2): the process starts with the mutant already active,
+/// so code that runs once per process (module values, static initialisers, a static <c>lazy</c>) runs mutated, and the
+/// selected tests run through the same requests as a warm run. Verdicts come from the tests' results, not from an exit
+/// code. Each run gets a control file of its own in <paramref name="workDirectory" />, whose hit map shows which sites
+/// the process reached, so a process that outlives its run can't write into the next one's.
+/// </summary>
+internal sealed class FreshServer(
+    string testAssembly,
+    string workDirectory,
+    string name,
+    int hitCapacity,
+    HostOptions options)
+{
+    private static readonly TimeSpan LaunchLimit = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan ExitWait = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan StopLimit = TimeSpan.FromSeconds(30);
+
+    private readonly Dictionary<string, string> _names = new();
+    private int _runs;
+
+    /// <summary>
+    /// One run: each test's final state by uid, the time from launch to the last result (or to the limit, or the
+    /// failure), whether it hit its limit or the process failed (the exception's type), and the sites it reached.
+    /// </summary>
+    public sealed record Run(
+        Dictionary<string, string> Finals,
+        TimeSpan Elapsed,
+        bool TimedOut,
+        string? Crash,
+        HashSet<int> Hits);
+
+    /// <summary>
+    /// Starts a process with <paramref name="active" /> as the active mutant (-1: none), runs the tests (the selectors,
+    /// or all) with at most <paramref name="limit" /> for the tests, and stops it. Never throws for the test
+    /// application's failures: a launch that fails or hangs is a crash.
+    /// </summary>
+    public async Task<Run> RunAsync(int active, IReadOnlyCollection<string>? selectors, TimeSpan limit)
+    {
+        Dictionary<string, string> finals = [];
+        var elapsed = TimeSpan.Zero;
+        var timedOut = false;
+        string? crash = null;
+        using var control = new ControlFile(Path.Combine(workDirectory, $"{name}.fresh-{++_runs}.control"), hitCapacity);
+        var watch = Stopwatch.StartNew();
+        await WithSession(control, active, async session =>
+        {
+            try
+            {
+                (finals, _) = await session.RunAsync(selectors, limit, _names);
+            }
+            catch (TimeoutException)
+            {
+                timedOut = true;
+            }
+
+            elapsed = watch.Elapsed;
+            return !timedOut;
+        }, e =>
+        {
+            crash = e.GetType().Name;
+            elapsed = watch.Elapsed;
+        });
+
+        // Read after the process is gone: the hit map holds everything it reached, children included.
+        return new Run(finals, elapsed, timedOut, crash, control.ReadHits());
+    }
+
+    /// <summary>
+    /// Each test's group (class, fixture or Expecto list) by uid, from discovery in a process of its own, so a slow or
+    /// failed discovery can't leave the warm server busy. Throws when discovery fails or takes longer than
+    /// <paramref name="limit" />.
+    /// </summary>
+    public async Task<Dictionary<string, string>> DiscoverGroupsAsync(TimeSpan limit)
+    {
+        Dictionary<string, string>? groups = null;
+        Exception? failure = null;
+        using var control = new ControlFile(Path.Combine(workDirectory, $"{name}.discovery.control"), hitCapacity);
+        await WithSession(control, -1, async session =>
+        {
+            groups = await session.DiscoverGroupsAsync(limit);
+            return true;
+        }, e => failure = e);
+        return groups ?? throw new InvalidOperationException("test discovery failed", failure);
+    }
+
+    /// <summary>
+    /// Launches a process on <paramref name="control" /> with <paramref name="active" />, runs <paramref name="use" />
+    /// (whose result says whether the process can exit cleanly), and stops it; a failure goes to
+    /// <paramref name="failed" />.
+    /// </summary>
+    private async Task WithSession(ControlFile control, int active, Func<MtpSession, Task<bool>> use,
+        Action<Exception> failed)
+    {
+        control.SetActive(active);
+        var environment = new Dictionary<string, string?>(options.Environment)
+        {
+            ["INSTAR_MUTANT_FILE"] = control.Path,
+        };
+        MtpSession? session = null;
+        var clean = false;
+        try
+        {
+            var launch = MtpSession.LaunchAsync(testAssembly, environment);
+            if (await Task.WhenAny(launch, Task.Delay(LaunchLimit)) != launch)
+            {
+                // Stopped whenever it finishes starting; its control file is its own, so it can't touch another run.
+                _ = launch.ContinueWith(t => t.Result.StopAsync(), TaskContinuationOptions.OnlyOnRanToCompletion);
+                _ = launch.ContinueWith(t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted);
+                throw new InvalidOperationException($"the test process didn't start within {LaunchLimit.TotalSeconds:F0} s");
+            }
+
+            session = await launch;
+            clean = await use(session);
+        }
+        catch (Exception e)
+        {
+            clean = false;
+            failed(e);
+        }
+        finally
+        {
+            if (session is not null)
+            {
+                // A clean exit when the run finished; a hung or broken process is stopped at once.
+                if (clean) await session.ExitAsync(ExitWait);
+                var stop = session.StopAsync();
+                if (await Task.WhenAny(stop, Task.Delay(StopLimit)) != stop)
+                    options.Log($"  a fresh test process didn't stop within {StopLimit.TotalSeconds:F0} s");
+            }
+        }
+    }
+}

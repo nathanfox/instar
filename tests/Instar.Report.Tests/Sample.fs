@@ -143,6 +143,8 @@ let full =
                     WarmStart = TimeSpan.FromSeconds 0.5
                     WarmBaseline = TimeSpan.FromSeconds 0.25
                     TestMap = TimeSpan.FromSeconds 0.75
+                    FreshMap = TimeSpan.FromSeconds 2.0
+                    FreshUnits = 4
                     Restarts = 1
                     Mutants = TimeSpan.FromMilliseconds 13.0
                 }

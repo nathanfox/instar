@@ -147,6 +147,8 @@ let ``each test project's fixed costs`` () =
             "warmStart", "500"
             "warmBaseline", "250"
             "testMap", "750"
+            "freshMap", "2000"
+            "freshUnits", "4"
             "restarts", "1"
             "mutants", "13"
         ],

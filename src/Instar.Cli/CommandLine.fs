@@ -19,6 +19,8 @@ type RunArguments =
     | [<Unique>] Sample of count: int
     | [<Unique; Hidden>] Sample_Per_Class of count: int
     | [<Unique>] Seed of seed: int
+    | [<Hidden>] Sample_Class of costClass: string
+    | [<Unique; Hidden>] Fresh_Tests of mode: string
     | [<Unique; AltCommandLine("-v")>] Verbose
 
     interface IArgParserTemplate with
@@ -33,6 +35,10 @@ type RunArguments =
             | Sample_Per_Class _ ->
                 "run at most this many randomly chosen mutants of each cost class in each test project (for profiling)."
             | Seed _ -> "the random seed for --sample, to repeat a sample."
+            | Sample_Class _ ->
+                "with --sample-per-class, sample only this cost class (warm, warmWide or fresh); repeatable."
+            | Fresh_Tests _ ->
+                "which tests a mutant needing a fresh process runs: auto, selected (the tests that reach it), all or both."
             | Verbose -> "print more detail while running."
 
 /// What Argu parses. Each command is a subcommand; M1+ give them options of their own.
@@ -98,6 +104,8 @@ let private runSettings (r: ParseResults<RunArguments>) : CommandLineSettings =
         Sample = r.TryGetResult RunArguments.Sample
         SamplePerClass = r.TryGetResult RunArguments.Sample_Per_Class
         Seed = r.TryGetResult RunArguments.Seed
+        SampleClasses = r.GetResults RunArguments.Sample_Class
+        FreshTests = r.TryGetResult RunArguments.Fresh_Tests
         Verbose = r.Contains RunArguments.Verbose
     }
 

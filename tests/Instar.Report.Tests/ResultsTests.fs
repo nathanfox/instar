@@ -44,6 +44,7 @@ let private site id file dropped (mutants: Sites.Mutant list) : Generation.Numbe
                 Enclosing = "f"
                 Generic = false
                 InlineFunction = None
+                InstanceLazy = false
             }
         Marker = ""
         Dropped = dropped
@@ -327,7 +328,7 @@ let ``write puts the JSON and the page in the folder`` () =
     Assert.StartsWith("<!DOCTYPE html>", File.ReadAllText written.Html)
 
 /// A run with the cost data the host records: mutant 1 warm with 2 of 3 tests, 2 not run (outside a sample) but
-/// classed, 4 cold and once per process, with times; the project's fixed costs.
+/// classed, 4 once per process and run in a fresh process with 1 selected test, with times; the project's fixed costs.
 let private costedRun name =
     let warm =
         MutantOutcome(
@@ -343,13 +344,16 @@ let private costedRun name =
             Elapsed = TimeSpan.FromMilliseconds 25.0
         )
 
-    let cold =
+    let fresh =
         MutantOutcome(
             4,
             Status.Survived,
             TimeSpan.FromSeconds 2.0,
-            RunMode.Cold,
-            "fresh process; exit 0",
+            RunMode.Fresh,
+            "fresh process: reached from once-per-process code; 1 tests, 0 failed",
+            Tests = 1,
+            Selected = 1,
+            Expected = TimeSpan.FromSeconds 1.0,
             Limit = TimeSpan.FromSeconds 15.0,
             Elapsed = TimeSpan.FromSeconds 2.1
         )
@@ -362,11 +366,13 @@ let private costedRun name =
             HashSet [ 1; 2; 4 ],
             HashSet [ 4 ],
             Dictionary(),
-            List [ warm; cold ],
+            List [ warm; fresh ],
             1,
             WarmStart = TimeSpan.FromSeconds 0.5,
             WarmBaseline = TimeSpan.FromSeconds 0.25,
             TestMap = TimeSpan.FromSeconds 0.75,
+            FreshMap = TimeSpan.FromSeconds 2.0,
+            FreshUnits = 5,
             Planned =
                 Dictionary(
                     dict
@@ -418,12 +424,13 @@ let ``each mutant's cost per covering test project, including those a sample lef
 
     match m["4"].Costs with
     | [ { Class = Some Fresh; Run = Some run } ] ->
-        Assert.Equal("cold", run.Mode)
-        Assert.Equal(None, run.Tests)
+        Assert.Equal("fresh", run.Mode)
+        Assert.Equal((Some 1, Some 1), (run.Tests, run.Selected))
+        Assert.Equal(Some(TimeSpan.FromSeconds 1.0), run.Expected)
     | other -> failwithf "unexpected costs for mutant 4: %A" other
 
-    // A fresh process doesn't report its tests.
-    Assert.Equal(None, m["4"].TestsCompleted)
+    // A fresh server reports its tests, as a warm one does.
+    Assert.Equal(Some 1, m["4"].TestsCompleted)
     // Covered by no test project: no costs.
     Assert.Empty(m["3"].Costs)
 
@@ -444,6 +451,8 @@ let ``tests completed sum over test projects, and a project's fixed costs are li
                     WarmStart = TimeSpan.FromSeconds 0.5
                     WarmBaseline = TimeSpan.FromSeconds 0.25
                     TestMap = TimeSpan.FromSeconds 0.75
+                    FreshMap = TimeSpan.FromSeconds 2.0
+                    FreshUnits = 5
                     Restarts = 1
                     Mutants = TimeSpan.FromMilliseconds 2125.0
                 }

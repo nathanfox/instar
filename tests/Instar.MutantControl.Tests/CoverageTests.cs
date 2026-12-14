@@ -1,8 +1,8 @@
 namespace Instar.MutantControlTests;
 
 /// <summary>
-/// The coverage file: every id reached, written at process exit as "hit N", plus "once N" and "why N ..." for
-/// mutants reached from code that runs once per process (a static initialiser or a Lazy factory).
+/// The coverage file: every id reached, written at process exit as "hit N", plus "once N" (a static initialiser) or
+/// "lazy N" (a Lazy factory) and "why N ..." for mutants reached from code that may run only once per process.
 /// </summary>
 public class CoverageTests
 {
@@ -39,7 +39,7 @@ public class CoverageTests
     }
 
     [Fact]
-    public void A_site_reached_from_a_Lazy_factory_is_once_per_process()
+    public void A_site_reached_from_a_Lazy_factory_is_marked_lazy_not_once()
     {
         using var coverage = new TempFile();
         using var probe = new Probe(("INSTAR_COVERAGE_FILE", coverage.Path));
@@ -48,8 +48,40 @@ public class CoverageTests
         probe.Exit();
 
         var lines = Lines(coverage.Path);
-        Assert.Contains("once 71", lines);
+        Assert.Contains("lazy 71", lines);
+        Assert.DoesNotContain("once 71", lines);
         Assert.Contains(lines, l => l.StartsWith("why 71 System.Lazy"));
+    }
+
+    [Fact]
+    public void A_Lazy_forced_by_a_static_initialiser_is_once_per_process()
+    {
+        using var coverage = new TempFile();
+        using var probe = new Probe(("INSTAR_COVERAGE_FILE", coverage.Path));
+
+        probe.Send("lazycctor");
+        probe.Exit();
+
+        var lines = Lines(coverage.Path);
+        Assert.Contains("once 72", lines);
+        Assert.DoesNotContain("lazy 72", lines);
+        Assert.Contains(lines, l => l.StartsWith("why 72 LazyInCctor..cctor"));
+    }
+
+    [Fact]
+    public void A_static_initialiser_seen_after_a_Lazy_makes_the_site_once_per_process()
+    {
+        using var coverage = new TempFile();
+        using var probe = new Probe(("INSTAR_COVERAGE_FILE", coverage.Path));
+
+        probe.Send("lazy 70"); // first from a Lazy, then from CctorSite's initialiser
+        probe.Send("cctor");
+        probe.Exit();
+
+        var lines = Lines(coverage.Path);
+        Assert.Contains("once 70", lines);
+        Assert.DoesNotContain("lazy 70", lines);
+        Assert.Contains(lines, l => l.StartsWith("why 70 CctorSite..cctor"));
     }
 
     [Fact]

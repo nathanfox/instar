@@ -4,7 +4,8 @@
 // suite").
 //
 //   dotnet fsi acceptance/run.fsx <name> --instar <installed instar> [--from <clone or URL>] [--work <folder>]
-//                                        [--sdk <version>] [--sample-per-class <n> [--seed <seed>]]
+//                                        [--sdk <version>] [--sample-per-class <n> [--seed <seed>] [--sample-class <c,...>]]
+//                                        [--fresh-tests auto|selected|all|both]
 //   dotnet fsi acceptance/run.fsx <name> --report <mutation-report.json>
 //
 // The first form clones the repository from `--from` (default: its URL in repo.json) into a new folder under
@@ -15,8 +16,10 @@
 // passed with --config). The second form only compares an existing report (to check the comparison itself).
 //
 // `--sample-per-class` runs at most that many mutants of each cost class in each test project, for M2's cost profile
-// (`--seed`, default 1, repeats the choice). Such a run isn't compared: it writes run.md instead of comparison.md, and
-// works for repositories without expected verdicts.
+// (`--seed`, default 1, repeats the choice; `--sample-class` keeps only the classes listed, comma-separated). Such a
+// run isn't compared: it writes run.md instead of comparison.md, and works for repositories without expected verdicts.
+// `--fresh-tests` passes Instar's hidden option of that name through (M2 exit criterion 2: `both` checks fresh runs with
+// selected tests against the whole suite).
 //
 // The comparison passes only if the same mutants exist (keyed by file, start, end, mutator and replacement) and each
 // is in the same class: detected (Killed, Timeout, RuntimeError), undetected (Survived) or not covered (NoCoverage).
@@ -35,7 +38,8 @@ let here = __SOURCE_DIRECTORY__
 
 let usage () =
     eprintfn "usage: dotnet fsi acceptance/run.fsx <name> --instar <path> [--from <clone or URL>] [--work <folder>] [--sdk <version>]"
-    eprintfn "                                       [--sample-per-class <n> [--seed <seed>]]"
+    eprintfn "                                       [--sample-per-class <n> [--seed <seed>] [--sample-class <c,...>]]"
+    eprintfn "                                       [--fresh-tests auto|selected|all|both]"
     eprintfn "       dotnet fsi acceptance/run.fsx <name> --report <mutation-report.json>"
     exit 2
 
@@ -56,7 +60,19 @@ let name, options =
 for key in options.Keys do
     if
         not (
-            List.contains key [ "--instar"; "--from"; "--work"; "--sdk"; "--report"; "--sample-per-class"; "--seed" ]
+            List.contains
+                key
+                [
+                    "--instar"
+                    "--from"
+                    "--work"
+                    "--sdk"
+                    "--report"
+                    "--sample-per-class"
+                    "--seed"
+                    "--sample-class"
+                    "--fresh-tests"
+                ]
         )
     then
         usage ()
@@ -92,6 +108,22 @@ let seed =
         | _ -> usage ()
     | None, _ -> 1
 
+let sampleClasses =
+    match options.TryFind "--sample-class", perClass with
+    | Some _, None -> usage ()
+    | Some v, Some _ ->
+        let classes = v.Split(',') |> List.ofArray
+
+        if classes |> List.exists (fun c -> not (List.contains c [ "warm"; "warmWide"; "fresh" ])) then
+            usage ()
+
+        classes
+    | None, _ -> []
+
+let freshTests =
+    options.TryFind "--fresh-tests"
+    |> Option.map (fun v -> if List.contains v [ "auto"; "selected"; "all"; "both" ] then v else usage ())
+
 if isNull repo["expected"] && perClass.IsNone then
     fail $"{name} has no expected verdicts yet (M2 records its first complete run as the reference)"
 
@@ -100,7 +132,7 @@ if not (isNull repo["trialHostArguments"]) && not (strings repo["trialHostArgume
 
 if
     options.ContainsKey "--report"
-    && [ "--instar"; "--from"; "--work"; "--sdk"; "--sample-per-class"; "--seed" ]
+    && [ "--instar"; "--from"; "--work"; "--sdk"; "--sample-per-class"; "--seed"; "--sample-class"; "--fresh-tests" ]
        |> List.exists options.ContainsKey
 then
     usage ()
@@ -234,6 +266,14 @@ let reportPath, workFolder, minutes, sdk =
                     "--seed"
                     string seed
                 | None -> ()
+                for c in sampleClasses do
+                    "--sample-class"
+                    c
+                match freshTests with
+                | Some mode ->
+                    "--fresh-tests"
+                    mode
+                | None -> ()
                 for t in strings repo["build"] do
                     "--tests"
                     t
@@ -279,6 +319,11 @@ let reportPath, workFolder, minutes, sdk =
                     $"- **Run time:** {elapsed:F1} min"
                     $"- **SDK:** {sdk}"
                     $"- **Sample:** at most {n} mutants per cost class and test project, seed {seed}; not compared"
+                    if not sampleClasses.IsEmpty then
+                        $"""- **Classes sampled:** {String.concat ", " sampleClasses}"""
+                    match freshTests with
+                    | Some mode -> $"- **Fresh tests:** {mode}"
+                    | None -> ()
                 ]
 
             let summary = String.concat "\n" lines + "\n"
@@ -436,6 +481,9 @@ let lines =
         | None -> ()
         match sdk with
         | Some v -> $"- **SDK:** {v}"
+        | None -> ()
+        match freshTests with
+        | Some mode -> $"- **Fresh tests:** {mode}"
         | None -> ()
         let result = if passed then "PASS" else "FAIL"
         $"- **Result:** {result}"
