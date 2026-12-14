@@ -144,111 +144,122 @@ let ``blank command-line values are rejected`` () =
             }
     )
 
-/// A temporary folder, deleted on dispose.
-type private TempDir() =
-    member val Path = Directory.CreateTempSubdirectory("instar-config-").FullName
+/// Runs `f` with a new temporary folder, named with the prefix, and deletes the folder afterwards. A folder that can't
+/// be deleted, as when a process the test started still holds a file in it, is left: cleaning up mustn't fail a test.
+let private withTempDir (prefix: string) (f: string -> 'a) =
+    let dir = Directory.CreateTempSubdirectory(prefix).FullName
 
-    interface IDisposable with
-        member this.Dispose() = Directory.Delete(this.Path, true)
+    try
+        f dir
+    finally
+        try
+            Directory.Delete(dir, true)
+        with _ ->
+            ()
 
 [<Fact>]
 let ``instar.json in the working directory is found`` () =
-    use dir = new TempDir()
-    File.WriteAllText(Path.Combine(dir.Path, "instar.json"), "{ \"output\": \"o\" }")
+    withTempDir "instar-config-" (fun dir ->
+        File.WriteAllText(Path.Combine(dir, "instar.json"), "{ \"output\": \"o\" }")
 
-    match load dir.Path Set.empty cli with
-    | Ok s ->
-        Assert.Equal(Path.Combine(dir.Path, "o"), s.Output)
-        Assert.Equal(Some(Path.Combine(dir.Path, "instar.json")), s.ConfigFile)
-    | Error problems -> failwith $"%A{problems}"
+        match load dir Set.empty cli with
+        | Ok s ->
+            Assert.Equal(Path.Combine(dir, "o"), s.Output)
+            Assert.Equal(Some(Path.Combine(dir, "instar.json")), s.ConfigFile)
+        | Error problems -> failwith $"%A{problems}")
 
 [<Fact>]
 let ``file paths are relative to the file's folder, command-line paths to the working directory`` () =
-    use dir = new TempDir()
-    let ci = Directory.CreateDirectory(Path.Combine(dir.Path, "ci")).FullName
-    File.WriteAllText(Path.Combine(ci, "nightly.json"), "{ \"mutate\": [ \"../src/A/A.fsproj\" ], \"output\": \"o\" }")
+    withTempDir "instar-config-" (fun dir ->
+        let ci = Directory.CreateDirectory(Path.Combine(dir, "ci")).FullName
 
-    match
-        load
-            dir.Path
-            Set.empty
-            { cli with
-                Config = Some "ci/nightly.json"
-                Tests = [ "tests/T/T.fsproj" ]
-            }
-    with
-    | Ok s ->
-        Assert.Equal<PathPattern list>(
-            [
-                {
-                    Base = ci
-                    Pattern = "../src/A/A.fsproj"
-                }
-            ],
-            s.Mutate
+        File.WriteAllText(
+            Path.Combine(ci, "nightly.json"),
+            "{ \"mutate\": [ \"../src/A/A.fsproj\" ], \"output\": \"o\" }"
         )
 
-        Assert.Equal<PathPattern list>(
-            [
-                {
-                    Base = dir.Path
-                    Pattern = "tests/T/T.fsproj"
+        match
+            load
+                dir
+                Set.empty
+                { cli with
+                    Config = Some "ci/nightly.json"
+                    Tests = [ "tests/T/T.fsproj" ]
                 }
-            ],
-            s.Tests
-        )
+        with
+        | Ok s ->
+            Assert.Equal<PathPattern list>(
+                [
+                    {
+                        Base = ci
+                        Pattern = "../src/A/A.fsproj"
+                    }
+                ],
+                s.Mutate
+            )
 
-        Assert.Equal(Path.Combine(ci, "o"), s.Output)
-    | Error problems -> failwith $"%A{problems}"
+            Assert.Equal<PathPattern list>(
+                [
+                    {
+                        Base = dir
+                        Pattern = "tests/T/T.fsproj"
+                    }
+                ],
+                s.Tests
+            )
 
-    match
-        load
-            dir.Path
-            Set.empty
-            { cli with
-                Config = Some "ci/nightly.json"
-                Output = Some "out"
-            }
-    with
-    | Ok s -> Assert.Equal(Path.Combine(dir.Path, "out"), s.Output)
-    | Error problems -> failwith $"%A{problems}"
+            Assert.Equal(Path.Combine(ci, "o"), s.Output)
+        | Error problems -> failwith $"%A{problems}"
+
+        match
+            load
+                dir
+                Set.empty
+                { cli with
+                    Config = Some "ci/nightly.json"
+                    Output = Some "out"
+                }
+        with
+        | Ok s -> Assert.Equal(Path.Combine(dir, "out"), s.Output)
+        | Error problems -> failwith $"%A{problems}")
 
 [<Fact>]
 let ``a missing --config file is an error, and no file at all is fine`` () =
-    use dir = new TempDir()
+    withTempDir "instar-config-" (fun dir ->
 
-    match load dir.Path Set.empty { cli with Config = Some "nope.json" } with
-    | Error [ problem ] -> Assert.StartsWith("configuration file not found:", problem)
-    | other -> failwith $"%A{other}"
+        match load dir Set.empty { cli with Config = Some "nope.json" } with
+        | Error [ problem ] -> Assert.StartsWith("configuration file not found:", problem)
+        | other -> failwith $"%A{other}"
 
-    match load dir.Path Set.empty cli with
-    | Ok s -> Assert.Equal(None, s.ConfigFile)
-    | Error problems -> failwith $"%A{problems}"
+        match load dir Set.empty cli with
+        | Ok s -> Assert.Equal(None, s.ConfigFile)
+        | Error problems -> failwith $"%A{problems}")
 
 [<Fact>]
 let ``an unreadable file is reported, not thrown`` () =
     // File permissions are a Unix notion here; Windows denies access differently.
     if not (OperatingSystem.IsWindows()) then
-        use dir = new TempDir()
-        let path = Path.Combine(dir.Path, "instar.json")
-        File.WriteAllText(path, "{}")
-        File.SetUnixFileMode(path, UnixFileMode.None)
+        withTempDir "instar-config-" (fun dir ->
+            let path = Path.Combine(dir, "instar.json")
+            File.WriteAllText(path, "{}")
+            File.SetUnixFileMode(path, UnixFileMode.None)
 
-        try
-            match load dir.Path Set.empty cli with
-            | Error [ problem ] -> Assert.StartsWith("cannot read the configuration:", problem)
-            | other -> failwith $"%A{other}"
-        finally
-            File.SetUnixFileMode(path, UnixFileMode.UserRead ||| UnixFileMode.UserWrite)
+            try
+                match load dir Set.empty cli with
+                | Error [ problem ] -> Assert.StartsWith("cannot read the configuration:", problem)
+                | other -> failwith $"%A{other}"
+            finally
+                File.SetUnixFileMode(path, UnixFileMode.UserRead ||| UnixFileMode.UserWrite))
 
 [<Fact>]
 let ``file errors are reported with the file's path relative to the working directory`` () =
-    use dir = new TempDir()
-    File.WriteAllText(Path.Combine(dir.Path, "instar.json"), "{ \"outptu\": \"o\" }")
+    withTempDir "instar-config-" (fun dir ->
+        File.WriteAllText(Path.Combine(dir, "instar.json"), "{ \"outptu\": \"o\" }")
 
-    match load dir.Path Set.empty cli with
-    | Error [ problem ] -> Assert.Equal("instar.json(1,3): unknown key \"outptu\". Did you mean \"output\"?", problem)
-    | other -> failwith $"%A{other}"
+        match load dir Set.empty cli with
+        | Error [ problem ] ->
+            Assert.Equal("instar.json(1,3): unknown key \"outptu\". Did you mean \"output\"?", problem)
+        | other -> failwith $"%A{other}")
 
 [<Fact>]
 let ``--fresh-tests takes auto, selected, all or both`` () =

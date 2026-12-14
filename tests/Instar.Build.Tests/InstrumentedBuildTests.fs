@@ -11,9 +11,7 @@ let private ignoreCase = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS(
 
 [<Fact>]
 let ``the instrumented build rolls back FS3569 and a broken inline function, then succeeds, all inside .instar`` () =
-    let root = copyFixtures ()
-
-    try
+    withFixtures (fun root ->
         let settings: InstrumentedBuild.Settings =
             {
                 Root = root
@@ -87,9 +85,4 @@ let ``the instrumented build rolls back FS3569 and a broken inline function, the
         // Nothing was written beside the projects.
         for project in [ "Lib"; "App" ] do
             Assert.False(Directory.Exists(Path.Combine(root, project, "bin")))
-            Assert.False(Directory.Exists(Path.Combine(root, project, "obj")))
-    finally
-        try
-            Directory.Delete(root, true)
-        with _ ->
-            ()
+            Assert.False(Directory.Exists(Path.Combine(root, project, "obj"))))

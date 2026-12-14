@@ -5,6 +5,19 @@ open System.IO
 open Xunit
 open Instar.Cli
 
+/// Runs `f` with a new temporary folder, named with the prefix, and deletes the folder afterwards. A folder that can't
+/// be deleted, as when a process the test started still holds a file in it, is left: cleaning up mustn't fail a test.
+let private withTempDir (prefix: string) (f: string -> 'a) =
+    let dir = Directory.CreateTempSubdirectory(prefix).FullName
+
+    try
+        f dir
+    finally
+        try
+            Directory.Delete(dir, true)
+        with _ ->
+            ()
+
 /// Runs the command line with captured output: (exit code, stdout, stderr).
 let private instar (args: string) =
     use out = new StringWriter()
@@ -76,9 +89,7 @@ let ``exit codes are distinct`` () =
 
 /// Runs the command line in a temporary folder holding `files` (name, content).
 let private instarIn (files: (string * string) list) (args: string) =
-    let dir = Directory.CreateTempSubdirectory("instar-cli-").FullName
-
-    try
+    withTempDir "instar-cli-" (fun dir ->
         for name, content in files do
             File.WriteAllText(Path.Combine(dir, name), content)
 
@@ -88,9 +99,7 @@ let private instarIn (files: (string * string) list) (args: string) =
         let code =
             CommandLine.runIn dir out err (args.Split(' ', StringSplitOptions.RemoveEmptyEntries))
 
-        code, out.ToString(), err.ToString()
-    finally
-        Directory.Delete(dir, true)
+        code, out.ToString(), err.ToString())
 
 [<Fact>]
 let ``run --help lists run's own options`` () =
@@ -167,14 +176,14 @@ let ``run's help lists the scope options`` () =
 
 [<Fact>]
 let ``changed code needs a git repository: outside one, run asks for --full`` () =
-    let dir = Directory.CreateTempSubdirectory("instar-nogit-").FullName
-    File.WriteAllText(Path.Combine(dir, "A.slnx"), "<Solution />")
-    use out = new StringWriter()
-    use err = new StringWriter()
-    Assert.Equal(ExitCode.UsageError, CommandLine.runIn dir out err [| "run" |])
-    Assert.Contains("isn't in a git repository", string err)
-    Assert.Contains("pass --full", string err)
-    Assert.Equal(ExitCode.UsageError, CommandLine.runIn dir out err [| "run"; "--full"; "--since"; "main" |])
+    withTempDir "instar-nogit-" (fun dir ->
+        File.WriteAllText(Path.Combine(dir, "A.slnx"), "<Solution />")
+        use out = new StringWriter()
+        use err = new StringWriter()
+        Assert.Equal(ExitCode.UsageError, CommandLine.runIn dir out err [| "run" |])
+        Assert.Contains("isn't in a git repository", string err)
+        Assert.Contains("pass --full", string err)
+        Assert.Equal(ExitCode.UsageError, CommandLine.runIn dir out err [| "run"; "--full"; "--since"; "main" |]))
 
 [<Fact>]
 let ``run with a valid configuration starts, and needs a solution`` () =
@@ -197,33 +206,41 @@ let ``run refuses a folder with two solutions`` () =
 
 [<Fact>]
 let ``run on a solution without test projects says so, and writes its log in Instar's folder`` () =
-    let dir = Directory.CreateTempSubdirectory("instar-cli-").FullName
-    File.WriteAllText(Path.Combine(dir, "Empty.slnx"), "<Solution />")
-    use out = new StringWriter()
-    use err = new StringWriter()
-    let code = CommandLine.runIn dir out err [| "run"; "--full" |]
-    Assert.Equal(ExitCode.CannotRun, code)
-    Assert.StartsWith("ERROR: no test projects found", err.ToString())
-    Assert.Equal("*\n", File.ReadAllText(Path.Combine(dir, ".instar", ".gitignore")))
-    Assert.Equal(Instar.Config.Schema.text (), File.ReadAllText(Path.Combine(dir, ".instar", "instar.schema.json")))
+    withTempDir "instar-cli-" (fun dir ->
+        File.WriteAllText(Path.Combine(dir, "Empty.slnx"), "<Solution />")
+        use out = new StringWriter()
+        use err = new StringWriter()
+        let code = CommandLine.runIn dir out err [| "run"; "--full" |]
+        Assert.Equal(ExitCode.CannotRun, code)
+        Assert.StartsWith("ERROR: no test projects found", err.ToString())
+        Assert.Equal("*\n", File.ReadAllText(Path.Combine(dir, ".instar", ".gitignore")))
 
-    let log =
-        Directory.GetFiles(Path.Combine(dir, ".instar", "runs"), "instar.log", SearchOption.AllDirectories)
+        Assert.Equal(
+            Instar.Config.Schema.text (),
+            File.ReadAllText(Path.Combine(dir, ".instar", "instar.schema.json"))
+        )
 
-    Assert.Single log |> ignore
-    Assert.Contains("no test projects found", File.ReadAllText log[0])
-    Assert.StartsWith("Instar ", out.ToString())
+        let log =
+            Directory.GetFiles(Path.Combine(dir, ".instar", "runs"), "instar.log", SearchOption.AllDirectories)
+
+        Assert.Single log |> ignore
+        Assert.Contains("no test projects found", File.ReadAllText log[0])
+        Assert.StartsWith("Instar ", out.ToString()))
 
 [<Fact>]
 let ``the working folder is used by its real path, with symbolic links resolved`` () =
-    let dir = Directory.CreateTempSubdirectory("instar-cli-").FullName
-    let real = Directory.CreateDirectory(Path.Combine(dir, "real", "repo")).FullName
-    let link = Path.Combine(dir, "link")
-    Directory.CreateSymbolicLink(link, Path.Combine(dir, "real")) |> ignore
-    let physical = CommandLine.physicalPath (Path.GetTempPath())
-    Assert.Equal(CommandLine.physicalPath real, CommandLine.physicalPath (Path.Combine(link, "repo")))
-    Assert.StartsWith(physical, CommandLine.physicalPath real)
-    Assert.Equal(CommandLine.physicalPath real, CommandLine.physicalPath (Path.Combine(link, "repo", "..", "repo")))
+    withTempDir "instar-cli-" (fun dir ->
+        let real = Directory.CreateDirectory(Path.Combine(dir, "real", "repo")).FullName
+        let link = Path.Combine(dir, "link")
+        Directory.CreateSymbolicLink(link, Path.Combine(dir, "real")) |> ignore
+        let physical = CommandLine.physicalPath (Path.GetTempPath())
+        Assert.Equal(CommandLine.physicalPath real, CommandLine.physicalPath (Path.Combine(link, "repo")))
+        Assert.StartsWith(physical, CommandLine.physicalPath real)
+
+        Assert.Equal(
+            CommandLine.physicalPath real,
+            CommandLine.physicalPath (Path.Combine(link, "repo", "..", "repo"))
+        ))
 
 [<Fact>]
 let ``a folder that can't be resolved is used as it is`` () =
@@ -232,12 +249,12 @@ let ``a folder that can't be resolved is used as it is`` () =
 
 [<Fact>]
 let ``--output naming an existing folder leaves its .gitignore alone, and each run gets its own folder`` () =
-    let dir = Directory.CreateTempSubdirectory("instar-cli-").FullName
-    File.WriteAllText(Path.Combine(dir, "Empty.slnx"), "<Solution />")
-    File.WriteAllText(Path.Combine(dir, ".gitignore"), "bin/\n")
-    use out = new StringWriter()
-    use err = new StringWriter()
-    Assert.Equal(ExitCode.CannotRun, CommandLine.runIn dir out err [| "run"; "--full"; "--output"; "." |])
-    Assert.Equal(ExitCode.CannotRun, CommandLine.runIn dir out err [| "run"; "--full"; "--output"; "." |])
-    Assert.Equal("bin/\n", File.ReadAllText(Path.Combine(dir, ".gitignore")))
-    Assert.Equal(2, Directory.GetDirectories(Path.Combine(dir, "runs")).Length)
+    withTempDir "instar-cli-" (fun dir ->
+        File.WriteAllText(Path.Combine(dir, "Empty.slnx"), "<Solution />")
+        File.WriteAllText(Path.Combine(dir, ".gitignore"), "bin/\n")
+        use out = new StringWriter()
+        use err = new StringWriter()
+        Assert.Equal(ExitCode.CannotRun, CommandLine.runIn dir out err [| "run"; "--full"; "--output"; "." |])
+        Assert.Equal(ExitCode.CannotRun, CommandLine.runIn dir out err [| "run"; "--full"; "--output"; "." |])
+        Assert.Equal("bin/\n", File.ReadAllText(Path.Combine(dir, ".gitignore")))
+        Assert.Equal(2, Directory.GetDirectories(Path.Combine(dir, "runs")).Length))
