@@ -15,14 +15,16 @@
 #   - deletes the resource group, and with it everything the session created, whether the session passed, failed or
 #     was interrupted, and checks that it's gone.
 #
-# Usage: scripts/vm-run.sh [--hours <h>] [--out <folder>] [--yes] <name>[:<sdk>][/<n>[,<class>...]][+<fresh-tests>]...
+# Usage: scripts/vm-run.sh [--hours <h>] [--out <folder>] [--yes]
+#                          <name>[:<sdk>][/<n>[,<class>...]][+<fresh-tests>][@change]...
 #        scripts/vm-run.sh --cleanup [--yes]
 #   <name>[:<sdk>][/<n>[,<class>...]][+<fresh-tests>]  an acceptance repository, optionally with the SDK run.fsx
 #                   writes into its global.json (argu:11.0.101), a per-class sample of n mutants for the cost profile
 #                   (fsharplint/20, run.fsx --sample-per-class), limited to some cost classes (fsharplint/60,fresh,
 #                   --sample-class), and Instar's --fresh-tests mode (argu+both: fresh runs checked against the whole
-#                   suite); without a sample the repository needs expected verdicts. Each run's report also gets a
-#                   cost profile (tools/cost-profile)
+#                   suite); without a sample the repository needs expected verdicts. @change runs on changed code
+#                   instead (run.fsx --change repo: repo.json's "change", M2 exit criterion 3). Each run's report also
+#                   gets a cost profile (tools/cost-profile)
 #   --hours         the runs' expected length, for the cost shown and the auto-shutdown time (default 1)
 #   --out           where the results go (default .vm-runs/<time>/ in this repository, which git ignores)
 #   --yes           don't ask before creating (or, with --cleanup, before deleting)
@@ -46,7 +48,7 @@ vm="instar-longrun"
 user="instar"
 
 usage() {
-  echo "usage: scripts/vm-run.sh [--hours <h>] [--out <folder>] [--yes] <name>[:<sdk>][/<n>]..." >&2
+  echo "usage: scripts/vm-run.sh [--hours <h>] [--out <folder>] [--yes] <name>[:<sdk>][/<n>[,<class>...]][+<fresh-tests>][@change]..." >&2
   echo "       scripts/vm-run.sh --cleanup [--yes]" >&2
   exit 2
 }
@@ -155,13 +157,16 @@ case "$sdks" in *[!0-9a-z.\ -]* | "") fail "INSTAR_VM_SDKS: expected SDK version
 # Each run: an acceptance repository with expected verdicts, and optionally one of the SDKs the VM gets. Checked
 # here, before anything is created; they also go into a remote command line, so only plain characters are allowed.
 for spec in "${specs[@]}"; do
-  case "$spec" in
-    *[!a-zA-Z0-9.:/,+-]* | :* | /* | +* | *:*:* | */*/* | */*:* | */ | *:/* | *:) bad_spec=1 ;;
+  # @change may only end the spec; the rest is checked without it.
+  case "${spec%@change}" in
+    *[!a-zA-Z0-9.:/,+-]* | :* | /* | +* | "" | *:*:* | */*/* | */*:* | */ | *:/* | *:) bad_spec=1 ;;
     *+*+* | *+*/* | *+*:* | *+*,* | *+ | *,*/* | *,*:*) bad_spec=1 ;;
     *) bad_spec="" ;;
   esac
-  [ -z "$bad_spec" ] || fail "not a run: '$spec' (expected <name>[:<sdk>][/<n>[,<class>...]][+<fresh-tests>])"
+  [ -z "$bad_spec" ] || fail "not a run: '$spec' (expected <name>[:<sdk>][/<n>[,<class>...]][+<fresh-tests>][@change])"
   rest="$spec"
+  changed=""
+  case "$rest" in *@change) changed=1; rest="${rest%@change}" ;; esac
   fresh=""
   case "$rest" in *+*) fresh="${rest#*+}"; rest="${rest%%+*}" ;; esac
   per_class=""
@@ -179,7 +184,10 @@ for spec in "${specs[@]}"; do
   for class in ${classes//,/ }; do
     case "$class" in warm | warmWide | fresh) ;; *) fail "$spec: a sampled class must be warm, warmWide or fresh" ;; esac
   done
-  if [ -n "$per_class" ]; then
+  if [ -n "$changed" ] && [ -n "$per_class" ]; then fail "$spec: a changed-code run can't also be a per-class sample"; fi
+  if [ -n "$changed" ]; then
+    grep -q '"change"' "$root/acceptance/$name/repo.json" || fail "$name's repo.json has no \"change\" for @change"
+  elif [ -n "$per_class" ]; then
     case "$per_class" in *[!0-9]* | 0*) fail "$spec: the per-class sample must be a whole number from 1" ;; esac
   elif grep -Eq '"expected": *null' "$root/acceptance/$name/repo.json"; then
     fail "$name has no expected verdicts yet: run it with a per-class sample ($name/<n>) for the cost profile"
