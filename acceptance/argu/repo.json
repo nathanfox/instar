@@ -25,6 +25,7 @@
     "Timeout": 13
   },
   "expected": "expected-verdicts.tsv",
+  "change": "src/Argu/Utils.fs:174",
   "milestone": "M1: verdicts identical to the reference",
   "notes": "No local changes. Central package management. 141 tests in one project. All four trial runs agree."
 }

@@ -45,6 +45,7 @@ let private site id file dropped (mutants: Sites.Mutant list) : Generation.Numbe
                 Generic = false
                 InlineFunction = None
                 InstanceLazy = false
+                Declaration = (1, 1)
             }
         Marker = ""
         Dropped = dropped

@@ -285,3 +285,60 @@ let ``--sample-class names cost classes, and needs --sample-per-class`` () =
             }
 
     Assert.Equal<string list>([ "fresh"; "warm" ], s.SampleClasses)
+
+// ---------------------------------------------------------------- Scope (M2 decision D5)
+
+[<Fact>]
+let ``mutate entries ending in a project file choose projects, others choose source files`` () =
+    let fromFile =
+        mergeOk
+            { empty with
+                Mutate = Some [ "src/Core/Core.fsproj"; "src/Core/Parser/**"; "src/*/Lexer.fs" ]
+                Exclude = Some [ "**/Generated/**" ]
+            }
+            cli
+
+    Assert.Equal<string list>([ "src/Core/Core.fsproj" ], patterns fromFile.Mutate)
+    Assert.Equal<string list>([ "src/Core/Parser/**"; "src/*/Lexer.fs" ], patterns fromFile.MutateFiles)
+    Assert.Equal<string list>([ "**/Generated/**" ], patterns fromFile.Exclude)
+
+    // --project and --mutate together replace the file's list; exclude stays.
+    let fromCli =
+        mergeOk
+            { empty with
+                Mutate = Some [ "src/Core/Core.fsproj" ]
+                Exclude = Some [ "**/Generated/**" ]
+            }
+            { cli with
+                Projects = [ "src/App/App.fsproj" ]
+                Mutate = [ "src/App/Rules.fs"; "src/Helper/Helper.csproj" ]
+            }
+
+    Assert.Equal<string list>([ "src/App/App.fsproj"; "src/Helper/Helper.csproj" ], patterns fromCli.Mutate)
+    Assert.Equal<string list>([ "src/App/Rules.fs" ], patterns fromCli.MutateFiles)
+    Assert.Equal<string list>([ "**/Generated/**" ], patterns fromCli.Exclude)
+
+[<Fact>]
+let ``--since overrides since; --full can't be combined with --since`` () =
+    let s = mergeOk { empty with Since = Some "develop" } cli
+
+    Assert.Equal((false, Some "develop"), (s.Full, s.Since))
+
+    Assert.Equal(
+        Some "release",
+        (mergeOk { empty with Since = Some "develop" } { cli with Since = Some "release" }).Since
+    )
+
+    Assert.True((mergeOk { empty with Since = Some "develop" } { cli with Full = true }).Full)
+
+    Assert.Equal<string list>(
+        [ "--full and --since can't be combined: --full mutates everything" ],
+        problemsOf
+            empty
+            { cli with
+                Full = true
+                Since = Some "main"
+            }
+    )
+
+    Assert.Equal<string list>([ "--since needs a value" ], problemsOf empty { cli with Since = Some " " })

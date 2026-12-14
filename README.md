@@ -33,6 +33,13 @@ and leaves your `bin/`, `obj/` and source files alone. So tests that look for a 
 fail with no mutant active; the error names the failing tests it can find in their output, and `instar.log` keeps the
 end of that output.
 
+**What it mutates:** by default, the code you changed: every mutant whose top-level function, member or value overlaps
+a line changed since your branch left the base branch (`origin/HEAD`, else `main`, `master`, `origin/main` or
+`origin/master`), with staged,
+unstaged and new files included. `--since <ref>` measures from another ref; `--full` mutates everything, as a
+scheduled CI run would. It needs a git repository: outside one, pass `--full`. In CI, fetch the history
+(`actions/checkout`'s `fetch-depth: 0`) so the merge base can be found. The score then covers the changed code only.
+
 **What it does:** it finds the test projects and the F# projects they reach, builds them once with every mutant
 compiled in behind a runtime switch (mutants that don't compile are rolled back), and runs each mutant with only the
 tests that reach it, in a test process kept warm between mutants. Then it prints a summary:
@@ -55,34 +62,39 @@ and writes `.instar/runs/<time>/` with `mutation-report.html` (opens offline), `
 [mutation-testing report schema](https://github.com/stryker-mutator/mutation-testing-elements), as Stryker writes)
 and `instar.log`.
 
-**Options** (`instar run --help` lists them): `--project <glob>` and `--tests <glob>` choose the projects to mutate
-and the test projects (repeatable); `--target-framework` picks the framework for multi-targeted projects; `--sample
-<n>` and `--seed` run a random sample; `--output` moves `.instar`; `--config` names the configuration file;
-`--verbose` shows more.
+**Options** (`instar run --help` lists them): `--full` and `--since <ref>` set the scope (above); `--project <glob>`
+and `--tests <glob>` choose the projects to mutate and the test projects (repeatable); `--mutate <glob>` chooses
+projects (`.fsproj`) or source files, such as `src/Parser/**` (repeatable); `--target-framework` picks the framework
+for multi-targeted projects; `--sample <n>` and `--seed` run a random sample; `--output` moves `.instar`; `--config`
+names the configuration file; `--verbose` shows more.
 
-**Configuration:** `instar.json` in the folder, with the same settings plus mutators and thresholds. Instar writes its
-JSON Schema to `.instar/instar.schema.json` for editors:
+**Configuration:** `instar.json` in the folder, with the same settings plus mutators, thresholds and `exclude`
+(source files never to mutate, such as generated code). Instar writes its JSON Schema to `.instar/instar.schema.json`
+for editors:
 
 ```json
 {
   "$schema": ".instar/instar.schema.json",
   "mutate": [ "src/Core/*.fsproj" ],
+  "exclude": [ "**/Generated/**" ],
+  "since": "develop",
   "mutators": { "String": false },
   "thresholds": { "high": 80, "low": 60, "break": 50 },
   "timeouts": { "baselineSeconds": 600, "extraSeconds": 30 }
 }
 ```
 
-**Exit codes:** 0 done; 1 the score is below `thresholds.break`; 2 the command line or configuration is invalid; 4
-the run can't produce verdicts (no solution, a build that fails even after rollback, tests failing without mutants,
+**Exit codes:** 0 done (or nothing changed to mutate); 1 the score is below `thresholds.break`; 2 the command line or
+configuration is invalid, or the run needs `--full` (no git repository, or no base branch to compare with); 4 the run
+can't produce verdicts (no solution, a build that fails even after rollback, tests failing without mutants,
 NUnit 3), with the reason and the log's path.
 
 **Test frameworks:** xUnit v3, NUnit 4, MSTest, Expecto (YoloDev's adapter with MTP) and FsCheck through them, all on
 Microsoft.Testing.Platform. NUnit 3 is refused (its runner can't serve a warm process); VSTest-only projects aren't
 supported yet.
 
-**Not yet:** runs are on all the code, which on large projects can take hours (changed-code runs, estimates and time
-budgets are M2's); no Stryker.NET merging for C# (M3) or AI survivor ranking (M4).
+**Not yet:** a full run on a large project can take hours (estimates and time budgets are M2's); no Stryker.NET
+merging for C# (M3) or AI survivor ranking (M4).
 
 ## Licence
 

@@ -159,6 +159,24 @@ let ``--fresh-tests and --sample-class are accepted but kept out of run's help: 
     Assert.Equal("ERROR: --fresh-tests must be auto, selected, all or both, not some", err.TrimEnd())
 
 [<Fact>]
+let ``run's help lists the scope options`` () =
+    let _, out, _ = instar "run --help"
+
+    for option in [ "--full"; "--since"; "--mutate" ] do
+        Assert.Contains(option, out)
+
+[<Fact>]
+let ``changed code needs a git repository: outside one, run asks for --full`` () =
+    let dir = Directory.CreateTempSubdirectory("instar-nogit-").FullName
+    File.WriteAllText(Path.Combine(dir, "A.slnx"), "<Solution />")
+    use out = new StringWriter()
+    use err = new StringWriter()
+    Assert.Equal(ExitCode.UsageError, CommandLine.runIn dir out err [| "run" |])
+    Assert.Contains("isn't in a git repository", string err)
+    Assert.Contains("pass --full", string err)
+    Assert.Equal(ExitCode.UsageError, CommandLine.runIn dir out err [| "run"; "--full"; "--since"; "main" |])
+
+[<Fact>]
 let ``run with a valid configuration starts, and needs a solution`` () =
     let code, out, err =
         instarIn
@@ -183,7 +201,7 @@ let ``run on a solution without test projects says so, and writes its log in Ins
     File.WriteAllText(Path.Combine(dir, "Empty.slnx"), "<Solution />")
     use out = new StringWriter()
     use err = new StringWriter()
-    let code = CommandLine.runIn dir out err [| "run" |]
+    let code = CommandLine.runIn dir out err [| "run"; "--full" |]
     Assert.Equal(ExitCode.CannotRun, code)
     Assert.StartsWith("ERROR: no test projects found", err.ToString())
     Assert.Equal("*\n", File.ReadAllText(Path.Combine(dir, ".instar", ".gitignore")))
@@ -219,7 +237,7 @@ let ``--output naming an existing folder leaves its .gitignore alone, and each r
     File.WriteAllText(Path.Combine(dir, ".gitignore"), "bin/\n")
     use out = new StringWriter()
     use err = new StringWriter()
-    Assert.Equal(ExitCode.CannotRun, CommandLine.runIn dir out err [| "run"; "--output"; "." |])
-    Assert.Equal(ExitCode.CannotRun, CommandLine.runIn dir out err [| "run"; "--output"; "." |])
+    Assert.Equal(ExitCode.CannotRun, CommandLine.runIn dir out err [| "run"; "--full"; "--output"; "." |])
+    Assert.Equal(ExitCode.CannotRun, CommandLine.runIn dir out err [| "run"; "--full"; "--output"; "." |])
     Assert.Equal("bin/\n", File.ReadAllText(Path.Combine(dir, ".gitignore")))
     Assert.Equal(2, Directory.GetDirectories(Path.Combine(dir, "runs")).Length)

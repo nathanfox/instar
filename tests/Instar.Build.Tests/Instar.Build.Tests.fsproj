@@ -9,6 +9,7 @@
     <Compile Include="GlueTests.fs" />
     <Compile Include="SolutionTests.fs" />
     <Compile Include="InstrumentedBuildTests.fs" />
+    <Compile Include="ChangesTests.fs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="xunit.v3" />

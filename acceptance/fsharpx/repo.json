@@ -29,6 +29,7 @@
   },
   "reference": null,
   "expected": null,
+  "change": "src/FSharpx.Collections/PersistentHashMap.fs:124",
   "milestone": "M2: runs end to end on CI hardware",
   "notes": "The patch: SDK 10, tests on net10.0, YoloDev.Expecto.TestSdk 0.16.1 with MTP integration (Expecto 10.2.3), Paket 12.0.1, no own entry point. No reference verdicts: the trial only sampled it. A whole-suite run per mutant projects to ~11.5 h for the main test project alone (1,007 FsCheck-heavy tests, 36 s warm baseline); the Experimental suite takes 99 s plain. The trial ran its host with --baseline-timeout-s 900 --sample 40 --seed 1; the baseline limit is now Instar's timeouts.baselineSeconds in \"config\"."
 }

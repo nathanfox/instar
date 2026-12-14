@@ -102,7 +102,8 @@ bench() {
 
   echo "Running instar run"
   local code=0 started=$SECONDS
-  "$instar" run > "$work/$suite.run.txt" 2>&1 || code=$?
+  # --full: the benchmark measures every mutant, not the code changed since a base branch (M2 decision D5).
+  "$instar" run --full > "$work/$suite.run.txt" 2>&1 || code=$?
   local seconds=$((SECONDS - started))
   cat "$work/$suite.run.txt"
   [ -n "$out" ] && cp "$work/$suite.run.txt" "$out/$suite.console.txt"

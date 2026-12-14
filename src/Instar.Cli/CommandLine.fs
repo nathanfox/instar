@@ -13,6 +13,9 @@ open Instar.Config.Settings
 type RunArguments =
     | [<Unique>] Config of path: string
     | [<AltCommandLine("-p")>] Project of pattern: string
+    | Mutate of pattern: string
+    | [<Unique>] Full
+    | [<Unique>] Since of git_ref: string
     | Tests of pattern: string
     | [<Unique>] Target_Framework of tfm: string
     | [<Unique>] Output of path: string
@@ -28,6 +31,11 @@ type RunArguments =
             match this with
             | Config _ -> $"the configuration file (default: {DefaultConfigFile} in the current folder, if present)."
             | Project _ -> "mutate only these projects: a path or glob; repeat for more. Overrides \"mutate\"."
+            | Mutate _ ->
+                "mutate only these projects (.fsproj) or source files: a path or glob; repeat for more. Overrides \"mutate\"."
+            | Full -> "mutate all the code, not just the code changed since the base branch."
+            | Since _ ->
+                "mutate the code changed since this git ref's merge base with HEAD (default: origin/HEAD, main, master, origin/main or origin/master)."
             | Tests _ -> "run only these test projects: a path or glob; repeat for more. Overrides \"tests\"."
             | Target_Framework _ -> "the target framework to analyse and test when projects target several."
             | Output _ -> $"Instar's folder for builds, reports and logs (default: {DefaultOutput})."
@@ -98,6 +106,9 @@ let private runSettings (r: ParseResults<RunArguments>) : CommandLineSettings =
     {
         Config = r.TryGetResult RunArguments.Config
         Projects = r.GetResults RunArguments.Project
+        Mutate = r.GetResults RunArguments.Mutate
+        Full = r.Contains RunArguments.Full
+        Since = r.TryGetResult RunArguments.Since
         Tests = r.GetResults RunArguments.Tests
         TargetFramework = r.TryGetResult RunArguments.Target_Framework
         Output = r.TryGetResult RunArguments.Output

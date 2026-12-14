@@ -15,6 +15,12 @@ open Instar.Report
 /// The run can't produce verdicts: exit code 4, with what went wrong.
 exception CannotRun of problems: string list
 
+/// The run needs an option it wasn't given (exit 2): changed code outside a git repository needs --full.
+exception NeedsOption of problem: string
+
+/// Changed code holds no mutant: said, and the run ends successfully before building anything.
+exception NothingToMutate of message: string
+
 let private fail (problem: string) = raise (CannotRun [ problem ])
 
 let private orFail =
@@ -221,6 +227,12 @@ let private config (settings: Settings) (root: string) (seed: int option) =
 
     seed |> Option.iter (fun s -> o["seed"] <- JsonValue.Create s)
 
+    if not settings.MutateFiles.IsEmpty then
+        o["mutateFiles"] <- list settings.MutateFiles
+
+    if not settings.Exclude.IsEmpty then
+        o["exclude"] <- list settings.Exclude
+
     if not settings.SampleClasses.IsEmpty then
         o["sampleClasses"] <-
             JsonArray(
@@ -251,6 +263,36 @@ let private execute (version: string) (settings: Settings) (o: Output) (runFolde
 
     let solution = Solution.find root |> orFail
     o.Say $"Instar {version.Split('+')[0]}: {shown solution}"
+
+    // The code changed since the base branch, by default; everything with --full (M2 decision D5). Found first: it's
+    // cheap, and a run that can't find it shouldn't build anything.
+    let changed =
+        if settings.Full then
+            None
+        else
+            match Changes.find root settings.Since with
+            | Ok c -> Some c
+            | Error Changes.NotARepository ->
+                raise (
+                    NeedsOption
+                        $"{shown root} isn't in a git repository, so Instar can't tell which code changed: pass --full to mutate everything"
+                )
+            | Error(Changes.NoBaseRef [ r ]) ->
+                raise (
+                    NeedsOption
+                        $"no commit or ref named {r} (from --since, or \"since\" in instar.json): fetch it, or pass --full to mutate everything"
+                )
+            | Error(Changes.NoBaseRef tried) ->
+                let refs = String.concat ", " tried
+
+                raise (
+                    NeedsOption
+                        $"no base branch to compare with (tried {refs}): pass --since <ref>, set \"since\" in instar.json, or pass --full"
+                )
+            | Error(Changes.NoMergeBase r) ->
+                fail
+                    $"HEAD and {r} have no common commit here, as in a shallow clone: fetch the history (actions/checkout's fetch-depth: 0), or pass --full"
+            | Error(Changes.GitFailed(command, output)) -> fail $"{command} failed: {output}"
 
     let build: InstrumentedBuild.Settings =
         {
@@ -372,6 +414,75 @@ let private execute (version: string) (settings: Settings) (o: Output) (runFolde
             o.Detail $"{shown a.Path}: the compiler service reported {a.Errors.Length} errors (see the log)."
             o.Log a.Errors
 
+    // Narrowing: source files to mutate (`mutate` entries that aren't projects) and never to (`exclude`), then changed
+    // code. Out-of-scope sites aren't instrumented at all (no verdict reuse in v0.1).
+    let matchesAny (patterns: PathPattern list) (file: string) =
+        patterns
+        |> List.exists (fun p -> Glob.isMatch ignoreCase p.Pattern (Path.GetRelativePath(p.Base, file)))
+
+    let fileWanted (file: string) =
+        (settings.MutateFiles.IsEmpty || matchesAny settings.MutateFiles file)
+        && not (matchesAny settings.Exclude file)
+
+    let inChange = changed |> Option.map (Changes.overlaps ignoreCase)
+
+    let siteWanted (file: string) (site: Sites.Site) =
+        match inChange with
+        | None -> true
+        | Some overlaps -> overlaps file (fst site.Declaration) (snd site.Declaration)
+
+    // A source-file pattern that matches nothing is a mistake (a typo would otherwise leave nothing to mutate, and a
+    // changed-code run would end successfully having tested nothing).
+    let analysedFiles =
+        analyses |> List.collect (fun a -> a.Files |> List.map _.File.Path)
+
+    for p in settings.MutateFiles do
+        if not (analysedFiles |> List.exists (fun f -> matchesAny [ p ] f)) then
+            fail $"mutate: \"{p.Pattern}\" matches no source file of the projects to mutate"
+
+    let mutantsIn (analyses: Projects.ProjectAnalysis list) =
+        analyses
+        |> List.sumBy (fun a -> a.Files |> List.sumBy (fun f -> f.Sites |> List.sumBy _.Mutants.Length))
+
+    let allMutants = mutantsIn analyses
+
+    let filtered =
+        [
+            for a in analyses ->
+                { a with
+                    Files = a.Files |> List.filter (fun f -> fileWanted f.File.Path)
+                }
+        ]
+
+    if allMutants > 0 && mutantsIn filtered = 0 then
+        fail "mutate and exclude leave no mutant: they filter out every source file that has one"
+
+    let analyses =
+        [
+            for a in analyses ->
+                { a with
+                    Files =
+                        [
+                            for f in a.Files do
+                                if fileWanted f.File.Path then
+                                    { f with
+                                        Sites = f.Sites |> List.filter (siteWanted f.File.Path)
+                                    }
+                        ]
+                }
+        ]
+
+    match changed with
+    | Some c ->
+        let inScope = mutantsIn analyses
+        let short = c.MergeBase.Substring(0, min 7 c.MergeBase.Length)
+
+        let mutants = plural inScope "mutant"
+
+        o.Say
+            $"Scope: the code changed since {c.BaseRef} (merge base {short}): {mutants} of {allMutants}; --full mutates everything"
+    | None -> ()
+
     let generate dropped =
         Generation.generate root (InstrumentedBuild.generatedPath build) 1 dropped analyses
 
@@ -386,6 +497,20 @@ let private execute (version: string) (settings: Settings) (o: Output) (runFolde
     let mutants = plural mutantCount "mutant"
     let files = plural fileCount "file"
     o.Say $"Analysis: {mutants} in {files}, {seconds watch.Elapsed}"
+
+    let filtersNote =
+        if settings.MutateFiles.IsEmpty && settings.Exclude.IsEmpty then
+            ""
+        else
+            " in the files mutate and exclude leave"
+
+    match changed with
+    | Some c when mutantCount = 0 ->
+        raise (
+            NothingToMutate
+                $"Nothing to mutate: no code Instar's mutators change has changed since {c.BaseRef}{filtersNote}. --full mutates everything."
+        )
+    | _ -> ()
 
     if mutantCount = 0 then
         fail "no mutants: the projects to mutate have no code Instar's mutators change"
@@ -586,6 +711,9 @@ let private execute (version: string) (settings: Settings) (o: Output) (runFolde
     for line in Summary.lines (if settings.Verbose then None else Some survivorsShown) report do
         o.Say line
 
+    changed
+    |> Option.iter (fun c -> o.Say $"The score covers the code changed since {c.BaseRef}; --full covers all the code.")
+
     o.Say ""
     o.Say $"Reports: {shown written.Html}"
     o.Say $"         {shown written.Json}"
@@ -640,6 +768,13 @@ let run (version: string) (settings: Settings) (out: TextWriter) (err: TextWrite
         try
             execute version settings o folder started
         with
+        | NothingToMutate message ->
+            o.Say message
+            ExitCode.Success
+        | NeedsOption problem ->
+            log.WriteLine $"Stopped: {problem}"
+            err.WriteLine $"ERROR: {problem}"
+            ExitCode.UsageError
         | CannotRun problems ->
             log.WriteLine "Stopped:"
 

@@ -1,8 +1,10 @@
 module Instar.Benchmark.Tests.BenchmarkTests
 
 open System
+open System.Diagnostics
 open System.IO
 open System.Security.Cryptography
+open System.Text.Json
 open NJsonSchema
 open Xunit
 open Instar.Host
@@ -203,7 +205,7 @@ let ``instar run on EdgeCasesPaket: PoC 2's verdicts, the reports, and nothing c
     let before = snapshot root
     use out = new StringWriter()
     use err = new StringWriter()
-    let code = Instar.Cli.CommandLine.runIn root out err [| "run" |]
+    let code = Instar.Cli.CommandLine.runIn root out err [| "run"; "--full" |]
     let console = $"{out}\n{err}"
     Assert.True((code = Instar.Cli.ExitCode.Success), console)
     Assert.Contains("Mutation score: ", console)
@@ -229,10 +231,96 @@ let ``instar run on EdgeCasesPaket: PoC 2's verdicts, the reports, and nothing c
     use strictErr = new StringWriter()
 
     let strict =
-        Instar.Cli.CommandLine.runIn root strictOut strictErr [| "run"; "--config"; "strict.json" |]
+        Instar.Cli.CommandLine.runIn root strictOut strictErr [| "run"; "--full"; "--config"; "strict.json" |]
 
     Assert.True((strict = Instar.Cli.ExitCode.BelowThreshold), $"{strictOut}\n{strictErr}")
     Assert.Contains("The score is below the break threshold, 61%: the run fails.", strictOut.ToString())
+
+/// Runs git in `root` with a fixed identity (the machine's config may have none), and fails the test if git does.
+let private git (root: string) (arguments: string list) =
+    let info =
+        ProcessStartInfo("git", arguments, WorkingDirectory = root, RedirectStandardError = true)
+
+    for name, value in
+        [
+            "GIT_AUTHOR_NAME", "test"
+            "GIT_AUTHOR_EMAIL", "test@example.com"
+            "GIT_COMMITTER_NAME", "test"
+            "GIT_COMMITTER_EMAIL", "test@example.com"
+        ] do
+        info.Environment[name] <- value
+
+    use p = Process.Start info
+    let error = p.StandardError.ReadToEnd()
+    p.WaitForExit()
+    Assert.True((p.ExitCode = 0), $"""git {String.concat " " arguments}: {error}""")
+
+/// The start lines of a report's mutants.
+let private mutantLines (json: string) =
+    use doc = JsonDocument.Parse(File.ReadAllText json)
+
+    [
+        for file in doc.RootElement.GetProperty("files").EnumerateObject() do
+            for m in file.Value.GetProperty("mutants").EnumerateArray() ->
+                m.GetProperty("location").GetProperty("start").GetProperty("line").GetInt32()
+    ]
+
+[<Fact>]
+let ``instar run mutates the code changed since main, and nothing when nothing changed`` () =
+    skipWhenAsked ()
+    // M2 T8 (decision D5) on the Paket suite in a new repository: changed code is the default scope.
+    let root = copySuite "EdgeCasesPaket"
+    restoreTools root
+    let code, output = dotnet root [ "paket"; "restore" ]
+    Assert.True((code = 0), output)
+    File.WriteAllText(Path.Combine(root, ".gitignore"), "bin/\nobj/\n.instar/\n")
+    git root [ "init"; "--quiet"; "--initial-branch=main" ]
+    git root [ "add"; "." ]
+    git root [ "-c"; "commit.gpgsign=false"; "commit"; "--quiet"; "-m"; "suite" ]
+
+    let run (arguments: string array) =
+        use out = new StringWriter()
+        use err = new StringWriter()
+        let code = Instar.Cli.CommandLine.runIn root out err arguments
+        code, $"{out}\n{err}"
+
+    // Nothing changed: said, and nothing built or run.
+    let code, console = run [| "run" |]
+    Assert.True((code = Instar.Cli.ExitCode.Success), console)
+    Assert.Contains("Nothing to mutate", console)
+    Assert.DoesNotContain("Instrumented build", console)
+
+    // One line of one function changed: only that function's mutants.
+    let stock = Path.Combine(root, "src", "Inventory", "Stock.fs")
+    let lines = File.ReadAllLines stock
+    let restock = Array.findIndex (fun (l: string) -> l.StartsWith "let restock") lines
+    lines[restock] <- lines[restock] + " // changed"
+    File.WriteAllLines(stock, lines)
+
+    let code, console = run [| "run" |]
+    Assert.True((code = Instar.Cli.ExitCode.Success), console)
+    Assert.Contains("Scope: the code changed since main", console)
+    Assert.Contains("The score covers the code changed since main", console)
+
+    let report (index: int) =
+        Directory.GetDirectories(Path.Combine(root, ".instar", "runs"))
+        |> Array.sort
+        |> fun runs -> Path.Combine(runs[index], "mutation-report.json")
+
+    let changedRun = mutantLines (report 1)
+    Assert.NotEmpty changedRun
+    Assert.All(changedRun, fun line -> Assert.Equal(restock + 1, line))
+
+    // --full: everything again.
+    let code, console = run [| "run"; "--full" |]
+    Assert.True((code = Instar.Cli.ExitCode.Success), console)
+    Assert.DoesNotContain("Scope:", console)
+    Assert.True((mutantLines (report 2)).Length > changedRun.Length)
+
+    // A source-file pattern that matches nothing is a mistake, not a run with nothing to test.
+    let code, console = run [| "run"; "--mutate"; "src/Inventry/**" |]
+    Assert.True((code = Instar.Cli.ExitCode.CannotRun), console)
+    Assert.Contains("mutate: \"src/Inventry/**\" matches no source file", console)
 
 [<Fact>]
 let ``scorecard rows are read with either line ending`` () =

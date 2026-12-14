@@ -33,8 +33,10 @@ type TimeoutSettings =
 type FileSettings =
     {
         Mutate: string list option
+        Exclude: string list option
         Tests: string list option
         TargetFramework: string option
+        Since: string option
         Mutators: Map<string, bool>
         Thresholds: ThresholdSettings
         Timeouts: TimeoutSettings
@@ -44,8 +46,10 @@ type FileSettings =
 let empty =
     {
         Mutate = None
+        Exclude = None
         Tests = None
         TargetFramework = None
+        Since = None
         Mutators = Map.empty
         Thresholds =
             {
@@ -66,8 +70,10 @@ let keys =
     [
         "$schema", "string"
         "mutate", "array"
+        "exclude", "array"
         "tests", "array"
         "targetFramework", "string"
+        "since", "string"
         "mutators", "object"
         "thresholds", "object"
         "thresholds.high", "integer"
@@ -175,10 +181,20 @@ let parse (file: string) (knownMutators: Set<string>) (text: string) : Result<Fi
                     { settings with
                         Mutate = texts key value
                     }
+            | "exclude" ->
+                settings <-
+                    { settings with
+                        Exclude = texts key value
+                    }
             | "tests" ->
                 settings <-
                     { settings with
                         Tests = texts key value
+                    }
+            | "since" ->
+                settings <-
+                    { settings with
+                        Since = text' key value
                     }
             | "targetFramework" ->
                 settings <-

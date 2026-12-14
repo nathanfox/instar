@@ -8,6 +8,7 @@
     <Compile Include="Glue.fs" />
     <Compile Include="InstrumentedBuild.fs" />
     <Compile Include="Solution.fs" />
+    <Compile Include="Changes.fs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../Instar.Config/Instar.Config.fsproj" />

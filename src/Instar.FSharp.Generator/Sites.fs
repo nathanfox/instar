@@ -66,6 +66,8 @@ type Site =
         InlineFunction: string option
         /// Inside a `lazy` that's evaluated per call or per object, not once per process (`inInstanceLazy`).
         InstanceLazy: bool
+        /// The first and last line of its top-level declaration (`topLevelLines`), for changed-code scope.
+        Declaration: int * int
     }
 
 /// Why a site wasn't placed.
@@ -213,6 +215,7 @@ let analyze
                 Generic = generic || bindingIsInline path
                 InlineFunction = inlineFunction path
                 InstanceLazy = inInstanceLazy path
+                Declaration = topLevelLines path r
             }
 
     /// A site whose rendering wraps the span `r` in a switch, with one mutant replacing all of it.

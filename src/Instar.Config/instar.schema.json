@@ -12,7 +12,12 @@
     "mutate": {
       "type": "array",
       "items": { "type": "string", "minLength": 1 },
-      "description": "F# projects to mutate: paths or globs (*, **, ?) relative to this file. Default: the F# projects the test projects reach through their project references, directly or through other projects in the solution."
+      "description": "What to mutate: paths or globs (*, **, ?) relative to this file. Entries ending in .fsproj choose F# projects (default: the F# projects the test projects reach through their project references, directly or through other projects in the solution); other entries choose source files within them, such as src/Parser/**. The --project and --mutate options replace this list."
+    },
+    "exclude": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "description": "Source files never to mutate, such as logging or generated code: paths or globs (*, **, ?) relative to this file."
     },
     "tests": {
       "type": "array",
@@ -23,6 +28,11 @@
       "type": "string",
       "minLength": 1,
       "description": "The target framework to analyse and test when projects target several, for example net10.0."
+    },
+    "since": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The git ref whose merge base with HEAD a run's changed code is measured from (default: origin/HEAD, else main, master, origin/main or origin/master). The --since option replaces it; --full mutates everything."
     },
     "mutators": {
       "type": "object",

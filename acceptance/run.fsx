@@ -5,7 +5,7 @@
 //
 //   dotnet fsi acceptance/run.fsx <name> --instar <installed instar> [--from <clone or URL>] [--work <folder>]
 //                                        [--sdk <version>] [--sample-per-class <n> [--seed <seed>] [--sample-class <c,...>]]
-//                                        [--fresh-tests auto|selected|all|both]
+//                                        [--fresh-tests auto|selected|all|both] [--change repo|<file>:<line>]
 //   dotnet fsi acceptance/run.fsx <name> --report <mutation-report.json>
 //
 // The first form clones the repository from `--from` (default: its URL in repo.json) into a new folder under
@@ -20,6 +20,12 @@
 // run isn't compared: it writes run.md instead of comparison.md, and works for repositories without expected verdicts.
 // `--fresh-tests` passes Instar's hidden option of that name through (M2 exit criterion 2: `both` checks fresh runs with
 // selected tests against the whole suite).
+//
+// `--change` checks a changed-code run (M2 exit criterion 3): the prepared clone is committed as branch `instar-base`,
+// a comment is appended to one line (`repo`: repo.json's "change", or `<file>:<line>`), committed on branch
+// `instar-change`, and Instar runs with `--since instar-base` instead of `--full`. Appending keeps every mutant's
+// position, so the reported mutants compare with the complete run's: each must be in the reference, in the changed
+// file, and in the same class; the reference's others aren't missing. Without a reference, the run is recorded only.
 //
 // The comparison passes only if the same mutants exist (keyed by file, start, end, mutator and replacement) and each
 // is in the same class: detected (Killed, Timeout, RuntimeError), undetected (Survived) or not covered (NoCoverage).
@@ -39,7 +45,7 @@ let here = __SOURCE_DIRECTORY__
 let usage () =
     eprintfn "usage: dotnet fsi acceptance/run.fsx <name> --instar <path> [--from <clone or URL>] [--work <folder>] [--sdk <version>]"
     eprintfn "                                       [--sample-per-class <n> [--seed <seed>] [--sample-class <c,...>]]"
-    eprintfn "                                       [--fresh-tests auto|selected|all|both]"
+    eprintfn "                                       [--fresh-tests auto|selected|all|both] [--change repo|<file>:<line>]"
     eprintfn "       dotnet fsi acceptance/run.fsx <name> --report <mutation-report.json>"
     exit 2
 
@@ -72,6 +78,7 @@ for key in options.Keys do
                     "--seed"
                     "--sample-class"
                     "--fresh-tests"
+                    "--change"
                 ]
         )
     then
@@ -124,7 +131,27 @@ let freshTests =
     options.TryFind "--fresh-tests"
     |> Option.map (fun v -> if List.contains v [ "auto"; "selected"; "all"; "both" ] then v else usage ())
 
-if isNull repo["expected"] && perClass.IsNone then
+/// The line `--change` appends a comment to: the file (relative to the clone, `/`-separated) and its 1-based number.
+let change =
+    options.TryFind "--change"
+    |> Option.map (fun v ->
+        let spec =
+            match v, repo["change"] with
+            | "repo", null -> fail $"{name}'s repo.json has no \"change\""
+            | "repo", c -> text c
+            | other, _ -> other
+
+        match spec.LastIndexOf ':' with
+        | -1 -> usage ()
+        | cut ->
+            match Int32.TryParse(spec.Substring(cut + 1)) with
+            | true, line when line >= 1 -> spec.Substring(0, cut), line
+            | _ -> usage ())
+
+if change.IsSome && perClass.IsSome then
+    usage ()
+
+if isNull repo["expected"] && perClass.IsNone && change.IsNone then
     fail $"{name} has no expected verdicts yet (M2 records its first complete run as the reference)"
 
 if not (isNull repo["trialHostArguments"]) && not (strings repo["trialHostArguments"]).IsEmpty then
@@ -132,7 +159,7 @@ if not (isNull repo["trialHostArguments"]) && not (strings repo["trialHostArgume
 
 if
     options.ContainsKey "--report"
-    && [ "--instar"; "--from"; "--work"; "--sdk"; "--sample-per-class"; "--seed"; "--sample-class"; "--fresh-tests" ]
+    && [ "--instar"; "--from"; "--work"; "--sdk"; "--sample-per-class"; "--seed"; "--sample-class"; "--fresh-tests"; "--change" ]
        |> List.exists options.ContainsKey
 then
     usage ()
@@ -247,9 +274,57 @@ let reportPath, workFolder, minutes, sdk =
                 File.WriteAllText(path, c.ToJsonString(JsonSerializerOptions(WriteIndented = true)))
                 Some path
 
+        // A changed-code run: the prepared clone as the base branch (the patch and preparation aren't the change), then
+        // one function changed on a branch of its own.
+        change
+        |> Option.iter (fun (file, line) ->
+            let git arguments =
+                mustRun
+                    clone
+                    "git"
+                    ([ "-c"; "user.name=instar"; "-c"; "user.email=instar@localhost"; "-c"; "commit.gpgsign=false" ]
+                     @ arguments)
+
+            git [ "checkout"; "--quiet"; "-b"; "instar-base" ]
+            git [ "add"; "--all" ]
+            git [ "commit"; "--quiet"; "--allow-empty"; "-m"; "acceptance: the pinned commit, patched and prepared" ]
+            git [ "checkout"; "--quiet"; "-b"; "instar-change" ]
+            // Edited in place: only that line changes, whatever the file's line endings and final newline.
+            let path = Path.Combine(clone, file)
+            let text = File.ReadAllText path
+
+            let starts =
+                [|
+                    0
+                    for i in 0 .. text.Length - 1 do
+                        if text[i] = '\n' then
+                            i + 1
+                |]
+
+            if line > starts.Length || starts[line - 1] >= text.Length then
+                fail $"--change: {file} has fewer than {line} lines"
+
+            let lineStart = starts[line - 1]
+
+            let lineEnd =
+                match text.IndexOf('\n', lineStart) with
+                | -1 -> text.Length
+                | i when i > lineStart && text[i - 1] = '\r' -> i - 1
+                | i -> i
+
+            printfn "== change: %s:%d gains a comment: %s" file line (text.Substring(lineStart, lineEnd - lineStart).Trim())
+            File.WriteAllText(path, text.Insert(lineEnd, " // instar acceptance: a change to this function"))
+            git [ "commit"; "--quiet"; "-am"; "acceptance: a change to one function" ])
+
         let arguments =
             [
                 "run"
+                match change with
+                | Some _ ->
+                    "--since"
+                    "instar-base"
+                // Every mutant: the verdicts are compared with a complete reference (M2 decision D5).
+                | None -> "--full"
                 match config with
                 | Some path ->
                     "--config"
@@ -330,6 +405,36 @@ let reportPath, workFolder, minutes, sdk =
             printfn "\n%s" summary
             File.WriteAllText(Path.Combine(root, "run.md"), summary)
             exit 0)
+
+        // A changed-code run without a reference: recorded, not compared.
+        if change.IsSome && isNull repo["expected"] then
+            let commit = text repo["commit"]
+            let file, line = change.Value
+
+            let mutants =
+                use doc = JsonDocument.Parse(File.ReadAllText report)
+
+                [
+                    for f in doc.RootElement.GetProperty("files").EnumerateObject() do
+                        for m in f.Value.GetProperty("mutants").EnumerateArray() -> m.GetProperty("status").GetString()
+                ]
+
+            let lines =
+                [
+                    $"# Changed-code run: {name}"
+                    ""
+                    $"- **Commit:** `{commit}`"
+                    $"- **Change:** `{file}:{line}`"
+                    $"- **Report:** `{report}`"
+                    $"- **Run time:** {elapsed:F1} min"
+                    $"- **SDK:** {sdk}"
+                    $"- **Mutants:** {mutants.Length}; not compared (no reference yet)"
+                ]
+
+            let summary = String.concat "\n" lines + "\n"
+            printfn "\n%s" summary
+            File.WriteAllText(Path.Combine(root, "run.md"), summary)
+            exit 0
 
         report, Some root, Some elapsed, Some sdk
 
@@ -436,7 +541,7 @@ let classOf =
     | "NoCoverage" -> "not covered"
     | other -> other // CompileError, Ignored, Pending: a class of their own, so always a difference
 
-let missing =
+let notReported =
     expected |> List.filter (fun (k, _) -> not (actualMap.ContainsKey k))
 
 let extra =
@@ -458,7 +563,21 @@ let counts (rows: (string * string) list) =
     |> List.map (fun (s, n) -> $"{s} {n}")
     |> String.concat ", "
 
-let passed = missing.IsEmpty && extra.IsEmpty && classChanges.IsEmpty
+// A changed-code run reports only the change's mutants: the reference's others aren't missing, but it must report
+// some, all in the changed file.
+let missing = if change.IsSome then [] else notReported
+
+let outsideChange =
+    match change with
+    | Some(file, _) -> actual |> List.filter (fun (k, _) -> not (k.StartsWith(file + "\t")))
+    | None -> []
+
+let passed =
+    missing.IsEmpty
+    && extra.IsEmpty
+    && classChanges.IsEmpty
+    && outsideChange.IsEmpty
+    && (change.IsNone || not actual.IsEmpty)
 let added = additions |> List.map fst |> Set.ofList
 
 /// A key as listed: additions and changes are marked, so a difference says where its expected verdict comes from.
@@ -481,6 +600,10 @@ let lines =
         | None -> ()
         match sdk with
         | Some v -> $"- **SDK:** {v}"
+        | None -> ()
+        match change with
+        | Some(file, line) ->
+            $"- **Change:** `{file}:{line}`, committed on a branch; {actual.Length} mutants reported, {outsideChange.Length} outside the changed file"
         | None -> ()
         match freshTests with
         | Some mode -> $"- **Fresh tests:** {mode}"

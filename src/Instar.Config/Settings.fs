@@ -26,8 +26,16 @@ type Timeouts =
 
 type Settings =
     {
-        /// Projects to mutate. Empty: discover them.
+        /// Projects to mutate (`mutate` entries ending in .fsproj). Empty: discover them.
         Mutate: PathPattern list
+        /// Source files to mutate within them (the other `mutate` entries). Empty: all.
+        MutateFiles: PathPattern list
+        /// Source files never to mutate.
+        Exclude: PathPattern list
+        /// Mutate everything, not just changed code (M2 decision D5).
+        Full: bool
+        /// The ref changed code is measured from (`--since`, else `since`). None: origin/HEAD, main or master.
+        Since: string option
         /// Test projects. Empty: discover them.
         Tests: PathPattern list
         /// The framework to analyse and test when projects target several.
@@ -60,6 +68,10 @@ type CommandLineSettings =
     {
         Config: string option
         Projects: string list
+        /// `--mutate`: projects or source files, as `mutate` entries.
+        Mutate: string list
+        Full: bool
+        Since: string option
         Tests: string list
         TargetFramework: string option
         Output: string option
@@ -75,6 +87,9 @@ let noCommandLineSettings =
     {
         Config = None
         Projects = []
+        Mutate = []
+        Full = false
+        Since = None
         Tests = []
         TargetFramework = None
         Output = None
@@ -122,6 +137,13 @@ let merge (workingDirectory: string) (configFile: string option) (file: FileSett
         else
             fromCli |> patterns workingDirectory
 
+    // `mutate` entries choose projects (a project file: .fsproj, or .csproj to be told it isn't F#) or source files
+    // within them (M2 decision D5); the command line's --project and --mutate replace the file's list.
+    let mutate = choose (cli.Projects @ cli.Mutate) file.Mutate
+
+    let isProject (p: PathPattern) =
+        Path.GetExtension(p.Pattern).EndsWith("proj", StringComparison.OrdinalIgnoreCase)
+
     // A threshold the file doesn't set is the default, and a message about it should say so.
     let threshold (fromFile: int option) (fallback: int) =
         match fromFile with
@@ -140,7 +162,11 @@ let merge (workingDirectory: string) (configFile: string option) (file: FileSett
 
     let settings =
         {
-            Mutate = choose cli.Projects file.Mutate
+            Mutate = mutate |> List.filter isProject
+            MutateFiles = mutate |> List.filter (isProject >> not)
+            Exclude = file.Exclude |> Option.defaultValue [] |> patterns fileBase
+            Full = cli.Full
+            Since = cli.Since |> Option.orElse file.Since
             Tests = choose cli.Tests file.Tests
             TargetFramework = cli.TargetFramework |> Option.orElse file.TargetFramework
             Mutators = file.Mutators
@@ -170,6 +196,7 @@ let merge (workingDirectory: string) (configFile: string option) (file: FileSett
     let problems =
         [
             yield! cli.Projects |> List.choose (blank "--project")
+            yield! cli.Mutate |> List.choose (blank "--mutate")
             yield! cli.Tests |> List.choose (blank "--tests")
             yield! cli.Output |> Option.bind (blank "--output") |> Option.toList
             yield! cli.TargetFramework |> Option.bind (blank "--target-framework") |> Option.toList
@@ -187,6 +214,9 @@ let merge (workingDirectory: string) (configFile: string option) (file: FileSett
                 "--sample and --sample-per-class can't be combined"
             if cli.Seed.IsSome && cli.Sample.IsNone && cli.SamplePerClass.IsNone then
                 "--seed only applies with --sample or --sample-per-class"
+            if cli.Full && cli.Since.IsSome then
+                "--full and --since can't be combined: --full mutates everything"
+            yield! cli.Since |> Option.bind (blank "--since") |> Option.toList
             match cli.FreshTests with
             | Some v when not (List.contains v [ "auto"; "selected"; "all"; "both" ]) ->
                 $"--fresh-tests must be auto, selected, all or both, not {v}"

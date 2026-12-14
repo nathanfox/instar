@@ -569,6 +569,7 @@ let private site kind start finish =
         Generic = false
         InlineFunction = None
         InstanceLazy = false
+        Declaration = (1, 1)
     }
 
 [<Fact>]
@@ -623,4 +624,26 @@ let ``code outside any lazy, or a function called from one, isn't marked`` () =
     Assert.Equal<(string * bool) list>(
         [ "+", false; "-", true ],
         lazyFlags [ "let compute (x: int) = x + 1"; "let make (x: int) = lazy (compute x - 1)" ]
+    )
+
+// ---------------------------------------------------------------- Declarations (changed-code scope, M2 decision D5)
+
+[<Fact>]
+let ``a site's declaration is its outermost binding, a member, or a module's do`` () =
+    let analysis =
+        sitesOf
+            [
+                "let outer (x: int) =" // line 3
+                "    let inner y = y + 1" // 4
+                "    inner x - 2" // 5
+                "type T() =" // 6
+                "    member _.M (a: int) =" // 7
+                "        a * 3" // 8
+                "    member val P = 4 / 2 with get" // 9
+                "do printfn \"%d\" (5 % 2)" // 10
+            ]
+
+    Assert.Equal<(string * (int * int)) list>(
+        [ "+", (3, 5); "-", (3, 5); "*", (7, 8); "/", (9, 9); "%", (10, 10) ],
+        analysis.Sites |> List.map (fun s -> s.Mutants.Head.Original, s.Declaration)
     )

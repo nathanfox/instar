@@ -122,6 +122,28 @@ let inInstanceLazy (path: SyntaxVisitorPath) =
     | [] -> false
     | _lazy :: outer -> holder outer
 
+/// The first and last line of the top-level declaration holding a node at `r`: the outermost enclosing binding (a
+/// module's `let`, a type's member or `let`), else the innermost member or module declaration (an auto-property, a
+/// `do`), else `r` itself. A mutant is in a changed-code run's scope when these lines overlap a changed one (M2 D5).
+let topLevelLines (path: SyntaxVisitorPath) (r: range) =
+    let outermostBinding =
+        path
+        |> List.rev
+        |> List.tryPick (function
+            | SyntaxNode.SynBinding b -> Some b.RangeOfBindingWithRhs
+            | _ -> None)
+
+    let declaration () =
+        path
+        |> List.tryPick (function
+            | SyntaxNode.SynMemberDefn m -> Some m.Range
+            | SyntaxNode.SynModule m -> Some m.Range
+            | _ -> None)
+
+    match outermostBinding |> Option.orElseWith declaration with
+    | Some d -> d.StartLine, d.EndLine
+    | None -> r.StartLine, r.EndLine
+
 /// The operator of an infix application's function part: `+` in `a + b`.
 let operatorIdent (e: SynExpr) =
     match e with
