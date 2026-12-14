@@ -175,28 +175,120 @@ let system =
         $"{os}, {cores} logical cores"
     | None -> "unknown"
 
-let lines =
-    [
-        $"# Cost profile: {name}"
-        ""
-        $"- **Report:** `{reportPath}`"
-        $"- **Machine:** {system}"
-        match sample, perClass with
-        | Some n, _ -> $"- **Run:** a sample of {n} mutants: projections scale each class's mean to all its covered mutants"
-        | _, Some n ->
-            $"- **Run:** at most {n} mutants per cost class and test project (`--sample-per-class`): projections scale each class's mean to all its covered mutants"
-        | None, None -> "- **Run:** complete: projections are the measured totals"
-        ""
+/// One cost class's row in a test project's table, and its projection (NaN when none of its mutants ran).
+type ClassRow =
+    { Line: string
+      Class: string
+      Covered: int
+      Projected: float }
 
-        let mutable projectedAll = 0.0
-        let mutable fixedAll = 0.0
-        let mutable unmeasured = []
+/// The row of class `k` among a test project's mutants, if it has any.
+let classRow (mine: Cost list) (k: string) : ClassRow option =
+    let inClass =
+        mine
+        |> List.filter (fun c -> (c.Class |> Option.defaultValue "unclassed") = k)
 
-        for p in fixedCosts do
-            let mine = costs |> List.filter (fun c -> c.Project = p.Name)
-            let fixedTotal = p.CoverageRun + p.WarmStart + p.WarmBaseline + p.TestMap + p.FreshMap
-            fixedAll <- fixedAll + fixedTotal
+    if inClass.IsEmpty then
+        None
+    else
+        let runs = inClass |> List.choose _.Run
+        let elapsed = runs |> List.map _.Elapsed |> Array.ofList |> Array.sort
+        let total = Array.sum elapsed
 
+        let timeouts =
+            runs |> List.filter (fun r -> r.Status = "Timeout") |> List.sumBy _.Elapsed
+
+        // A warm-class mutant moves to a fresh or cold process when the warm server couldn't restart, or
+        // its site didn't run warm: part of what the class costs, but counted, as it's not the norm.
+        let fallbacks =
+            if k = "fresh" then 0
+            else runs |> List.filter (fun r -> r.Mode <> "warm") |> List.length
+
+        let outcomes =
+            statusOrder
+            |> List.choose (fun s ->
+                match runs |> List.filter (fun r -> r.Status = s) |> List.length with
+                | 0 -> None
+                | n -> Some $"{s} {n}")
+            |> fun parts ->
+                if fallbacks > 0 then parts @ [ $"{fallbacks} moved to a fresh process" ] else parts
+            |> String.concat ", "
+
+        let projected =
+            if runs.IsEmpty then nan
+            else total / float runs.Length * float inClass.Length
+
+        let thin =
+            if sampled && runs.Length < 10 && inClass.Length > runs.Length then " (few run)"
+            else ""
+
+        let share =
+            if total > 0.0 then $"{100.0 * timeouts / total:F0}%%" else "–"
+
+        Some
+            { Line =
+                $"| {k} | {inClass.Length} | {runs.Length} | {seconds total} | {seconds (percentile 50.0 elapsed)} | {seconds (percentile 90.0 elapsed)} | {seconds (Array.tryLast elapsed |> Option.defaultValue nan)} | {share} | {outcomes} | {hours projected}{thin} |"
+              Class = k
+              Covered = inClass.Length
+              Projected = projected }
+
+/// A test project's section of the profile, and its share of the totals.
+type Section =
+    { Lines: string list
+      Fixed: float
+      Projected: float
+      /// Classes with covered mutants but none run, as "<covered> <class> in <project>".
+      Unmeasured: string list }
+
+let section (p: Fixed) : Section =
+    let mine = costs |> List.filter (fun c -> c.Project = p.Name)
+    let fixedTotal = p.CoverageRun + p.WarmStart + p.WarmBaseline + p.TestMap + p.FreshMap
+    let rows = classes @ [ "unclassed" ] |> List.choose (classRow mine)
+
+    let measured, unmeasured =
+        rows |> List.partition (fun r -> not (Double.IsNaN r.Projected))
+
+    let projectedProject = measured |> List.sumBy _.Projected
+
+    // D3: actual over expected, for runs that ended on their own: warm runs of warm-class mutants, and
+    // fresh-class mutants' fresh processes (not warm-class mutants that fell back to one).
+    let finished =
+        mine
+        |> List.choose (fun c -> c.Run |> Option.map (fun r -> c.Class, r))
+        |> List.filter (fun (_, r) -> r.Status <> "Timeout")
+
+    let warmRatios =
+        finished
+        |> List.choose (fun (k, r) ->
+            match k, r.Mode, r.Expected with
+            | Some("warm" | "warmWide"), "warm", Some e when e > 0.0 -> Some(r.Duration / e)
+            | _ -> None)
+        |> Array.ofList
+        |> Array.sort
+
+    // Before M2 T3, fresh-class mutants ran cold, against the coverage run; since, in fresh servers, against
+    // their expected time (the fresh-process map's units, or the coverage run for the whole suite).
+    let freshRatios =
+        if p.CoverageRun > 0.0 then
+            finished
+            |> List.filter (fun (k, r) -> k = Some "fresh" && r.Mode = "cold")
+            |> List.map (fun (_, r) -> r.Duration / p.CoverageRun)
+            |> Array.ofList
+            |> Array.sort
+        else
+            [||]
+
+    let freshServerRatios =
+        finished
+        |> List.choose (fun (k, r) ->
+            match k, r.Mode, r.Expected with
+            | Some "fresh", "fresh", Some e when e > 0.0 -> Some(r.Duration / e)
+            | _ -> None)
+        |> Array.ofList
+        |> Array.sort
+
+    { Lines =
+        [
             $"## {p.Name}"
             ""
             $"- **Tests:** {p.Tests}; **restarts:** {p.Restarts}"
@@ -205,97 +297,10 @@ let lines =
             ""
             "| Class | Covered | Run | Elapsed (run) | Median | 90th | Max | Timeouts' share | Outcomes | Projected, all covered |"
             "|---|---|---|---|---|---|---|---|---|---|"
-
-            let mutable projectedProject = 0.0
-
-            for k in classes @ [ "unclassed" ] do
-                let inClass =
-                    mine
-                    |> List.filter (fun c -> (c.Class |> Option.defaultValue "unclassed") = k)
-
-                if not inClass.IsEmpty then
-                    let runs = inClass |> List.choose _.Run
-                    let elapsed = runs |> List.map _.Elapsed |> Array.ofList |> Array.sort
-                    let total = Array.sum elapsed
-
-                    let timeouts =
-                        runs |> List.filter (fun r -> r.Status = "Timeout") |> List.sumBy _.Elapsed
-
-                    // A warm-class mutant moves to a fresh or cold process when the warm server couldn't restart, or
-                    // its site didn't run warm: part of what the class costs, but counted, as it's not the norm.
-                    let fallbacks =
-                        if k = "fresh" then 0
-                        else runs |> List.filter (fun r -> r.Mode <> "warm") |> List.length
-
-                    let outcomes =
-                        statusOrder
-                        |> List.choose (fun s ->
-                            match runs |> List.filter (fun r -> r.Status = s) |> List.length with
-                            | 0 -> None
-                            | n -> Some $"{s} {n}")
-                        |> fun parts ->
-                            if fallbacks > 0 then parts @ [ $"{fallbacks} moved to a fresh process" ] else parts
-                        |> String.concat ", "
-
-                    let projected =
-                        if runs.IsEmpty then nan
-                        else total / float runs.Length * float inClass.Length
-
-                    if Double.IsNaN projected then
-                        unmeasured <- $"{inClass.Length} {k} in {p.Name}" :: unmeasured
-                    else
-                        projectedProject <- projectedProject + projected
-
-                    let thin =
-                        if sampled && runs.Length < 10 && inClass.Length > runs.Length then " (few run)"
-                        else ""
-
-                    let share =
-                        if total > 0.0 then $"{100.0 * timeouts / total:F0}%%" else "–"
-
-                    $"| {k} | {inClass.Length} | {runs.Length} | {seconds total} | {seconds (percentile 50.0 elapsed)} | {seconds (percentile 90.0 elapsed)} | {seconds (Array.tryLast elapsed |> Option.defaultValue nan)} | {share} | {outcomes} | {hours projected}{thin} |"
-
-            projectedAll <- projectedAll + projectedProject
+            yield! rows |> List.map _.Line
             ""
             $"Projected for every covered mutant: {hours projectedProject} of mutants, plus {seconds fixedTotal} fixed."
             ""
-
-            // D3: actual over expected, for runs that ended on their own: warm runs of warm-class mutants, and
-            // fresh-class mutants' fresh processes (not warm-class mutants that fell back to one).
-            let finished =
-                mine
-                |> List.choose (fun c -> c.Run |> Option.map (fun r -> c.Class, r))
-                |> List.filter (fun (_, r) -> r.Status <> "Timeout")
-
-            let warmRatios =
-                finished
-                |> List.choose (fun (k, r) ->
-                    match k, r.Mode, r.Expected with
-                    | Some("warm" | "warmWide"), "warm", Some e when e > 0.0 -> Some(r.Duration / e)
-                    | _ -> None)
-                |> Array.ofList
-                |> Array.sort
-
-            // Before M2 T3, fresh-class mutants ran cold, against the coverage run; since, in fresh servers, against
-            // their expected time (the fresh-process map's units, or the coverage run for the whole suite).
-            let freshRatios =
-                if p.CoverageRun > 0.0 then
-                    finished
-                    |> List.filter (fun (k, r) -> k = Some "fresh" && r.Mode = "cold")
-                    |> List.map (fun (_, r) -> r.Duration / p.CoverageRun)
-                    |> Array.ofList
-                    |> Array.sort
-                else
-                    [||]
-
-            let freshServerRatios =
-                finished
-                |> List.choose (fun (k, r) ->
-                    match k, r.Mode, r.Expected with
-                    | Some "fresh", "fresh", Some e when e > 0.0 -> Some(r.Duration / e)
-                    | _ -> None)
-                |> Array.ofList
-                |> Array.sort
 
             if warmRatios.Length > 0 || freshRatios.Length > 0 || freshServerRatios.Length > 0 then
                 "| Time over expected (runs without a timeout) | Runs | Median | 90th | 99th | Max |"
@@ -311,14 +316,36 @@ let lines =
                     $"| Fresh, in a server, against the expected time | {freshServerRatios.Length} | {ratio (percentile 50.0 freshServerRatios)} | {ratio (percentile 90.0 freshServerRatios)} | {ratio (percentile 99.0 freshServerRatios)} | {ratio (Array.last freshServerRatios)} |"
 
                 ""
+        ]
+      Fixed = fixedTotal
+      Projected = projectedProject
+      Unmeasured = unmeasured |> List.map (fun r -> $"{r.Covered} {r.Class} in {p.Name}") }
 
+let sections = fixedCosts |> List.map section
+let projectedAll = sections |> List.sumBy _.Projected
+let fixedAll = sections |> List.sumBy _.Fixed
+let unmeasured = sections |> List.collect _.Unmeasured
+
+let lines =
+    [
+        $"# Cost profile: {name}"
+        ""
+        $"- **Report:** `{reportPath}`"
+        $"- **Machine:** {system}"
+        match sample, perClass with
+        | Some n, _ -> $"- **Run:** a sample of {n} mutants: projections scale each class's mean to all its covered mutants"
+        | _, Some n ->
+            $"- **Run:** at most {n} mutants per cost class and test project (`--sample-per-class`): projections scale each class's mean to all its covered mutants"
+        | None, None -> "- **Run:** complete: projections are the measured totals"
+        ""
+        yield! sections |> List.collect _.Lines
         $"## Total"
         ""
         $"Projected for every covered mutant: **{hours (projectedAll + fixedAll)}**: {hours projectedAll} of mutants and {seconds fixedAll} of fixed costs per test project, before builds and analysis, with test projects one after another."
 
         if not unmeasured.IsEmpty then
             ""
-            let missing = unmeasured |> List.rev |> String.concat "; "
+            let missing = unmeasured |> String.concat "; "
             $"**Not in the projection:** classes with covered mutants but none run: {missing}."
     ]
 

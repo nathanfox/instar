@@ -342,28 +342,34 @@ let sabotaFileRx = Regex(@"mutating (\S+): \d+ candidates")
 let sabotaMutantRx = Regex(@"\[\d+/\d+\]\s+ln\.\s+(\d+)\s+testing\s+(\S+)\s+->\s+([A-Z][A-Z ]*[A-Z])")
 
 let readSabota (path: string) =
-    let mutable current = ""
+    // Each line with the file being mutated when it was printed: a "mutating <file>" line starts the next file.
+    File.ReadAllLines path
+    |> Array.toList
+    |> List.mapFold
+        (fun current line ->
+            let fm = sabotaFileRx.Match line
+            if fm.Success then None, resolveFile fm.Groups.[1].Value else Some(current, line), current)
+        ""
+    |> fst
+    |> List.choose id
+    |> List.choose (fun (current, line) ->
+        let mm = sabotaMutantRx.Match line
 
-    [ for line in File.ReadAllLines path do
-          let fm = sabotaFileRx.Match line
+        if not mm.Success && Regex.IsMatch(line, @"\bln\.\s+\d+\s+testing\b") then
+            eprintfn "warning: unparsed Sabota mutant line: %s" line
 
-          if fm.Success then
-              current <- resolveFile fm.Groups.[1].Value
-          else
-              let mm = sabotaMutantRx.Match line
+        if mm.Success then
+            let name = mm.Groups.[2].Value
 
-              if not mm.Success && Regex.IsMatch(line, @"\bln\.\s+\d+\s+testing\b") then
-                  eprintfn "warning: unparsed Sabota mutant line: %s" line
-
-              if mm.Success then
-                  let name = mm.Groups.[2].Value
-
-                  { File = current
-                    Line = int mm.Groups.[1].Value
-                    Kind = classifyByName name
-                    Status = normaliseStatus mm.Groups.[3].Value
-                    Description = name
-                    Introduced = introduced name "" "" } ]
+            Some
+                { File = current
+                  Line = int mm.Groups.[1].Value
+                  Kind = classifyByName name
+                  Status = normaliseStatus mm.Groups.[3].Value
+                  Description = name
+                  Introduced = introduced name "" "" }
+        else
+            None)
 
 /// Merge reports from several runs over the same code (e.g. one run per test project).
 /// The same mutant is identified by file, line, description and its order on that line;

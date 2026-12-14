@@ -77,18 +77,19 @@ let main argv =
             | Ok a -> a
             | Error e -> failwith e)
 
-    let refusals = ResizeArray<string>()
+    let refusals =
+        [
+            for a in analyses |> List.sortBy (fun a -> Path.GetFileNameWithoutExtension a.Path) do
+                let name = Path.GetFileNameWithoutExtension a.Path
+                eprintfn "%s (%s): %d errors, %d files" name a.TargetFramework a.Errors.Length a.Files.Length
 
-    for a in analyses |> List.sortBy (fun a -> Path.GetFileNameWithoutExtension a.Path) do
-        let name = Path.GetFileNameWithoutExtension a.Path
-        eprintfn "%s (%s): %d errors, %d files" name a.TargetFramework a.Errors.Length a.Files.Length
+                for f in a.Files |> List.sortBy (fun f -> f.File.Path) do
+                    for r in f.Refusals do
+                        $"{name}\t{rel f.File.Path}:{r.At.Line}:{r.At.Column}\t%A{r.Reason}"
 
-        for f in a.Files |> List.sortBy (fun f -> f.File.Path) do
-            for r in f.Refusals do
-                refusals.Add $"{name}\t{rel f.File.Path}:{r.At.Line}:{r.At.Column}\t%A{r.Reason}"
-
-            for t in f.Truncated do
-                refusals.Add $"{name}\t{rel f.File.Path}\ttruncated: {t}"
+                    for t in f.Truncated do
+                        $"{name}\t{rel f.File.Path}\ttruncated: {t}"
+        ]
 
     // Numbered from 1 and rendered, as PoC 2 does with no --first-id or --drop.
     let generation = Generation.generate root generated 1 Set.empty analyses
