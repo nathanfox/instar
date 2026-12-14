@@ -12,18 +12,47 @@ open Instar.FSharp.Generator
 open Instar.Host
 open Instar.Report
 
-/// The run can't produce verdicts: exit code 4, with what went wrong.
-exception CannotRun of problems: string list
+/// Why a run stops before its reports.
+type private Stop =
+    /// The run can't produce verdicts: exit code 4, with what went wrong.
+    | CannotRun of problems: string list
+    /// The run needs an option it wasn't given (exit 2): changed code outside a git repository needs --full.
+    | NeedsOption of problem: string
 
-/// The run needs an option it wasn't given (exit 2): changed code outside a git repository needs --full.
-exception NeedsOption of problem: string
+/// Steps that may stop the run, in order: each `let!` and `do!` ends it at the first `Error`. (A computation
+/// expression's builder is an object by the language's design.) Deliberately minimal: no `For`, `While`, `Using`,
+/// `TryWith` or `TryFinally`, so a `let!` or `do!` can't sit inside `for`, `use` or `try` in a `result { }`. Loops
+/// over steps go through `traverse`; plain side-effect loops use `List.iter`; an exception to turn into a stop is
+/// caught in the expression that binds it (`let! x = try Ok(...) with ...`). Add the members when a step needs them.
+type private ResultBuilder() =
+    member _.Bind(r: Result<'a, 'e>, f: 'a -> Result<'b, 'e>) = Result.bind f r
+    member _.Return(value: 'a) : Result<'a, 'e> = Ok value
+    member _.ReturnFrom(r: Result<'a, 'e>) = r
+    member _.Zero() : Result<unit, 'e> = Ok()
+    member _.Delay(f: unit -> Result<'a, 'e>) = f
+    member _.Run(f: unit -> Result<'a, 'e>) = f ()
+    member _.Combine(r: Result<unit, 'e>, f: unit -> Result<'a, 'e>) = Result.bind f r
 
-let private fail (problem: string) = raise (CannotRun [ problem ])
+let private result = ResultBuilder()
 
-let private orFail =
-    function
-    | Ok value -> value
-    | Error(problem: string) -> fail problem
+/// Stops the run: it can't produce verdicts.
+let private fail (problem: string) : Result<'a, Stop> = Error(CannotRun [ problem ])
+
+/// A step's problem as a reason the run can't produce verdicts.
+let private orFail (r: Result<'a, string>) : Result<'a, Stop> =
+    r |> Result.mapError (fun problem -> CannotRun [ problem ])
+
+/// Applies `f` to each item in order, stopping at the first `Error`.
+let private traverse (f: 'a -> Result<'b, 'e>) (items: 'a list) : Result<'b list, 'e> =
+    let rec go (done': 'b list) (rest: 'a list) =
+        match rest with
+        | [] -> Ok(List.rev done')
+        | item :: rest ->
+            match f item with
+            | Ok value -> go (value :: done') rest
+            | Error e -> Error e
+
+    go [] items
 
 /// The case rule of the file system, for matching paths: by operating system, as macOS and Windows volumes ignore case
 /// by default. A case-sensitive APFS volume is matched as if it ignored case (known, for M2: two projects differing
@@ -291,327 +320,344 @@ type private Plan =
     | Mutants of Planned
 
 /// The first phase: the solution, changed code, discovery, the plain build, analysis and the first generation.
-let private plan (version: string) (settings: Settings) (o: Output) : Plan =
-    let root = settings.WorkingDirectory
-    let shown = relativeTo root
+let private plan (version: string) (settings: Settings) (o: Output) : Result<Plan, Stop> =
+    result {
+        let root = settings.WorkingDirectory
+        let shown = relativeTo root
 
-    let solution = Solution.find root |> orFail
-    o.Say $"Instar {version.Split('+')[0]}: {shown solution}"
+        let! solution = Solution.find root |> orFail
+        o.Say $"Instar {version.Split('+')[0]}: {shown solution}"
 
-    // The code changed since the base branch, by default; everything with --full (M2 decision D5). Found first: it's
-    // cheap, and a run that can't find it shouldn't build anything.
-    let changed =
-        if settings.Full then
-            None
-        else
-            match Changes.find root settings.Since with
-            | Ok c -> Some c
-            | Error Changes.NotARepository ->
-                raise (
-                    NeedsOption
-                        $"{shown root} isn't in a git repository, so Instar can't tell which code changed: pass --full to mutate everything"
-                )
-            | Error(Changes.NoBaseRef [ r ]) ->
-                raise (
-                    NeedsOption
-                        $"no commit or ref named {r} (from --since, or \"since\" in instar.json): fetch it, or pass --full to mutate everything"
-                )
-            | Error(Changes.NoBaseRef tried) ->
-                let refs = String.concat ", " tried
+        // The code changed since the base branch, by default; everything with --full (M2 decision D5). Found first: it's
+        // cheap, and a run that can't find it shouldn't build anything.
+        let! changed =
+            if settings.Full then
+                Ok None
+            else
+                match Changes.find root settings.Since with
+                | Ok c -> Ok(Some c)
+                | Error Changes.NotARepository ->
+                    Error(
+                        NeedsOption
+                            $"{shown root} isn't in a git repository, so Instar can't tell which code changed: pass --full to mutate everything"
+                    )
+                | Error(Changes.NoBaseRef [ r ]) ->
+                    Error(
+                        NeedsOption
+                            $"no commit or ref named {r} (from --since, or \"since\" in instar.json): fetch it, or pass --full to mutate everything"
+                    )
+                | Error(Changes.NoBaseRef tried) ->
+                    let refs = String.concat ", " tried
 
-                raise (
-                    NeedsOption
-                        $"no base branch to compare with (tried {refs}): pass --since <ref>, set \"since\" in instar.json, or pass --full"
-                )
-            | Error(Changes.NoMergeBase r) ->
-                fail
-                    $"HEAD and {r} have no common commit here, as in a shallow clone: fetch the history (actions/checkout's fetch-depth: 0), or pass --full"
-            | Error(Changes.GitFailed(command, output)) -> fail $"{command} failed: {output}"
+                    Error(
+                        NeedsOption
+                            $"no base branch to compare with (tried {refs}): pass --since <ref>, set \"since\" in instar.json, or pass --full"
+                    )
+                | Error(Changes.NoMergeBase r) ->
+                    fail
+                        $"HEAD and {r} have no common commit here, as in a shallow clone: fetch the history (actions/checkout's fetch-depth: 0), or pass --full"
+                | Error(Changes.GitFailed(command, output)) -> fail $"{command} failed: {output}"
 
-    let build: InstrumentedBuild.Settings =
-        {
-            Root = root
-            Output = settings.Output
-            Projects = []
-            Configuration = "Debug"
-            Timeout = buildTimeout
-        }
-
-    let globals = InstrumentedBuild.globalProperties build
-
-    let step (name: string) (result: InstrumentedBuild.Step) =
-        o.Log(InstrumentedBuild.output result)
-
-        if not (InstrumentedBuild.succeeded result) then
-            raise (CannotRun($"{name} failed:" :: (errorLines result |> List.map (fun l -> "  " + l))))
-
-        o.Say $"{name}: {seconds result.Duration}"
-
-    // 1. Discovery: restore what may hold tests (the whole solution, or the test projects named), then read each
-    //    project's facts through MSBuild.
-    let inSolution = Solution.projects solution |> orFail
-
-    let toRestore =
-        if settings.Tests.IsEmpty then
-            [ solution ]
-        else
-            match matching settings.Tests inSolution with
-            | [] -> [ solution ] // discovery reports the patterns that match nothing
-            | named -> named
-
-    step "Restore" (InstrumentedBuild.restore { build with Projects = toRestore })
-
-    let facts =
-        inSolution
-        |> List.map (fun p -> async { return p, Solution.facts root globals p })
-        |> fun jobs -> Async.Parallel(jobs, max 1 (Environment.ProcessorCount / 2))
-        |> Async.RunSynchronously
-        |> List.ofArray
-        |> List.choose (function
-            | _, Ok f -> Some f
-            | p, Error e ->
-                o.Say $"Skipped {shown p}: MSBuild can't evaluate it (see the log)."
-                o.Log [ e ]
-                None)
-
-    let selection =
-        match Discovery.select ignoreCase settings facts with
-        | Ok s -> s
-        | Error problems -> raise (CannotRun problems)
-
-    match checkNames facts selection.Tests with
-    | Ok() -> ()
-    | Error problems -> raise (CannotRun problems)
-
-    let names (ps: Discovery.ProjectFacts list) =
-        ps
-        |> List.map (_.Path >> Path.GetFileNameWithoutExtension)
-        |> String.concat ", "
-
-    o.Say $"Test projects: {names selection.Tests}"
-    o.Say $"Mutating: {names selection.Mutate}"
-
-    let build =
-        { build with
-            Projects = selection.Tests |> List.map _.Path
-        }
-
-    // 2. The plain build (analysis reads referenced projects' assemblies), analysis and generation, and the
-    //    instrumented build with rollback.
-    step "Build" (InstrumentedBuild.plainBuild build)
-
-    let watch = Stopwatch.StartNew()
-
-    // The framework to analyse each project for: `targetFramework` only for a project that lists it among several in
-    // `<TargetFrameworks>`. A project with one framework is loaded as it is (given another, MSBuild would evaluate it
-    // for a framework it doesn't build), and a multi-targeted one without the setting for its first framework.
-    let analysisFramework (project: string) =
-        settings.TargetFramework
-        |> Option.filter (fun wanted ->
-            let properties =
-                Msbuild.properties root globals project [ "TargetFrameworks" ] |> orFail
-
-            let frameworks =
-                properties["TargetFrameworks"]
-                    .Split(';', StringSplitOptions.RemoveEmptyEntries ||| StringSplitOptions.TrimEntries)
-
-            let listed =
-                frameworks
-                |> Array.exists (fun f -> String.Equals(f, wanted, StringComparison.OrdinalIgnoreCase))
-
-            if frameworks.Length > 1 && not listed then
-                o.Say(
-                    $"Note: {shown project} doesn't build for {wanted}; it's analysed for its first framework, "
-                    + frameworks[0]
-                )
-
-            listed)
-
-    let analyses =
-        Projects.loadAndAnalyze
-            ignoreCase
-            root
-            globals
-            { Sites.defaultOptions with
-                Mutators = mutators settings
+        let build: InstrumentedBuild.Settings =
+            {
+                Root = root
+                Output = settings.Output
+                Projects = []
+                Configuration = "Debug"
+                Timeout = buildTimeout
             }
-            (Projects.isUserSource ignoreCase root [ settings.Output ])
-            [
-                for p in selection.Mutate ->
-                    {
+
+        let globals = InstrumentedBuild.globalProperties build
+
+        let step (name: string) (outcome: InstrumentedBuild.Step) : Result<unit, Stop> =
+            o.Log(InstrumentedBuild.output outcome)
+
+            if InstrumentedBuild.succeeded outcome then
+                o.Say $"{name}: {seconds outcome.Duration}"
+                Ok()
+            else
+                Error(CannotRun($"{name} failed:" :: (errorLines outcome |> List.map (fun l -> "  " + l))))
+
+        // 1. Discovery: restore what may hold tests (the whole solution, or the test projects named), then read each
+        //    project's facts through MSBuild.
+        let! inSolution = Solution.projects solution |> orFail
+
+        let toRestore =
+            if settings.Tests.IsEmpty then
+                [ solution ]
+            else
+                match matching settings.Tests inSolution with
+                | [] -> [ solution ] // discovery reports the patterns that match nothing
+                | named -> named
+
+        do! step "Restore" (InstrumentedBuild.restore { build with Projects = toRestore })
+
+        let facts =
+            inSolution
+            |> List.map (fun p -> async { return p, Solution.facts root globals p })
+            |> fun jobs -> Async.Parallel(jobs, max 1 (Environment.ProcessorCount / 2))
+            |> Async.RunSynchronously
+            |> List.ofArray
+            |> List.choose (function
+                | _, Ok f -> Some f
+                | p, Error e ->
+                    o.Say $"Skipped {shown p}: MSBuild can't evaluate it (see the log)."
+                    o.Log [ e ]
+                    None)
+
+        let! selection =
+            Discovery.select ignoreCase settings facts |> Result.mapError CannotRun
+
+        do! checkNames facts selection.Tests |> Result.mapError CannotRun
+
+        let names (ps: Discovery.ProjectFacts list) =
+            ps
+            |> List.map (_.Path >> Path.GetFileNameWithoutExtension)
+            |> String.concat ", "
+
+        o.Say $"Test projects: {names selection.Tests}"
+        o.Say $"Mutating: {names selection.Mutate}"
+
+        let build =
+            { build with
+                Projects = selection.Tests |> List.map _.Path
+            }
+
+        // 2. The plain build (analysis reads referenced projects' assemblies), analysis and generation, and the
+        //    instrumented build with rollback.
+        do! step "Build" (InstrumentedBuild.plainBuild build)
+
+        let watch = Stopwatch.StartNew()
+
+        // The framework to analyse each project for: `targetFramework` only for a project that lists it among several in
+        // `<TargetFrameworks>`. A project with one framework is loaded as it is (given another, MSBuild would evaluate it
+        // for a framework it doesn't build), and a multi-targeted one without the setting for its first framework.
+        let analysisFramework (project: string) : Result<string option, Stop> =
+            match settings.TargetFramework with
+            | None -> Ok None
+            | Some wanted ->
+                Msbuild.properties root globals project [ "TargetFrameworks" ]
+                |> orFail
+                |> Result.map (fun properties ->
+                    let frameworks =
+                        properties["TargetFrameworks"]
+                            .Split(';', StringSplitOptions.RemoveEmptyEntries ||| StringSplitOptions.TrimEntries)
+
+                    let listed =
+                        frameworks
+                        |> Array.exists (fun f -> String.Equals(f, wanted, StringComparison.OrdinalIgnoreCase))
+
+                    if frameworks.Length > 1 && not listed then
+                        o.Say(
+                            $"Note: {shown project} doesn't build for {wanted}; it's analysed for its first framework, "
+                            + frameworks[0]
+                        )
+
+                    if listed then Some wanted else None)
+
+        let! requests =
+            selection.Mutate
+            |> traverse (fun p ->
+                analysisFramework p.Path
+                |> Result.map (fun framework ->
+                    ({
                         Path = p.Path
-                        TargetFramework = analysisFramework p.Path
+                        TargetFramework = framework
+                    }
+                    : Projects.ProjectRequest)))
+
+        let! analyses =
+            Projects.loadAndAnalyze
+                ignoreCase
+                root
+                globals
+                { Sites.defaultOptions with
+                    Mutators = mutators settings
+                }
+                (Projects.isUserSource ignoreCase root [ settings.Output ])
+                requests
+            |> traverse orFail
+
+        analyses
+        |> List.iter (fun a ->
+            if not a.Errors.IsEmpty then
+                o.Detail $"{shown a.Path}: the compiler service reported {a.Errors.Length} errors (see the log)."
+                o.Log a.Errors)
+
+        // Narrowing: source files to mutate (`mutate` entries that aren't projects) and never to (`exclude`), then changed
+        // code. Out-of-scope sites aren't instrumented at all (no verdict reuse in v0.1).
+        let matchesAny (patterns: PathPattern list) (file: string) =
+            patterns
+            |> List.exists (fun p -> Glob.isMatch ignoreCase p.Pattern (Path.GetRelativePath(p.Base, file)))
+
+        let fileWanted (file: string) =
+            (settings.MutateFiles.IsEmpty || matchesAny settings.MutateFiles file)
+            && not (matchesAny settings.Exclude file)
+
+        let inChange = changed |> Option.map (Changes.overlaps ignoreCase)
+
+        let siteWanted (file: string) (site: Sites.Site) =
+            match inChange with
+            | None -> true
+            | Some overlaps -> overlaps file (fst site.Declaration) (snd site.Declaration)
+
+        // A source-file pattern that matches nothing is a mistake (a typo would otherwise leave nothing to mutate, and a
+        // changed-code run would end successfully having tested nothing).
+        let analysedFiles =
+            analyses |> List.collect (fun a -> a.Files |> List.map _.File.Path)
+
+        match
+            settings.MutateFiles
+            |> List.tryFind (fun p -> not (analysedFiles |> List.exists (fun f -> matchesAny [ p ] f)))
+        with
+        | Some p -> return! fail $"mutate: \"{p.Pattern}\" matches no source file of the projects to mutate"
+        | None -> ()
+
+        let mutantsIn (analyses: Projects.ProjectAnalysis list) =
+            analyses
+            |> List.sumBy (fun a -> a.Files |> List.sumBy (fun f -> f.Sites |> List.sumBy _.Mutants.Length))
+
+        let allMutants = mutantsIn analyses
+
+        let filtered =
+            [
+                for a in analyses ->
+                    { a with
+                        Files = a.Files |> List.filter (fun f -> fileWanted f.File.Path)
                     }
             ]
-        |> List.map orFail
 
-    for a in analyses do
-        if not a.Errors.IsEmpty then
-            o.Detail $"{shown a.Path}: the compiler service reported {a.Errors.Length} errors (see the log)."
-            o.Log a.Errors
+        if allMutants > 0 && mutantsIn filtered = 0 then
+            return! fail "mutate and exclude leave no mutant: they filter out every source file that has one"
 
-    // Narrowing: source files to mutate (`mutate` entries that aren't projects) and never to (`exclude`), then changed
-    // code. Out-of-scope sites aren't instrumented at all (no verdict reuse in v0.1).
-    let matchesAny (patterns: PathPattern list) (file: string) =
-        patterns
-        |> List.exists (fun p -> Glob.isMatch ignoreCase p.Pattern (Path.GetRelativePath(p.Base, file)))
+        let analyses =
+            [
+                for a in analyses ->
+                    { a with
+                        Files =
+                            [
+                                for f in a.Files do
+                                    if fileWanted f.File.Path then
+                                        { f with
+                                            Sites = f.Sites |> List.filter (siteWanted f.File.Path)
+                                        }
+                            ]
+                    }
+            ]
 
-    let fileWanted (file: string) =
-        (settings.MutateFiles.IsEmpty || matchesAny settings.MutateFiles file)
-        && not (matchesAny settings.Exclude file)
+        match changed with
+        | Some c ->
+            let inScope = mutantsIn analyses
+            let short = c.MergeBase.Substring(0, min 7 c.MergeBase.Length)
 
-    let inChange = changed |> Option.map (Changes.overlaps ignoreCase)
+            let mutants = plural inScope "mutant"
 
-    let siteWanted (file: string) (site: Sites.Site) =
-        match inChange with
-        | None -> true
-        | Some overlaps -> overlaps file (fst site.Declaration) (snd site.Declaration)
+            o.Say
+                $"Scope: the code changed since {c.BaseRef} (merge base {short}): {mutants} of {allMutants}; --full mutates everything"
+        | None -> ()
 
-    // A source-file pattern that matches nothing is a mistake (a typo would otherwise leave nothing to mutate, and a
-    // changed-code run would end successfully having tested nothing).
-    let analysedFiles =
-        analyses |> List.collect (fun a -> a.Files |> List.map _.File.Path)
+        let generate dropped =
+            Generation.generate root (InstrumentedBuild.generatedPath build) 1 dropped analyses
 
-    for p in settings.MutateFiles do
-        if not (analysedFiles |> List.exists (fun f -> matchesAny [ p ] f)) then
-            fail $"mutate: \"{p.Pattern}\" matches no source file of the projects to mutate"
+        let! first =
+            try
+                Ok(generate Set.empty)
+            with :? ArgumentException as e ->
+                fail e.Message
 
-    let mutantsIn (analyses: Projects.ProjectAnalysis list) =
-        analyses
-        |> List.sumBy (fun a -> a.Files |> List.sumBy (fun f -> f.Sites |> List.sumBy _.Mutants.Length))
+        let mutantCount = first.Sites |> List.sumBy (fun s -> s.Site.Mutants.Length)
+        let fileCount = first.Sites |> List.distinctBy _.File |> List.length
+        let mutants = plural mutantCount "mutant"
+        let files = plural fileCount "file"
+        o.Say $"Analysis: {mutants} in {files}, {seconds watch.Elapsed}"
 
-    let allMutants = mutantsIn analyses
+        let filtersNote =
+            if settings.MutateFiles.IsEmpty && settings.Exclude.IsEmpty then
+                ""
+            else
+                " in the files mutate and exclude leave"
 
-    let filtered =
-        [
-            for a in analyses ->
-                { a with
-                    Files = a.Files |> List.filter (fun f -> fileWanted f.File.Path)
-                }
-        ]
+        match changed with
+        | Some c when mutantCount = 0 ->
+            return
+                NothingToMutate
+                    $"Nothing to mutate: no code Instar's mutators change has changed since {c.BaseRef}{filtersNote}. --full mutates everything."
+        | _ ->
+            if mutantCount = 0 then
+                return! fail "no mutants: the projects to mutate have no code Instar's mutators change"
 
-    if allMutants > 0 && mutantsIn filtered = 0 then
-        fail "mutate and exclude leave no mutant: they filter out every source file that has one"
+            return
+                Mutants
+                    {
+                        Solution = solution
+                        Changed = changed
+                        Build = build
+                        Globals = globals
+                        Selection = selection
+                        Generate = generate
+                    }
+    }
 
-    let analyses =
-        [
-            for a in analyses ->
-                { a with
-                    Files =
-                        [
-                            for f in a.Files do
-                                if fileWanted f.File.Path then
-                                    { f with
-                                        Sites = f.Sites |> List.filter (siteWanted f.File.Path)
-                                    }
-                        ]
-                }
-        ]
+/// The second phase: the instrumented build with rollback, the tests and the reports. Returns the exit code.
+let private test
+    (settings: Settings)
+    (o: Output)
+    (runFolder: string)
+    (started: Stopwatch)
+    (planned: Planned)
+    : Result<int, Stop> =
+    result {
+        let root = settings.WorkingDirectory
+        let shown = relativeTo root
 
-    match changed with
-    | Some c ->
-        let inScope = mutantsIn analyses
-        let short = c.MergeBase.Substring(0, min 7 c.MergeBase.Length)
-
-        let mutants = plural inScope "mutant"
-
-        o.Say
-            $"Scope: the code changed since {c.BaseRef} (merge base {short}): {mutants} of {allMutants}; --full mutates everything"
-    | None -> ()
-
-    let generate dropped =
-        Generation.generate root (InstrumentedBuild.generatedPath build) 1 dropped analyses
-
-    let first =
-        try
-            generate Set.empty
-        with :? ArgumentException as e ->
-            fail e.Message
-
-    let mutantCount = first.Sites |> List.sumBy (fun s -> s.Site.Mutants.Length)
-    let fileCount = first.Sites |> List.distinctBy _.File |> List.length
-    let mutants = plural mutantCount "mutant"
-    let files = plural fileCount "file"
-    o.Say $"Analysis: {mutants} in {files}, {seconds watch.Elapsed}"
-
-    let filtersNote =
-        if settings.MutateFiles.IsEmpty && settings.Exclude.IsEmpty then
-            ""
-        else
-            " in the files mutate and exclude leave"
-
-    match changed with
-    | Some c when mutantCount = 0 ->
-        NothingToMutate
-            $"Nothing to mutate: no code Instar's mutators change has changed since {c.BaseRef}{filtersNote}. --full mutates everything."
-    | _ ->
-        if mutantCount = 0 then
-            fail "no mutants: the projects to mutate have no code Instar's mutators change"
-
-        Mutants
-            {
+        let {
                 Solution = solution
                 Changed = changed
                 Build = build
                 Globals = globals
                 Selection = selection
                 Generate = generate
-            }
+            } =
+            planned
 
-/// The second phase: the instrumented build with rollback, the tests and the reports. Returns the exit code.
-let private test (settings: Settings) (o: Output) (runFolder: string) (started: Stopwatch) (planned: Planned) =
-    let root = settings.WorkingDirectory
-    let shown = relativeTo root
+        let instrumented =
+            InstrumentedBuild.build build ignoreCase maxRollbackRounds generate
 
-    let {
-            Solution = solution
-            Changed = changed
-            Build = build
-            Globals = globals
-            Selection = selection
-            Generate = generate
-        } =
-        planned
+        instrumented.Rounds
+        |> List.iter (fun round -> o.Log(InstrumentedBuild.output round.Step))
 
-    let instrumented =
-        InstrumentedBuild.build build ignoreCase maxRollbackRounds generate
-
-    for round in instrumented.Rounds do
-        o.Log(InstrumentedBuild.output round.Step)
-
-    let generation, built =
-        match instrumented.Outcome with
-        | InstrumentedBuild.Built(g, s) -> g, s
-        | InstrumentedBuild.Failed mapping ->
-            raise (
-                CannotRun(
-                    "the instrumented build failed, and rolling back mutants didn't fix it:"
-                    :: [
-                        for e in mapping.Unmapped |> List.truncate 20 ->
-                            $"  {e.File}({e.Line},{e.Column}): {e.Code}: {e.Message}"
-                    ]
+        let! generation, built =
+            match instrumented.Outcome with
+            | InstrumentedBuild.Built(g, s) -> Ok(g, s)
+            | InstrumentedBuild.Failed mapping ->
+                Error(
+                    CannotRun(
+                        "the instrumented build failed, and rolling back mutants didn't fix it:"
+                        :: [
+                            for e in mapping.Unmapped |> List.truncate 20 ->
+                                $"  {e.File}({e.Line},{e.Column}): {e.Code}: {e.Message}"
+                        ]
+                    )
                 )
-            )
 
-    let dropped = generation.Sites |> List.filter _.Dropped
+        let dropped = generation.Sites |> List.filter _.Dropped
 
-    let rolledBack =
-        if dropped.IsEmpty then
-            ""
-        else
-            let count = dropped |> List.sumBy (fun s -> s.Site.Mutants.Length)
-            let rounds = instrumented.Rounds.Length
-            let mutants = plural count "mutant"
-            let builds = plural rounds "failed build"
-            $"; {mutants} rolled back (compile errors), after {builds}"
+        let rolledBack =
+            if dropped.IsEmpty then
+                ""
+            else
+                let count = dropped |> List.sumBy (fun s -> s.Site.Mutants.Length)
+                let rounds = instrumented.Rounds.Length
+                let mutants = plural count "mutant"
+                let builds = plural rounds "failed build"
+                $"; {mutants} rolled back (compile errors), after {builds}"
 
-    o.Say $"Instrumented build: {seconds built.Duration}{rolledBack}"
+        o.Say $"Instrumented build: {seconds built.Duration}{rolledBack}"
 
-    // 3. The tests.
-    let assemblies =
-        [
-            for project in selection.Tests do
-                let targets = Msbuild.targets root globals project.Path |> orFail
+        // 3. The tests.
+        let assembliesOf (project: Discovery.ProjectFacts) : Result<TestAssembly list, Stop> =
+            result {
+                let! targets = Msbuild.targets root globals project.Path |> orFail
 
                 let chosen = testTargets settings.TargetFramework targets
 
@@ -619,78 +665,82 @@ let private test (settings: Settings) (o: Output) (runFolder: string) (started: 
                     match settings.TargetFramework with
                     | Some f ->
                         let built = targets |> List.map fst |> String.concat ", "
-                        fail $"{shown project.Path} doesn't build for {f} (it builds for {built})"
-                    | None -> fail $"{shown project.Path} has no target framework to test"
+                        return! fail $"{shown project.Path} doesn't build for {f} (it builds for {built})"
+                    | None -> return! fail $"{shown project.Path} has no target framework to test"
 
-                for framework, path in chosen ->
-                    {
-                        Project = project.Path
-                        Framework = framework
-                        Path = path
-                        Name =
-                            if chosen.Length > 1 then
-                                $"{shown project.Path} ({framework})"
-                            else
-                                shown project.Path
-                    }
-        ]
-
-    let live =
-        [
-            for s in generation.Sites do
-                if not s.Dropped then
-                    yield! Generation.mutants s |> List.map fst
-        ]
-
-    let toRun, notRun, seed = sample settings live
-
-    if toRun.Length < live.Length then
-        o.Say $"Sample: {toRun.Length} of {live.Length} mutants (--seed {seed.Value} repeats it)"
-
-    settings.SamplePerClass
-    |> Option.iter (fun n ->
-        o.Say
-            $"Sample: at most {n} mutants of each cost class in each test project, for profiling (--seed {seed.Value} repeats it)")
-
-    let setup = started.Elapsed
-
-    let options =
-        HostOptions(
-            BaselineTimeout = TimeSpan.FromSeconds(float settings.Timeouts.BaselineSeconds),
-            ExtraTimeout = TimeSpan.FromSeconds(float settings.Timeouts.ExtraSeconds),
-            SamplePerClass = Option.toNullable settings.SamplePerClass,
-            Seed = defaultArg seed 0,
-            FreshTests =
-                (match settings.FreshTests with
-                 | Some "selected" -> FreshTests.Selected
-                 | Some "all" -> FreshTests.All
-                 | Some "both" -> FreshTests.Both
-                 | _ -> FreshTests.Auto),
-            SampleClasses =
-                (if settings.SampleClasses.IsEmpty then
-                     null
-                 else
-                     Collections.Generic.HashSet(
-                         settings.SampleClasses
-                         |> List.map (function
-                             | "warm" -> CostClass.Warm
-                             | "warmWide" -> CostClass.WarmWide
-                             | _ -> CostClass.Fresh)
-                     )),
-            InstanceLazy =
-                Collections.Generic.HashSet(
+                return
                     [
-                        for s in generation.Sites do
-                            if s.Site.InstanceLazy && not s.Dropped then
-                                yield! Generation.mutants s |> List.map fst
+                        for framework, path in chosen ->
+                            {
+                                Project = project.Path
+                                Framework = framework
+                                Path = path
+                                Name =
+                                    if chosen.Length > 1 then
+                                        $"{shown project.Path} ({framework})"
+                                    else
+                                        shown project.Path
+                            }
                     ]
-                ),
-            Log = Action<string> o.Detail
-        )
+            }
 
-    let runs =
-        [
-            for i, a in List.indexed assemblies do
+        let! assemblies = selection.Tests |> traverse assembliesOf |> Result.map List.concat
+
+        let live =
+            [
+                for s in generation.Sites do
+                    if not s.Dropped then
+                        yield! Generation.mutants s |> List.map fst
+            ]
+
+        let toRun, notRun, seed = sample settings live
+
+        if toRun.Length < live.Length then
+            o.Say $"Sample: {toRun.Length} of {live.Length} mutants (--seed {seed.Value} repeats it)"
+
+        settings.SamplePerClass
+        |> Option.iter (fun n ->
+            o.Say
+                $"Sample: at most {n} mutants of each cost class in each test project, for profiling (--seed {seed.Value} repeats it)")
+
+        let setup = started.Elapsed
+
+        let options =
+            HostOptions(
+                BaselineTimeout = TimeSpan.FromSeconds(float settings.Timeouts.BaselineSeconds),
+                ExtraTimeout = TimeSpan.FromSeconds(float settings.Timeouts.ExtraSeconds),
+                SamplePerClass = Option.toNullable settings.SamplePerClass,
+                Seed = defaultArg seed 0,
+                FreshTests =
+                    (match settings.FreshTests with
+                     | Some "selected" -> FreshTests.Selected
+                     | Some "all" -> FreshTests.All
+                     | Some "both" -> FreshTests.Both
+                     | _ -> FreshTests.Auto),
+                SampleClasses =
+                    (if settings.SampleClasses.IsEmpty then
+                         null
+                     else
+                         Collections.Generic.HashSet(
+                             settings.SampleClasses
+                             |> List.map (function
+                                 | "warm" -> CostClass.Warm
+                                 | "warmWide" -> CostClass.WarmWide
+                                 | _ -> CostClass.Fresh)
+                         )),
+                InstanceLazy =
+                    Collections.Generic.HashSet(
+                        [
+                            for s in generation.Sites do
+                                if s.Site.InstanceLazy && not s.Dropped then
+                                    yield! Generation.mutants s |> List.map fst
+                        ]
+                    ),
+                Log = Action<string> o.Detail
+            )
+
+        let testWith (i: int, a: TestAssembly) : Result<Results.TestRun, Stop> =
+            result {
                 let shortName =
                     if a.Name.EndsWith ")" then
                         $"{Path.GetFileNameWithoutExtension a.Project} ({a.Framework})"
@@ -700,14 +750,24 @@ let private test (settings: Settings) (o: Output) (runFolder: string) (started: 
                 o.Say $"Testing with {shortName} ({i + 1} of {assemblies.Length})"
                 let watch = Stopwatch.StartNew()
 
-                let result =
+                let! outcome =
                     try
                         // GetResult throws the task's own exception, not an AggregateException. Every live mutant goes
-                        // in, so a sample's report still classes the ones it leaves out (their cost profile).
-                        ProjectRunner
-                            .RunAsync(a.Path, live, generation.NextId, Path.Combine(runFolder, "work"), options, toRun)
-                            .GetAwaiter()
-                            .GetResult()
+                        // in, so a sample's report still classes the ones it leaves out (their cost profile). The
+                        // host's two failures are its own exceptions (C#), turned into stops here.
+                        Ok(
+                            ProjectRunner
+                                .RunAsync(
+                                    a.Path,
+                                    live,
+                                    generation.NextId,
+                                    Path.Combine(runFolder, "work"),
+                                    options,
+                                    toRun
+                                )
+                                .GetAwaiter()
+                                .GetResult()
+                        )
                     with
                     | :? BaselineFailedException as e ->
                         fail
@@ -717,12 +777,12 @@ let private test (settings: Settings) (o: Output) (runFolder: string) (started: 
                 let mutantsToRun = plural toRun.Length "mutant"
 
                 let count status =
-                    result.Outcomes |> Seq.filter (fun x -> x.Status = status) |> Seq.length
+                    outcome.Outcomes |> Seq.filter (fun x -> x.Status = status) |> Seq.length
 
                 o.Say(
-                    $"  {toRun |> List.filter result.Covered.Contains |> List.length} of {mutantsToRun} reached"
+                    $"  {toRun |> List.filter outcome.Covered.Contains |> List.length} of {mutantsToRun} reached"
                     + (if settings.SamplePerClass.IsSome then
-                           $", {result.Outcomes |> Seq.filter (fun x -> x.Mode <> RunMode.None) |> Seq.length} run in the per-class sample; "
+                           $", {outcome.Outcomes |> Seq.filter (fun x -> x.Mode <> RunMode.None) |> Seq.length} run in the per-class sample; "
                        else
                            "; ")
                     + $"{count MutantStatus.Killed} killed, {count MutantStatus.Survived} survived, "
@@ -730,65 +790,71 @@ let private test (settings: Settings) (o: Output) (runFolder: string) (started: 
                     + $"{count MutantStatus.Ignored} without a verdict; {seconds watch.Elapsed}"
                 )
 
-                if result.FreshCompared > 0 then
+                if outcome.FreshCompared > 0 then
                     let differing =
-                        if result.FreshDiffering.Count = 0 then
+                        if outcome.FreshDiffering.Count = 0 then
                             "all in the same class"
                         else
-                            let ids = result.FreshDiffering |> Seq.map (sprintf "#%d") |> String.concat ", "
-                            $"{result.FreshDiffering.Count} in another class: {ids}"
+                            let ids = outcome.FreshDiffering |> Seq.map (sprintf "#%d") |> String.concat ", "
+                            $"{outcome.FreshDiffering.Count} in another class: {ids}"
 
-                    o.Say $"  fresh runs both ways: {result.FreshCompared} compared, {differing}"
+                    o.Say $"  fresh runs both ways: {outcome.FreshCompared} compared, {differing}"
 
-                yield ({ Name = a.Name; Result = result }: Results.TestRun)
-        ]
+                return ({ Name = a.Name; Result = outcome }: Results.TestRun)
+            }
 
-    // 4. The reports.
-    let baselines =
-        runs |> List.sumBy (fun r -> r.Result.ColdBaseline.Ticks) |> TimeSpan.FromTicks
+        let! runs = List.indexed assemblies |> traverse testWith
 
-    let testing = started.Elapsed - setup
+        // 4. The reports.
+        let baselines =
+            runs |> List.sumBy (fun r -> r.Result.ColdBaseline.Ticks) |> TimeSpan.FromTicks
 
-    let report =
-        { Results.build root settings.Thresholds generation runs notRun with
-            Config = Some(config settings root seed)
-            Performance =
-                Some
-                    {
-                        Setup = setup
-                        InitialRun = baselines
-                        Mutation = max TimeSpan.Zero (testing - baselines)
-                    }
-        }
+        let testing = started.Elapsed - setup
 
-    let written =
-        Reports.write runFolder (Path.GetFileNameWithoutExtension solution) report
+        let report =
+            { Results.build root settings.Thresholds generation runs notRun with
+                Config = Some(config settings root seed)
+                Performance =
+                    Some
+                        {
+                            Setup = setup
+                            InitialRun = baselines
+                            Mutation = max TimeSpan.Zero (testing - baselines)
+                        }
+            }
 
-    o.Say ""
+        let written =
+            Reports.write runFolder (Path.GetFileNameWithoutExtension solution) report
 
-    for line in Summary.lines (if settings.Verbose then None else Some survivorsShown) report do
-        o.Say line
+        o.Say ""
 
-    changed
-    |> Option.iter (fun c -> o.Say $"The score covers the code changed since {c.BaseRef}; --full covers all the code.")
+        Summary.lines (if settings.Verbose then None else Some survivorsShown) report
+        |> List.iter o.Say
 
-    o.Say ""
-    o.Say $"Reports: {shown written.Html}"
-    o.Say $"         {shown written.Json}"
-    o.Say $"Done in {seconds started.Elapsed}."
+        changed
+        |> Option.iter (fun c ->
+            o.Say $"The score covers the code changed since {c.BaseRef}; --full covers all the code.")
 
-    if Metrics.belowBreak settings.Thresholds (Metrics.ofReport report) then
-        ExitCode.BelowThreshold
-    else
-        ExitCode.Success
+        o.Say ""
+        o.Say $"Reports: {shown written.Html}"
+        o.Say $"         {shown written.Json}"
+        o.Say $"Done in {seconds started.Elapsed}."
 
-/// The run, phase by phase. Returns the exit code.
+        return
+            if Metrics.belowBreak settings.Thresholds (Metrics.ofReport report) then
+                ExitCode.BelowThreshold
+            else
+                ExitCode.Success
+    }
+
+/// The run, phase by phase: its exit code, or why it stopped.
 let private execute (version: string) (settings: Settings) (o: Output) (runFolder: string) (started: Stopwatch) =
-    match plan version settings o with
-    | NothingToMutate message ->
-        o.Say message
-        ExitCode.Success
-    | Mutants planned -> test settings o runFolder started planned
+    plan version settings o
+    |> Result.bind (function
+        | NothingToMutate message ->
+            o.Say message
+            Ok ExitCode.Success
+        | Mutants planned -> test settings o runFolder started planned)
 
 /// Prepares Instar's folder and claims a run folder, `<output>/runs/<local time>`, by creating its log: a second run
 /// started in the same second gets the next suffix.
@@ -831,14 +897,20 @@ let run (version: string) (settings: Settings) (out: TextWriter) (err: TextWrite
         let shownLog =
             Path.GetRelativePath(settings.WorkingDirectory, logPath).Replace('\\', '/')
 
-        try
-            execute version settings o folder started
+        // Caught here, only around the run itself: an exception is a bug, reported like a stop with the exception in
+        // the log. A stop's own reporting stays outside, so a failure while reporting it isn't taken for a bug.
+        match
+            (try
+                Ok(execute version settings o folder started)
+             with e ->
+                 Error e)
         with
-        | NeedsOption problem ->
+        | Ok(Ok code) -> code
+        | Ok(Error(NeedsOption problem)) ->
             log.WriteLine $"Stopped: {problem}"
             err.WriteLine $"ERROR: {problem}"
             ExitCode.UsageError
-        | CannotRun problems ->
+        | Ok(Error(CannotRun problems)) ->
             log.WriteLine "Stopped:"
 
             for p in problems do
@@ -847,7 +919,7 @@ let run (version: string) (settings: Settings) (out: TextWriter) (err: TextWrite
 
             err.WriteLine $"The run can't produce verdicts. Details: {shownLog}"
             ExitCode.CannotRun
-        | e ->
+        | Error e ->
             log.WriteLine(string e)
             err.WriteLine $"ERROR: Instar failed unexpectedly: {e.Message}"
             err.WriteLine $"The run can't produce verdicts. Details: {shownLog}"
