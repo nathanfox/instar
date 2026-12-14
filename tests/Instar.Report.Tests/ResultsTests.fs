@@ -12,9 +12,16 @@ open Instar.Report.Model
 
 type private Status = Instar.Host.MutantStatus
 
+/// The tests' shared project folder, deleted when the test process exits.
 let private root =
     let dir =
         Path.Combine(Path.GetTempPath(), "instar-report-tests", Guid.NewGuid().ToString("N"))
+
+    AppDomain.CurrentDomain.ProcessExit.Add(fun _ ->
+        try
+            Directory.Delete(dir, true)
+        with _ ->
+            ())
 
     Directory.CreateDirectory(Path.Combine(dir, "src", "Lib")) |> ignore
     File.WriteAllText(Path.Combine(dir, "src", "Lib", "A.fs"), "module A\nlet f a b = a + b\n")

@@ -113,40 +113,45 @@ let private errorsOf (results: FSharpCheckProjectResults) =
         $"{d.FileName}({d.StartLine},{d.StartColumn + 1}): error {d.ErrorNumberText}: {d.Message.Replace('\n', ' ')}")
     |> List.ofArray
 
-/// Writes the files to a new folder and analyses them as one project. Fails if they don't compile.
-let project (files: (string * string) list) =
-    let root =
-        Path.Combine(Path.GetTempPath(), "instar-tests", System.Guid.NewGuid().ToString("N"))
+/// Writes the files to a new folder, analyses them as one project and runs `f` on the sample; the folder is deleted
+/// afterwards, though cleaning up never fails a test. Fails if the files don't compile.
+let withProject (files: (string * string) list) (f: Sample -> 'a) =
+    let root = Directory.CreateTempSubdirectory("instar-tests-").FullName
 
-    Directory.CreateDirectory root |> ignore
+    try
+        let paths =
+            [
+                for name, text in files do
+                    let p = Path.Combine(root, name)
+                    File.WriteAllText(p, text)
+                    p
+            ]
 
-    let paths =
-        [
-            for name, text in files do
-                let p = Path.Combine(root, name)
-                File.WriteAllText(p, text)
-                p
-        ]
+        let options = optionsFor root paths []
 
-    let options = optionsFor root paths []
+        let analysis =
+            Projects.analyze
+                checker.Value
+                Sites.defaultOptions
+                (fun p -> p.EndsWith ".fs")
+                options.ProjectFileName
+                "net10.0"
+                options
 
-    let analysis =
-        Projects.analyze
-            checker.Value
-            Sites.defaultOptions
-            (fun p -> p.EndsWith ".fs")
-            options.ProjectFileName
-            "net10.0"
-            options
+        if not analysis.Errors.IsEmpty then
+            failwithf "the sample doesn't compile:\n%s" (String.concat "\n" analysis.Errors)
 
-    if not analysis.Errors.IsEmpty then
-        failwithf "the sample doesn't compile:\n%s" (String.concat "\n" analysis.Errors)
-
-    {
-        Root = root
-        Files = paths
-        Analysis = analysis
-    }
+        f
+            {
+                Root = root
+                Files = paths
+                Analysis = analysis
+            }
+    finally
+        try
+            Directory.Delete(root, true)
+        with _ ->
+            ()
 
 /// The output folder of a sample's generations.
 let outDir (sample: Sample) = Path.Combine(sample.Root, ".instar")

@@ -13,66 +13,63 @@ let private named (name: string) (sample: Sample) =
 
 [<Fact>]
 let ``ids are contiguous, by project name, then file path, then site`` () =
-    let b =
-        project
-            [
-                "Z.fs", "module Z\n\nlet z (a: int) = a < 1\n"
-                "Y.fs", "module Y\n\nlet y (a: int) = a + 1\n"
-            ]
+    withProject
+        [
+            "Z.fs", "module Z\n\nlet z (a: int) = a < 1\n"
+            "Y.fs", "module Y\n\nlet y (a: int) = a + 1\n"
+        ]
+        (fun b ->
+            withProject [ "A.fs", "module A\n\nlet s = \"a\"\n" ] (fun a ->
+                let generation =
+                    Generation.generate b.Root (outDir b) 10 Set.empty [ named "B" b; named "A" a ]
 
-    let a = project [ "A.fs", "module A\n\nlet s = \"a\"\n" ]
+                let ids =
+                    generation.Sites |> List.map (fun s -> s.Project, Path.GetFileName s.File, s.Id)
 
-    let generation =
-        Generation.generate b.Root (outDir b) 10 Set.empty [ named "B" b; named "A" a ]
+                // B's files in path order: Y.fs before Z.fs, though Z.fs compiles first. The comparison has two mutants.
+                Assert.Equal<(string * string * int) list>([ "A", "A.fs", 10; "B", "Y.fs", 11; "B", "Z.fs", 12 ], ids)
+                Assert.Equal(14, generation.NextId)
 
-    let ids =
-        generation.Sites |> List.map (fun s -> s.Project, Path.GetFileName s.File, s.Id)
-
-    // B's files in path order: Y.fs before Z.fs, though Z.fs compiles first. The comparison has two mutants.
-    Assert.Equal<(string * string * int) list>([ "A", "A.fs", 10; "B", "Y.fs", 11; "B", "Z.fs", 12 ], ids)
-    Assert.Equal(14, generation.NextId)
-
-    Assert.Equal<int list>([ 12; 13 ], generation.Sites |> List.last |> Generation.mutants |> List.map fst)
+                Assert.Equal<int list>(
+                    [ 12; 13 ],
+                    generation.Sites |> List.last |> Generation.mutants |> List.map fst
+                )))
 
 [<Fact>]
 let ``a dropped site keeps its id but is rendered as the original code`` () =
-    let sample =
-        project [ "A.fs", "module A\n\nlet f (a: int) = a + 1\nlet g (a: int) = a - 1\n" ]
+    withProject [ "A.fs", "module A\n\nlet f (a: int) = a + 1\nlet g (a: int) = a - 1\n" ] (fun sample ->
+        let generation =
+            Generation.generate sample.Root (outDir sample) 1 (set [ 1 ]) [ sample.Analysis ]
 
-    let generation =
-        Generation.generate sample.Root (outDir sample) 1 (set [ 1 ]) [ sample.Analysis ]
-
-    Assert.Equal<(int * bool) list>([ 1, true; 2, false ], generation.Sites |> List.map (fun s -> s.Id, s.Dropped))
-    let text = generation.Files.Head.Text
-    Assert.Contains("a + 1", text)
-    Assert.Contains("a -.? 1", text)
-    Assert.DoesNotContain("+.%", generation.OperatorModules.Head.Text)
-    Assert.Contains("-.?", generation.OperatorModules.Head.Text)
+        Assert.Equal<(int * bool) list>([ 1, true; 2, false ], generation.Sites |> List.map (fun s -> s.Id, s.Dropped))
+        let text = generation.Files.Head.Text
+        Assert.Contains("a + 1", text)
+        Assert.Contains("a -.? 1", text)
+        Assert.DoesNotContain("+.%", generation.OperatorModules.Head.Text)
+        Assert.Contains("-.?", generation.OperatorModules.Head.Text))
 
 [<Fact>]
 let ``a file whose sites are all dropped isn't instrumented, but the project still gets its operator module`` () =
-    let sample = project [ "A.fs", "module A\n\nlet f (a: int) = a + 1\n" ]
+    withProject [ "A.fs", "module A\n\nlet f (a: int) = a + 1\n" ] (fun sample ->
+        let generation =
+            Generation.generate sample.Root (outDir sample) 1 (set [ 1 ]) [ sample.Analysis ]
 
-    let generation =
-        Generation.generate sample.Root (outDir sample) 1 (set [ 1 ]) [ sample.Analysis ]
-
-    Assert.Empty generation.Files
-    Assert.Single generation.OperatorModules |> ignore
+        Assert.Empty generation.Files
+        Assert.Single generation.OperatorModules |> ignore)
 
 [<Theory>]
 [<InlineData("Same", "Same")>]
 [<InlineData("Same", "same")>]
 [<InlineData("My.Lib", "My-Lib")>]
 let ``two projects whose output would collide are refused`` (first: string, second: string) =
-    let a = project [ "A.fs", "module A\n\nlet x = 1\n" ]
-    let b = project [ "B.fs", "module B\n\nlet y = 2\n" ]
+    withProject [ "A.fs", "module A\n\nlet x = 1\n" ] (fun a ->
+        withProject [ "B.fs", "module B\n\nlet y = 2\n" ] (fun b ->
+            let e =
+                Assert.Throws<ArgumentException>(fun () ->
+                    Generation.generate a.Root (outDir a) 1 Set.empty [ named first a; named second b ]
+                    |> ignore)
 
-    let e =
-        Assert.Throws<ArgumentException>(fun () ->
-            Generation.generate a.Root (outDir a) 1 Set.empty [ named first a; named second b ]
-            |> ignore)
-
-    Assert.Contains("their generated files would collide", e.Message)
+            Assert.Contains("their generated files would collide", e.Message)))
 
 [<Fact>]
 let ``a file outside the root is copied under _outside, never outside the output folder`` () =
@@ -98,70 +95,68 @@ let ``a file outside the root is copied under _outside, never outside the output
 
 [<Fact>]
 let ``writing lays out the instrumented files, signatures and operator modules, replacing earlier ones`` () =
-    let sample =
-        project
-            [
-                "Lib.fsi", "module Lib\n\nval f: int -> int\n"
-                "Lib.fs", "module Lib\n\nlet f (a: int) = a + 1\n"
-            ]
+    withProject
+        [
+            "Lib.fsi", "module Lib\n\nval f: int -> int\n"
+            "Lib.fs", "module Lib\n\nlet f (a: int) = a + 1\n"
+        ]
+        (fun sample ->
+            let out = outDir sample
+            let stale = Path.Combine(out, "files", "Sample", "Stale.fs")
+            let staleOps = Path.Combine(out, "ops", "Gone.fs")
 
-    let out = outDir sample
-    let stale = Path.Combine(out, "files", "Sample", "Stale.fs")
-    let staleOps = Path.Combine(out, "ops", "Gone.fs")
+            for f in [ stale; staleOps ] do
+                Directory.CreateDirectory(Path.GetDirectoryName f) |> ignore
+                File.WriteAllText(f, "")
 
-    for f in [ stale; staleOps ] do
-        Directory.CreateDirectory(Path.GetDirectoryName f) |> ignore
-        File.WriteAllText(f, "")
+            let generation = Generation.generate sample.Root out 1 Set.empty [ sample.Analysis ]
 
-    let generation = Generation.generate sample.Root out 1 Set.empty [ sample.Analysis ]
+            Generation.write out generation
 
-    Generation.write out generation
-
-    let file = Path.Combine(out, "files", "Sample", "Lib.fs")
-    Assert.Equal(file, generation.Files.Head.Path)
-    Assert.Contains("a +.% 1", File.ReadAllText file)
-    Assert.True(File.Exists(Path.Combine(out, "files", "Sample", "Lib.fsi")))
-    Assert.True(File.Exists(Path.Combine(out, "ops", "Sample.fs")))
-    Assert.False(File.Exists stale)
-    Assert.False(File.Exists staleOps)
+            let file = Path.Combine(out, "files", "Sample", "Lib.fs")
+            Assert.Equal(file, generation.Files.Head.Path)
+            Assert.Contains("a +.% 1", File.ReadAllText file)
+            Assert.True(File.Exists(Path.Combine(out, "files", "Sample", "Lib.fsi")))
+            Assert.True(File.Exists(Path.Combine(out, "ops", "Sample.fs")))
+            Assert.False(File.Exists stale)
+            Assert.False(File.Exists staleOps))
 
 [<Fact>]
 let ``the instrumented code of every mutator compiles`` () =
-    let sample =
-        project
-            [
-                "All.fs",
-                String.concat
-                    "\n"
-                    [
-                        "module All"
-                        ""
-                        "[<Measure>] type m"
-                        "let arithmetic (a: int) (b: float<m>) (c: float<m>) = (a + 1 - 2 * 3 / 4 % 5, b + c)"
-                        "let bitwise (a: int) = (a &&& 1, a ||| 2, a ^^^ 3, a <<< 1, a >>> 1)"
-                        "let comparison (a: int) = (a < 1, a <= 1, a > 1, a >= 1, a = 1, a <> 1)"
-                        "let logic (a: bool) (b: bool) = a && b || not a"
-                        "let literals () = (\"s\", \"\", true, false)"
-                        "let unions () : int option * int option * Result<int, string> * Result<int, string> ="
-                        "    (Some 1, None, Ok 1, Error \"e\")"
-                        "let modules (xs: int list) (arr: int[]) ="
-                        "    (List.min xs, Array.filter (fun x -> x > 0) arr, Seq.head xs, xs |> Seq.take 1 |> List.ofSeq)"
-                        "let conditions (ok: bool) (n: int) ="
-                        "    while ok do ()"
-                        "    match n with"
-                        "    | x when ok -> if ok then x else 0"
-                        "    | _ -> 1"
-                        "let inline generic a b = a + b"
-                        "let useGeneric () = generic 1 2"
-                        "module Checked ="
-                        "    open Microsoft.FSharp.Core.Operators.Checked"
-                        "    let f (a: int) = a * 2 + 1"
-                    ]
-                + "\n"
-            ]
+    withProject
+        [
+            "All.fs",
+            String.concat
+                "\n"
+                [
+                    "module All"
+                    ""
+                    "[<Measure>] type m"
+                    "let arithmetic (a: int) (b: float<m>) (c: float<m>) = (a + 1 - 2 * 3 / 4 % 5, b + c)"
+                    "let bitwise (a: int) = (a &&& 1, a ||| 2, a ^^^ 3, a <<< 1, a >>> 1)"
+                    "let comparison (a: int) = (a < 1, a <= 1, a > 1, a >= 1, a = 1, a <> 1)"
+                    "let logic (a: bool) (b: bool) = a && b || not a"
+                    "let literals () = (\"s\", \"\", true, false)"
+                    "let unions () : int option * int option * Result<int, string> * Result<int, string> ="
+                    "    (Some 1, None, Ok 1, Error \"e\")"
+                    "let modules (xs: int list) (arr: int[]) ="
+                    "    (List.min xs, Array.filter (fun x -> x > 0) arr, Seq.head xs, xs |> Seq.take 1 |> List.ofSeq)"
+                    "let conditions (ok: bool) (n: int) ="
+                    "    while ok do ()"
+                    "    match n with"
+                    "    | x when ok -> if ok then x else 0"
+                    "    | _ -> 1"
+                    "let inline generic a b = a + b"
+                    "let useGeneric () = generic 1 2"
+                    "module Checked ="
+                    "    open Microsoft.FSharp.Core.Operators.Checked"
+                    "    let f (a: int) = a * 2 + 1"
+                ]
+            + "\n"
+        ]
+        (fun sample ->
+            let generation, errors = compile sample Set.empty []
 
-    let generation, errors = compile sample Set.empty []
-
-    Assert.Empty errors
-    let mutators = generation.Sites |> List.map _.Site.Mutants.Head.Mutator |> set
-    Assert.Equal<Set<string>>(Mutators.names, mutators)
+            Assert.Empty errors
+            let mutators = generation.Sites |> List.map _.Site.Mutants.Head.Mutator |> set
+            Assert.Equal<Set<string>>(Mutators.names, mutators))
