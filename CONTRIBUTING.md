@@ -87,6 +87,12 @@ source and how to update it, and stays byte-for-byte as published.
     project uses. It's also on the hot path, since every mutation site calls it, and it reads its control file
     through a raw pointer.
   - The host uses the Microsoft.Testing.Platform server-mode client, which ships only as C# source files.
+- **F# style.** Functional idioms: records and unions in modules; module functions rather than members on records; a
+  record of functions rather than an interface; no `class` or `interface` without an interop or language reason.
+  Expected failures are `Result` (`instar run`'s stops go through the `result { }` builder in `Run.fs`). Local
+  mutation only where it's justified, with a comment saying why. Recursion that replaces a loop must be
+  tail-recursive. Tests make temporary folders through `withTempDir` and similar helpers, which delete them
+  afterwards.
 - **Tests.** xUnit v3 on Microsoft.Testing.Platform, for both languages. `MutantControl` reads its settings once per
   process, so its tests drive it in a child process (`tests/Instar.MutantControl.Probe`). The pipeline tests in
   `Instar.Benchmark.Tests` build and run the benchmark suites, about a minute in all; `INSTAR_SKIP_PIPELINE_TESTS=1`
