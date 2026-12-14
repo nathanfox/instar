@@ -96,8 +96,9 @@ type Prepared =
         Log: Text.StringBuilder
     }
 
-    member this.Say(line: string) =
-        lock this.Log (fun () -> this.Log.AppendLine line |> ignore)
+/// Adds a line to a suite's log, from any thread.
+let private appendLine (log: Text.StringBuilder) (line: string) =
+    lock log (fun () -> log.AppendLine line |> ignore)
 
 /// Copies the suite and builds it instrumented, as `instar run` will: restore, the plain build, analysis of the
 /// `src` projects, generation, and the instrumented build with rollback. The copy is removed when the process exits.
@@ -112,8 +113,7 @@ let prepare (suite: string) =
 
     let log = Text.StringBuilder()
 
-    let say (line: string) =
-        lock log (fun () -> log.AppendLine line |> ignore)
+    let say = appendLine log
 
     let settings: InstrumentedBuild.Settings =
         {
@@ -183,7 +183,7 @@ let prepare (suite: string) =
 /// folder of its own.
 let hostWith (freshTests: FreshTests) (prepared: Prepared) (hitCapacity: int) (assembly: string) =
     let options =
-        HostOptions(Log = Action<string> prepared.Say, FreshTests = freshTests)
+        HostOptions(Log = Action<string>(appendLine prepared.Log), FreshTests = freshTests)
 
     let work =
         Path.Combine(

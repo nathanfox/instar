@@ -44,26 +44,39 @@ let private survivorsShown = 20
 
 /// The console and the run's log file. Everything goes to the log; progress also to the console, and details too
 /// with --verbose. Safe to use from the host's threads.
-type private Output(out: TextWriter, log: StreamWriter, verbose: bool) =
+type private Output =
+    {
+        /// Progress: to the console and the log.
+        Say: string -> unit
+        /// To the console only with --verbose; always to the log.
+        Detail: string -> unit
+        /// Lines for the log only, such as a step's full output.
+        Log: string list -> unit
+    }
+
+/// The output for a run, writing one line at a time from any thread.
+let private output (out: TextWriter) (log: StreamWriter) (verbose: bool) : Output =
     let gate = obj ()
 
-    member _.Say(line: string) =
-        lock gate (fun () ->
-            out.WriteLine line
-            log.WriteLine line)
+    {
+        Say =
+            fun line ->
+                lock gate (fun () ->
+                    out.WriteLine line
+                    log.WriteLine line)
+        Detail =
+            fun line ->
+                lock gate (fun () ->
+                    if verbose then
+                        out.WriteLine line
 
-    member _.Detail(line: string) =
-        lock gate (fun () ->
-            if verbose then
-                out.WriteLine line
-
-            log.WriteLine line)
-
-    /// Lines for the log only, such as a step's full output.
-    member _.Log(lines: string seq) =
-        lock gate (fun () ->
-            for line in lines do
-                log.WriteLine line)
+                    log.WriteLine line)
+        Log =
+            fun lines ->
+                lock gate (fun () ->
+                    for line in lines do
+                        log.WriteLine line)
+    }
 
 let private seconds (t: TimeSpan) = $"{t.TotalSeconds:F1} s"
 
@@ -760,7 +773,7 @@ let run (version: string) (settings: Settings) (out: TextWriter) (err: TextWrite
         ExitCode.CannotRun
     | Ok(folder, logPath, writer) ->
         use log = writer
-        let o = Output(out, log, settings.Verbose)
+        let o = output out log settings.Verbose
 
         let shownLog =
             Path.GetRelativePath(settings.WorkingDirectory, logPath).Replace('\\', '/')
