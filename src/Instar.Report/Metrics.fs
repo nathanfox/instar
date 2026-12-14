@@ -17,15 +17,20 @@ type Counts =
         Pending: int
     }
 
-    /// Tests noticed the mutant.
-    member c.Detected = c.Killed + c.Timeout
-    /// No test noticed the mutant.
-    member c.Undetected = c.Survived + c.NoCoverage
-    /// The mutants that count towards the score.
-    member c.Valid = c.Detected + c.Undetected
-    /// The mutants that couldn't be tested: they broke the build or the test run.
-    member c.Invalid = c.RuntimeError + c.CompileError
-    member c.Total = c.Valid + c.Invalid + c.Ignored + c.Pending
+/// Tests noticed the mutant.
+let detected (c: Counts) = c.Killed + c.Timeout
+
+/// No test noticed the mutant.
+let undetected (c: Counts) = c.Survived + c.NoCoverage
+
+/// The mutants that count towards the score.
+let valid (c: Counts) = detected c + undetected c
+
+/// The mutants that couldn't be tested: they broke the build or the test run.
+let invalid (c: Counts) = c.RuntimeError + c.CompileError
+
+let total (c: Counts) =
+    valid c + invalid c + c.Ignored + c.Pending
 
 let zero =
     {
@@ -66,11 +71,13 @@ let ofReport (report: Report) =
 /// `toFixed(2)` does, so both show the same number: 6667 is 66.67%. None when no mutant counts. The threshold checks
 /// use the exact score, so 79.996% shows as 80.00% yet is below a high threshold of 80.
 let score (c: Counts) =
-    if c.Valid = 0 then
+    let d, v = detected c, valid c
+
+    if v = 0 then
         None
     else
         // round(d * 10000 / v) = floor((2 * d * 10000 + v) / (2 * v)), in integers.
-        Some(int ((int64 c.Detected * 20_000L + int64 c.Valid) / (2L * int64 c.Valid)))
+        Some(int ((int64 d * 20_000L + int64 v) / (2L * int64 v)))
 
 /// "66.67%", or "n/a" when no mutant counts.
 let formatScore (c: Counts) =
@@ -91,9 +98,9 @@ type Band =
 let band (thresholds: Thresholds) (c: Counts) =
     // Exact: detected / valid >= t / 100  <=>  detected * 100 >= t * valid.
     let atLeast t =
-        int64 c.Detected * 100L >= int64 t * int64 c.Valid
+        int64 (detected c) * 100L >= int64 t * int64 (valid c)
 
-    if c.Valid = 0 then None
+    if valid c = 0 then None
     elif atLeast thresholds.High then Some High
     elif atLeast thresholds.Low then Some Low
     else Some Danger
@@ -101,4 +108,5 @@ let band (thresholds: Thresholds) (c: Counts) =
 /// The score is below `break`: the run fails with exit code 1. A run where no mutant counts has no score, so it
 /// isn't below.
 let belowBreak (thresholds: Thresholds) (c: Counts) =
-    c.Valid > 0 && int64 c.Detected * 100L < int64 thresholds.Break * int64 c.Valid
+    let v = valid c
+    v > 0 && int64 (detected c) * 100L < int64 thresholds.Break * int64 v

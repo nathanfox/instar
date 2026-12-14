@@ -13,11 +13,11 @@ let private repeat n status = List.replicate n status
 [<Fact>]
 let ``counts follow mutation-testing-metrics: detected is killed and timeout, valid adds survived and no coverage`` () =
     let c = ofReport full
-    Assert.Equal(2, c.Detected)
-    Assert.Equal(2, c.Undetected)
-    Assert.Equal(4, c.Valid)
-    Assert.Equal(2, c.Invalid)
-    Assert.Equal(8, c.Total)
+    Assert.Equal(2, detected c)
+    Assert.Equal(2, undetected c)
+    Assert.Equal(4, valid c)
+    Assert.Equal(2, invalid c)
+    Assert.Equal(8, total c)
     Assert.Equal(Some 5000, score c)
     Assert.Equal("50.00%", formatScore c)
 

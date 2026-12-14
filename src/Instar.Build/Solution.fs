@@ -29,7 +29,7 @@ let projects (solution: string) =
     let folder = Path.GetDirectoryName solution
     let run = Dotnet.run folder listTimeout [ "sln"; solution; "list" ]
 
-    if not run.Succeeded then
+    if not (Dotnet.succeeded run) then
         Error $"listing the projects of {solution} failed:\n{String.concat Environment.NewLine run.Output}"
     else
         // A header ("Project(s)") and a rule of dashes come before the paths, which are relative to the solution.

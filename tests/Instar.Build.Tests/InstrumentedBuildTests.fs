@@ -24,10 +24,10 @@ let ``the instrumented build rolls back FS3569 and a broken inline function, the
             }
 
         let restore = InstrumentedBuild.restore settings
-        Assert.True(restore.Succeeded, String.concat "\n" restore.Output)
+        Assert.True(InstrumentedBuild.succeeded restore, String.concat "\n" (InstrumentedBuild.output restore))
         Assert.Equal("*\n", File.ReadAllText(Path.Combine(settings.Output, ".gitignore")))
         let plain = InstrumentedBuild.plainBuild settings
-        Assert.True(plain.Succeeded, String.concat "\n" plain.Output)
+        Assert.True(InstrumentedBuild.succeeded plain, String.concat "\n" (InstrumentedBuild.output plain))
 
         let analyses =
             Projects.loadAndAnalyze

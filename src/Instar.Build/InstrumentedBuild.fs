@@ -45,8 +45,12 @@ type Step =
         Duration: TimeSpan
     }
 
-    member this.Succeeded = this.Runs |> List.forall _.Succeeded
-    member this.Output = this.Runs |> List.collect _.Output
+/// Every command of the step succeeded.
+let succeeded (step: Step) =
+    step.Runs |> List.forall Dotnet.succeeded
+
+/// The output of the step's commands, in order.
+let output (step: Step) = step.Runs |> List.collect _.Output
 
 let private each (settings: Settings) (command: string) (extra: string list) =
     let runs =
@@ -132,13 +136,13 @@ let build (settings: Settings) (ignoreCase: bool) (maxRounds: int) (generate: Se
                     yield! Msbuild.propertyArguments [ "CustomAfterMicrosoftCommonTargets", targets ]
                 ]
 
-        if step.Succeeded then
+        if succeeded step then
             {
                 Rounds = List.rev rounds
                 Outcome = Built(generation, step)
             }
         else
-            let errors = Rollback.parse step.Output
+            let errors = Rollback.parse (output step)
             let mapping = Rollback.map ignoreCase generation errors
 
             let this =

@@ -35,7 +35,7 @@ let private cells (c: Counts) =
         string c.Timeout
         string c.Survived
         string c.NoCoverage
-        string c.Invalid
+        string (invalid c)
         string (c.Ignored + c.Pending)
     ]
 
@@ -82,11 +82,11 @@ let lines (survivors: int option) (report: Report) : string list =
         match band report.Thresholds total with
         | None ->
             [
-                $"Mutation score: n/a. None of the {total.Total} mutants got a verdict that counts towards the score."
+                $"Mutation score: n/a. None of the {Metrics.total total} mutants got a verdict that counts towards the score."
             ]
         | Some b ->
             [
-                $"Mutation score: {formatScore total} ({total.Detected} of {total.Valid} detected), {bandText report.Thresholds b}."
+                $"Mutation score: {formatScore total} ({detected total} of {valid total} detected), {bandText report.Thresholds b}."
                 if belowBreak report.Thresholds total then
                     $"The score is below the break threshold, {report.Thresholds.Break}%%: the run fails."
             ]

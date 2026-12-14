@@ -36,7 +36,7 @@ let private schema =
 let private assertReport (mutants: int) (run: Run) =
     let json = File.ReadAllText run.Written.Json
     Assert.Empty(schema.Value.Validate json |> Seq.map string)
-    Assert.Equal(mutants, (Metrics.ofReport run.Report).Total)
+    Assert.Equal(mutants, Metrics.total (Metrics.ofReport run.Report))
     Assert.Contains($"app.report = {Json.script run.Report};", File.ReadAllText run.Written.Html)
 
 /// PoC 2's scorecard (poc/typed-schemata/results/20261207-151627), and zero for the rows compare.fsx added since.

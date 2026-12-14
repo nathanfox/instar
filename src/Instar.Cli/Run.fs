@@ -86,12 +86,12 @@ let private plural (n: int) (noun: string) =
 /// MSBuild's error lines from a step's output, for the console: the full output goes to the log.
 let private errorLines (step: InstrumentedBuild.Step) =
     let errors =
-        step.Output
+        InstrumentedBuild.output step
         |> List.filter (fun l -> l.Contains(": error ", StringComparison.Ordinal))
         |> List.distinct
 
     if errors.IsEmpty then
-        step.Output |> List.rev |> List.truncate 20 |> List.rev
+        InstrumentedBuild.output step |> List.rev |> List.truncate 20 |> List.rev
     else
         errors |> List.truncate 20
 
@@ -319,9 +319,9 @@ let private execute (version: string) (settings: Settings) (o: Output) (runFolde
     let globals = InstrumentedBuild.globalProperties build
 
     let step (name: string) (result: InstrumentedBuild.Step) =
-        o.Log result.Output
+        o.Log(InstrumentedBuild.output result)
 
-        if not result.Succeeded then
+        if not (InstrumentedBuild.succeeded result) then
             raise (CannotRun($"{name} failed:" :: (errorLines result |> List.map (fun l -> "  " + l))))
 
         o.Say $"{name}: {seconds result.Duration}"
@@ -532,7 +532,7 @@ let private execute (version: string) (settings: Settings) (o: Output) (runFolde
         InstrumentedBuild.build build ignoreCase maxRollbackRounds generate
 
     for round in instrumented.Rounds do
-        o.Log round.Step.Output
+        o.Log(InstrumentedBuild.output round.Step)
 
     let generation, built =
         match instrumented.Outcome with

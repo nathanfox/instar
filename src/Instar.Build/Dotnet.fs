@@ -18,7 +18,8 @@ type Run =
         TimedOut: bool
     }
 
-    member this.Succeeded = this.ExitCode = 0 && not this.TimedOut
+/// Exited with code 0 before the timeout.
+let succeeded (run: Run) = run.ExitCode = 0 && not run.TimedOut
 
 /// Variables that Instar's own process gets from locating MSBuild for project loading (Ionide.ProjInfo). A child
 /// `dotnet` must resolve its own MSBuild and SDK, as the user's would.

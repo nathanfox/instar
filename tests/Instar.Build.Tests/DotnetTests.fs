@@ -29,7 +29,7 @@ let ``a child that keeps the output open doesn't hold the run past dotnet's exit
                 None)
 
     try
-        Assert.True(run.Succeeded, String.concat "\n" run.Output)
+        Assert.True(Dotnet.succeeded run, String.concat "\n" run.Output)
         Assert.True(pid.IsSome, String.concat "\n" run.Output)
         Assert.True(watch.Elapsed < TimeSpan.FromSeconds 45.0, $"took {watch.Elapsed}")
     finally

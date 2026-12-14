@@ -59,8 +59,8 @@ let main argv =
     let check (name: string) (step: InstrumentedBuild.Step) =
         printfn "%s: %s" name (seconds step.Duration)
 
-        if not step.Succeeded then
-            step.Output
+        if not (InstrumentedBuild.succeeded step) then
+            InstrumentedBuild.output step
             |> List.filter (fun l -> l.Contains " error ")
             |> List.distinct
             |> List.truncate 10
@@ -132,7 +132,10 @@ let main argv =
             dropped
 
         // F# warnings in the instrumented code (FS3569 among them, if a repository leaves it a warning).
-        for w in step.Output |> List.filter (fun l -> l.Contains "warning FS") |> List.distinct do
+        for w in
+            InstrumentedBuild.output step
+            |> List.filter (fun l -> l.Contains "warning FS")
+            |> List.distinct do
             printfn "  %s" w
 
         for p in settings.Projects do

@@ -68,7 +68,7 @@ let query
     let failure () =
         Error $"evaluating {project} failed:\n{String.concat Environment.NewLine run.Output}"
 
-    if not run.Succeeded then
+    if not (Dotnet.succeeded run) then
         failure ()
     else
         let text = String.concat "\n" run.StandardOutput

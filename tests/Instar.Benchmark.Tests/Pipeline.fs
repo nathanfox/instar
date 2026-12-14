@@ -127,8 +127,8 @@ let prepare (suite: string) =
     let check name (step: InstrumentedBuild.Step) =
         say $"{name}: {step.Duration.TotalSeconds:F1} s"
 
-        if not step.Succeeded then
-            failwithf "%s failed:\n%s" name (String.concat "\n" step.Output)
+        if not (InstrumentedBuild.succeeded step) then
+            failwithf "%s failed:\n%s" name (String.concat "\n" (InstrumentedBuild.output step))
 
     restoreTools root
 
