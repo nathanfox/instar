@@ -24,12 +24,11 @@ let ``the schema lists exactly the keys the parser accepts, with the same types`
 [<Fact>]
 let ``the schema's defaults are the code's defaults`` () =
     let defaultOf (path: string) =
-        let mutable e = schema.Value
+        let element =
+            path.Split '.'
+            |> Array.fold (fun (e: JsonElement) part -> e.GetProperty("properties").GetProperty(part)) schema.Value
 
-        for part in path.Split '.' do
-            e <- e.GetProperty("properties").GetProperty(part)
-
-        e.GetProperty("default")
+        element.GetProperty("default")
 
     Assert.Equal(Settings.defaultThresholds.High, (defaultOf "thresholds.high").GetInt32())
     Assert.Equal(Settings.defaultThresholds.Low, (defaultOf "thresholds.low").GetInt32())

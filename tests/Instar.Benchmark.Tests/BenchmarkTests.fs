@@ -294,8 +294,7 @@ let ``instar run mutates the code changed since main, and nothing when nothing c
     let stock = Path.Combine(root, "src", "Inventory", "Stock.fs")
     let lines = File.ReadAllLines stock
     let restock = Array.findIndex (fun (l: string) -> l.StartsWith "let restock") lines
-    lines[restock] <- lines[restock] + " // changed"
-    File.WriteAllLines(stock, lines)
+    File.WriteAllLines(stock, Array.updateAt restock (lines[restock] + " // changed") lines)
 
     let code, console = run [| "run" |]
     Assert.True((code = Instar.Cli.ExitCode.Success), console)
