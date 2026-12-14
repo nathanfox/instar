@@ -184,12 +184,16 @@ let ``once-per-process mutants get the same verdicts with their selected tests i
         Assert.False(all[id].Selected.HasValue, $"#{id} was selected under All: {all[id].Note}")
 
 [<Fact>]
-let ``several warm servers and fresh workers give the serial run's verdicts, on every framework`` () =
+let ``several warm servers and fresh workers give the serial run's verdicts, on every framework with fixed inputs`` () =
     skipWhenAsked ()
     // M2 T6 (decision D8): mutants spread across warm servers and fresh processes, four at a time.
     let prepared = edgeCases.Value
 
-    for assembly in prepared.Assemblies do
+    // Not FsCheck's: its properties draw new inputs each run, so a mutant only some inputs kill (a boundary such as
+    // `n >= 0` for `n > 0`, killed when 0 is drawn) gets either verdict, serially too (seen 2 times in 13).
+    for assembly in
+        prepared.Assemblies
+        |> List.filter (fun a -> not (a.EndsWith "EdgeCases.Tests.FsCheck.dll")) do
         let statuses (r: ProjectResult) =
             r.Outcomes |> Seq.map (fun o -> o.Id, o.Status) |> Map.ofSeq
 
@@ -197,6 +201,19 @@ let ``several warm servers and fresh workers give the serial run's verdicts, on 
 
         let spread = hostWith FreshTests.Auto 4 prepared prepared.Generation.NextId assembly
 
+        let notes (r: ProjectResult) =
+            r.Outcomes |> Seq.map (fun o -> o.Id, o) |> Map.ofSeq
+
+        let differing =
+            [
+                for KeyValue(id, s) in notes serial do
+                    match (notes spread).TryFind id with
+                    | Some p when p.Status = s.Status -> ()
+                    | Some p -> $"#{id}: serial {s.Status} ({s.Mode}: {s.Note}); spread {p.Status} ({p.Mode}: {p.Note})"
+                    | None -> $"#{id}: not in the spread run"
+            ]
+
+        Assert.True(differing.IsEmpty, $"{Path.GetFileName assembly}:\n" + String.concat "\n" differing)
         Assert.Equal<Map<int, MutantStatus>>(statuses serial, statuses spread)
         Assert.Equal(1, serial.WarmServers)
 

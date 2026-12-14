@@ -86,6 +86,52 @@ public class HostTests
         Assert.Equal(servers, ProjectRunner.ServersFor(parallel,
             Enumerable.Repeat(TimeSpan.FromSeconds(eachSeconds), mutants).ToList(), TimeSpan.FromSeconds(baselineSeconds)));
 
+    [Theory]
+    // A crash's note says how the process ended (M2 T6), so a stack overflow can be told from the out-of-memory killer.
+    [InlineData(null, "no exit code yet")]
+    [InlineData(1, "exit code 1")]
+    [InlineData(-1073741571, "exit code 0xC00000FD (stack overflow)")]
+    public void A_crashed_process_s_exit_code_is_described(int? code, string text) =>
+        Assert.Equal(text, MtpSession.ExitText(code));
+
+    [Theory]
+    [InlineData(134, "SIGABRT")]
+    [InlineData(137, "SIGKILL")]
+    [InlineData(143, "signal 15")]
+    public void On_Unix_an_exit_code_over_128_names_its_signal(int code, string signal)
+    {
+        if (OperatingSystem.IsWindows()) return;
+        Assert.Contains(signal, MtpSession.ExitText(code));
+    }
+
+    [Fact]
+    public void Standard_error_is_cut_to_its_last_lines() =>
+        Assert.Equal("c\nd", MtpSession.LastLines("a\nb\nc\nd", 2));
+
+    [Theory]
+    // A warm process runs many mutants: a crash's log shows only what the process wrote since the run began.
+    [InlineData("old warning\nStack overflow.\n   at f", "old warning", "Stack overflow.\n   at f")]
+    [InlineData("same", "same", "")]
+    [InlineData("first run's text", "", "first run's text")]
+    [InlineData("all new", "gone entirely", "all new")]
+    public void A_crash_s_standard_error_is_what_the_process_wrote_since_the_run_began(string now, string before, string own) =>
+        Assert.Equal(own, MtpSession.Since(now, before));
+
+    [Fact]
+    public void Once_the_client_drops_the_start_a_crash_s_standard_error_follows_the_end_of_the_earlier_text()
+    {
+        // The client keeps the last 64 KiB: the earlier text's start is gone, its last 200 characters are not.
+        var before = string.Concat(Enumerable.Range(0, 100).Select(i => $"line {i}\n"));
+        Assert.Equal("Stack overflow.", MtpSession.Since(before[300..] + "Stack overflow.", before));
+    }
+
+    [Fact]
+    public void A_process_that_broke_the_connection_but_didn_t_exit_isn_t_said_to_have_ended()
+    {
+        Assert.Contains("ended (exit code 1)", WarmServer.DiedLine("mutant 3", true, "exit code 1", "e"));
+        Assert.Contains("hadn't exited", WarmServer.DiedLine("mutant 3", false, "no exit code yet", "e"));
+    }
+
     [Fact]
     public async Task A_project_stopped_by_another_starts_no_test_process()
     {

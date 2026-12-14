@@ -98,6 +98,9 @@ public static class ProjectRunner
         public void Add(TimeSpan t) => Interlocked.Add(ref _ticks, t.Ticks);
     }
 
+    /// <summary>A warm try that a retry follows, for the retry's note.</summary>
+    private static string FirstTry(MutantOutcome o) => $"warm: {o.Status}, {o.Note}";
+
     /// <summary>What a fresh run selects: the tests (null: all), how many results to expect, and its expected time.</summary>
     private sealed record FreshSelection(List<string>? Selectors, List<string>? Uids, int ExpectedResults, TimeSpan Expected);
 
@@ -264,7 +267,9 @@ public static class ProjectRunner
         var tests = await InSlot(() => warm.StartAsync());
         Dictionary<string, WarmServer.SoloRun>? map = null;
         Dictionary<int, List<string>>? uidsReaching = null;
-        var watch = Stopwatch.StartNew();
+        // Phases' times are time running tests (M2 T6): with several test projects sharing the slots, the time waiting
+        // for one isn't the phase's cost.
+        var testMapBusy = new Busy();
         // The per-test map pays when the mutants it serves would otherwise cost more with the whole suite (M2 decision
         // D5): a changed-code run often has a handful, where mapping a large suite costs minutes. A per-class sample
         // needs it for the classes.
@@ -279,17 +284,17 @@ public static class ProjectRunner
                         + $"(about {MapCost(warm.Baseline, warm.Passing.Count):F0} s)");
         if (mapTests)
         {
-            map = await InSlot(() => warm.MapCoverageAsync());
+            map = await InSlot(() => warm.MapCoverageAsync(), testMapBusy);
             uidsReaching = new Dictionary<int, List<string>>();
             foreach (var run in map.Values)
                 foreach (var id in run.Ids.Where(covered.Contains))
                     (uidsReaching.TryGetValue(id, out var l) ? l : uidsReaching[id] = []).Add(run.Uid);
             foreach (var (id, uids) in uidsReaching)
                 testsReaching[id] = uids.Select(u => warm.Names.GetValueOrDefault(u, u)).Order(StringComparer.Ordinal).ToList();
-            options.Log($"{name}: per-test coverage of {map.Count} tests in {watch.Elapsed.TotalSeconds:F1} s");
+            options.Log($"{name}: per-test coverage of {map.Count} tests in {testMapBusy.Time.TotalSeconds:F1} s");
         }
 
-        var testMap = mapTests ? watch.Elapsed : TimeSpan.Zero;
+        var testMap = testMapBusy.Time;
 
         // The tests' display names as the first server knows them now: workers read them while that server, running
         // mutants, may still add to its own copy.
@@ -320,7 +325,8 @@ public static class ProjectRunner
         var fresh = new FreshServer(testAssembly, workDirectory, name, hitCapacity, options);
         List<FreshUnit>? freshUnits = null;
         Dictionary<int, List<FreshUnit>>? reachingUnits = null;
-        var freshMapTime = TimeSpan.Zero;
+        // Summed over its units, which run at once: what the map would take with one process at a time.
+        var freshMapBusy = new Busy();
 
         // The map pays only when it saves more than it costs: each unit is a launch and a process's start-up (about
         // twice the warm server's start), and the units run every test once between them; without it, each mutant
@@ -340,7 +346,6 @@ public static class ProjectRunner
 
         async Task<List<FreshUnit>?> BuildFreshMapOnce()
         {
-            var mapWatch = Stopwatch.StartNew();
             try
             {
                 return await BuildFreshMap();
@@ -351,10 +356,6 @@ public static class ProjectRunner
                 options.Log($"{name}: the fresh-process map failed ({e.GetType().Name}: {e.Message}); fresh runs use the whole suite");
                 mapPays = false;
                 return null;
-            }
-            finally
-            {
-                freshMapTime = mapWatch.Elapsed;
             }
         }
 
@@ -367,7 +368,7 @@ public static class ProjectRunner
             {
                 try
                 {
-                    groups = await InSlot(() => fresh.DiscoverGroupsAsync(options.LimitFor(baseline.Duration)));
+                    groups = await InSlot(() => fresh.DiscoverGroupsAsync(options.LimitFor(baseline.Duration)), freshMapBusy);
                 }
                 catch (Exception e) when (e is not (FrameworkFailureException or OperationCanceledException))
                 {
@@ -405,11 +406,11 @@ public static class ProjectRunner
                 var selectors = map is null && byName
                     ? ByName()
                     : uids.Select(u => map?.GetValueOrDefault(u)?.Selector ?? u).Distinct().ToList();
-                var r = await InSlot(() => fresh.RunAsync(-1, selectors, unitLimit));
+                var r = await InSlot(() => fresh.RunAsync(-1, selectors, unitLimit), freshMapBusy);
                 if (r.Finals.Count == 0 && !r.TimedOut && r.Crash is null && !byName)
                 {
                     selectors = ByName();
-                    r = await InSlot(() => fresh.RunAsync(-1, selectors, unitLimit));
+                    r = await InSlot(() => fresh.RunAsync(-1, selectors, unitLimit), freshMapBusy);
                 }
 
                 var usable = !r.TimedOut && r.Crash is null && r.Finals.Count >= uids.Count &&
@@ -568,15 +569,17 @@ public static class ProjectRunner
             if (selected)
             {
                 var full = await InSlot(() => warm.RunMutantAsync(id), busy);
+                // The first try's outcome stays in the note: a hang or crash there restarted the process.
                 if (full.Executed)
-                    return full.Outcome with { Note = $"full suite, as the tests that reach it didn't run it: {full.Outcome.Note}" };
+                    return full.Outcome with { Note = $"full suite, as the tests that reach it didn't run it ({FirstTry(run.Outcome)}): {full.Outcome.Note}" };
                 if (warm.Broken) return await Cold(id, "fresh process: the warm process couldn't restart", busy);
+                return await Fresh(id, $"fresh process: its site never ran in the warm process (selected tests, {FirstTry(run.Outcome)}; the full suite, {FirstTry(full.Outcome)})", busy);
             }
 
             // Still not run warm: code that runs once per process without coverage seeing it so, a hang or crash
             // before the site ran (in a child process, say, whose hits the warm hit map doesn't see), or tests that
             // don't reach it this time. A fresh process, with the mutant active from the start, decides it.
-            return await Fresh(id, "fresh process: its site never ran in the warm process", busy);
+            return await Fresh(id, $"fresh process: its site never ran in the warm process ({FirstTry(run.Outcome)})", busy);
         }
 
         // Warm servers (M2 decision D8): the first, which has the baseline and the per-test map, and as many more as the
@@ -674,7 +677,7 @@ public static class ProjectRunner
                 WarmBaseline = warm.Baseline,
                 TestMap = testMap,
                 Planned = planned,
-                FreshMap = freshMapTime,
+                FreshMap = freshMapBusy.Time,
                 FreshUnits = freshUnits?.Count ?? 0,
                 FreshCompared = freshCompared,
                 FreshDiffering = freshDiffering,

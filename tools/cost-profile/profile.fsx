@@ -136,6 +136,8 @@ let configValue (name: string) =
 let sample = configValue "sample"
 let perClass = configValue "samplePerClass"
 let sampled = sample.IsSome || perClass.IsSome
+/// Test processes at once (M2 T6; reports before it ran one at a time).
+let processes = configValue "parallel" |> Option.defaultValue 1
 
 /// Nearest-rank percentile of sorted values.
 let percentile (p: float) (sorted: float[]) =
@@ -337,6 +339,8 @@ let lines =
         | _, Some n ->
             $"- **Run:** at most {n} mutants per cost class and test project (`--sample-per-class`): projections scale each class's mean to all its covered mutants"
         | None, None -> "- **Run:** complete: projections are the measured totals"
+        if processes > 1 then
+            $"- **Parallel:** up to {processes} test processes at once, sharing the processors: each time is a run's own, but measured under that load (1.4 to 3 times a lone run's on M2's VM), so the projection overstates a serial run's time"
         ""
         yield! sections |> List.collect _.Lines
         $"## Total"

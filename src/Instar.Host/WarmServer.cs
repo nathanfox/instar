@@ -115,7 +115,8 @@ internal sealed class WarmServer(
                 // or one that crashes it. Its mutants run the full suite; restart so the next test starts from a
                 // clean server.
                 var reached = control.ReadHits(); // before the restart, whose baseline writes hits of its own
-                var what = e is TimeoutException ? $"timed out alone after {_timeout.TotalSeconds:F0} s" : $"crashed the test process alone ({e.GetType().Name})";
+                var what = e is TimeoutException ? $"timed out alone after {_timeout.TotalSeconds:F0} s"
+                    : $"crashed the test process alone ({e.GetType().Name}, {await DiedAsync($"per-test coverage of '{uid}'")})";
                 options.Log($"  per-test coverage: '{uid}' {what}; {await RecoverAsync()}; the {reached.Count} mutants it reached run the full suite");
                 control.ClearHits();
                 result[uid] = new SoloRun(uid, reached, null, selector, []);
@@ -145,8 +146,27 @@ internal sealed class WarmServer(
     /// Runs the tests (the given selectors, or all) with a mutant active, from a cleared hit map. A timeout or a crash
     /// restarts the process. <c>Executed</c> tells whether the mutant's site ran while it was active.
     /// </summary>
+    /// <remarks>
+    /// A crash is tried once more on the restarted process, and counts only if that crashes too: the process an earlier
+    /// mutant left dying would otherwise blame the next one (M2 T6's VM comparison: a survivor reported crashed when
+    /// another server ran the mutant before it). A hang isn't retried, as hangs are where the time goes (D3).
+    /// </remarks>
     public async Task<(MutantOutcome Outcome, bool Executed)> RunMutantAsync(int id,
         IReadOnlyCollection<string>? selectors = null, TimeSpan? timeout = null, int? expectedCount = null)
+    {
+        var first = await TryMutantAsync(id, selectors, timeout, expectedCount);
+        if (first.Crash is not { } crash || Broken) return (first.Outcome, first.Executed);
+
+        var again = await TryMutantAsync(id, selectors, timeout, expectedCount);
+        // The retry decides, whether its site ran included: the first try is the one in doubt.
+        return again.Crash is not null
+            ? (again.Outcome with { Note = $"the test process crashed twice, the second time restarted first ({crash}; then {again.Outcome.Note})" }, again.Executed)
+            : (again.Outcome with { Note = $"{again.Outcome.Note}, on a restarted process: the first try crashed it ({crash})" }, again.Executed);
+    }
+
+    /// <summary>One try of <see cref="RunMutantAsync" />: with the crash's description when the process crashed.</summary>
+    private async Task<(MutantOutcome Outcome, bool Executed, string? Crash)> TryMutantAsync(int id,
+        IReadOnlyCollection<string>? selectors, TimeSpan? timeout, int? expectedCount)
     {
         control.ClearHits();
         control.SetActive(id);
@@ -154,6 +174,7 @@ internal sealed class WarmServer(
         var limit = timeout ?? _timeout;
         Dictionary<string, string> finals;
         TimeSpan elapsed;
+        var watch = Stopwatch.StartNew();
         try
         {
             (finals, elapsed) = await RunAsync(selectors, limit);
@@ -165,16 +186,18 @@ internal sealed class WarmServer(
             var ran = control.ReadHits().Contains(id);
             return (new MutantOutcome(id, MutantStatus.Timeout, limit, RunMode.Warm,
                 "stopped at the time limit; " + await RecoverAsync())
-            { Limit = limit }, ran);
+            { Limit = limit }, ran, null);
         }
         catch (Exception e)
         {
             // The process died mid-run (stack overflow, crash) or the connection broke: the mutant changed behaviour,
             // if its site ran.
             var ran = control.ReadHits().Contains(id);
-            return (new MutantOutcome(id, MutantStatus.RuntimeError, TimeSpan.Zero, RunMode.Warm,
-                $"the test process crashed ({e.GetType().Name}); " + await RecoverAsync())
-            { Limit = limit }, ran);
+            var crashed = watch.Elapsed;
+            var crash = $"{e.GetType().Name}, {await DiedAsync($"mutant {id}")}";
+            return (new MutantOutcome(id, MutantStatus.RuntimeError, crashed, RunMode.Warm,
+                $"the test process crashed ({crash}); " + await RecoverAsync())
+            { Limit = limit }, ran, crash);
         }
         finally
         {
@@ -199,7 +222,7 @@ internal sealed class WarmServer(
             {
                 return (new MutantOutcome(id, MutantStatus.Ignored, elapsed, RunMode.Warm,
                     $"a test failed outside any test, and the check with no mutant active failed too ({e.GetType().Name}; {await RecoverAsync()}), so no verdict")
-                { Limit = limit }, true);
+                { Limit = limit }, true, null);
             }
 
             if (Foreign(check) is { } again)
@@ -211,11 +234,28 @@ internal sealed class WarmServer(
         if (failed == 0 && states.Count < expected)
             return (new MutantOutcome(id, MutantStatus.RuntimeError, elapsed, RunMode.Warm,
                 $"only {states.Count}/{expected} results")
-            { Tests = states.Count, Limit = limit }, executed);
+            { Tests = states.Count, Limit = limit }, executed, null);
         return (new MutantOutcome(id, failed > 0 ? MutantStatus.Killed : MutantStatus.Survived, elapsed, RunMode.Warm,
             $"{states.Count} tests, {failed} failed")
-        { Tests = states.Count, Limit = limit }, executed);
+        { Tests = states.Count, Limit = limit }, executed, null);
     }
+
+    /// <summary>
+    /// The exit code of the process that broke the connection, for the note; its standard error goes to the log,
+    /// headed by <paramref name="what" />.
+    /// </summary>
+    private async Task<string> DiedAsync(string what)
+    {
+        if (_session is null) return "no process";
+        var (exited, exit, error) = await _session.DiedAsync(TimeSpan.FromSeconds(2));
+        if (error is not null) options.Log(DiedLine(what, exited, exit, error));
+        return exit;
+    }
+
+    /// <summary>The log's lines for a test process that failed: how it ended and the end of its standard error.</summary>
+    internal static string DiedLine(string what, bool exited, string exit, string error) =>
+        $"  {what}: the test process {(exited ? $"ended ({exit})" : "broke the connection but hadn't exited")}; "
+        + $"its standard error ends:\n    {error.Replace("\n", "\n    ")}";
 
     /// <summary>
     /// Restarts the process with no mutant active and runs one baseline in it. Never throws: a failure marks the

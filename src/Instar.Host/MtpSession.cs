@@ -48,6 +48,8 @@ internal sealed class MtpSession
         IReadOnlyCollection<string>? selectors, TimeSpan timeout, Dictionary<string, string> names)
     {
         var final = new Dictionary<string, string>();
+        // What the process wrote before this run isn't this run's, should it crash (a warm process runs many).
+        _errorBefore = StandardError();
 
         void OnUpdate(object? _, MtpTestNodeUpdateEventArgs e)
         {
@@ -122,6 +124,75 @@ internal sealed class MtpSession
         {
             _client.TestNodesUpdated -= OnUpdate;
         }
+    }
+
+    /// <summary>
+    /// What a process that broke the connection left: whether it exited (waiting at most <paramref name="wait" />), its
+    /// exit code, with the signal that ended it on Unix, and the last lines of what it wrote to standard error since
+    /// the last run began (null when nothing). For the note and the log, so a crash can be told from a kill (M2 T6).
+    /// </summary>
+    public async Task<(bool Exited, string Exit, string? Error)> DiedAsync(TimeSpan wait)
+    {
+        var watch = Stopwatch.StartNew();
+        while (_process.ExitCode is null && watch.Elapsed < wait) await Task.Delay(50);
+        // Standard error arrives on its own reader, which can still be delivering after the exit (a stack overflow's
+        // trace): wait until it stops growing, briefly.
+        var error = StandardError();
+        for (var settle = Stopwatch.StartNew(); settle.ElapsedMilliseconds < 500;)
+        {
+            await Task.Delay(100);
+            var now = StandardError();
+            if (now.Length == error.Length) break;
+            error = now;
+        }
+
+        var own = Since(error, _errorBefore);
+        return (_process.ExitCode is not null, ExitText(_process.ExitCode), own.Length == 0 ? null : LastLines(own, 20));
+    }
+
+    private string _errorBefore = "";
+
+    /// <summary>The process's standard error so far (the client keeps its last 64 KiB), without the client's label.</summary>
+    private string StandardError()
+    {
+        const string label = "Standard error: ";
+        var text = _process.GetStandardError();
+        return text.StartsWith(label, StringComparison.Ordinal) ? text[label.Length..] : text;
+    }
+
+    /// <summary>
+    /// What <paramref name="now" /> has after <paramref name="before" />: the client keeps only the last 64 KiB, so
+    /// when the start has been dropped, what follows the end of <paramref name="before" /> (its last 200 characters),
+    /// or all of it.
+    /// </summary>
+    internal static string Since(string now, string before)
+    {
+        if (now.StartsWith(before, StringComparison.Ordinal)) return now[before.Length..].Trim();
+        var tail = before[Math.Max(0, before.Length - 200)..];
+        var at = now.LastIndexOf(tail, StringComparison.Ordinal);
+        return (at < 0 ? now : now[(at + tail.Length)..]).Trim();
+    }
+
+    /// <summary>An exit code as a note says it: a code over 128 on Unix is a signal's (128 plus its number).</summary>
+    internal static string ExitText(int? code) =>
+        code switch
+        {
+            null => "no exit code yet",
+            -1073741571 => "exit code 0xC00000FD (stack overflow)",
+            { } c when c > 128 && c < 160 && !OperatingSystem.IsWindows() => c switch
+            {
+                134 => "exit code 134 (SIGABRT: an abort, a stack overflow on .NET)",
+                137 => "exit code 137 (SIGKILL: killed, the out-of-memory killer, say)",
+                139 => "exit code 139 (SIGSEGV)",
+                _ => $"exit code {c} (signal {c - 128})",
+            },
+            { } c => $"exit code {c}",
+        };
+
+    internal static string LastLines(string text, int count)
+    {
+        var lines = text.Split('\n');
+        return string.Join('\n', lines.Skip(Math.Max(0, lines.Length - count)));
     }
 
     /// <summary>Asks the process to exit, waiting at most <paramref name="wait" />.</summary>

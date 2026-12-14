@@ -47,7 +47,7 @@ internal sealed class FreshServer(
         string? crash = null;
         using var control = new ControlFile(Path.Combine(workDirectory, $"{name}.fresh-{Interlocked.Increment(ref _runs)}.control"), hitCapacity);
         var watch = Stopwatch.StartNew();
-        await WithSession(control, active, async session =>
+        await WithSession(control, active, active >= 0 ? $"mutant {active}, fresh" : "a fresh run with no mutant", async session =>
         {
             try
             {
@@ -60,9 +60,9 @@ internal sealed class FreshServer(
 
             elapsed = watch.Elapsed;
             return !timedOut;
-        }, e =>
+        }, (e, exit) =>
         {
-            crash = e.GetType().Name;
+            crash = $"{e.GetType().Name}, {exit}";
             elapsed = watch.Elapsed;
         });
 
@@ -80,21 +80,22 @@ internal sealed class FreshServer(
         Dictionary<string, string>? groups = null;
         Exception? failure = null;
         using var control = new ControlFile(Path.Combine(workDirectory, $"{name}.discovery.control"), hitCapacity);
-        await WithSession(control, -1, async session =>
+        await WithSession(control, -1, "test discovery", async session =>
         {
             groups = await session.DiscoverGroupsAsync(limit);
             return true;
-        }, e => failure = e);
+        }, (e, _) => failure = e);
         return groups ?? throw new InvalidOperationException("test discovery failed", failure);
     }
 
     /// <summary>
     /// Launches a process on <paramref name="control" /> with <paramref name="active" />, runs <paramref name="use" />
     /// (whose result says whether the process can exit cleanly), and stops it; a failure goes to
-    /// <paramref name="failed" />.
+    /// <paramref name="failed" />, with the process's exit code (its standard error goes to the log, headed by
+    /// <paramref name="what" />).
     /// </summary>
-    private async Task WithSession(ControlFile control, int active, Func<MtpSession, Task<bool>> use,
-        Action<Exception> failed)
+    private async Task WithSession(ControlFile control, int active, string what, Func<MtpSession, Task<bool>> use,
+        Action<Exception, string> failed)
     {
         control.SetActive(active);
         var environment = new Dictionary<string, string?>(options.Environment)
@@ -120,7 +121,25 @@ internal sealed class FreshServer(
         catch (Exception e)
         {
             clean = false;
-            failed(e);
+            var exit = "it didn't start";
+            if (session is null)
+            {
+                // A process that exits before connecting back: the client's message has its exit code and standard
+                // error (a static initialiser's stack overflow, say).
+                options.Log($"  {what}: the test process didn't start: {e.Message}");
+            }
+            else if (e is TimeoutException)
+            {
+                exit = "it hung"; // still running, stopped below
+            }
+            else
+            {
+                var (exited, code, error) = await session.DiedAsync(TimeSpan.FromSeconds(2));
+                exit = code;
+                if (error is not null) options.Log(WarmServer.DiedLine(what, exited, code, error));
+            }
+
+            failed(e, exit);
         }
         finally
         {
