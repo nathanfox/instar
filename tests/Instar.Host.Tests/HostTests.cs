@@ -62,6 +62,17 @@ public class HostTests
     public void A_cold_runs_verdict_comes_from_its_exit_code(int exitCode, bool timedOut, MutantStatus status) =>
         Assert.Equal(status, TestProcess.StatusOf(new TestProcess.Result(exitCode, TimeSpan.Zero, timedOut)));
 
+    [Theory]
+    // M2's VM measurements: changed-code runs (session 4) and a full run (T2).
+    [InlineData(7, 2.65, 2293, false)] // FsToolkit's ErrorHandling.Tests, one changed function: the map took 191 s
+    [InlineData(1, 74.0, 1027, false)] // FSharpLint's Core.Tests, one mutant: the map took 129 s
+    [InlineData(9, 48.0, 1007, true)] // FSharpx's Collections.Tests, nine mutants: 432 s whole against a 169 s map
+    [InlineData(244, 0.85, 141, true)] // Argu, a full run
+    [InlineData(0, 5.0, 10, false)] // nothing runs warm
+    public void The_per_test_map_is_built_only_when_it_costs_less_than_the_whole_suite_per_mutant(
+        int warmMutants, double baselineSeconds, int tests, bool pays) =>
+        Assert.Equal(pays, ProjectRunner.MapPays(warmMutants, TimeSpan.FromSeconds(baselineSeconds), tests));
+
     [Fact]
     public void A_runs_failed_tests_are_read_from_its_output()
     {

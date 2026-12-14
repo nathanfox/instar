@@ -208,7 +208,19 @@ public static class ProjectRunner
         Dictionary<string, WarmServer.SoloRun>? map = null;
         Dictionary<int, List<string>>? uidsReaching = null;
         var watch = Stopwatch.StartNew();
-        if (options.SelectTests)
+        // The per-test map pays when the mutants it serves would otherwise cost more with the whole suite (M2 decision
+        // D5): a changed-code run often has a handful, where mapping a large suite costs minutes. A per-class sample
+        // needs it for the classes.
+        // Only passing tests are mapped. Without the map, mutants have no tests listed as covering them (unknown, not
+        // none) and no cost class.
+        var warmMutants = toTest.Count(id => !once.Contains(id));
+        var mapTests = options.SelectTests &&
+                       (options.SamplePerClass is not null || MapPays(warmMutants, warm.Baseline, warm.Passing.Count));
+        if (options.SelectTests && !mapTests)
+            options.Log($"{name}: no per-test map: {warmMutants} warm mutant(s) with the whole suite (about "
+                        + $"{warmMutants * warm.Baseline.TotalSeconds:F0} s) cost less than mapping {warm.Passing.Count} tests "
+                        + $"(about {MapCost(warm.Baseline, warm.Passing.Count):F0} s)");
+        if (mapTests)
         {
             map = await warm.MapCoverageAsync();
             uidsReaching = new Dictionary<int, List<string>>();
@@ -220,7 +232,7 @@ public static class ProjectRunner
             options.Log($"{name}: per-test coverage of {map.Count} tests in {watch.Elapsed.TotalSeconds:F1} s");
         }
 
-        var testMap = options.SelectTests ? watch.Elapsed : TimeSpan.Zero;
+        var testMap = mapTests ? watch.Elapsed : TimeSpan.Zero;
 
         // The tests that reach a mutant, when they can be run alone: null means the whole suite.
         List<string>? Selection(int id) =>
@@ -229,8 +241,10 @@ public static class ProjectRunner
                 ? uids
                 : null;
 
-        foreach (var id in covered.Where(id => !once.Contains(id)))
-            planned[id] = Selection(id) is { } s ? ClassOf(s.Count, tests) : CostClass.WarmWide;
+        // A class needs the map: without it, how many tests a mutant would select isn't known.
+        if (mapTests)
+            foreach (var id in covered.Where(id => !once.Contains(id)))
+                planned[id] = Selection(id) is { } s ? ClassOf(s.Count, tests) : CostClass.WarmWide;
 
         if (options.SamplePerClass is { } perClass)
         {
@@ -313,15 +327,22 @@ public static class ProjectRunner
 
             var unitLimit = options.LimitFor(baseline.Duration);
             var built = new List<FreshUnit>();
+            // Without the per-test map, the first unit learns whether uids select anything (Expecto's don't), so the
+            // others don't pay a second launch each to find out.
+            var byName = false;
             foreach (var uids in units)
             {
+                List<string> ByName() => uids.Select(u => warm.Names.GetValueOrDefault(u, u)).Distinct().ToList();
                 // Select as the per-test map found works (uid, or display name for Expecto); without it, by uid first.
-                var selectors = uids.Select(u => map?.GetValueOrDefault(u)?.Selector ?? u).Distinct().ToList();
+                var selectors = map is null && byName
+                    ? ByName()
+                    : uids.Select(u => map?.GetValueOrDefault(u)?.Selector ?? u).Distinct().ToList();
                 var r = await fresh.RunAsync(-1, selectors, unitLimit);
-                if (r.Finals.Count == 0 && !r.TimedOut && r.Crash is null)
+                if (r.Finals.Count == 0 && !r.TimedOut && r.Crash is null && !byName)
                 {
-                    selectors = uids.Select(u => warm.Names.GetValueOrDefault(u, u)).Distinct().ToList();
+                    selectors = ByName();
                     r = await fresh.RunAsync(-1, selectors, unitLimit);
+                    byName = map is null && r.Finals.Count > 0;
                 }
 
                 var usable = !r.TimedOut && r.Crash is null && r.Finals.Count >= uids.Count &&
@@ -519,6 +540,25 @@ public static class ProjectRunner
 
         return mutants.Where(chosen.Contains).ToList();
     }
+
+    /// <summary>
+    /// The per-test map's estimated cost per test beyond the baseline: each test runs alone in its own request (M2's
+    /// measurements: 0.05 s on FSharpLint's Core.Tests, 0.08 s on FsToolkit, 0.12 to 0.22 s on FSharpx).
+    /// </summary>
+    private static readonly TimeSpan MapCostPerTest = TimeSpan.FromSeconds(0.1);
+
+    /// <summary>The per-test map's estimated cost in seconds: about the baseline again, plus a request per test.</summary>
+    private static double MapCost(TimeSpan baseline, int tests) =>
+        baseline.TotalSeconds + tests * MapCostPerTest.TotalSeconds;
+
+    /// <summary>
+    /// Whether mapping each of <paramref name="tests" /> passing tests pays: <paramref name="warmMutants" /> runs of the
+    /// whole suite (each about the <paramref name="baseline" />) against the map. Provisional until estimates (M2
+    /// decision D6) can weigh it with the selection the map would give, and with what a hang costs: without selection
+    /// it waits out the whole suite's limit.
+    /// </summary>
+    internal static bool MapPays(int warmMutants, TimeSpan baseline, int tests) =>
+        warmMutants * baseline.TotalSeconds > MapCost(baseline, tests);
 
     /// <summary>A verdict's class, as the acceptance comparison groups them: detected, survived, or the status itself.</summary>
     internal static string VerdictClass(MutantStatus status) => status switch
