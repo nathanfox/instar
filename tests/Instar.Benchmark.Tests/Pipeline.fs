@@ -24,12 +24,21 @@ let repository =
 
 let private ignoreCase = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()
 
-/// Copies a suite to a new folder, leaving out build output and earlier results.
+/// Copies a suite to a new folder, leaving out build output and earlier results. The copy, and anything a test puts
+/// beside it, is deleted when the test process exits.
 let copySuite (name: string) =
     let source = Path.Combine(repository, "bench", name)
 
-    let root =
-        Path.Combine(Path.GetTempPath(), "instar-benchmark", Guid.NewGuid().ToString("N"), name)
+    let folder =
+        Path.Combine(Path.GetTempPath(), "instar-benchmark", Guid.NewGuid().ToString("N"))
+
+    let root = Path.Combine(folder, name)
+
+    AppDomain.CurrentDomain.ProcessExit.Add(fun _ ->
+        try
+            Directory.Delete(folder, true)
+        with _ ->
+            ())
 
     let skip = set [ "bin"; "obj"; ".instar"; "TestResults" ]
 
@@ -104,12 +113,6 @@ let private appendLine (log: Text.StringBuilder) (line: string) =
 /// `src` projects, generation, and the instrumented build with rollback. The copy is removed when the process exits.
 let prepare (suite: string) =
     let root = copySuite suite
-
-    AppDomain.CurrentDomain.ProcessExit.Add(fun _ ->
-        try
-            Directory.Delete(Path.GetDirectoryName root, true)
-        with _ ->
-            ())
 
     let log = Text.StringBuilder()
 
