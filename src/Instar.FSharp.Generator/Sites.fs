@@ -162,20 +162,24 @@ let private knownOperatorModule (declaring: string) =
 /// Removes sites that partly overlap an earlier one, and exact repeats of a span and kind. Returns the kept sites,
 /// ordered by start with outer spans first, and the removed ones.
 let dedupe (sites: Site list) =
-    let kept = ResizeArray<Site>()
-    let removed = ResizeArray<Site>()
+    let clashes (site: Site) (k: Site) =
+        (k.Start = site.Start && k.End = site.End && kindName k.Kind = kindName site.Kind)
+        || (site.Start < k.End && site.Start > k.Start && site.End > k.End)
+        || (k.Start < site.End && k.Start > site.Start && k.End > site.End)
 
-    for site in sites |> List.sortBy (fun s -> s.Start, -s.End) do
-        let clash =
-            kept
-            |> Seq.exists (fun k ->
-                (k.Start = site.Start && k.End = site.End && kindName k.Kind = kindName site.Kind)
-                || (site.Start < k.End && site.Start > k.Start && site.End > k.End)
-                || (k.Start < site.End && k.Start > site.Start && k.End > site.End))
+    // Both lists are built last first.
+    let kept, removed =
+        sites
+        |> List.sortBy (fun s -> s.Start, -s.End)
+        |> List.fold
+            (fun (kept, removed) site ->
+                if List.exists (clashes site) kept then
+                    kept, site :: removed
+                else
+                    site :: kept, removed)
+            ([], [])
 
-        if clash then removed.Add site else kept.Add site
-
-    List.ofSeq kept, List.ofSeq removed
+    List.rev kept, List.rev removed
 
 /// Finds the sites of one implementation file, from its parse tree and its typed declarations.
 let analyze

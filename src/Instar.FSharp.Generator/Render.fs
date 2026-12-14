@@ -15,16 +15,12 @@ let private suffixChars = "!%?&"
 
 /// The suffix that makes an operator unique to a site: `.` then the id in base 4 over `suffixChars`.
 let operatorSuffix (id: int) =
-    let sb = StringBuilder(".")
-    let mutable n = id
-    sb.Append(suffixChars[n % 4]) |> ignore
-    n <- n / 4
+    // Least significant digit first; 0 is one digit.
+    let rec digits n =
+        let rest = n / 4
+        suffixChars[n % 4] :: (if rest > 0 then digits rest else [])
 
-    while n > 0 do
-        sb.Append(suffixChars[n % 4]) |> ignore
-        n <- n / 4
-
-    sb.ToString()
+    "." + System.String(Array.ofList (digits id))
 
 /// The name of the generated operator for a site: `+.!`.
 let operatorName (operator: string) (id: int) = operator + operatorSuffix id

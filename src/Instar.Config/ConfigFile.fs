@@ -157,11 +157,14 @@ let parse (file: string) (knownMutators: Set<string>) (text: string) : Result<Fi
             fail (position other) $"\"{key}\" must be a whole number from {low} to {high}"
             None
 
-    // Calls `onMember` for each member of an object value, or reports that the value isn't an object.
-    let members (key: string) (value: JsonValue) onMember =
+    // Folds `onMember` over the members of an object value into the settings, or reports that the value isn't an
+    // object and leaves them as they are.
+    let foldMembers (key: string) (value: JsonValue) (settings: FileSettings) onMember =
         match value with
-        | JObject(items, _) -> items |> List.iter onMember
-        | other -> fail (position other) $"\"{key}\" must be an object, not {kind other}"
+        | JObject(items, _) -> items |> List.fold onMember settings
+        | other ->
+            fail (position other) $"\"{key}\" must be an object, not {kind other}"
+            settings
 
     match parse text with
     | Error(message, at) ->
@@ -171,107 +174,106 @@ let parse (file: string) (knownMutators: Set<string>) (text: string) : Result<Fi
         for d in duplicates do
             fail d.At $"the key \"{d.Key}\" appears twice"
 
-        let mutable settings = empty
-
-        for key, keyAt, value in items do
+        let read (settings: FileSettings) (key: string, keyAt: Position, value: JsonValue) =
             match key with
-            | "$schema" -> text' key value |> ignore
+            | "$schema" ->
+                text' key value |> ignore
+                settings
             | "mutate" ->
-                settings <-
-                    { settings with
-                        Mutate = texts key value
-                    }
+                { settings with
+                    Mutate = texts key value
+                }
             | "exclude" ->
-                settings <-
-                    { settings with
-                        Exclude = texts key value
-                    }
+                { settings with
+                    Exclude = texts key value
+                }
             | "tests" ->
-                settings <-
-                    { settings with
-                        Tests = texts key value
-                    }
+                { settings with
+                    Tests = texts key value
+                }
             | "since" ->
-                settings <-
-                    { settings with
-                        Since = text' key value
-                    }
+                { settings with
+                    Since = text' key value
+                }
             | "targetFramework" ->
-                settings <-
-                    { settings with
-                        TargetFramework = text' key value
-                    }
+                { settings with
+                    TargetFramework = text' key value
+                }
             | "output" ->
-                settings <-
-                    { settings with
-                        Output = text' key value
-                    }
+                { settings with
+                    Output = text' key value
+                }
             | "mutators" ->
-                members key value (fun (name, nameAt, enabled) ->
+                foldMembers key value settings (fun settings (name, nameAt, enabled) ->
                     if not (knownMutators.Contains name) then
                         fail nameAt (unknown "mutator" name (List.ofSeq knownMutators))
+                        settings
                     else
                         match enabled with
                         | JBool(on, _) ->
-                            settings <-
-                                { settings with
-                                    Mutators = settings.Mutators.Add(name, on)
-                                }
-                        | other -> fail (position other) $"\"mutators.{name}\" must be true or false, not {kind other}")
+                            { settings with
+                                Mutators = settings.Mutators.Add(name, on)
+                            }
+                        | other ->
+                            fail (position other) $"\"mutators.{name}\" must be true or false, not {kind other}"
+                            settings)
             | "thresholds" ->
-                members key value (fun (name, nameAt, v) ->
+                foldMembers key value settings (fun settings (name, nameAt, v) ->
                     let t = settings.Thresholds
                     let percent = wholeNumber $"thresholds.{name}" 0 100
 
                     match name with
                     | "high" ->
-                        settings <-
-                            { settings with
-                                Thresholds = { t with High = percent v }
-                            }
+                        { settings with
+                            Thresholds = { t with High = percent v }
+                        }
                     | "low" ->
-                        settings <-
-                            { settings with
-                                Thresholds = { t with Low = percent v }
-                            }
+                        { settings with
+                            Thresholds = { t with Low = percent v }
+                        }
                     | "break" ->
-                        settings <-
-                            { settings with
-                                Thresholds = { t with Break = percent v }
-                            }
+                        { settings with
+                            Thresholds = { t with Break = percent v }
+                        }
                     | _ ->
                         fail
                             nameAt
                             (unknown
                                 "key"
                                 $"thresholds.{name}"
-                                [ "thresholds.high"; "thresholds.low"; "thresholds.break" ]))
+                                [ "thresholds.high"; "thresholds.low"; "thresholds.break" ])
+
+                        settings)
             | "timeouts" ->
-                members key value (fun (name, nameAt, v) ->
+                foldMembers key value settings (fun settings (name, nameAt, v) ->
                     let t = settings.Timeouts
 
                     match name with
                     | "baselineSeconds" ->
-                        settings <-
-                            { settings with
-                                Timeouts =
-                                    { t with
-                                        BaselineSeconds = wholeNumber "timeouts.baselineSeconds" 1 86400 v
-                                    }
-                            }
+                        { settings with
+                            Timeouts =
+                                { t with
+                                    BaselineSeconds = wholeNumber "timeouts.baselineSeconds" 1 86400 v
+                                }
+                        }
                     | "extraSeconds" ->
-                        settings <-
-                            { settings with
-                                Timeouts =
-                                    { t with
-                                        ExtraSeconds = wholeNumber "timeouts.extraSeconds" 0 3600 v
-                                    }
-                            }
+                        { settings with
+                            Timeouts =
+                                { t with
+                                    ExtraSeconds = wholeNumber "timeouts.extraSeconds" 0 3600 v
+                                }
+                        }
                     | _ ->
                         fail
                             nameAt
-                            (unknown "key" $"timeouts.{name}" [ "timeouts.baselineSeconds"; "timeouts.extraSeconds" ]))
-            | _ -> fail keyAt (unknown "key" key (keys |> List.map fst |> List.filter (fun k -> not (k.Contains '.'))))
+                            (unknown "key" $"timeouts.{name}" [ "timeouts.baselineSeconds"; "timeouts.extraSeconds" ])
+
+                        settings)
+            | _ ->
+                fail keyAt (unknown "key" key (keys |> List.map fst |> List.filter (fun k -> not (k.Contains '.'))))
+                settings
+
+        let settings = items |> List.fold read empty
 
         if errors.Count = 0 then
             Ok settings

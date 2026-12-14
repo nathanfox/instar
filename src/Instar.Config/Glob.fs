@@ -18,46 +18,37 @@ let relativeTo (baseDirectory: string) (pattern: string) =
         else
             pattern
 
-    let segments = ResizeArray<string>()
+    // The segments kept so far, last first: `..` drops the one before it, unless that's a `..` too.
+    let kept =
+        (normalize p).Split('/', StringSplitOptions.RemoveEmptyEntries)
+        |> Array.fold
+            (fun kept segment ->
+                match segment, kept with
+                | ".", _ -> kept
+                | "..", last :: earlier when last <> ".." -> earlier
+                | s, _ -> s :: kept)
+            []
 
-    for segment in (normalize p).Split('/', StringSplitOptions.RemoveEmptyEntries) do
-        match segment with
-        | "." -> ()
-        | ".." when segments.Count > 0 && segments[segments.Count - 1] <> ".." -> segments.RemoveAt(segments.Count - 1)
-        | s -> segments.Add s
-
-    String.Join("/", segments)
+    String.Join("/", List.rev kept)
 
 let toRegex (ignoreCase: bool) (pattern: string) =
-    let p = normalize pattern
-    let sb = StringBuilder("^")
-    let mutable i = 0
+    // The regex's pieces, last first (tail-recursive, so a long pattern can't exhaust the stack).
+    let rec translate (pieces: string list) (chars: char list) =
+        match chars with
+        | [] -> pieces
+        // "**/" matches zero or more whole folders; a trailing "**" matches everything below.
+        | '*' :: '*' :: '/' :: rest -> translate ("(?:.*/)?" :: pieces) rest
+        | '*' :: '*' :: rest -> translate (".*" :: pieces) rest
+        | '*' :: rest -> translate ("[^/]*" :: pieces) rest
+        | '?' :: rest -> translate ("[^/]" :: pieces) rest
+        | c :: rest -> translate (Regex.Escape(string c) :: pieces) rest
 
-    while i < p.Length do
-        match p[i] with
-        | '*' when i + 1 < p.Length && p[i + 1] = '*' ->
-            // "**/" matches zero or more whole folders; a trailing "**" matches everything below.
-            if i + 2 < p.Length && p[i + 2] = '/' then
-                sb.Append("(?:.*/)?") |> ignore
-                i <- i + 3
-            else
-                sb.Append(".*") |> ignore
-                i <- i + 2
-        | '*' ->
-            sb.Append("[^/]*") |> ignore
-            i <- i + 1
-        | '?' ->
-            sb.Append("[^/]") |> ignore
-            i <- i + 1
-        | c ->
-            sb.Append(Regex.Escape(string c)) |> ignore
-            i <- i + 1
-
-    sb.Append("$") |> ignore
+    let body =
+        translate [] (List.ofSeq (normalize pattern)) |> List.rev |> String.concat ""
 
     // CultureInvariant: case folding mustn't depend on the machine's culture (Turkish i, for one).
     Regex(
-        sb.ToString(),
+        "^" + body + "$",
         if ignoreCase then
             RegexOptions.IgnoreCase ||| RegexOptions.CultureInvariant
         else

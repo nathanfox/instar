@@ -29,13 +29,11 @@ let notices =
     lazy (resource "LICENSE" + "\n\n" + resource "THIRD-PARTY-NOTICES.txt")
 
 /// Text that can sit in an HTML comment: no `--`, which could end it.
-let private commentSafe (text: string) =
-    let mutable t = text
-
-    while t.Contains "--" do
-        t <- t.Replace("--", "- -")
-
-    t
+let rec private commentSafe (text: string) =
+    if text.Contains "--" then
+        commentSafe (text.Replace("--", "- -"))
+    else
+        text
 
 /// The page for a report. `title` goes after the viewer's own heading and in the browser's tab.
 let page (title: string) (report: Report) =

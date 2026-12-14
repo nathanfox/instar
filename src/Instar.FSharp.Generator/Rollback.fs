@@ -126,11 +126,17 @@ let map (ignoreCase: bool) (generation: Generation) (errors: CompileError list) 
     let nearestMarker (text: string) (column: int) (sites: NumberedSite list) =
         let col = column - 1
 
+        // Where the marker occurs in the text, in order.
+        let occurrences (marker: string) =
+            0
+            |> List.unfold (fun from ->
+                match text.IndexOf(marker, from, StringComparison.Ordinal) with
+                | -1 -> None
+                | i -> Some(i, i + 1))
+
         [
             for s in sites do
-                let mutable i = text.IndexOf(s.Marker, StringComparison.Ordinal)
-
-                while i >= 0 do
+                for i in occurrences s.Marker do
                     // `+.!` mustn't match the start of `+.!%`; markers ending in a space can't run on.
                     let end' = i + s.Marker.Length
 
@@ -140,8 +146,6 @@ let map (ignoreCase: bool) (generation: Generation) (errors: CompileError list) 
                         || not (operatorChars.Contains text[end'])
                     then
                         yield abs (i - col), s.Id
-
-                    i <- text.IndexOf(s.Marker, i + 1, StringComparison.Ordinal)
         ]
         |> List.sortBy fst
         |> List.tryHead

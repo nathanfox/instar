@@ -14,17 +14,16 @@ type SourceFile =
 /// Reads the line starts of `text`. Lines end at `\n`, so `\r\n` keeps its `\r` at the end of the line, as the
 /// compiler's columns expect.
 let ofText (path: string) (text: string) =
-    let starts = ResizeArray [ 0 ]
-
-    text
-    |> String.iteri (fun i c ->
-        if c = '\n' then
-            starts.Add(i + 1))
-
     {
         Path = path
         Text = text
-        LineStarts = starts.ToArray()
+        LineStarts =
+            [|
+                yield 0
+                for i in 0 .. text.Length - 1 do
+                    if text[i] = '\n' then
+                        yield i + 1
+            |]
     }
 
 /// The character offset of a 1-based line and a 0-based column.
