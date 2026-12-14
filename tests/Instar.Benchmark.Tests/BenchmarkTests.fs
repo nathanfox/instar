@@ -167,12 +167,12 @@ let ``once-per-process mutants get the same verdicts with their selected tests i
         |> Map.ofSeq
 
     let selectedRun =
-        hostWith FreshTests.Selected prepared prepared.Generation.NextId assembly
+        hostWith FreshTests.Selected 1 prepared prepared.Generation.NextId assembly
 
     let selected = fresh selectedRun
 
     let all =
-        fresh (hostWith FreshTests.All prepared prepared.Generation.NextId assembly)
+        fresh (hostWith FreshTests.All 1 prepared prepared.Generation.NextId assembly)
 
     Assert.NotEmpty selected
     Assert.True(selectedRun.FreshUnits > 0)
@@ -182,6 +182,23 @@ let ``once-per-process mutants get the same verdicts with their selected tests i
         Assert.Equal(all[id].Status, o.Status)
         Assert.True(o.Selected.HasValue && o.Selected.Value < selectedRun.Tests, $"#{id}: {o.Note}")
         Assert.False(all[id].Selected.HasValue, $"#{id} was selected under All: {all[id].Note}")
+
+[<Fact>]
+let ``several warm servers and fresh workers give the serial run's verdicts, on every framework`` () =
+    skipWhenAsked ()
+    // M2 T6 (decision D8): mutants spread across warm servers and fresh processes, four at a time.
+    let prepared = edgeCases.Value
+
+    for assembly in prepared.Assemblies do
+        let statuses (r: ProjectResult) =
+            r.Outcomes |> Seq.map (fun o -> o.Id, o.Status) |> Map.ofSeq
+
+        let serial = hostWith FreshTests.Auto 1 prepared prepared.Generation.NextId assembly
+
+        let spread = hostWith FreshTests.Auto 4 prepared prepared.Generation.NextId assembly
+
+        Assert.Equal<Map<int, MutantStatus>>(statuses serial, statuses spread)
+        Assert.Equal(1, serial.WarmServers)
 
 /// Every file under `root` outside Instar's folder, with its content's hash.
 let private snapshot (root: string) =

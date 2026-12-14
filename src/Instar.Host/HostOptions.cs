@@ -50,6 +50,18 @@ public sealed record HostOptions
     /// <summary>The random seed for <see cref="SamplePerClass" />.</summary>
     public int Seed { get; init; }
 
+    /// <summary>
+    /// How many test processes this test project may run tests in at once (M2 decision D8): warm servers sharing its
+    /// warm mutants, and fresh processes. 1 runs them one after another.
+    /// </summary>
+    public int Parallel { get; init; } = 1;
+
+    /// <summary>
+    /// Slots shared by every test project of a run: each run of tests (a coverage run, a baseline, a mutant's request,
+    /// a fresh or cold process) takes one while it runs, so at most that many run at once. Null: no shared cap.
+    /// </summary>
+    public SemaphoreSlim? Slots { get; init; }
+
     /// <summary>Which tests a mutant that needs a fresh process runs.</summary>
     public FreshTests FreshTests { get; init; } = FreshTests.Auto;
 

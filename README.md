@@ -65,11 +65,14 @@ and `instar.log`.
 **Options** (`instar run --help` lists them): `--full` and `--since <ref>` set the scope (above); `--project <glob>`
 and `--tests <glob>` choose the projects to mutate and the test projects (repeatable); `--mutate <glob>` chooses
 projects (`.fsproj`) or source files, such as `src/Parser/**` (repeatable); `--target-framework` picks the framework
-for multi-targeted projects; `--sample <n>` and `--seed` run a random sample; `--output` moves `.instar`; `--config`
+for multi-targeted projects; `--parallel <n>` caps the test processes running at once (default: half the logical
+processors; test projects run side by side, and a project's mutants spread across several test processes);
+`--sample <n>` and `--seed` run a random sample; `--output` moves `.instar`; `--config`
 names the configuration file; `--verbose` shows more.
 
-**Configuration:** `instar.json` in the folder, with the same settings plus mutators, thresholds and `exclude`
-(source files never to mutate, such as generated code). Instar writes its JSON Schema to `.instar/instar.schema.json`
+**Configuration:** `instar.json` in the folder, with the same settings plus mutators, thresholds, `exclude` (source
+files never to mutate, such as generated code) and `serialTests` (test projects whose tests write the same files,
+ports or folders, so each runs in one test process at a time). Instar writes its JSON Schema to `.instar/instar.schema.json`
 for editors:
 
 ```json

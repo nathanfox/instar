@@ -353,3 +353,25 @@ let ``--since overrides since; --full can't be combined with --since`` () =
     )
 
     Assert.Equal<string list>([ "--since needs a value" ], problemsOf empty { cli with Since = Some " " })
+
+// ---------------------------------------------------------------- Parallelism (M2 decision D8)
+
+[<Fact>]
+let ``--parallel overrides parallel, which overrides half the logical processors; serialTests are patterns`` () =
+    Assert.Equal(max 1 (Environment.ProcessorCount / 2), (mergeOk empty cli).Parallel)
+    Assert.Equal(3, (mergeOk { empty with Parallel = Some 3 } cli).Parallel)
+    Assert.Equal(1, (mergeOk { empty with Parallel = Some 3 } { cli with Parallel = Some 1 }).Parallel)
+
+    Assert.Equal<string list>(
+        [ "--parallel must be at least 1, not 0" ],
+        problemsOf empty { cli with Parallel = Some 0 }
+    )
+
+    let s =
+        mergeOk
+            { empty with
+                SerialTests = Some [ "tests/Functional/*.fsproj" ]
+            }
+            cli
+
+    Assert.Equal<string list>([ "tests/Functional/*.fsproj" ], patterns s.SerialTests)

@@ -21,9 +21,14 @@
   ],
   "analysisTargetFramework": "net9.0",
   "trialHostArguments": [],
+  "config": {
+    "serialTests": [
+      "**/FSharpLint.FunctionalTest.fsproj"
+    ]
+  },
   "reference": null,
   "expected": null,
   "change": "src/FSharpLint.Core/Rules/Conventions/CyclomaticComplexity.fs:95",
   "milestone": "M2: Core.Tests runs end to end on CI hardware",
-  "notes": "The patch upgrades NUnit 3.14 to 5.0.0 (3.14 serves only one request per process under the MTP runner, so every later run would be a false kill) with the ClassicAssert rename across 89 files, and fixes an offside error the rename caused. Since M2 T2 it also lets FunctionalTest find the console in an artifacts layout (Instar's .instar/build), not only in src/FSharpLint.Console/bin: without it the functional tests fail with no mutant active on a fresh clone. FunctionalTest's InvalidConfig writes fsharplint.json into the tested project's folder and deletes it afterwards; a run that crashes in between leaves it, and later runs fail. Restore with -p:Configuration=Debug, or NuGet audit warnings (NU1902/NU1903) fail it as errors. The tests (net10.0) use the net9.0 build of Core and Console, so analysis must use net9.0. No reference verdicts: the trial sampled 150 covered mutants each for Console.Tests and FunctionalTest, and stopped Core.Tests after 29 of 150. Core.Tests is the cost problem M2 addresses: 443 of 1,855 covered mutants are once-per-process (~64 s each in a fresh process), and pipeline mutants reach 885 tests. The trial ran its host with --baseline-timeout-s 600 --sample 150 --seed 1; 600 s is Instar's default baseline limit."
+  "notes": "The patch upgrades NUnit 3.14 to 5.0.0 (3.14 serves only one request per process under the MTP runner, so every later run would be a false kill) with the ClassicAssert rename across 89 files, and fixes an offside error the rename caused. Since M2 T2 it also lets FunctionalTest find the console in an artifacts layout (Instar's .instar/build), not only in src/FSharpLint.Console/bin: without it the functional tests fail with no mutant active on a fresh clone. FunctionalTest's InvalidConfig writes fsharplint.json into the tested project's folder and deletes it afterwards; a run that crashes in between leaves it, and later runs fail. Restore with -p:Configuration=Debug, or NuGet audit warnings (NU1902/NU1903) fail it as errors. The tests (net10.0) use the net9.0 build of Core and Console, so analysis must use net9.0. No reference verdicts: the trial sampled 150 covered mutants each for Console.Tests and FunctionalTest, and stopped Core.Tests after 29 of 150. Core.Tests is the cost problem M2 addresses: 443 of 1,855 covered mutants are once-per-process (~64 s each in a fresh process), and pipeline mutants reach 885 tests. The trial ran its host with --baseline-timeout-s 600 --sample 150 --seed 1; 600 s is Instar's default baseline limit. Since M2 T6 its config runs FunctionalTest serially (serialTests): InvalidConfig writes and deletes one shared fsharplint.json, so two of its test processes would interfere."
 }

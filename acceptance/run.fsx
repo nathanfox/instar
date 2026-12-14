@@ -6,6 +6,7 @@
 //   dotnet fsi acceptance/run.fsx <name> --instar <installed instar> [--from <clone or URL>] [--work <folder>]
 //                                        [--sdk <version>] [--sample-per-class <n> [--seed <seed>] [--sample-class <c,...>]]
 //                                        [--fresh-tests auto|selected|all|both] [--change repo|<file>:<line>]
+//                                        [--parallel <n>]
 //   dotnet fsi acceptance/run.fsx <name> --report <mutation-report.json>
 //
 // The first form clones the repository from `--from` (default: its URL in repo.json) into a new folder under
@@ -27,6 +28,9 @@
 // position, so the reported mutants compare with the complete run's: each must be in the reference, in the changed
 // file, and in the same class; the reference's others aren't missing. Without a reference, the run is recorded only.
 //
+// `--parallel` passes Instar's option of that name through (M2 decision D8: `--parallel 1` gives the serial run that
+// tools/compare-reports checks a parallel one against).
+//
 // The comparison passes only if the same mutants exist (keyed by file, start, end, mutator and replacement) and each
 // is in the same class: detected (Killed, Timeout, RuntimeError), undetected (Survived) or not covered (NoCoverage).
 // Status changes inside the detected class are listed, not failed. Exit code 0 when it passes, 1 when it doesn't, 2
@@ -46,6 +50,7 @@ let usage () =
     eprintfn "usage: dotnet fsi acceptance/run.fsx <name> --instar <path> [--from <clone or URL>] [--work <folder>] [--sdk <version>]"
     eprintfn "                                       [--sample-per-class <n> [--seed <seed>] [--sample-class <c,...>]]"
     eprintfn "                                       [--fresh-tests auto|selected|all|both] [--change repo|<file>:<line>]"
+    eprintfn "                                       [--parallel <n>]"
     eprintfn "       dotnet fsi acceptance/run.fsx <name> --report <mutation-report.json>"
     exit 2
 
@@ -79,6 +84,7 @@ for key in options.Keys do
                     "--sample-class"
                     "--fresh-tests"
                     "--change"
+                    "--parallel"
                 ]
         )
     then
@@ -151,6 +157,13 @@ let change =
 if change.IsSome && perClass.IsSome then
     usage ()
 
+let processes =
+    options.TryFind "--parallel"
+    |> Option.map (fun v ->
+        match Int32.TryParse v with
+        | true, n when n >= 1 -> n
+        | _ -> usage ())
+
 if isNull repo["expected"] && perClass.IsNone && change.IsNone then
     fail $"{name} has no expected verdicts yet (M2 records its first complete run as the reference)"
 
@@ -159,7 +172,7 @@ if not (isNull repo["trialHostArguments"]) && not (strings repo["trialHostArgume
 
 if
     options.ContainsKey "--report"
-    && [ "--instar"; "--from"; "--work"; "--sdk"; "--sample-per-class"; "--seed"; "--sample-class"; "--fresh-tests"; "--change" ]
+    && [ "--instar"; "--from"; "--work"; "--sdk"; "--sample-per-class"; "--seed"; "--sample-class"; "--fresh-tests"; "--change"; "--parallel" ]
        |> List.exists options.ContainsKey
 then
     usage ()
@@ -348,6 +361,11 @@ let reportPath, workFolder, minutes, sdk =
                 | Some mode ->
                     "--fresh-tests"
                     mode
+                | None -> ()
+                match processes with
+                | Some n ->
+                    "--parallel"
+                    string n
                 | None -> ()
                 for t in strings repo["build"] do
                     "--tests"

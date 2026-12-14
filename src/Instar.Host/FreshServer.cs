@@ -45,7 +45,7 @@ internal sealed class FreshServer(
         var elapsed = TimeSpan.Zero;
         var timedOut = false;
         string? crash = null;
-        using var control = new ControlFile(Path.Combine(workDirectory, $"{name}.fresh-{++_runs}.control"), hitCapacity);
+        using var control = new ControlFile(Path.Combine(workDirectory, $"{name}.fresh-{Interlocked.Increment(ref _runs)}.control"), hitCapacity);
         var watch = Stopwatch.StartNew();
         await WithSession(control, active, async session =>
         {

@@ -73,6 +73,29 @@ public class HostTests
         int warmMutants, double baselineSeconds, int tests, bool pays) =>
         Assert.Equal(pays, ProjectRunner.MapPays(warmMutants, TimeSpan.FromSeconds(baselineSeconds), tests));
 
+    [Theory]
+    // About sqrt(work / baseline), at least 1, at most the project's limit and one per mutant.
+    [InlineData(244, 0.5, 0.85, 8, 8)] // Argu, a full run: 122 s of warm work
+    [InlineData(7, 2.65, 2.65, 8, 2)] // FsToolkit, one changed function, whole-suite runs
+    [InlineData(1, 74.0, 74.0, 8, 1)] // one mutant
+    [InlineData(1400, 2.0, 74.0, 8, 6)] // FSharpLint's Core.Tests: about 47 minutes of warm work
+    [InlineData(1400, 2.0, 74.0, 1, 1)] // a serial project
+    [InlineData(0, 0.0, 5.0, 8, 1)] // no warm mutant: the first server only
+    public void Warm_servers_grow_with_the_warm_work_against_what_each_costs_to_start(
+        int mutants, double eachSeconds, double baselineSeconds, int parallel, int servers) =>
+        Assert.Equal(servers, ProjectRunner.ServersFor(parallel,
+            Enumerable.Repeat(TimeSpan.FromSeconds(eachSeconds), mutants).ToList(), TimeSpan.FromSeconds(baselineSeconds)));
+
+    [Fact]
+    public async Task A_project_stopped_by_another_starts_no_test_process()
+    {
+        // M2 T6: when one test project of a run can't produce verdicts, the others are cancelled.
+        using var stop = new CancellationTokenSource();
+        await stop.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => ProjectRunner.RunAsync(
+            Path.Combine(NewFolder(), "Missing.Tests.dll"), [1], 2, NewFolder(), new HostOptions(), null, stop.Token));
+    }
+
     [Fact]
     public void A_runs_failed_tests_are_read_from_its_output()
     {
@@ -179,7 +202,7 @@ public class HostTests
         var work = Path.Combine(Path.GetDirectoryName(tests)!, "work");
 
         await Assert.ThrowsAsync<FrameworkFailureException>(() =>
-            ProjectRunner.RunAsync(tests, [1, 2], 3, work, new HostOptions()));
+            ProjectRunner.RunAsync(tests, [1, 2], 3, work, new HostOptions(), cancel: TestContext.Current.CancellationToken));
         Assert.False(Directory.Exists(work));
     }
 }

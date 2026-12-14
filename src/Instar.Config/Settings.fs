@@ -36,6 +36,11 @@ type Settings =
         Full: bool
         /// The ref changed code is measured from (`--since`, else `since`). None: origin/HEAD, main or master.
         Since: string option
+        /// The most test processes running tests at once, across test projects (M2 decision D8).
+        Parallel: int
+        /// Test projects whose mutants run in one test process at a time: their tests can't share the machine with
+        /// themselves (files, ports or folders they all write).
+        SerialTests: PathPattern list
         /// Test projects. Empty: discover them.
         Tests: PathPattern list
         /// The framework to analyse and test when projects target several.
@@ -72,6 +77,7 @@ type CommandLineSettings =
         Mutate: string list
         Full: bool
         Since: string option
+        Parallel: int option
         Tests: string list
         TargetFramework: string option
         Output: string option
@@ -90,6 +96,7 @@ let noCommandLineSettings =
         Mutate = []
         Full = false
         Since = None
+        Parallel = None
         Tests = []
         TargetFramework = None
         Output = None
@@ -114,6 +121,9 @@ let DefaultConfigFile = "instar.json"
 
 [<Literal>]
 let DefaultOutput = ".instar"
+
+/// The default for --parallel: half the logical processors, as Stryker.NET does (M2 decision D8), at least 1.
+let defaultParallel () = max 1 (Environment.ProcessorCount / 2)
 
 /// Merges the three sources and checks the result, returning every problem found. File values are relative to the
 /// configuration file's folder (or the working directory when there's no file); command-line values to the working
@@ -167,6 +177,11 @@ let merge (workingDirectory: string) (configFile: string option) (file: FileSett
             Exclude = file.Exclude |> Option.defaultValue [] |> patterns fileBase
             Full = cli.Full
             Since = cli.Since |> Option.orElse file.Since
+            Parallel =
+                cli.Parallel
+                |> Option.orElse file.Parallel
+                |> Option.defaultValue (defaultParallel ())
+            SerialTests = file.SerialTests |> Option.defaultValue [] |> patterns fileBase
             Tests = choose cli.Tests file.Tests
             TargetFramework = cli.TargetFramework |> Option.orElse file.TargetFramework
             Mutators = file.Mutators
@@ -217,6 +232,9 @@ let merge (workingDirectory: string) (configFile: string option) (file: FileSett
             if cli.Full && cli.Since.IsSome then
                 "--full and --since can't be combined: --full mutates everything"
             yield! cli.Since |> Option.bind (blank "--since") |> Option.toList
+            match cli.Parallel with
+            | Some n when n < 1 -> $"--parallel must be at least 1, not {n}"
+            | _ -> ()
             match cli.FreshTests with
             | Some v when not (List.contains v [ "auto"; "selected"; "all"; "both" ]) ->
                 $"--fresh-tests must be auto, selected, all or both, not {v}"

@@ -34,6 +34,16 @@
       "minLength": 1,
       "description": "The git ref whose merge base with HEAD a run's changed code is measured from (default: origin/HEAD, else main, master, origin/main or origin/master). The --since option replaces it; --full mutates everything."
     },
+    "parallel": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "The most test processes running tests at once, across test projects. Default: half the logical processors. The --parallel option replaces it."
+    },
+    "serialTests": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "description": "Test projects whose mutants run in one test process at a time, because their tests write the same files, ports or folders: paths or globs relative to this file."
+    },
     "mutators": {
       "type": "object",
       "additionalProperties": { "type": "boolean" },

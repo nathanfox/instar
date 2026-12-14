@@ -16,6 +16,7 @@ type RunArguments =
     | Mutate of pattern: string
     | [<Unique>] Full
     | [<Unique>] Since of git_ref: string
+    | [<Unique>] Parallel of count: int
     | Tests of pattern: string
     | [<Unique>] Target_Framework of tfm: string
     | [<Unique>] Output of path: string
@@ -34,6 +35,8 @@ type RunArguments =
             | Mutate _ ->
                 "mutate only these projects (.fsproj) or source files: a path or glob; repeat for more. Overrides \"mutate\"."
             | Full -> "mutate all the code, not just the code changed since the base branch."
+            | Parallel _ ->
+                $"run tests in at most this many processes at once (default: half the logical processors, {defaultParallel ()} here)."
             | Since _ ->
                 "mutate the code changed since this git ref's merge base with HEAD (default: origin/HEAD, main, master, origin/main or origin/master)."
             | Tests _ -> "run only these test projects: a path or glob; repeat for more. Overrides \"tests\"."
@@ -109,6 +112,7 @@ let private runSettings (r: ParseResults<RunArguments>) : CommandLineSettings =
         Mutate = r.GetResults RunArguments.Mutate
         Full = r.Contains RunArguments.Full
         Since = r.TryGetResult RunArguments.Since
+        Parallel = r.TryGetResult RunArguments.Parallel
         Tests = r.GetResults RunArguments.Tests
         TargetFramework = r.TryGetResult RunArguments.Target_Framework
         Output = r.TryGetResult RunArguments.Output

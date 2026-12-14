@@ -54,6 +54,37 @@ let private traverse (f: 'a -> Result<'b, 'e>) (items: 'a list) : Result<'b list
 
     go [] items
 
+/// The values of results that ran side by side, or every stop among them: a run that needs an option says so first,
+/// and the reasons several test projects can't produce verdicts are reported together.
+let private allOrStops (results: Result<'a, Stop> list) : Result<'a list, Stop> =
+    let stops =
+        results
+        |> List.choose (function
+            | Error stop -> Some stop
+            | Ok _ -> None)
+
+    match stops with
+    | [] ->
+        Ok(
+            results
+            |> List.choose (function
+                | Ok v -> Some v
+                | Error _ -> None)
+        )
+    | _ ->
+        stops
+        |> List.tryPick (function
+            | NeedsOption _ as stop -> Some stop
+            | CannotRun _ -> None)
+        |> Option.defaultWith (fun () ->
+            CannotRun(
+                stops
+                |> List.collect (function
+                    | CannotRun problems -> problems
+                    | NeedsOption problem -> [ problem ])
+            ))
+        |> Error
+
 /// The case rule of the file system, for matching paths: by operating system, as macOS and Windows volumes ignore case
 /// by default. A case-sensitive APFS volume is matched as if it ignored case (known, for M2: two projects differing
 /// only in case are reported as one name).
@@ -265,6 +296,10 @@ let private config (settings: Settings) (root: string) (seed: int option) =
     |> Option.iter (fun n -> o["samplePerClass"] <- JsonValue.Create n)
 
     seed |> Option.iter (fun s -> o["seed"] <- JsonValue.Create s)
+    o["parallel"] <- JsonValue.Create settings.Parallel
+
+    if not settings.SerialTests.IsEmpty then
+        o["serialTests"] <- list settings.SerialTests
 
     if not settings.MutateFiles.IsEmpty then
         o["mutateFiles"] <- list settings.MutateFiles
@@ -705,8 +740,18 @@ let private test
 
         let setup = started.Elapsed
 
-        let options =
+        // One cap for the whole run: every test project's runs of tests share these slots (M2 decision D8). Not
+        // disposed: a SemaphoreSlim holds nothing to release unless its wait handle is asked for, and this one's isn't.
+        let slots = new Threading.SemaphoreSlim(settings.Parallel)
+
+        let isSerial (project: string) =
+            settings.SerialTests
+            |> List.exists (fun p -> Glob.isMatch ignoreCase p.Pattern (Path.GetRelativePath(p.Base, project)))
+
+        let options (project: string) =
             HostOptions(
+                Parallel = (if isSerial project then 1 else settings.Parallel),
+                Slots = slots,
                 BaselineTimeout = TimeSpan.FromSeconds(float settings.Timeouts.BaselineSeconds),
                 ExtraTimeout = TimeSpan.FromSeconds(float settings.Timeouts.ExtraSeconds),
                 SamplePerClass = Option.toNullable settings.SamplePerClass,
@@ -739,75 +784,114 @@ let private test
                 Log = Action<string> o.Detail
             )
 
-        let testWith (i: int, a: TestAssembly) : Result<Results.TestRun, Stop> =
-            result {
-                let shortName =
-                    if a.Name.EndsWith ")" then
-                        $"{Path.GetFileNameWithoutExtension a.Project} ({a.Framework})"
-                    else
-                        Path.GetFileNameWithoutExtension a.Project
+        let shortNameOf (a: TestAssembly) =
+            if a.Name.EndsWith ")" then
+                $"{Path.GetFileNameWithoutExtension a.Project} ({a.Framework})"
+            else
+                Path.GetFileNameWithoutExtension a.Project
 
-                o.Say $"Testing with {shortName} ({i + 1} of {assemblies.Length})"
+        // Test projects at once (M2 decision D8), sharing the slots, each awaited as a task rather than on a blocked
+        // thread. The first that can't produce verdicts stops the others, whose results would be thrown away with it.
+        // Not disposed, as the builder has no `use`: a token source without a timer holds nothing to release.
+        let stopProjects = new Threading.CancellationTokenSource()
+
+        let summarise (a: TestAssembly) (outcome: ProjectResult) (elapsed: TimeSpan) =
+            let shortName = shortNameOf a
+            let mutantsToRun = plural toRun.Length "mutant"
+
+            let count status =
+                outcome.Outcomes |> Seq.filter (fun x -> x.Status = status) |> Seq.length
+
+            // Projects finish in any order: each line names its own.
+            o.Say(
+                $"  {shortName}: {toRun |> List.filter outcome.Covered.Contains |> List.length} of {mutantsToRun} reached"
+                + (if settings.SamplePerClass.IsSome then
+                       $", {outcome.Outcomes |> Seq.filter (fun x -> x.Mode <> RunMode.None) |> Seq.length} run in the per-class sample; "
+                   else
+                       "; ")
+                + $"{count MutantStatus.Killed} killed, {count MutantStatus.Survived} survived, "
+                + $"{count MutantStatus.Timeout} timed out, {count MutantStatus.RuntimeError} crashed, "
+                + $"{count MutantStatus.Ignored} without a verdict; {seconds elapsed}"
+            )
+
+            if outcome.FreshCompared > 0 then
+                let differing =
+                    if outcome.FreshDiffering.Count = 0 then
+                        "all in the same class"
+                    else
+                        let ids = outcome.FreshDiffering |> Seq.map (sprintf "#%d") |> String.concat ", "
+                        $"{outcome.FreshDiffering.Count} in another class: {ids}"
+
+                o.Say $"  {shortName}: fresh runs both ways: {outcome.FreshCompared} compared, {differing}"
+
+        let runProject (i: int, a: TestAssembly) : Threading.Tasks.Task<Result<ProjectResult, Stop>> =
+            task {
+                // A folder per test application: two frameworks of one project share its file names.
+                let work =
+                    Path.Combine(runFolder, "work", $"{i + 1}-{Path.GetFileNameWithoutExtension a.Path}")
+
                 let watch = Stopwatch.StartNew()
 
-                let! outcome =
-                    try
-                        // GetResult throws the task's own exception, not an AggregateException. Every live mutant goes
-                        // in, so a sample's report still classes the ones it leaves out (their cost profile). The
-                        // host's two failures are its own exceptions (C#), turned into stops here.
-                        Ok(
-                            ProjectRunner
-                                .RunAsync(
-                                    a.Path,
-                                    live,
-                                    generation.NextId,
-                                    Path.Combine(runFolder, "work"),
-                                    options,
-                                    toRun
-                                )
-                                .GetAwaiter()
-                                .GetResult()
+                try
+                    // Every live mutant goes in, so a sample's report still classes the ones it leaves out (their cost
+                    // profile). The host's two failures are its own exceptions (C#), turned into stops here.
+                    let! outcome =
+                        ProjectRunner.RunAsync(
+                            a.Path,
+                            live,
+                            generation.NextId,
+                            work,
+                            options a.Project,
+                            toRun,
+                            stopProjects.Token
                         )
-                    with
-                    | :? BaselineFailedException as e ->
+
+                    summarise a outcome watch.Elapsed
+                    return Ok outcome
+                with
+                | :? BaselineFailedException as e ->
+                    stopProjects.Cancel()
+
+                    return
                         fail
                             $"{a.Name}: the tests must pass with no mutant active, or no verdict can be trusted: {e.Message}"
-                    | :? FrameworkFailureException as e -> fail $"{a.Name}: {e.Message}"
-
-                let mutantsToRun = plural toRun.Length "mutant"
-
-                let count status =
-                    outcome.Outcomes |> Seq.filter (fun x -> x.Status = status) |> Seq.length
-
-                o.Say(
-                    $"  {toRun |> List.filter outcome.Covered.Contains |> List.length} of {mutantsToRun} reached"
-                    + (if settings.SamplePerClass.IsSome then
-                           $", {outcome.Outcomes |> Seq.filter (fun x -> x.Mode <> RunMode.None) |> Seq.length} run in the per-class sample; "
-                       else
-                           "; ")
-                    + $"{count MutantStatus.Killed} killed, {count MutantStatus.Survived} survived, "
-                    + $"{count MutantStatus.Timeout} timed out, {count MutantStatus.RuntimeError} crashed, "
-                    + $"{count MutantStatus.Ignored} without a verdict; {seconds watch.Elapsed}"
-                )
-
-                if outcome.FreshCompared > 0 then
-                    let differing =
-                        if outcome.FreshDiffering.Count = 0 then
-                            "all in the same class"
-                        else
-                            let ids = outcome.FreshDiffering |> Seq.map (sprintf "#%d") |> String.concat ", "
-                            $"{outcome.FreshDiffering.Count} in another class: {ids}"
-
-                    o.Say $"  fresh runs both ways: {outcome.FreshCompared} compared, {differing}"
-
-                return ({ Name = a.Name; Result = outcome }: Results.TestRun)
+                | :? FrameworkFailureException as e ->
+                    stopProjects.Cancel()
+                    return fail $"{a.Name}: {e.Message}"
+                | :? OperationCanceledException when stopProjects.IsCancellationRequested ->
+                    // Stopped by another project's stop, which says why.
+                    return Error(CannotRun [])
+                | e ->
+                    // A bug: stop the others too, and let run's catch-all report it.
+                    stopProjects.Cancel()
+                    Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(e).Throw()
+                    return Error(CannotRun [])
             }
 
-        let! runs = List.indexed assemblies |> traverse testWith
+        assemblies
+        |> List.iteri (fun i a -> o.Say $"Testing with {shortNameOf a} ({i + 1} of {assemblies.Length})")
+
+        if assemblies.Length > 1 then
+            o.Say
+                $"Testing {assemblies.Length} test projects at once, at most {settings.Parallel} test processes running"
+
+        let testingStarted = DateTime.UtcNow
+
+        let! outcomes =
+            (List.indexed assemblies |> List.map runProject |> Threading.Tasks.Task.WhenAll).GetAwaiter().GetResult()
+            |> List.ofArray
+            |> allOrStops
+
+        let runs =
+            List.zip assemblies outcomes
+            |> List.map (fun (a, outcome) -> ({ Name = a.Name; Result = outcome }: Results.TestRun))
 
         // 4. The reports.
+        // Test projects overlap, so the initial phase (coverage runs) ends when the last of them ends.
         let baselines =
-            runs |> List.sumBy (fun r -> r.Result.ColdBaseline.Ticks) |> TimeSpan.FromTicks
+            runs
+            |> List.map (fun r -> r.Result.CoverageDone - testingStarted)
+            |> List.fold max TimeSpan.Zero
 
         let testing = started.Elapsed - setup
 

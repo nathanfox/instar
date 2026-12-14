@@ -37,6 +37,8 @@ type FileSettings =
         Tests: string list option
         TargetFramework: string option
         Since: string option
+        Parallel: int option
+        SerialTests: string list option
         Mutators: Map<string, bool>
         Thresholds: ThresholdSettings
         Timeouts: TimeoutSettings
@@ -50,6 +52,8 @@ let empty =
         Tests = None
         TargetFramework = None
         Since = None
+        Parallel = None
+        SerialTests = None
         Mutators = Map.empty
         Thresholds =
             {
@@ -74,6 +78,8 @@ let keys =
         "tests", "array"
         "targetFramework", "string"
         "since", "string"
+        "parallel", "integer"
+        "serialTests", "array"
         "mutators", "object"
         "thresholds", "object"
         "thresholds.high", "integer"
@@ -194,6 +200,14 @@ let parse (file: string) (knownMutators: Set<string>) (text: string) : Result<Fi
             | "since" ->
                 { settings with
                     Since = text' key value
+                }
+            | "parallel" ->
+                { settings with
+                    Parallel = wholeNumber key 1 1024 value
+                }
+            | "serialTests" ->
+                { settings with
+                    SerialTests = texts key value
                 }
             | "targetFramework" ->
                 { settings with
