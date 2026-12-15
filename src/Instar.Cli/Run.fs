@@ -318,6 +318,8 @@ let private config (settings: Settings) (root: string) (seed: int option) =
     settings.FreshTests
     |> Option.iter (fun v -> o["freshTests"] <- JsonValue.Create v)
 
+    settings.Stalls |> Option.iter (fun v -> o["stalls"] <- JsonValue.Create v)
+
     o
 
 /// A test assembly to run: its project, framework and path, and its name in the report.
@@ -756,6 +758,11 @@ let private test
                 ExtraTimeout = TimeSpan.FromSeconds(float settings.Timeouts.ExtraSeconds),
                 SamplePerClass = Option.toNullable settings.SamplePerClass,
                 Seed = defaultArg seed 0,
+                Stalls =
+                    (match settings.Stalls with
+                     | Some "ignore" -> Stalls.Ignore
+                     | Some "check" -> Stalls.Check
+                     | _ -> Stalls.Stop),
                 FreshTests =
                     (match settings.FreshTests with
                      | Some "selected" -> FreshTests.Selected
@@ -823,6 +830,26 @@ let private test
                         $"{outcome.FreshDiffering.Count} in another class: {ids}"
 
                 o.Say $"  {shortName}: fresh runs both ways: {outcome.FreshCompared} compared, {differing}"
+
+            if settings.Stalls = Some "check" then
+                let timedOut, finished =
+                    outcome.Outcomes
+                    |> Seq.filter _.StalledAt.HasValue
+                    |> List.ofSeq
+                    |> List.partition (fun x -> x.Status = MutantStatus.Timeout)
+
+                let saved =
+                    timedOut |> List.sumBy (fun x -> (x.Duration - x.StalledAt.Value).TotalSeconds)
+
+                let wrong =
+                    match finished with
+                    | [] -> "no run that finished stalled"
+                    | _ ->
+                        let ids = finished |> List.map (fun x -> $"#{x.Id}") |> String.concat ", "
+                        $"{finished.Length} run(s) stalled and then finished, which stopping would have called timeouts: {ids}"
+
+                o.Say
+                    $"  {shortName}: stalls checked: {timedOut.Length} of {count MutantStatus.Timeout} timeouts stalled first, {saved:F0} s before their time limits; {wrong}"
 
         let runProject (i: int, a: TestAssembly) : Threading.Tasks.Task<Result<ProjectResult, Stop>> =
             task {

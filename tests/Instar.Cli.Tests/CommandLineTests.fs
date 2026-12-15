@@ -156,10 +156,13 @@ let ``--sample-per-class is accepted but kept out of run's help: it's for profil
 let ``--fresh-tests and --sample-class are accepted but kept out of run's help: they're for checks`` () =
     let _, out, _ = instar "run --help"
     Assert.DoesNotContain("--fresh-tests", out)
+    Assert.DoesNotContain("--stalls", out)
     Assert.DoesNotContain("--sample-class", out)
 
     let code, _, err =
-        instarIn [] "run --fresh-tests both --sample-per-class 3 --sample-class fresh --sample-class warm"
+        instarIn
+            []
+            "run --fresh-tests both --stalls check --sample-per-class 3 --sample-class fresh --sample-class warm"
 
     Assert.Equal(ExitCode.CannotRun, code)
     Assert.StartsWith("ERROR: no solution file", err)

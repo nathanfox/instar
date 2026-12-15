@@ -5,7 +5,8 @@
 //
 //   dotnet fsi acceptance/run.fsx <name> --instar <installed instar> [--from <clone or URL>] [--work <folder>]
 //                                        [--sdk <version>] [--sample-per-class <n> [--seed <seed>] [--sample-class <c,...>]]
-//                                        [--fresh-tests auto|selected|all|both] [--change repo|<file>:<line>]
+//                                        [--fresh-tests auto|selected|all|both] [--stalls stop|ignore|check]
+//                                        [--change repo|<file>:<line>]
 //                                        [--parallel <n>]
 //   dotnet fsi acceptance/run.fsx <name> --report <mutation-report.json>
 //
@@ -49,7 +50,7 @@ let here = __SOURCE_DIRECTORY__
 let usage () =
     eprintfn "usage: dotnet fsi acceptance/run.fsx <name> --instar <path> [--from <clone or URL>] [--work <folder>] [--sdk <version>]"
     eprintfn "                                       [--sample-per-class <n> [--seed <seed>] [--sample-class <c,...>]]"
-    eprintfn "                                       [--fresh-tests auto|selected|all|both] [--change repo|<file>:<line>]"
+    eprintfn "                                       [--fresh-tests auto|selected|all|both] [--stalls stop|ignore|check] [--change repo|<file>:<line>]"
     eprintfn "                                       [--parallel <n>]"
     eprintfn "       dotnet fsi acceptance/run.fsx <name> --report <mutation-report.json>"
     exit 2
@@ -83,6 +84,7 @@ for key in options.Keys do
                     "--seed"
                     "--sample-class"
                     "--fresh-tests"
+                    "--stalls"
                     "--change"
                     "--parallel"
                 ]
@@ -137,6 +139,11 @@ let freshTests =
     options.TryFind "--fresh-tests"
     |> Option.map (fun v -> if List.contains v [ "auto"; "selected"; "all"; "both" ] then v else usage ())
 
+/// Instar's hidden `--stalls`: `check` records each stalled run and lets it go on to its time limit (M2 T4).
+let stalls =
+    options.TryFind "--stalls"
+    |> Option.map (fun v -> if List.contains v [ "stop"; "ignore"; "check" ] then v else usage ())
+
 /// The line `--change` appends a comment to: the file (relative to the clone, `/`-separated) and its 1-based number.
 let change =
     options.TryFind "--change"
@@ -172,7 +179,7 @@ if not (isNull repo["trialHostArguments"]) && not (strings repo["trialHostArgume
 
 if
     options.ContainsKey "--report"
-    && [ "--instar"; "--from"; "--work"; "--sdk"; "--sample-per-class"; "--seed"; "--sample-class"; "--fresh-tests"; "--change"; "--parallel" ]
+    && [ "--instar"; "--from"; "--work"; "--sdk"; "--sample-per-class"; "--seed"; "--sample-class"; "--fresh-tests"; "--stalls"; "--change"; "--parallel" ]
        |> List.exists options.ContainsKey
 then
     usage ()
@@ -362,6 +369,11 @@ let reportPath, workFolder, minutes, sdk =
                     "--fresh-tests"
                     mode
                 | None -> ()
+                match stalls with
+                | Some mode ->
+                    "--stalls"
+                    mode
+                | None -> ()
                 match processes with
                 | Some n ->
                     "--parallel"
@@ -416,6 +428,9 @@ let reportPath, workFolder, minutes, sdk =
                         $"""- **Classes sampled:** {String.concat ", " sampleClasses}"""
                     match freshTests with
                     | Some mode -> $"- **Fresh tests:** {mode}"
+                    | None -> ()
+                    match stalls with
+                    | Some mode -> $"- **Stalls:** {mode}"
                     | None -> ()
                 ]
 
@@ -625,6 +640,9 @@ let lines =
         | None -> ()
         match freshTests with
         | Some mode -> $"- **Fresh tests:** {mode}"
+        | None -> ()
+        match stalls with
+        | Some mode -> $"- **Stalls:** {mode}"
         | None -> ()
         let result = if passed then "PASS" else "FAIL"
         $"- **Result:** {result}"

@@ -15,6 +15,8 @@ internal sealed class WarmServer(
 {
     private MtpSession? _session;
     private TimeSpan _timeout = TimeSpan.FromSeconds(10);
+    private TimeSpan _silence; // the baseline's longest
+    private Dictionary<string, TimeSpan> _durations = []; // the baseline's, by uid
     private int _expectedTests;
     private List<string> _passing = [];
     private HashSet<string> _known = []; // the baseline's test uids
@@ -76,17 +78,18 @@ internal sealed class WarmServer(
             if (session is not null) _ = session.StopAsync().ContinueWith(t => _ = t.Exception, TaskScheduler.Default);
         });
         StartTime = start.Elapsed;
-        Dictionary<string, string> finals;
-        TimeSpan elapsed;
+        SessionRun baseline;
         try
         {
-            (finals, elapsed) = await RunAsync(null, options.BaselineTimeout);
+            baseline = await RunAsync(null, options.BaselineTimeout);
         }
         catch (Exception e) when (abort.IsCancellationRequested && e is not OperationCanceledException)
         {
             throw new OperationCanceledException("the warm server was stopped during its baseline", e, abort);
         }
 
+        var (finals, elapsed) = baseline;
+        (_silence, _durations) = (baseline.Silence, baseline.Durations);
         var states = finals.Values.ToList();
         // Only tests that ran and passed: selecting a test the full suite skips can run it (NUnit runs an [Explicit]
         // test named in the request), which changes what the suite tests.
@@ -111,6 +114,14 @@ internal sealed class WarmServer(
         _timeout = options.LimitFor(elapsed);
         return states.Count;
     }
+
+    /// <summary>
+    /// The longest silence to expect from a run of the tests (null: all): the slowest one's time in the baseline, as the
+    /// others can end early under a mutant and leave it running alone, or the baseline's own longest silence, which
+    /// holds what no test is charged for (start-up, fixtures).
+    /// </summary>
+    public TimeSpan LongestSilence(IEnumerable<string>? uids) =>
+        (uids ?? _durations.Keys).Select(uid => _durations.GetValueOrDefault(uid)).Append(_silence).Max();
 
     /// <summary>
     /// Runs each test on its own with no mutant active and reads the hit map after it: test uid -> the mutant ids it
@@ -259,12 +270,13 @@ internal sealed class WarmServer(
     /// process running, as the out-of-memory killer most likely sent it.
     /// </remarks>
     public async Task<(MutantOutcome Outcome, bool Executed, bool Killed)> RunMutantAsync(int id,
-        IReadOnlyCollection<string>? selectors = null, TimeSpan? timeout = null, int? expectedCount = null)
+        IReadOnlyCollection<string>? selectors = null, TimeSpan? timeout = null, int? expectedCount = null,
+        TimeSpan? longest = null)
     {
-        var first = await TryMutantAsync(id, selectors, timeout, expectedCount);
+        var first = await TryMutantAsync(id, selectors, timeout, expectedCount, longest);
         if (first.Crash is not { } crash || first.Killed || Broken) return (first.Outcome, first.Executed, first.Killed);
 
-        var again = await TryMutantAsync(id, selectors, timeout, expectedCount);
+        var again = await TryMutantAsync(id, selectors, timeout, expectedCount, longest);
         // The retry decides, whether its site ran included: the first try is the one in doubt.
         return again.Crash is not null
             ? (again.Outcome with { Note = $"the test process crashed twice, the second time restarted first ({crash}; then {again.Outcome.Note})" }, again.Executed, again.Killed)
@@ -276,27 +288,26 @@ internal sealed class WarmServer(
     /// was killed with SIGKILL.
     /// </summary>
     private async Task<(MutantOutcome Outcome, bool Executed, string? Crash, bool Killed)> TryMutantAsync(int id,
-        IReadOnlyCollection<string>? selectors, TimeSpan? timeout, int? expectedCount)
+        IReadOnlyCollection<string>? selectors, TimeSpan? timeout, int? expectedCount, TimeSpan? longest)
     {
         control.ClearHits();
         control.SetActive(id);
         var expected = expectedCount ?? selectors?.Count ?? _expectedTests;
         var limit = timeout ?? _timeout;
-        Dictionary<string, string> finals;
-        TimeSpan elapsed;
+        TimeSpan? stall = options.Stalls == Stalls.Ignore ? null : options.StallFor(longest ?? LongestSilence(null));
+        SessionRun run;
         var watch = Stopwatch.StartNew();
         try
         {
-            (finals, elapsed) = await RunAsync(selectors, limit);
+            run = await RunAsync(selectors, limit, stall);
         }
-        catch (TimeoutException)
+        catch (RunStoppedException e)
         {
             // Read before recovering, whose baseline writes the hit map: a hang while the site never ran says nothing
             // about the mutant (M1's closing review), so the caller tries the full suite or withholds the verdict.
             var ran = control.ReadHits().Contains(id);
-            return (new MutantOutcome(id, MutantStatus.Timeout, limit, RunMode.Warm,
-                "stopped at the time limit; " + await RecoverAsync())
-            { Limit = limit }, ran, null, false);
+            return (new MutantOutcome(id, MutantStatus.Timeout, e.After, RunMode.Warm, $"{e.Why}; " + await RecoverAsync())
+            { Limit = limit, StallLimit = stall, StalledAt = e.StalledAt }, ran, null, false);
         }
         catch (Exception e)
         {
@@ -304,11 +315,12 @@ internal sealed class WarmServer(
             // if its site ran.
             var ran = control.ReadHits().Contains(id);
             var crashed = watch.Elapsed;
+            var stalledAt = _session?.StalledAt;
             var (exit, code) = await DiedAsync($"mutant {id}");
             var crash = $"{e.GetType().Name}, {exit}";
             return (new MutantOutcome(id, MutantStatus.RuntimeError, crashed, RunMode.Warm,
                 $"the test process crashed ({crash}); " + await RecoverAsync())
-            { Limit = limit }, ran, crash, MtpSession.KilledBySignal(code));
+            { Limit = limit, StallLimit = stall, StalledAt = stalledAt }, ran, crash, MtpSession.KilledBySignal(code));
         }
         finally
         {
@@ -317,6 +329,7 @@ internal sealed class WarmServer(
 
         // Read before any other run: every run writes the hit map, whichever mutant is active.
         var executed = control.ReadHits().Contains(id);
+        var (finals, elapsed) = run;
 
         if (Foreign(finals) is not null)
         {
@@ -345,10 +358,10 @@ internal sealed class WarmServer(
         if (failed == 0 && states.Count < expected)
             return (new MutantOutcome(id, MutantStatus.RuntimeError, elapsed, RunMode.Warm,
                 $"only {states.Count}/{expected} results")
-            { Tests = states.Count, Limit = limit }, executed, null, false);
+            { Tests = states.Count, Limit = limit, StallLimit = stall, Silence = run.Silence, StalledAt = run.StalledAt }, executed, null, false);
         return (new MutantOutcome(id, failed > 0 ? MutantStatus.Killed : MutantStatus.Survived, elapsed, RunMode.Warm,
             $"{states.Count} tests, {failed} failed")
-        { Tests = states.Count, Limit = limit }, executed, null, false);
+        { Tests = states.Count, Limit = limit, StallLimit = stall, Silence = run.Silence, StalledAt = run.StalledAt }, executed, null, false);
     }
 
     /// <summary>
@@ -400,10 +413,9 @@ internal sealed class WarmServer(
         finals.FirstOrDefault(kv => !known.Contains(kv.Key) && IsFailure(kv.Value)).Key;
 
     /// <summary>Runs the given tests (null: all) and returns each test's final state by uid.</summary>
-    private Task<(Dictionary<string, string> Finals, TimeSpan Elapsed)> RunAsync(
-        IReadOnlyCollection<string>? selectors, TimeSpan timeout) =>
+    private Task<SessionRun> RunAsync(IReadOnlyCollection<string>? selectors, TimeSpan timeout, TimeSpan? stall = null) =>
         (_session ?? throw new InvalidOperationException("the test process isn't running"))
-        .RunAsync(selectors, timeout, _names);
+        .RunAsync(selectors, timeout, _names, stall, options.Stalls == Stalls.Stop);
 
     private async Task LaunchAsync()
     {

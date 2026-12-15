@@ -58,6 +58,10 @@ type Run =
         Expected: float option
         Duration: float
         Elapsed: float
+        Limit: float option
+        StallLimit: float option
+        Silence: float option
+        StalledAt: float option
     }
 
 type Cost =
@@ -87,6 +91,10 @@ let costs =
                                         Expected = ms r "expected"
                                         Duration = r.GetProperty("duration").GetDouble()
                                         Elapsed = r.GetProperty("elapsed").GetDouble()
+                                        Limit = ms r "limit"
+                                        StallLimit = ms r "stallLimit"
+                                        Silence = ms r "silence"
+                                        StalledAt = ms r "stalledAt"
                                     })
                         }
     ]
@@ -291,6 +299,25 @@ let section (p: Fixed) : Section =
         |> Array.ofList
         |> Array.sort
 
+    // M2 T4: how near runs that finished came to their stall limit, where it was the shorter of the two limits.
+    let stallLimited (r: Run) =
+        match r.StallLimit, r.Limit with
+        | Some s, Some l -> s < l
+        | _ -> false
+
+    let silences =
+        finished
+        |> List.choose (fun (_, r) ->
+            match r.Silence, r.StallLimit with
+            | Some q, Some s when stallLimited r -> Some(q / s)
+            | _ -> None)
+        |> Array.ofList
+        |> Array.sort
+
+    let runs = mine |> List.choose _.Run
+    let timeouts = runs |> List.filter (fun r -> r.Status = "Timeout")
+    let stalled = timeouts |> List.filter _.StalledAt.IsSome
+
     { Lines =
         [
             $"## {p.Name}"
@@ -306,6 +333,17 @@ let section (p: Fixed) : Section =
             ""
             $"Projected for every covered mutant: {hours projectedProject} of mutants, plus {seconds fixedTotal} fixed."
             ""
+
+            if not timeouts.IsEmpty && runs |> List.exists _.StallLimit.IsSome then
+                let wrong = finished |> List.filter (fun (_, r) -> r.StalledAt.IsSome) |> List.length
+                let at = stalled |> List.sumBy _.StalledAt.Value
+                let limits = stalled |> List.sumBy (fun r -> defaultArg r.Limit r.Duration)
+                $"Stalls: {stalled.Length} of {timeouts.Length} timeouts went silent past their stall limit, {seconds at} in all where their time limits come to {seconds limits}; {wrong} run(s) that finished did."
+                ""
+
+            if silences.Length > 0 then
+                $"Longest silence over the stall limit, for the {silences.Length} finished runs it could have stopped before their time limit: median {ratio (percentile 50.0 silences)}, 90th {ratio (percentile 90.0 silences)}, max {ratio (Array.last silences)}."
+                ""
 
             if warmRatios.Length > 0 || freshRatios.Length > 0 || freshServerRatios.Length > 0 then
                 "| Time over expected (runs without a timeout) | Runs | Median | 90th | 99th | Max |"

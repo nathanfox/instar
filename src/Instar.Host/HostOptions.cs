@@ -20,6 +20,22 @@ public enum FreshTests
     Both,
 }
 
+/// <summary>What happens when a mutant's run goes silent: no test starts or finishes (M2 decision D3).</summary>
+public enum Stalls
+{
+    /// <summary>The run is stopped and the mutant is a Timeout, well before the time limit.</summary>
+    Stop,
+
+    /// <summary>Nothing: only the time limit stops a run.</summary>
+    Ignore,
+
+    /// <summary>
+    /// For checks: the stall is recorded and the run goes on to its end or its time limit, so a run that finishes after
+    /// a stall shows a mutant that <see cref="Stop" /> would have called a Timeout wrongly.
+    /// </summary>
+    Check,
+}
+
 /// <summary>How the per-test map is built (M2 T8).</summary>
 public enum TestMap
 {
@@ -80,6 +96,9 @@ public sealed record HostOptions
     /// <summary>Which tests a mutant that needs a fresh process runs.</summary>
     public FreshTests FreshTests { get; init; } = FreshTests.Auto;
 
+    /// <summary>What happens when a mutant's run goes silent.</summary>
+    public Stalls Stalls { get; init; } = Stalls.Stop;
+
     /// <summary>How the per-test map is built (with <see cref="SelectTests" />).</summary>
     public TestMap TestMap { get; init; } = TestMap.Auto;
 
@@ -100,4 +119,15 @@ public sealed record HostOptions
     public TimeSpan LimitFor(TimeSpan expected) =>
         TimeSpan.FromMilliseconds(Math.Max(3_000,
             Math.Min(expected.TotalMilliseconds * 20, expected.TotalMilliseconds * 3 + ExtraTimeout.TotalMilliseconds)));
+
+    /// <summary>
+    /// How long a mutant's run may go without a test starting or finishing, when <paramref name="longest" /> is the
+    /// longest silence to expect (its slowest test, or the baseline's own longest silence): 5 times that plus a third of
+    /// <see cref="ExtraTimeout" /> (10 s by default), and at least 3 s. Five times, as runs took up to 3 times as long
+    /// beside seven others as alone (M2 T6, FSharpx); the constant holds even for the fastest tests, as a pause (a
+    /// collection, paging) doesn't shrink with them. A run's time limit still applies, and is the shorter for short runs.
+    /// </summary>
+    public TimeSpan StallFor(TimeSpan longest) =>
+        TimeSpan.FromMilliseconds(Math.Max(3_000,
+            longest.TotalMilliseconds * 5 + ExtraTimeout.TotalMilliseconds / 3));
 }

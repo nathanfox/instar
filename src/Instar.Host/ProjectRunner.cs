@@ -86,13 +86,15 @@ public static class ProjectRunner
     /// <param name="Results">The uids its run reported.</param>
     /// <param name="Elapsed">Launch to last result.</param>
     /// <param name="Hits">The sites it reached.</param>
+    /// <param name="Silence">The longest it went without a test starting or finishing.</param>
     private sealed record FreshUnit(
         List<string> Uids,
         List<string> Selectors,
         bool Usable,
         HashSet<string> Results,
         TimeSpan Elapsed,
-        HashSet<int> Hits);
+        HashSet<int> Hits,
+        TimeSpan Silence);
 
     /// <summary>The time one mutant spent running tests, across its runs, wherever they ran: not the time it waited.</summary>
     private sealed class Busy
@@ -175,8 +177,10 @@ public static class ProjectRunner
     /// <summary>A warm try that a retry follows, for the retry's note.</summary>
     private static string FirstTry(MutantOutcome o) => $"warm: {o.Status}, {o.Note}";
 
-    /// <summary>What a fresh run selects: the tests (null: all), how many results to expect, and its expected time.</summary>
-    private sealed record FreshSelection(List<string>? Selectors, List<string>? Uids, int ExpectedResults, TimeSpan Expected);
+    /// <summary>What a fresh run selects: the tests (null: all), how many results to expect, its expected time, and the
+    /// longest silence to expect.</summary>
+    private sealed record FreshSelection(List<string>? Selectors, List<string>? Uids, int ExpectedResults, TimeSpan Expected,
+        TimeSpan Longest);
 
     /// <summary>
     /// Why the test framework can't run warm, if it can't: NUnit 3 fails every request after the first under its MTP
@@ -593,7 +597,7 @@ public static class ProjectRunner
                     options.Log($"  fresh-process map: {uids.Count} test(s) from '{testNames.GetValueOrDefault(uids[0], uids[0])}' "
                                 + (r.TimedOut ? "timed out" : r.Crash is { } c ? $"crashed ({c})" : $"gave {r.Finals.Count} results, {r.Finals.Values.Count(WarmServer.IsFailure)} failing")
                                 + " alone; the mutants they reach run the whole suite");
-                return new FreshUnit(uids, selectors, usable, r.Finals.Keys.ToHashSet(), r.Elapsed, r.Hits);
+                return new FreshUnit(uids, selectors, usable, r.Finals.Keys.ToHashSet(), r.Elapsed, r.Hits, r.Silence ?? TimeSpan.Zero);
             }
 
             if (units.Count == 0)
@@ -617,7 +621,7 @@ public static class ProjectRunner
             return built;
         }
 
-        var wholeSuite = new FreshSelection(null, null, tests, baseline.Duration);
+        var wholeSuite = new FreshSelection(null, null, tests, baseline.Duration, warm.LongestSilence(null));
 
         async Task<FreshSelection> FreshTestsFor(int id)
         {
@@ -630,7 +634,10 @@ public static class ProjectRunner
             lock (testsReaching) testsReaching[id] = names;
             var expected = TimeSpan.FromTicks(Math.Min(units.Sum(u => u.Elapsed.Ticks), baseline.Duration.Ticks));
             return new FreshSelection(units.SelectMany(u => u.Selectors).Distinct().ToList(), uids,
-                units.SelectMany(u => u.Results).Distinct().Count(), expected);
+                units.SelectMany(u => u.Results).Distinct().Count(), expected,
+                // What the baseline doesn't charge to these tests (an initialiser another test ran first) shows in
+                // their units' own runs.
+                units.Select(u => u.Silence).Append(warm.LongestSilence(uids)).Max());
         }
 
         var freshCompared = 0;
@@ -657,15 +664,16 @@ public static class ProjectRunner
         {
             var selection = selectedTests ? await FreshTestsFor(id) : wholeSuite;
             var limit = options.LimitFor(selection.Expected);
+            TimeSpan? Stall() => options.Stalls == Stalls.Ignore ? null : options.StallFor(selection.Longest);
             // A run killed with SIGKILL while others ran runs again alone: the kernel's out-of-memory killer picks the
             // largest process, which says nothing about its mutant (M2 T6: FSharpx's survivors reported crashed).
             async Task<FreshServer.Run> Run(int active, IReadOnlyCollection<string>? selectors)
             {
-                var (run, shared) = await InSlotSharing(() => fresh.RunAsync(active, selectors, limit), busy, perProcess);
+                var (run, shared) = await InSlotSharing(() => fresh.RunAsync(active, selectors, limit, Stall()), busy, perProcess);
                 if (!run.Killed || !shared) return run;
                 options.Log($"  {name} #{id}: a fresh process was killed (SIGKILL) while other test processes ran; running it again alone");
                 why += "; run again alone, as a process was killed (SIGKILL) while other test processes ran";
-                return await Alone(() => fresh.RunAsync(active, selectors, limit), busy, perProcess);
+                return await Alone(() => fresh.RunAsync(active, selectors, limit, Stall()), busy, perProcess);
             }
 
             var r = await Run(id, selection.Selectors);
@@ -685,13 +693,16 @@ public static class ProjectRunner
                     Selected = selection.Uids?.Count,
                     Expected = selection.Expected,
                     Limit = limit,
+                    StallLimit = Stall(),
+                    Silence = r.Silence,
+                    StalledAt = r.StalledAt,
                 };
 
             var ran = r.Hits.Contains(id);
             // A hang or crash counts even when the hit map doesn't show the site (M1's cold runs, judged by exit code,
             // counted it too): a child process the tests start may not share the map.
             if (r.TimedOut)
-                return Outcome(MutantStatus.Timeout, ran ? "stopped at the time limit" : "stopped at the time limit, its site not seen to run");
+                return Outcome(MutantStatus.Timeout, ran ? r.Stopped : $"{r.Stopped}, its site not seen to run");
             if (r.Crash is { } crash)
                 return Outcome(MutantStatus.RuntimeError, $"the test process failed ({crash})" + (ran ? "" : ", its site not seen to run"));
             // Its site never ran while it was active: the tests' results say nothing about it.
@@ -742,7 +753,8 @@ public static class ProjectRunner
                 // selectors reported then.
                 var selectors = uids.Select(u => map![u].Selector).Distinct().ToList();
                 var expectedCount = uids.SelectMany(u => map![u].Results).Distinct().Count();
-                run = await WarmTry(id, warm, () => warm.RunMutantAsync(id, selectors, options.LimitFor(expected), expectedCount), busy);
+                var longest = uids.Select(u => map![u].Duration!.Value).Append(warm.LongestSilence(uids)).Max();
+                run = await WarmTry(id, warm, () => warm.RunMutantAsync(id, selectors, options.LimitFor(expected), expectedCount, longest), busy);
                 run.Outcome = run.Outcome with { Selected = uids.Count, Expected = expected };
                 selected = true;
             }

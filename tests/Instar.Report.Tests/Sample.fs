@@ -62,6 +62,9 @@ let full =
                                                             Selected = Some 2
                                                             Expected = Some(TimeSpan.FromMilliseconds 9.0)
                                                             Limit = Some(TimeSpan.FromSeconds 3.0)
+                                                            StallLimit = Some(TimeSpan.FromSeconds 4.0)
+                                                            Silence = Some(TimeSpan.FromMilliseconds 7.0)
+                                                            StalledAt = None
                                                             Duration = TimeSpan.FromMilliseconds 12.4
                                                             Elapsed = TimeSpan.FromMilliseconds 13.0
                                                         }

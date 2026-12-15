@@ -349,6 +349,8 @@ let private costedRun name =
             Selected = 2,
             Expected = TimeSpan.FromMilliseconds 15.0,
             Limit = TimeSpan.FromSeconds 3.0,
+            StallLimit = TimeSpan.FromSeconds 4.0,
+            Silence = TimeSpan.FromMilliseconds 7.0,
             Elapsed = TimeSpan.FromMilliseconds 25.0
         )
 
@@ -410,6 +412,12 @@ let ``each mutant's cost per covering test project, including those a sample lef
         Assert.Equal((Some 2, Some 2), (run.Tests, run.Selected))
         Assert.Equal(Some(TimeSpan.FromMilliseconds 15.0), run.Expected)
         Assert.Equal(Some(TimeSpan.FromSeconds 3.0), run.Limit)
+
+        Assert.Equal(
+            (Some(TimeSpan.FromSeconds 4.0), Some(TimeSpan.FromMilliseconds 7.0), None),
+            (run.StallLimit, run.Silence, run.StalledAt)
+        )
+
         Assert.Equal(TimeSpan.FromMilliseconds 20.0, run.Duration)
         Assert.Equal(TimeSpan.FromMilliseconds 25.0, run.Elapsed)
     | other -> failwithf "unexpected costs for mutant 1: %A" other

@@ -16,13 +16,14 @@
 #     was interrupted, and checks that it's gone.
 #
 # Usage: scripts/vm-run.sh [--hours <h>] [--out <folder>] [--yes]
-#                          <name>[:<sdk>][/<n>[,<class>...]][+<fresh-tests>][%<processes>][@change]...
+#                          <name>[:<sdk>][/<n>[,<class>...]][+<fresh-tests>][~<stalls>][%<processes>][@change]...
 #        scripts/vm-run.sh --cleanup [--yes]
 #   <name>[:<sdk>][/<n>[,<class>...]][+<fresh-tests>]  an acceptance repository, optionally with the SDK run.fsx
 #                   writes into its global.json (argu:11.0.101), a per-class sample of n mutants for the cost profile
 #                   (fsharplint/20, run.fsx --sample-per-class), limited to some cost classes (fsharplint/60,fresh,
 #                   --sample-class), and Instar's --fresh-tests mode (argu+both: fresh runs checked against the whole
-#                   suite), and Instar's --parallel (fsharplint/20%1: a serial run, to compare a parallel one with);
+#                   suite), Instar's --stalls mode (argu~check: each stalled run recorded, and left to its time limit
+#                   to see whether it would have finished), and Instar's --parallel (fsharplint/20%1: a serial run, to compare a parallel one with);
 #                   without a sample the repository needs expected verdicts. @change runs on changed code
 #                   instead (run.fsx --change repo: repo.json's "change", M2 exit criterion 3). Each run's report also
 #                   gets a cost profile (tools/cost-profile)
@@ -49,7 +50,7 @@ vm="instar-longrun"
 user="instar"
 
 usage() {
-  echo "usage: scripts/vm-run.sh [--hours <h>] [--out <folder>] [--yes] <name>[:<sdk>][/<n>[,<class>...]][+<fresh-tests>][%<processes>][@change]..." >&2
+  echo "usage: scripts/vm-run.sh [--hours <h>] [--out <folder>] [--yes] <name>[:<sdk>][/<n>[,<class>...]][+<fresh-tests>][~<stalls>][%<processes>][@change]..." >&2
   echo "       scripts/vm-run.sh --cleanup [--yes]" >&2
   exit 2
 }
@@ -158,7 +159,8 @@ case "$sdks" in *[!0-9a-z.\ -]* | "") fail "INSTAR_VM_SDKS: expected SDK version
 # Each run: an acceptance repository with expected verdicts, and optionally one of the SDKs the VM gets. Checked
 # here, before anything is created; they also go into a remote command line, so only plain characters are allowed.
 for spec in "${specs[@]}"; do
-  # @change may only end the spec, and %<processes> come just before it; the rest is checked without them.
+  # @change may only end the spec, %<processes> come just before it, and ~<stalls> before them; the rest is checked
+  # without them.
   stripped="${spec%@change}"
   processes=""
   has_processes=""
@@ -166,12 +168,18 @@ for spec in "${specs[@]}"; do
   if [ -n "$has_processes" ]; then
     case "$processes" in "" | *[!0-9]* | 0*) fail "$spec: %<processes> must be a whole number from 1" ;; esac
   fi
+  stalls=""
+  has_stalls=""
+  case "$stripped" in *~*) has_stalls=1; stalls="${stripped##*\~}"; stripped="${stripped%\~*}" ;; esac
+  if [ -n "$has_stalls" ]; then
+    case "$stalls" in stop | ignore | check) ;; *) fail "$spec: ~<stalls> must be stop, ignore or check" ;; esac
+  fi
   case "$stripped" in
     *[!a-zA-Z0-9.:/,+-]* | :* | /* | +* | "" | *:*:* | */*/* | */*:* | */ | *:/* | *:) bad_spec=1 ;;
     *+*+* | *+*/* | *+*:* | *+*,* | *+ | *,*/* | *,*:*) bad_spec=1 ;;
     *) bad_spec="" ;;
   esac
-  [ -z "$bad_spec" ] || fail "not a run: '$spec' (expected <name>[:<sdk>][/<n>[,<class>...]][+<fresh-tests>][%<processes>][@change])"
+  [ -z "$bad_spec" ] || fail "not a run: '$spec' (expected <name>[:<sdk>][/<n>[,<class>...]][+<fresh-tests>][~<stalls>][%<processes>][@change])"
   rest="$stripped"
   changed=""
   case "$spec" in *@change) changed=1 ;; esac

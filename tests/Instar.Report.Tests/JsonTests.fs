@@ -116,6 +116,8 @@ let ``a mutant's tests completed, and its costs per test project as Instar's own
             "selected", 2L
             "expected", 9L
             "limit", 3000L
+            "stallLimit", 4000L
+            "silence", 7L
             "duration", 12L
             "elapsed", 13L
         ],

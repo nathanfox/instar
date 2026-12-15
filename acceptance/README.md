@@ -112,7 +112,9 @@ verdicts, and writes `run.md`; [`tools/cost-profile/profile.fsx`](../tools/cost-
 into time per class. `--sample-class <class,...>` keeps only the cost classes listed (`warm`, `warmWide`, `fresh`).
 `--fresh-tests auto|selected|all|both` passes Instar's hidden option of that name: `both` runs each mutant that needs a
 fresh process with its selected tests, which give the verdict, and with the whole suite too, and counts where the two
-differ (M2 exit criterion 2). `--parallel <n>` passes Instar's option of that name; with `--parallel 1` and the same
+differ (M2 exit criterion 2). `--stalls stop|ignore|check` passes the hidden option of that name: `check` records each
+run that goes silent past its stall limit and lets it go on, so one run compares stall detection with the plain time
+limits (M2 T4). `--parallel <n>` passes Instar's option of that name; with `--parallel 1` and the same
 sample, [`tools/compare-reports/compare.fsx`](../tools/compare-reports/compare.fsx) checks a parallel run's verdicts
 against the serial run's, mutant by mutant (M2 T6). The runs are long enough to heat a laptop: one repository at a time, with a pause between.
 
@@ -134,6 +136,7 @@ scripts/vm-run.sh --hours 1 argu                    # checks quota, shows the co
 scripts/vm-run.sh --hours 1 argu fstoolkit:11.0.101 # several runs in one session; <name>:<sdk> passes --sdk
 scripts/vm-run.sh --hours 5 fsharpx/20              # <name>/<n> passes --sample-per-class n, for the cost profile
 scripts/vm-run.sh --hours 3 argu+both fsharplint/60,fresh+both # /<n>,<class> samples only that class; +<mode> passes --fresh-tests
+scripts/vm-run.sh --hours 1 argu~check fstoolkit~check # ~<mode> passes --stalls
 scripts/vm-run.sh --hours 3 fsharplint/20 fsharplint/20%1 # %<n> passes --parallel n: here a parallel and a serial sample
 scripts/vm-run.sh --hours 1 argu@change            # @change: a changed-code run on repo.json's "change" (criterion 3)
 scripts/vm-run.sh --cleanup                         # deletes a session's resource group left behind

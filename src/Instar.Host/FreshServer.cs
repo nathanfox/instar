@@ -36,37 +36,56 @@ internal sealed class FreshServer(
         HashSet<int> Hits,
         int? ExitCode = null)
     {
+        /// <summary>The longest the tests went without one starting or finishing; null when they didn't finish.</summary>
+        public TimeSpan? Silence { get; init; }
+
+        /// <summary>When they went silent past the stall limit; null when they didn't.</summary>
+        public TimeSpan? StalledAt { get; init; }
+
+        /// <summary>Why a run that <see cref="TimedOut" /> was stopped, for a mutant's note.</summary>
+        public string Stopped { get; init; } = "";
+
         /// <summary>Killed with SIGKILL while running: most likely by the out-of-memory killer.</summary>
         public bool Killed => Crash is not null && MtpSession.KilledBySignal(ExitCode);
     }
 
     /// <summary>
     /// Starts a process with <paramref name="active" /> as the active mutant (-1: none), runs the tests (the selectors,
-    /// or all) with at most <paramref name="limit" /> for the tests, and stops it. Never throws for the test
+    /// or all) with at most <paramref name="limit" /> for the tests, and <paramref name="stall" /> (null: no such limit)
+    /// without one starting or finishing, and stops it. Never throws for the test
     /// application's failures: a launch that fails or hangs is a crash.
     /// </summary>
-    public async Task<Run> RunAsync(int active, IReadOnlyCollection<string>? selectors, TimeSpan limit)
+    public async Task<Run> RunAsync(int active, IReadOnlyCollection<string>? selectors, TimeSpan limit,
+        TimeSpan? stall = null)
     {
-        Dictionary<string, string> finals = [];
+        SessionRun? run = null;
+        RunStoppedException? stopped = null;
+        TimeSpan? stalledAt = null;
         var elapsed = TimeSpan.Zero;
-        var timedOut = false;
         string? crash = null;
         int? exitCode = null;
         using var control = new ControlFile(Path.Combine(workDirectory, $"{name}.fresh-{Interlocked.Increment(ref _runs)}.control"), hitCapacity);
         var watch = Stopwatch.StartNew();
         await WithSession(control, active, active >= 0 ? $"mutant {active}, fresh" : "a fresh run with no mutant", async session =>
         {
+            var launched = watch.Elapsed;
             try
             {
-                (finals, _) = await session.RunAsync(selectors, limit, _names);
+                run = await session.RunAsync(selectors, limit, _names, stall, options.Stalls == Stalls.Stop);
             }
-            catch (TimeoutException)
+            catch (RunStoppedException e)
             {
-                timedOut = true;
+                stopped = e;
+            }
+
+            finally
+            {
+                // From the launch, as the run's time is; also for a run that then crashed.
+                stalledAt = session.StalledAt + launched;
             }
 
             elapsed = watch.Elapsed;
-            return !timedOut;
+            return stopped is null;
         }, (e, exit, code) =>
         {
             crash = $"{e.GetType().Name}, {exit}";
@@ -75,7 +94,12 @@ internal sealed class FreshServer(
         });
 
         // Read after the process is gone: the hit map holds everything it reached, children included.
-        return new Run(finals, elapsed, timedOut, crash, control.ReadHits(), exitCode);
+        return new Run(run?.Finals ?? [], elapsed, stopped is not null, crash, control.ReadHits(), exitCode)
+        {
+            Silence = run?.Silence,
+            StalledAt = stalledAt,
+            Stopped = stopped?.Why ?? "",
+        };
     }
 
     /// <summary>

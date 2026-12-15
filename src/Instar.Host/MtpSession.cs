@@ -3,6 +3,41 @@ using Microsoft.Testing.Platform.ServerMode.Client;
 
 namespace Instar.Host;
 
+/// <summary>One run of tests in a session.</summary>
+/// <param name="Finals">Each test's final state by uid.</param>
+/// <param name="Elapsed">The run's time.</param>
+internal sealed record SessionRun(Dictionary<string, string> Finals, TimeSpan Elapsed)
+{
+    /// <summary>Each test's time by uid: the framework's own, or from its start to its result as they arrived.</summary>
+    public Dictionary<string, TimeSpan> Durations { get; init; } = [];
+
+    /// <summary>The longest the run went without a test starting or finishing, its start and end included.</summary>
+    public TimeSpan Silence { get; init; }
+
+    /// <summary>When the run first went silent past its stall limit, with the limit only recorded.</summary>
+    public TimeSpan? StalledAt { get; init; }
+}
+
+/// <summary>A run past its time limit, or silent past its stall limit. The process is still running.</summary>
+internal sealed class RunStoppedException(bool stalled, TimeSpan after, TimeSpan silence, TimeSpan? stalledAt,
+    IReadOnlyList<string> running) : TimeoutException
+{
+    /// <summary>Stopped for its silence, not at its time limit.</summary>
+    public bool Stalled => stalled;
+
+    /// <summary>How long the run had taken.</summary>
+    public TimeSpan After => after;
+
+    /// <summary>When it went silent past its stall limit, whichever limit stopped it.</summary>
+    public TimeSpan? StalledAt => stalledAt;
+
+    /// <summary>Why the run was stopped, and which tests were running, for a mutant's note.</summary>
+    public string Why =>
+        (stalled ? $"stalled: no test started or finished for {silence.TotalSeconds:F0} s" : "stopped at the time limit")
+        + (running.Count == 0 ? "" : $" (running: {string.Join(", ", running.Take(3))}"
+                                     + (running.Count > 3 ? $" and {running.Count - 3} more)" : ")"));
+}
+
 /// <summary>
 /// One test application process in Microsoft.Testing.Platform's server mode, and the client talking to it: the warm
 /// server's process, or a fresh server's (M2 decision D2).
@@ -40,52 +75,111 @@ internal sealed class MtpSession
     }
 
     /// <summary>
-    /// Runs the tests (the given selectors, or all) and returns each test's final state by uid, recording display names
-    /// in <paramref name="names" />. Throws <see cref="TimeoutException" /> past <paramref name="timeout" />; the
-    /// process is then still running, for the caller to stop.
+    /// Runs the tests (the given selectors, or all), recording display names in <paramref name="names" />. Throws
+    /// <see cref="RunStoppedException" /> past <paramref name="timeout" />, or once no test has started or finished for
+    /// <paramref name="stall" /> (null: no such limit), unless <paramref name="stopStalled" /> is false and the stall is
+    /// only recorded; the process is then still running, for the caller to stop. Every framework tried reports a test's
+    /// start and result within about 0.2 s (spikes/result-streaming).
     /// </summary>
-    public async Task<(Dictionary<string, string> Finals, TimeSpan Elapsed)> RunAsync(
-        IReadOnlyCollection<string>? selectors, TimeSpan timeout, Dictionary<string, string> names)
+    public async Task<SessionRun> RunAsync(IReadOnlyCollection<string>? selectors, TimeSpan timeout,
+        Dictionary<string, string> names, TimeSpan? stall = null, bool stopStalled = true)
     {
         var final = new Dictionary<string, string>();
+        var durations = new Dictionary<string, TimeSpan>();
+        var running = new Dictionary<string, TimeSpan>(); // the tests started and not finished: when they started
+        var (last, silence) = (TimeSpan.Zero, TimeSpan.Zero); // the last update, and the longest wait for one
         // What the process wrote before this run isn't this run's, should it crash (a warm process runs many).
         _errorBefore = StandardError();
+        TimeSpan? stalledAt = StalledAt = null;
+        var watch = Stopwatch.StartNew();
 
         void OnUpdate(object? _, MtpTestNodeUpdateEventArgs e)
         {
             foreach (var c in e.Changes)
             {
-                if (c.Uid is { } uid && c.DisplayName is { } name)
+                if (c.Uid is not { } uid) continue;
+                if (c.DisplayName is { } name)
                     lock (names) names[uid] = name;
-                if (c.Uid is { } uid2 && c.ExecutionState is { } s && s is not ("in-progress" or "discovered"))
-                    lock (final) final[uid2] = s;
+                if (c.ExecutionState is not { } state || state == "discovered") continue;
+                lock (final)
+                {
+                    var now = watch.Elapsed;
+                    (last, silence) = (now, Longer(silence, now - last));
+                    if (state == "in-progress")
+                    {
+                        running[uid] = now;
+                        continue;
+                    }
+
+                    final[uid] = state;
+                    var invariant = System.Globalization.CultureInfo.InvariantCulture;
+                    var own = c.Node.TryGetValue("time.duration-ms", out var d) &&
+                              double.TryParse(Convert.ToString(d, invariant), invariant, out var ms)
+                        ? TimeSpan.FromMilliseconds(ms)
+                        : TimeSpan.Zero;
+                    if (running.Remove(uid, out var started)) own = Longer(own, now - started);
+                    // The longest, as a data-driven test can report each row under one uid.
+                    durations[uid] = Longer(own, durations.GetValueOrDefault(uid));
+                }
             }
         }
 
         _client.TestNodesUpdated += OnUpdate;
-        var watch = Stopwatch.StartNew();
+        using var waits = new CancellationTokenSource();
         try
         {
             // On the thread pool, so a request that blocks before returning its task can't evade the timeout.
             var run = selectors is null
                 ? Task.Run(() => _client.RunTestsAsync())
                 : Task.Run(() => _client.RunTestsAsync(selectors));
-            if (await Task.WhenAny(run, Task.Delay(timeout)) != run)
+            while (!run.IsCompleted)
             {
-                // The abandoned request faults once the process is stopped; observe that, so it isn't reported as
-                // an unobserved task exception.
-                _ = run.ContinueWith(t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted);
-                throw new TimeoutException();
+                TimeSpan wait;
+                lock (final)
+                {
+                    var now = watch.Elapsed;
+                    var quiet = now - last;
+                    var stalled = stall is { } s && stalledAt is null && quiet >= s;
+                    if (stalled) StalledAt = stalledAt = now;
+                    if (now >= timeout || (stalled && stopStalled))
+                    {
+                        // The abandoned request faults once the process is stopped; observe that, so it isn't reported
+                        // as an unobserved task exception.
+                        _ = run.ContinueWith(t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted);
+                        List<string> stuck;
+                        lock (names)
+                            stuck = running.OrderBy(r => r.Value).Select(r => names.GetValueOrDefault(r.Key, r.Key)).ToList();
+                        throw new RunStoppedException(now < timeout, now, quiet, stalledAt, stuck);
+                    }
+
+                    wait = timeout - now;
+                    if (stall is { } limit && stalledAt is null && limit - quiet < wait) wait = limit - quiet;
+                }
+
+                // Rounded up, so it doesn't wake just short of a limit and spin.
+                await Task.WhenAny(run, Task.Delay(wait + TimeSpan.FromMilliseconds(1), waits.Token));
             }
 
             await run;
-            lock (final) return (new Dictionary<string, string>(final), watch.Elapsed);
+            lock (final)
+                return new SessionRun(new Dictionary<string, string>(final), watch.Elapsed)
+                {
+                    Durations = new Dictionary<string, TimeSpan>(durations),
+                    Silence = Longer(silence, watch.Elapsed - last),
+                    StalledAt = stalledAt,
+                };
         }
         finally
         {
             _client.TestNodesUpdated -= OnUpdate;
+            await waits.CancelAsync();
         }
     }
+
+    /// <summary>When the last run went silent past its stall limit, if it did: for one that then broke the connection.</summary>
+    public TimeSpan? StalledAt { get; private set; }
+
+    internal static TimeSpan Longer(TimeSpan a, TimeSpan b) => a > b ? a : b;
 
     /// <summary>
     /// Discovers the tests and returns each one's group: its class or fixture (<c>location.namespace</c> and

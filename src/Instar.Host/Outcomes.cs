@@ -78,6 +78,18 @@ public sealed record MutantOutcome(int Id, MutantStatus Status, TimeSpan Duratio
     /// <summary>That run's time limit.</summary>
     public TimeSpan? Limit { get; init; }
 
+    /// <summary>How long that run could go without a test starting or finishing; null when it had no such limit.</summary>
+    public TimeSpan? StallLimit { get; init; }
+
+    /// <summary>The longest that run went without one; null when it didn't finish.</summary>
+    public TimeSpan? Silence { get; init; }
+
+    /// <summary>
+    /// When that run went silent past <see cref="StallLimit" />; null when it didn't. With <see cref="Stalls.Check" /> it
+    /// went on, so any status but Timeout says the limit was too short for it.
+    /// </summary>
+    public TimeSpan? StalledAt { get; init; }
+
     /// <summary>All the time this mutant took in this test project: every attempt, and the restarts after a
     /// timeout or a crash. Zero for a mutant that wasn't run.</summary>
     public TimeSpan Elapsed { get; init; }

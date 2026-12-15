@@ -89,6 +89,11 @@ for editors:
 }
 ```
 
+**Timeouts:** a mutant that makes the tests hang is a Timeout, which counts as detected. Its run is stopped at its time
+limit (at most 3 times the expected time plus `extraSeconds`), or earlier, once no test has started or finished for 5
+times the slowest test's time plus a third of `extraSeconds`. Raise `extraSeconds` if healthy mutants time out on a busy
+machine.
+
 **Exit codes:** 0 done (or nothing changed to mutate); 1 the score is below `thresholds.break`; 2 the command line or
 configuration is invalid, or the run needs `--full` (no git repository, or no base branch to compare with); 4 the run
 can't produce verdicts (no solution, a build that fails even after rollback, tests failing without mutants,

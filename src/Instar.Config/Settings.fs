@@ -61,6 +61,8 @@ type Settings =
         /// Which tests a mutant that needs a fresh process runs: "auto", "selected", "all" or "both" (M2 decision D2;
         /// for checks). None: auto.
         FreshTests: string option
+        /// What happens when a mutant's run goes silent: "stop", "ignore" or "check" (M2 decision D3; for checks). None: stop.
+        Stalls: string option
         Verbose: bool
         /// Where instar runs; messages show paths relative to it.
         WorkingDirectory: string
@@ -86,6 +88,8 @@ type CommandLineSettings =
         Seed: int option
         SampleClasses: string list
         FreshTests: string option
+        /// What happens when a mutant's run goes silent: "stop", "ignore" or "check" (M2 decision D3; for checks). None: stop.
+        Stalls: string option
         Verbose: bool
     }
 
@@ -105,6 +109,7 @@ let noCommandLineSettings =
         Seed = None
         SampleClasses = []
         FreshTests = None
+        Stalls = None
         Verbose = false
     }
 
@@ -197,6 +202,7 @@ let merge (workingDirectory: string) (configFile: string option) (file: FileSett
             Seed = cli.Seed
             SampleClasses = cli.SampleClasses
             FreshTests = cli.FreshTests
+            Stalls = cli.Stalls
             Verbose = cli.Verbose
             WorkingDirectory = workingDirectory
             ConfigFile = configFile
@@ -238,6 +244,10 @@ let merge (workingDirectory: string) (configFile: string option) (file: FileSett
             match cli.FreshTests with
             | Some v when not (List.contains v [ "auto"; "selected"; "all"; "both" ]) ->
                 $"--fresh-tests must be auto, selected, all or both, not {v}"
+            | _ -> ()
+            match cli.Stalls with
+            | Some v when not (List.contains v [ "stop"; "ignore"; "check" ]) ->
+                $"--stalls must be stop, ignore or check, not {v}"
             | _ -> ()
             for c in cli.SampleClasses do
                 if not (List.contains c [ "warm"; "warmWide"; "fresh" ]) then

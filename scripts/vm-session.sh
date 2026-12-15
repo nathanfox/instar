@@ -10,12 +10,13 @@
 # comparison failed, 2 when a step failed.
 #
 # Usage (on the VM): INSTAR_SDKS="10.0.405 11.0.101" bash ~/instar/scripts/vm-session.sh \
-#                      <name>[:<sdk>][/<n>[,<class>...]][+<fresh-tests>][%<processes>][@change]...
+#                      <name>[:<sdk>][/<n>[,<class>...]][+<fresh-tests>][~<stalls>][%<processes>][@change]...
 #   <name>    an acceptance repository (acceptance/<name>/repo.json)
 #   <sdk>     passed to run.fsx --sdk (written into the clone's global.json); by default the repository's own choice
 #   <n>       passed to run.fsx --sample-per-class (seed 1): a profiling run, not compared
 #   <class>   passed to run.fsx --sample-class: only these cost classes are sampled
 #   <fresh-tests>  passed to run.fsx --fresh-tests (both: fresh runs checked against the whole suite)
+#   <stalls>  passed to run.fsx --stalls (check: each stalled run recorded, and left to its time limit)
 #   <processes>  passed to run.fsx --parallel (%1: a serial run, to compare a parallel one with)
 #   @change   passed as run.fsx --change repo: a changed-code run on repo.json's "change" (M2 exit criterion 3)
 set -euo pipefail
@@ -34,7 +35,7 @@ finish() {
 }
 trap finish EXIT
 
-[ $# -gt 0 ] || { echo "usage: vm-session.sh <name>[:<sdk>][/<n>[,<class>...]][+<fresh-tests>][%<processes>][@change]..." >&2; exit 2; }
+[ $# -gt 0 ] || { echo "usage: vm-session.sh <name>[:<sdk>][/<n>[,<class>...]][+<fresh-tests>][~<stalls>][%<processes>][@change]..." >&2; exit 2; }
 [ -n "${INSTAR_SDKS:-}" ] || { echo "INSTAR_SDKS is not set" >&2; exit 2; }
 
 mkdir -p "$results"
@@ -84,6 +85,8 @@ for spec in "$@"; do
   case "$rest" in *@change) changed=1; rest="${rest%@change}" ;; esac
   processes=""
   case "$rest" in *%*) processes="${rest##*%}"; rest="${rest%\%*}" ;; esac
+  stalls=""
+  case "$rest" in *~*) stalls="${rest##*\~}"; rest="${rest%\~*}" ;; esac
   fresh=""
   case "$rest" in *+*) fresh="${rest#*+}"; rest="${rest%%+*}" ;; esac
   per_class=""
@@ -93,13 +96,14 @@ for spec in "$@"; do
   name="${rest%%:*}"
   sdk=""
   if [ "$rest" != "$name" ]; then sdk="${rest#*:}"; fi
-  label="$name${sdk:+-sdk$sdk}${per_class:+-per-class$per_class}${classes:+-${classes//,/-}}${fresh:+-fresh-$fresh}${processes:+-parallel$processes}${changed:+-change}"
+  label="$name${sdk:+-sdk$sdk}${per_class:+-per-class$per_class}${classes:+-${classes//,/-}}${fresh:+-fresh-$fresh}${stalls:+-stalls-$stalls}${processes:+-parallel$processes}${changed:+-change}"
   work="$HOME/work/$label"
   args=(acceptance/run.fsx "$name" --instar "$HOME/tools/instar" --work "$work")
   if [ -n "$sdk" ]; then args+=(--sdk "$sdk"); fi
   if [ -n "$per_class" ]; then args+=(--sample-per-class "$per_class" --seed 1); fi
   if [ -n "$classes" ]; then args+=(--sample-class "$classes"); fi
   if [ -n "$fresh" ]; then args+=(--fresh-tests "$fresh"); fi
+  if [ -n "$stalls" ]; then args+=(--stalls "$stalls"); fi
   if [ -n "$changed" ]; then args+=(--change repo); fi
   if [ -n "$processes" ]; then args+=(--parallel "$processes"); fi
 

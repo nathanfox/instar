@@ -47,6 +47,9 @@ let private runOf (o: MutantOutcome) =
         Selected = Option.ofNullable o.Selected
         Expected = Option.ofNullable o.Expected
         Limit = Option.ofNullable o.Limit
+        StallLimit = Option.ofNullable o.StallLimit
+        Silence = Option.ofNullable o.Silence
+        StalledAt = Option.ofNullable o.StalledAt
         Duration = o.Duration
         Elapsed = o.Elapsed
     }

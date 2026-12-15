@@ -68,6 +68,12 @@ type MutantRun =
         Expected: TimeSpan option
         /// That run's time limit.
         Limit: TimeSpan option
+        /// How long it could go without a test starting or finishing.
+        StallLimit: TimeSpan option
+        /// The longest it went without one, when it finished.
+        Silence: TimeSpan option
+        /// When it went silent past the stall limit, if it did.
+        StalledAt: TimeSpan option
         /// The run that gave the verdict.
         Duration: TimeSpan
         /// Everything the mutant took in this test project: retries and restarts included.

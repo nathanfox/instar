@@ -93,7 +93,7 @@
           "minimum": 0,
           "maximum": 3600,
           "default": 30,
-          "description": "Added to a mutant's expected run time before the run counts as a timeout."
+          "description": "Added to a mutant's expected run time before the run counts as a timeout. A third of it is added to how long a run may go without a test starting or finishing."
         }
       }
     },

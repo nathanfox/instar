@@ -262,6 +262,15 @@ let ``file errors are reported with the file's path relative to the working dire
         | other -> failwith $"%A{other}")
 
 [<Fact>]
+let ``--stalls takes stop, ignore or check`` () =
+    Assert.Equal<string list>(
+        [ "--stalls must be stop, ignore or check, not some" ],
+        problemsOf empty { cli with Stalls = Some "some" }
+    )
+
+    Assert.Equal(Some "check", (mergeOk empty { cli with Stalls = Some "check" }).Stalls)
+
+[<Fact>]
 let ``--fresh-tests takes auto, selected, all or both`` () =
     Assert.Equal<string list>(
         [ "--fresh-tests must be auto, selected, all or both, not some" ],
