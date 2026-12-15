@@ -740,7 +740,9 @@ public static class ProjectRunner
                 again.Executed);
         }
 
-        async Task<MutantOutcome> Warm(int id, WarmServer warm, Busy busy)
+        // The outcome, or why a fresh process must decide it: that run goes to the queue, not to this server's worker,
+        // which could wait for memory its own server holds.
+        async Task<(MutantOutcome? Outcome, string Fresh)> Warm(int id, WarmServer warm, Busy busy)
         {
             (MutantOutcome Outcome, bool Executed) run;
             var selected = false;
@@ -766,13 +768,13 @@ public static class ProjectRunner
             // A per-instance lazy: only a kill counts warm. Another object may hold a value computed earlier in this
             // process, unmutated, so anything else is decided in a fresh one.
             if (lazyWarm.Contains(id))
-                return run.Executed && run.Outcome.Status == MutantStatus.Killed ? run.Outcome
-                    : warm.Broken ? await Cold(id, "fresh process: the warm process couldn't restart", busy)
-                    : await Fresh(id, "fresh process: in a lazy value the warm process may have computed already", busy);
+                return run.Executed && run.Outcome.Status == MutantStatus.Killed ? (run.Outcome, "")
+                    : warm.Broken ? (await Cold(id, "fresh process: the warm process couldn't restart", busy), "")
+                    : (null, "fresh process: in a lazy value the warm process may have computed already");
 
-            if (run.Executed) return run.Outcome;
+            if (run.Executed) return (run.Outcome, "");
             // A timeout or crash whose recovery failed: the warm process is gone, so the retry runs cold.
-            if (warm.Broken) return await Cold(id, "fresh process: the warm process couldn't restart", busy);
+            if (warm.Broken) return (await Cold(id, "fresh process: the warm process couldn't restart", busy), "");
 
             // Its site never ran while it was active, so the verdict says nothing about it (M0's closing review: a bad
             // control file, or tests that don't reach it this time). The full suite gets one more try.
@@ -781,15 +783,15 @@ public static class ProjectRunner
                 var full = await WarmTry(id, warm, () => warm.RunMutantAsync(id), busy);
                 // The first try's outcome stays in the note: a hang or crash there restarted the process.
                 if (full.Executed)
-                    return full.Outcome with { Note = $"full suite, as the tests that reach it didn't run it ({FirstTry(run.Outcome)}): {full.Outcome.Note}" };
-                if (warm.Broken) return await Cold(id, "fresh process: the warm process couldn't restart", busy);
-                return await Fresh(id, $"fresh process: its site never ran in the warm process (selected tests, {FirstTry(run.Outcome)}; the full suite, {FirstTry(full.Outcome)})", busy);
+                    return (full.Outcome with { Note = $"full suite, as the tests that reach it didn't run it ({FirstTry(run.Outcome)}): {full.Outcome.Note}" }, "");
+                if (warm.Broken) return (await Cold(id, "fresh process: the warm process couldn't restart", busy), "");
+                return (null, $"fresh process: its site never ran in the warm process (selected tests, {FirstTry(run.Outcome)}; the full suite, {FirstTry(full.Outcome)})");
             }
 
             // Still not run warm: code that runs once per process without coverage seeing it so, a hang or crash
             // before the site ran (in a child process, say, whose hits the warm hit map doesn't see), or tests that
             // don't reach it this time. A fresh process, with the mutant active from the start, decides it.
-            return await Fresh(id, $"fresh process: its site never ran in the warm process ({FirstTry(run.Outcome)})", busy);
+            return (null, $"fresh process: its site never ran in the warm process ({FirstTry(run.Outcome)})");
         }
 
         // Warm servers (M2 decision D8): the first, which has the baseline and the per-test map, and as many more as the
@@ -810,7 +812,10 @@ public static class ProjectRunner
         {
             var started = await Task.WhenAll(Enumerable.Range(1, serverCount - 1).Select(async i =>
             {
-                if (slots.Reserve(perProcess, force: false) is not { } memory)
+                // Room is left for a fresh process when more than a few mutants need one: they'd otherwise all wait for
+                // the warm servers to finish. (Another test project can still take it.)
+                var spare = freshPlanned >= options.Parallel ? perProcess : 0;
+                if (slots.Reserve(perProcess, force: false, spare) is not { } memory)
                 {
                     Interlocked.Increment(ref noMemory);
                     return null;
@@ -828,6 +833,7 @@ public static class ProjectRunner
                                               or InvalidOperationException or TimeoutException)
                 {
                     options.Log($"{name}: warm server {i + 1} didn't start ({e.Message}); its share goes to the others");
+                    await server.DisposeAsync(); // its process can be running still, when its baseline failed
                     memory.Dispose();
                     return null;
                 }
@@ -847,14 +853,38 @@ public static class ProjectRunner
             var warmQueue = new ConcurrentQueue<int>(warmIds);
             var freshQueue = new ConcurrentQueue<int>(toTest.Where(once.Contains));
             var results = new ConcurrentDictionary<int, MutantOutcome>();
+            // Mutants the warm run couldn't decide: why, and the time they've taken so far.
+            var followUps = new ConcurrentDictionary<int, (string Why, Busy Busy)>();
 
             async Task RunMutant(int id, WarmServer? server)
             {
                 var busy = new Busy();
-                var outcome =
-                    once.Contains(id) ? await Fresh(id, "fresh process: reached from once-per-process code", busy)
-                    : server is null || server.Broken ? await Cold(id, "fresh process: the warm process couldn't restart", busy)
-                    : await Warm(id, server, busy);
+                MutantOutcome? outcome;
+                if (followUps.TryRemove(id, out var earlier))
+                {
+                    busy = earlier.Busy;
+                    outcome = await Fresh(id, earlier.Why, busy);
+                }
+                else if (once.Contains(id))
+                {
+                    outcome = await Fresh(id, "fresh process: reached from once-per-process code", busy);
+                }
+                else if (server is null || server.Broken)
+                {
+                    outcome = await Cold(id, "fresh process: the warm process couldn't restart", busy);
+                }
+                else
+                {
+                    (outcome, var why) = await Warm(id, server, busy);
+                    if (outcome is null)
+                    {
+                        // This worker takes it, once no warm mutant is left, unless another does first.
+                        followUps[id] = (why, busy);
+                        freshQueue.Enqueue(id);
+                        return;
+                    }
+                }
+
                 // Its time running tests, not the time it waited for a slot or for the fresh-process map.
                 outcome = outcome with { Elapsed = busy.Time };
                 results[id] = outcome;
@@ -866,13 +896,38 @@ public static class ProjectRunner
             // is the one reported.
             Exception? fault = null;
 
+            // Whether its process is gone: a failure here isn't the remaining mutants'. Its memory then stays held, and the
+            // finally below tries again.
+            async Task<bool> Stopped(WarmServer server)
+            {
+                try
+                {
+                    await server.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(60));
+                    return true;
+                }
+                catch (Exception e)
+                {
+                    options.Log($"{name}: a warm server didn't stop ({e.GetType().Name}: {e.Message})");
+                    return false;
+                }
+            }
+
             async Task Worker(WarmServer? server)
             {
+                var stopped = false;
                 try
                 {
                     while (!stop.IsCancellationRequested)
                     {
-                        if (server is { Broken: true }) memoryOf[server]?.Dispose();
+                        // It broke, or no warm mutant is left to take (none is ever added): its process goes, and its
+                        // memory with it, for the fresh processes to come. What they ask of the first server (its
+                        // tests, names and times) outlives its process.
+                        if (server is not null && !stopped && (server.Broken || warmQueue.IsEmpty))
+                        {
+                            stopped = true;
+                            if (await Stopped(server)) memoryOf[server]?.Dispose();
+                        }
+
                         var takesWarm = server is not null && (!server.Broken || servers.All(s => s.Broken));
                         if (takesWarm && warmQueue.TryDequeue(out var w)) await RunMutant(w, server);
                         else if (freshQueue.TryDequeue(out var f)) await RunMutant(f, server);

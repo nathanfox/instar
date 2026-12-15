@@ -159,7 +159,7 @@ public class HostTests
         var a = await slots.TakeAsync(0, CancellationToken.None);
         var b = await slots.TakeAsync(0, CancellationToken.None);
         var alone = slots.TakeAllAsync(0, CancellationToken.None);
-        // Waiters are served in order: a run after it doesn't take the free slot and starve it.
+        // A run that needs every slot holds back those after it: they'd take the free slot and starve it.
         var later = slots.TakeAsync(0, CancellationToken.None);
         Assert.False(alone.IsCompleted);
         Assert.False(later.IsCompleted);
@@ -210,6 +210,101 @@ public class HostTests
         using var b = await slots.TakeAsync(0, TestContext.Current.CancellationToken)
             .WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
         Assert.False(slots.TakeAsync(4, TestContext.Current.CancellationToken).IsCompleted);
+    }
+
+    [Fact]
+    public async Task Runs_that_fit_go_past_one_waiting_for_memory()
+    {
+        // M2 T4, VM session 10: FSharpLint's 8-second runs waited behind 100-second ones that needed 14 GB each.
+        var slots = new RunSlots(4, memory: 10);
+        var first = await slots.TakeAsync(6, TestContext.Current.CancellationToken);
+        var big = slots.TakeAsync(8, TestContext.Current.CancellationToken);
+        using var small = await slots.TakeAsync(2, TestContext.Current.CancellationToken)
+            .WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        Assert.False(big.IsCompleted);
+        first.Dispose();
+        (await big.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken)).Dispose();
+    }
+
+    /// <summary>How many of 20 small runs in turn go past a big one waiting for memory, beside one that keeps running.</summary>
+    private static async Task<(int Passed, bool BigRan)> Pass(long reserved)
+    {
+        var slots = new RunSlots(2, memory: 10);
+        using var servers = reserved > 0 ? slots.Reserve(reserved, force: true) : null;
+        var held = await slots.TakeAsync(3 - (reserved > 0 ? 3 : 0), TestContext.Current.CancellationToken);
+        var big = slots.TakeAsync(8, TestContext.Current.CancellationToken);
+        var passed = 0;
+        for (; passed < 20; passed++)
+        {
+            var small = slots.TakeAsync(1, TestContext.Current.CancellationToken);
+            if (!small.IsCompleted) break;
+            (await small).Dispose();
+        }
+
+        // A run that takes no memory doesn't delay it, so it still goes past.
+        var free = slots.TakeAsync(0, TestContext.Current.CancellationToken);
+        Assert.True(free.IsCompleted);
+        (await free).Dispose();
+        Assert.False(big.IsCompleted);
+        held.Dispose();
+        return (passed, big.IsCompleted);
+    }
+
+    [Fact]
+    public async Task A_run_passed_often_enough_holds_back_the_runs_that_take_memory()
+    {
+        // Twice the slots; then it's the next to run.
+        Assert.Equal((4, true), await Pass(reserved: 0));
+    }
+
+    [Fact]
+    public async Task A_run_that_warm_servers_rule_out_holds_nothing_back()
+    {
+        // Waiting for the others wouldn't make room for it: only the servers' end does, or nothing else running.
+        Assert.Equal((20, true), await Pass(reserved: 5));
+    }
+
+    [Fact]
+    public async Task A_run_larger_than_the_budget_gets_its_turn_though_others_overlap()
+    {
+        // It runs only when nothing else does, so after being passed often enough it holds back every run.
+        var slots = new RunSlots(2, memory: 10);
+        var running = await slots.TakeAsync(0, TestContext.Current.CancellationToken);
+        var big = slots.TakeAsync(12, TestContext.Current.CancellationToken);
+        var passed = 0;
+        for (; passed < 20; passed++)
+        {
+            var next = slots.TakeAsync(0, TestContext.Current.CancellationToken);
+            if (!next.IsCompleted) break;
+            running.Dispose(); // so some run always holds a slot
+            running = await next;
+        }
+
+        Assert.Equal(4, passed);
+        running.Dispose();
+        Assert.True(big.IsCompleted);
+    }
+
+    [Fact]
+    public async Task A_warm_server_doesn_t_take_the_room_kept_for_a_run_passed_often_enough()
+    {
+        var slots = new RunSlots(2, memory: 10);
+        var held = await slots.TakeAsync(3, TestContext.Current.CancellationToken);
+        var big = slots.TakeAsync(8, TestContext.Current.CancellationToken);
+        for (var i = 0; i < 4; i++) (await slots.TakeAsync(1, TestContext.Current.CancellationToken)).Dispose();
+        Assert.Null(slots.Reserve(4, force: false));
+        held.Dispose();
+        Assert.True(big.IsCompleted);
+    }
+
+    [Fact]
+    public void A_warm_server_can_be_asked_to_leave_room_for_another_run()
+    {
+        var slots = new RunSlots(4, memory: 10);
+        using var first = slots.Reserve(4, force: true);
+        Assert.Null(slots.Reserve(4, force: false, spare: 4));
+        using var second = slots.Reserve(4, force: false);
+        Assert.NotNull(second);
     }
 
     [Fact]

@@ -4,10 +4,17 @@ namespace Instar.Host;
 /// What the test processes of a run share (M2 decision D8): slots, one per run of tests at once, and a memory budget,
 /// of which each run holds its test project's expected peak while it runs, and each warm server for as long as it
 /// lives. M2 T6's VM comparison: eight whole-suite processes of FSharpx's Experimental.Tests at once ran a 64 GB machine
-/// out of memory, and the processes the kernel killed got crash verdicts. Waiters are served in order, so a run that
-/// needs every slot isn't starved; a run is let in when no other run holds a slot, whatever its memory, so a budget
-/// smaller than one process still makes progress.
+/// out of memory, and the processes the kernel killed got crash verdicts. A run is let in when no other run holds a
+/// slot, whatever its memory, so a budget smaller than one process still makes progress.
 /// </summary>
+/// <remarks>
+/// Waiters are looked at in order, and one that fits goes past those waiting for memory: FSharpLint's 8-second runs
+/// waited behind 100-second ones that needed 14 GB each, and its run took twice as long (M2 T4, VM session 10). A waiter
+/// passed often enough holds back the runs that would take memory; one larger than the whole budget, which gets in only
+/// when nothing else runs, holds back every run. One that only the warm servers' memory rules out holds back nothing, as
+/// waiting runs wouldn't make room for it: it gets in once servers stop, which they do when their mutants are done. One
+/// that needs every slot always holds back everything.
+/// </remarks>
 public sealed class RunSlots
 {
     private readonly object _gate = new();
@@ -15,6 +22,7 @@ public sealed class RunSlots
     private readonly HashSet<Lease> _active = new(); // leases holding a slot
     private int _freeSlots;
     private long _usedMemory; // by runs and warm servers
+    private long _reserved; // by warm servers alone
 
     /// <param name="slots">How many runs of tests may run at once.</param>
     /// <param name="memory">The memory budget in bytes (<see cref="long.MaxValue" />: none).</param>
@@ -42,14 +50,18 @@ public sealed class RunSlots
     /// <summary>
     /// Memory for a process that lives across runs (a warm server), held without a slot until disposed. Forced, it's
     /// granted at once, over the budget if need be (a project's first warm server, which it can't do without);
-    /// otherwise null when it doesn't fit now.
+    /// otherwise null when it doesn't fit now, with <paramref name="spare" /> bytes more left for other runs, or would
+    /// take the room kept for a waiter that holds others back.
     /// </summary>
-    public Lease? Reserve(long memory, bool force)
+    public Lease? Reserve(long memory, bool force, long spare = 0)
     {
         lock (_gate)
         {
-            if (!force && _usedMemory + memory > Memory) return null;
+            if (!force && (_usedMemory + memory + spare > Memory ||
+                           _queue.Any(w => HoldsMemory(w) && _reserved + memory + w.Memory > Memory)))
+                return null;
             _usedMemory += memory;
+            _reserved += memory;
             return new Lease(this, 0, memory);
         }
     }
@@ -114,28 +126,55 @@ public sealed class RunSlots
         return waiter.Done.Task;
     }
 
-    /// <summary>Grants waiters from the head while they fit. Called under the lock.</summary>
+    /// <summary>How many runs taking memory may go past one waiting for it, before it holds them back.</summary>
+    private int PassLimit => 2 * Slots;
+
+    /// <summary>Grants the waiters that fit, in order (see the remarks above). Called under the lock.</summary>
     private void Pump()
     {
-        while (_queue.First is { } node && Fits(node.Value))
+        var passed = new List<Waiter>();
+        var holdMemory = false; // a passed waiter holds back the runs that take memory
+        for (var node = _queue.First; node is not null && _freeSlots > 0;)
         {
-            var w = node.Value;
-            _queue.RemoveFirst();
-            w.Node = null;
-            _freeSlots -= w.Slots;
-            _usedMemory += w.Memory;
-            var lease = new Lease(this, w.Slots, w.Memory);
-            // Each run that overlaps another learns it: a SIGKILL then may be the memory they used together.
-            if (_active.Count > 0)
+            var (w, next) = (node.Value, node.Next);
+            if (Fits(w) && !(holdMemory && w.Memory > 0))
             {
-                lease.Shared = true;
-                foreach (var other in _active) other.Shared = true;
+                _queue.Remove(node);
+                Grant(w);
+                foreach (var p in passed)
+                    if (w.Memory > 0 || p.Memory > Memory) p.Passed++;
+            }
+            else
+            {
+                passed.Add(w);
             }
 
-            _active.Add(lease);
-            // Continuations run outside the lock (RunContinuationsAsynchronously).
-            w.Done.TrySetResult(lease);
+            if (passed.Any(HoldsAll)) return;
+            holdMemory = passed.Any(HoldsMemory);
+            node = next;
         }
+    }
+
+    private bool HoldsAll(Waiter w) => w.Slots > 1 || (w.Memory > Memory && w.Passed >= PassLimit);
+
+    private bool HoldsMemory(Waiter w) => w.Passed >= PassLimit && _reserved + w.Memory <= Memory;
+
+    private void Grant(Waiter w)
+    {
+        w.Node = null;
+        _freeSlots -= w.Slots;
+        _usedMemory += w.Memory;
+        var lease = new Lease(this, w.Slots, w.Memory);
+        // Each run that overlaps another learns it: a SIGKILL then may be the memory they used together.
+        if (_active.Count > 0)
+        {
+            lease.Shared = true;
+            foreach (var other in _active) other.Shared = true;
+        }
+
+        _active.Add(lease);
+        // Continuations run outside the lock (RunContinuationsAsynchronously).
+        w.Done.TrySetResult(lease);
     }
 
     // A run that needs no memory of its own (a warm server's, held while the server lives) waits for a slot only.
@@ -149,6 +188,7 @@ public sealed class RunSlots
             _freeSlots += lease.Slots;
             _active.Remove(lease);
             _usedMemory -= lease.Memory;
+            if (lease.Slots == 0) _reserved -= lease.Memory;
             Pump();
         }
     }
@@ -158,6 +198,9 @@ public sealed class RunSlots
         public int Slots { get; } = slots;
         public long Memory { get; } = memory;
         public LinkedListNode<Waiter>? Node { get; set; }
+
+        /// <summary>How many runs that took memory went past it.</summary>
+        public int Passed { get; set; }
 
         public TaskCompletionSource<Lease> Done { get; } =
             new(TaskCreationOptions.RunContinuationsAsynchronously);

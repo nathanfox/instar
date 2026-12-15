@@ -223,6 +223,26 @@ let hostMapping
     |> Async.AwaitTask
     |> Async.RunSynchronously
 
+/// Runs one test application's live mutants through the host with `processes` slots and a memory budget in bytes.
+let hostWithin (memory: int64) (processes: int) (prepared: Prepared) (hitCapacity: int) (assembly: string) =
+    let options =
+        HostOptions(
+            Log = Action<string>(appendLine prepared.Log),
+            Parallel = processes,
+            Slots = RunSlots(processes, memory)
+        )
+
+    let work =
+        Path.Combine(
+            Path.GetDirectoryName prepared.Root,
+            $"work-within-{memory}",
+            Path.GetFileNameWithoutExtension assembly
+        )
+
+    ProjectRunner.RunAsync(assembly, prepared.Live, hitCapacity, work, options)
+    |> Async.AwaitTask
+    |> Async.RunSynchronously
+
 /// Runs one test application's live mutants through the host.
 let host (prepared: Prepared) (hitCapacity: int) (assembly: string) =
     hostWith FreshTests.Auto 1 prepared hitCapacity assembly

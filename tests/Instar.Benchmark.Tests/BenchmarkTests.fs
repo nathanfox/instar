@@ -296,6 +296,27 @@ let ``several warm servers and fresh workers give the serial run's verdicts, on 
         Assert.Equal<Map<int, MutantStatus>>(statuses serial, statuses spread)
         Assert.Equal(1, serial.WarmServers)
 
+[<Fact>]
+let ``a run with memory for less than one test process ends, with the same verdicts`` () =
+    skipWhenAsked ()
+    // M2 T4 (VM session 10): runs wait for memory that warm servers hold; none may wait for ever. xUnit v3's suite has
+    // warm and once-per-process mutants.
+    let prepared = edgeCases.Value
+
+    let assembly =
+        prepared.Assemblies
+        |> List.find (fun a -> a.EndsWith "EdgeCases.Tests.XunitV3.dll")
+
+    let statuses (r: ProjectResult) =
+        r.Outcomes |> Seq.map (fun o -> o.Id, o.Status) |> Map.ofSeq
+
+    let serial = host prepared prepared.Generation.NextId assembly
+    let tight = hostWithin 1L 4 prepared prepared.Generation.NextId assembly
+    Assert.Equal<Map<int, MutantStatus>>(statuses serial, statuses tight)
+    Assert.Contains(tight.Outcomes, (fun o -> o.Mode = RunMode.Fresh))
+    // Only the first server, which a project can't do without, goes over the budget.
+    Assert.Equal(1, tight.WarmServers)
+
 /// Every file under `root` outside Instar's folder, with its content's hash.
 let private snapshot (root: string) =
     Directory.GetFiles(root, "*", SearchOption.AllDirectories)
