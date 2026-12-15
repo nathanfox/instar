@@ -184,6 +184,85 @@ let ``once-per-process mutants get the same verdicts with their selected tests i
         Assert.False(all[id].Selected.HasValue, $"#{id} was selected under All: {all[id].Note}")
 
 [<Fact>]
+let ``the class-first per-test map finds the same tests and verdicts as each test alone, on every framework with fixed inputs``
+    ()
+    =
+    skipWhenAsked ()
+    // M2 T8: a changed-code run's few mutants map their tests group first, running alone only the tests of groups that
+    // reach them. Not FsCheck's, whose inputs change each run.
+    let prepared = edgeCases.Value
+
+    for assembly in
+        prepared.Assemblies
+        |> List.filter (fun a -> not (a.EndsWith "EdgeCases.Tests.FsCheck.dll")) do
+        let full = host prepared prepared.Generation.NextId assembly
+
+        let warm =
+            full.Outcomes
+            |> Seq.filter (fun o -> o.Mode = RunMode.Warm)
+            |> Seq.map _.Id
+            |> List.ofSeq
+
+        // Four spread across the file order, so they fall in different groups.
+        let few =
+            [ 0..3 ] |> List.map (fun i -> warm[i * (warm.Length - 1) / 3]) |> List.distinct
+
+        let run testMap =
+            hostMapping testMap 1 prepared prepared.Generation.NextId few assembly
+
+        let alone = run TestMap.PerTest
+        let classFirst = run TestMap.ClassFirst
+        let name = Path.GetFileName assembly
+        Assert.True(classFirst.TestMapGroups > 0, $"{name}: no groups run first")
+        Assert.Equal(0, alone.TestMapGroups)
+
+        for id in few do
+            let status (r: ProjectResult) =
+                r.Outcomes |> Seq.find (fun o -> o.Id = id) |> _.Status
+
+            let tests (r: ProjectResult) =
+                r.TestsReaching.TryGetValue id
+                |> function
+                    | true, t -> List.ofSeq t
+                    | _ -> []
+
+            Assert.Equal(status alone, status classFirst)
+
+            Assert.True(
+                tests alone = tests classFirst,
+                $"{name} #{id}: alone {tests alone}, class first {tests classFirst}"
+            )
+
+[<Fact>]
+let ``a test project that reaches none of the mutants stops the warm server started beside its coverage run`` () =
+    skipWhenAsked ()
+    // M2 T8: the warm server starts before coverage says whether it's needed.
+    let prepared = edgeCases.Value
+
+    let assembly =
+        prepared.Assemblies
+        |> List.find (fun a -> a.EndsWith "EdgeCases.Tests.XunitV3.dll")
+
+    let full = host prepared prepared.Generation.NextId assembly
+
+    let unreached =
+        full.Outcomes
+        |> Seq.filter (fun o -> o.Status = MutantStatus.NoCoverage)
+        |> Seq.map _.Id
+        |> Seq.truncate 3
+        |> List.ofSeq
+
+    Assert.NotEmpty unreached
+
+    // One test process at a time (the start waits for the coverage run), and four (they overlap).
+    for processes in [ 1; 4 ] do
+        let r =
+            hostMapping TestMap.Auto processes prepared prepared.Generation.NextId unreached assembly
+
+        Assert.Equal(0, r.Tests)
+        Assert.All(r.Outcomes, (fun o -> Assert.Equal(MutantStatus.NoCoverage, o.Status)))
+
+[<Fact>]
 let ``several warm servers and fresh workers give the serial run's verdicts, on every framework with fixed inputs`` () =
     skipWhenAsked ()
     // M2 T6 (decision D8): mutants spread across warm servers and fresh processes, four at a time.

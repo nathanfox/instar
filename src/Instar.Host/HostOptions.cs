@@ -20,6 +20,19 @@ public enum FreshTests
     Both,
 }
 
+/// <summary>How the per-test map is built (M2 T8).</summary>
+public enum TestMap
+{
+    /// <summary>When it pays; groups first when the warm mutants are few beside the tests (a changed-code run).</summary>
+    Auto,
+
+    /// <summary>Always, each test alone: for checking the class-first map against it.</summary>
+    PerTest,
+
+    /// <summary>Always, groups first: for checks.</summary>
+    ClassFirst,
+}
+
 /// <summary>How a test project's mutants are run.</summary>
 public sealed record HostOptions
 {
@@ -66,6 +79,9 @@ public sealed record HostOptions
 
     /// <summary>Which tests a mutant that needs a fresh process runs.</summary>
     public FreshTests FreshTests { get; init; } = FreshTests.Auto;
+
+    /// <summary>How the per-test map is built (with <see cref="SelectTests" />).</summary>
+    public TestMap TestMap { get; init; } = TestMap.Auto;
 
     /// <summary>
     /// Mutant ids whose sites sit inside a <c>lazy</c> evaluated per call or per object (the generator's

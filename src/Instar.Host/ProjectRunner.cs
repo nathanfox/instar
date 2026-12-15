@@ -50,6 +50,9 @@ public sealed record ProjectResult(
     /// <summary>How many warm servers shared the warm mutants (M2 decision D8).</summary>
     public int WarmServers { get; init; } = 1;
 
+    /// <summary>How many groups of tests the per-test map ran first (0: each test alone, or no map).</summary>
+    public int TestMapGroups { get; init; }
+
     /// <summary>The coverage run's peak memory in bytes, sampled (0: unknown): the expected size of a test process.</summary>
     public long PeakMemory { get; init; }
 
@@ -99,6 +102,71 @@ public static class ProjectRunner
         public TimeSpan Time => TimeSpan.FromTicks(Interlocked.Read(ref _ticks));
 
         public void Add(TimeSpan t) => Interlocked.Add(ref _ticks, t.Ticks);
+    }
+
+    /// <summary>
+    /// The per-test map runs groups first when the tests outnumber the warm mutants this many times over: a
+    /// changed-code run's handful (FSharpx: 9 against 1,006 tests), not a full run (about as many mutants as tests).
+    /// </summary>
+    internal const int ClassFirstRatio = 4;
+
+    /// <summary>A warm server's memory, reserved once its expected size is known.</summary>
+    private sealed class LeaseHolder : IDisposable
+    {
+        public RunSlots.Lease? Lease { get; set; }
+
+        public void Dispose() => Lease?.Dispose();
+    }
+
+    /// <summary>The processors the warm server's start beside the coverage run needs, so they don't slow each other.</summary>
+    internal const int EarlyStartProcessors = 4;
+
+    /// <summary>
+    /// The warm server's start, begun beside the coverage run (<see cref="Begin" />) or when claimed. Stopping it, or
+    /// disposing it unclaimed, cancels the start and waits for it to end, whose failure then says nothing; claimed
+    /// after a stop, it starts again.
+    /// </summary>
+    private sealed class EarlyStart(Func<CancellationToken, Task<int>> start) : IAsyncDisposable
+    {
+        private CancellationTokenSource? _abort;
+        private Task<int>? _start;
+        private bool _claimed;
+
+        public void Begin()
+        {
+            _abort = new CancellationTokenSource();
+            _start = start(_abort.Token);
+        }
+
+        public Task<int> ClaimAsync()
+        {
+            _claimed = true;
+            if (_start is null) Begin();
+            return _start!;
+        }
+
+        public async Task StopAsync()
+        {
+            if (_start is not { } running) return;
+            await _abort!.CancelAsync();
+            try
+            {
+                await running;
+            }
+            catch (Exception)
+            {
+                // Stopped on purpose, or failing beside a coverage run that failed first and is the one reported.
+            }
+
+            _abort.Dispose();
+            (_abort, _start) = (null, null);
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            if (!_claimed) await StopAsync();
+            else _abort?.Dispose();
+        }
     }
 
     /// <summary>The margin over the coverage run's peak memory that a test process is expected to use.</summary>
@@ -215,6 +283,17 @@ public static class ProjectRunner
             return await Timed(run, busy);
         }
 
+        // The warm process starts beside the coverage run, which it doesn't depend on (M2 T8: one whole-suite run fewer
+        // before the first mutant, 55 s on FSharpx), where there are processors for both: they'd otherwise slow each
+        // other, and their times set the time limits. A serial project (one test process at a time) starts it after
+        // anyway. If the coverage run fails or finds nothing to test here, the server is stopped, or never launched.
+        // Its memory isn't known until the coverage run's is, so for that long it runs outside the budget, as the
+        // coverage run does. A project's first warm server holds its memory while it lives (declared first, so given
+        // back after the server has stopped).
+        using var warmMemory = new LeaseHolder();
+        using var control = new ControlFile(Path.Combine(workDirectory, $"{name}.control"), hitCapacity);
+        await using var warm = new WarmServer(testAssembly, control, options);
+
         // 1. Coverage.
         var coverageFile = Path.Combine(workDirectory, $"{name}.coverage.txt");
         File.Delete(coverageFile); // a file left by an earlier run must not pass for this run's coverage
@@ -222,10 +301,15 @@ public static class ProjectRunner
             new Dictionary<string, string?>(options.Environment) { ["INSTAR_COVERAGE_FILE"] = coverageFile },
             options.BaselineTimeout);
         // Its memory isn't known before it has run, so test projects' coverage runs can exhaust it together.
-        var (baseline, coverageShared) = await InSlotSharing(CoverageRun, null, 0);
+        var coverageTask = InSlotSharing(CoverageRun, null, 0);
+        await using var warmStart = new EarlyStart(abort => InSlot(() => warm.StartAsync(abort)));
+        if (Environment.ProcessorCount >= EarlyStartProcessors) warmStart.Begin();
+        var (baseline, coverageShared) = await coverageTask;
         if (MtpSession.KilledBySignal(baseline.ExitCode) && coverageShared)
         {
+            // Alone means without the warm server too, which is started again after.
             options.Log($"{name}: the coverage run was killed (SIGKILL) while other test processes ran; running it again alone");
+            await warmStart.StopAsync();
             File.Delete(coverageFile);
             baseline = await Alone(CoverageRun, null, 0);
         }
@@ -308,13 +392,44 @@ public static class ProjectRunner
             { Limit = coldLimit };
         }
 
-        // 2. The warm process.
-        // The first warm server's memory, held while it lives (declared first, so it's given back after the server has
-        // stopped): granted over the budget if need be, as the project can't do without it.
-        using var warmMemory = slots.Reserve(perProcess, force: true);
-        using var control = new ControlFile(Path.Combine(workDirectory, $"{name}.control"), hitCapacity);
-        await using var warm = new WarmServer(testAssembly, control, options);
-        var tests = await InSlot(() => warm.StartAsync());
+        // 2. The warm process, started beside the coverage run. Its memory is granted over the budget if need be, as the
+        // project can't do without it.
+        var tests = await warmStart.ClaimAsync();
+        warmMemory.Lease = slots.Reserve(perProcess, force: true);
+
+        // Fresh processes (M2 decision D2), each with a control file of its own; and the tests' groups (class, fixture
+        // or Expecto list), from discovery in a process of its own, for the class-first per-test map and the
+        // fresh-process map, whichever needs them first.
+        var fresh = new FreshServer(testAssembly, workDirectory, name, hitCapacity, options);
+        Task<Dictionary<string, string>?>? groupsTask = null;
+        var groupsGate = new object();
+
+        // Discovery's time counts toward the map that asked first.
+        var discoveryBusy = new Busy();
+        Busy? discoveryFor = null;
+
+        Task<Dictionary<string, string>?> Groups(Busy busy)
+        {
+            lock (groupsGate)
+            {
+                discoveryFor ??= busy;
+                return groupsTask ??= Discover();
+            }
+        }
+
+        async Task<Dictionary<string, string>?> Discover()
+        {
+            try
+            {
+                return await InSlot(() => fresh.DiscoverGroupsAsync(options.LimitFor(baseline.Duration)), discoveryBusy, perProcess);
+            }
+            catch (Exception e) when (e is not (FrameworkFailureException or OperationCanceledException))
+            {
+                options.Log($"{name}: test discovery failed ({e.InnerException?.GetType().Name ?? e.GetType().Name})");
+                return null;
+            }
+        }
+
         Dictionary<string, WarmServer.SoloRun>? map = null;
         Dictionary<int, List<string>>? uidsReaching = null;
         // Phases' times are time running tests (M2 T6): with several test projects sharing the slots, the time waiting
@@ -327,14 +442,24 @@ public static class ProjectRunner
         // none) and no cost class.
         var warmMutants = toTest.Count(id => !once.Contains(id));
         var mapTests = options.SelectTests &&
-                       (options.SamplePerClass is not null || MapPays(warmMutants, warm.Baseline, warm.Passing.Count));
+                       (options.SamplePerClass is not null || options.TestMap != TestMap.Auto ||
+                        MapPays(warmMutants, warm.Baseline, warm.Passing.Count));
         if (options.SelectTests && !mapTests)
             options.Log($"{name}: no per-test map: {warmMutants} warm mutant(s) with the whole suite (about "
                         + $"{warmMutants * warm.Baseline.TotalSeconds:F0} s) cost less than mapping {warm.Passing.Count} tests "
                         + $"(about {MapCost(warm.Baseline, warm.Passing.Count):F0} s)");
         if (mapTests)
         {
-            map = await InSlot(() => warm.MapCoverageAsync(), testMapBusy);
+            // Class first when the mutants are few beside the tests (a changed-code run): most classes then reach none,
+            // and their tests needn't run alone. Every covered mutant is a target, run or not (a sample's report classes
+            // the ones it leaves out), once-per-process ones included, as the report lists their tests too.
+            // Provisional until estimates (M2 decision D6).
+            var warmTargets = covered;
+            var classFirst = options.TestMap == TestMap.ClassFirst ||
+                             (options.TestMap == TestMap.Auto && options.SamplePerClass is null &&
+                              warmTargets.Count * ClassFirstRatio < warm.Passing.Count);
+            var groups = classFirst ? await Groups(testMapBusy) : null;
+            map = await InSlot(() => warm.MapCoverageAsync(groups, groups is null ? null : warmTargets), testMapBusy);
             uidsReaching = new Dictionary<int, List<string>>();
             foreach (var run in map.Values)
                 foreach (var id in run.Ids.Where(covered.Contains))
@@ -344,7 +469,8 @@ public static class ProjectRunner
             options.Log($"{name}: per-test coverage of {map.Count} tests in {testMapBusy.Time.TotalSeconds:F1} s");
         }
 
-        var testMap = testMapBusy.Time;
+        // Test discovery counts toward the map that asked for it first (the fresh-process map uses it too).
+        var testMap = testMapBusy.Time + (discoveryFor == testMapBusy ? discoveryBusy.Time : TimeSpan.Zero);
 
         // The tests' display names as the first server knows them now: workers read them while that server, running
         // mutants, may still add to its own copy.
@@ -370,9 +496,8 @@ public static class ProjectRunner
             options.Log($"{name}: sampling at most {perClass} mutants per cost class: {toTest.Count} to run");
         }
 
-        // Fresh processes (M2 decision D2), each with a control file of its own, and a coverage map of which tests
-        // reach what when each runs in a new process, built the first time a mutant needs one.
-        var fresh = new FreshServer(testAssembly, workDirectory, name, hitCapacity, options);
+        // A coverage map of which tests reach what when each runs in a new process, built the first time a mutant
+        // needs one.
         List<FreshUnit>? freshUnits = null;
         Dictionary<int, List<FreshUnit>>? reachingUnits = null;
         // Summed over its units, which run at once: what the map would take with one process at a time.
@@ -416,17 +541,15 @@ public static class ProjectRunner
             var groups = new Dictionary<string, string>();
             if (!perTest)
             {
-                try
-                {
-                    groups = await InSlot(() => fresh.DiscoverGroupsAsync(options.LimitFor(baseline.Duration)), freshMapBusy, perProcess);
-                }
-                catch (Exception e) when (e is not (FrameworkFailureException or OperationCanceledException))
+                if (await Groups(freshMapBusy) is not { } found)
                 {
                     // Too many tests to run each alone: without groups, the whole suite is the cheaper choice.
-                    options.Log($"{name}: test discovery failed ({e.InnerException?.GetType().Name ?? e.GetType().Name}); fresh runs use the whole suite");
+                    options.Log($"{name}: without the tests' groups, fresh runs use the whole suite");
                     mapPays = false;
                     return null;
                 }
+
+                groups = found;
             }
 
             var units = passing
@@ -703,7 +826,7 @@ public static class ProjectRunner
                 options.Log($"{name}: {noMemory} more warm server(s) would have paid, but didn't fit in the run's memory");
             // A server that broke (its restart failed) has no process: its memory goes back at once.
             var memoryOf = made.ToDictionary(m => m.Server, m => (RunSlots.Lease?)m.Memory);
-            memoryOf[warm] = warmMemory;
+            memoryOf[warm] = warmMemory.Lease;
             if (servers.Count > 1)
                 options.Log($"{name}: {servers.Count} warm servers share {warmIds.Count} warm mutants");
 
@@ -767,12 +890,13 @@ public static class ProjectRunner
                 WarmBaseline = warm.Baseline,
                 TestMap = testMap,
                 Planned = planned,
-                FreshMap = freshMapBusy.Time,
+                FreshMap = freshMapBusy.Time + (discoveryFor == freshMapBusy ? discoveryBusy.Time : TimeSpan.Zero),
                 FreshUnits = freshUnits?.Count ?? 0,
                 FreshCompared = freshCompared,
                 FreshDiffering = freshDiffering,
                 WarmServers = servers.Count,
                 PeakMemory = baseline.PeakMemory,
+                TestMapGroups = warm.MapGroups,
                 CoverageDone = coverageDone,
             };
         }

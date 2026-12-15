@@ -20,6 +20,9 @@ internal sealed class WarmServer(
     private HashSet<string> _known = []; // the baseline's test uids
     private readonly Dictionary<string, string> _names = new(); // uid -> display name, from the updates
 
+    /// <summary>How many groups the per-test map ran first (0: each test alone).</summary>
+    public int MapGroups { get; private set; }
+
     /// <summary>How many times the process was restarted.</summary>
     public int Restarts { get; private set; }
 
@@ -48,14 +51,42 @@ internal sealed class WarmServer(
     /// it (its uid, or its display name when the framework ignores uids) and the uids reported back.</summary>
     public sealed record SoloRun(string Uid, HashSet<int> Ids, TimeSpan? Duration, string Selector, HashSet<string> Results);
 
-    /// <summary>Starts the process and runs the baseline: every test must pass. Returns the number of tests.</summary>
-    public async Task<int> StartAsync()
+    /// <summary>
+    /// Starts the process and runs the baseline: every test must pass. Returns the number of tests. Cancelling
+    /// <paramref name="abort" /> stops it (M2 T8: a server started beside the coverage run, which found nothing for it
+    /// to test): before the launch, nothing starts; during the baseline, the process is stopped at once; either way it
+    /// throws <see cref="OperationCanceledException" />, and the server can be started again.
+    /// </summary>
+    public async Task<int> StartAsync(CancellationToken abort = default)
     {
+        abort.ThrowIfCancellationRequested();
         control.SetActive(-1);
         var start = Stopwatch.StartNew();
         await LaunchAsync();
+        // Registered after the launch: when already cancelled, it stops the new process at once.
+        using var stopOnAbort = abort.Register(() =>
+        {
+            MtpSession? session;
+            lock (_sessionGate)
+            {
+                session = _session;
+                _session = null;
+            }
+
+            if (session is not null) _ = session.StopAsync().ContinueWith(t => _ = t.Exception, TaskScheduler.Default);
+        });
         StartTime = start.Elapsed;
-        var (finals, elapsed) = await RunAsync(null, options.BaselineTimeout);
+        Dictionary<string, string> finals;
+        TimeSpan elapsed;
+        try
+        {
+            (finals, elapsed) = await RunAsync(null, options.BaselineTimeout);
+        }
+        catch (Exception e) when (abort.IsCancellationRequested && e is not OperationCanceledException)
+        {
+            throw new OperationCanceledException("the warm server was stopped during its baseline", e, abort);
+        }
+
         var states = finals.Values.ToList();
         // Only tests that ran and passed: selecting a test the full suite skips can run it (NUnit runs an [Explicit]
         // test named in the request), which changes what the suite tests.
@@ -86,10 +117,50 @@ internal sealed class WarmServer(
     /// reached, and its time. A test that fails alone or reports no result (order-dependent) gets no time: the mutants
     /// it reached then run the full suite, since running it alone would fail with no mutant active.
     /// </summary>
-    public async Task<Dictionary<string, SoloRun>> MapCoverageAsync()
+    /// <remarks>
+    /// With <paramref name="groups" /> (each test's class, fixture or Expecto list) and <paramref name="targets" />
+    /// (the mutants to be run), each group runs first as one request, and only the tests of groups that reach a target
+    /// run alone (M2 T8: a changed-code run's handful of mutants, where mapping each of FSharpx's 1,006 tests took
+    /// 163 s). The others are listed with no mutant reached and no time. A group that fails, hangs or reports fewer
+    /// results has its tests run alone.
+    /// </remarks>
+    public async Task<Dictionary<string, SoloRun>> MapCoverageAsync(IReadOnlyDictionary<string, string>? groups = null,
+        IReadOnlySet<int>? targets = null)
     {
         var result = new Dictionary<string, SoloRun>();
-        foreach (var uid in _passing)
+        IEnumerable<string> alone = _passing;
+        if (groups is not null && targets is not null)
+        {
+            var units = _passing.GroupBy(uid => groups.GetValueOrDefault(uid, $"test {uid}")).Select(g => g.ToList()).ToList();
+            var toMap = new List<string>();
+            var skipped = 0;
+            foreach (var unit in units)
+            {
+                if (unit.Count == 1)
+                {
+                    toMap.Add(unit[0]);
+                    continue;
+                }
+
+                var group = await GroupHitsAsync(unit);
+                if (group is not { } g || g.Hits.Overlaps(targets))
+                {
+                    toMap.AddRange(unit);
+                    continue;
+                }
+
+                skipped += unit.Count;
+                foreach (var uid in unit)
+                    result[uid] = new SoloRun(uid, [], null, g.ByName ? _names.GetValueOrDefault(uid, uid) : uid, []);
+            }
+
+            MapGroups = units.Count;
+            options.Log($"  per-test coverage: {units.Count} groups run first; {toMap.Count} tests in those reaching the "
+                        + $"{targets.Count} mutants run alone, {skipped} others not");
+            alone = toMap;
+        }
+
+        foreach (var uid in alone)
         {
             control.ClearHits();
             var selector = uid;
@@ -140,6 +211,40 @@ internal sealed class WarmServer(
 
         control.ClearHits();
         return result;
+    }
+
+    /// <summary>
+    /// The sites one group of tests reaches, run as one request with no mutant active, and whether its tests had to be
+    /// selected by display name (Expecto); null when the group can't stand for its tests (a failure, a hang, fewer
+    /// results), and they run alone.
+    /// </summary>
+    private async Task<(HashSet<int> Hits, bool ByName)?> GroupHitsAsync(List<string> uids)
+    {
+        control.ClearHits();
+        var byName = false;
+        Dictionary<string, string> finals;
+        try
+        {
+            (finals, _) = await RunAsync(uids, _timeout);
+            if (finals.Count == 0)
+            {
+                // As in the solo runs: Expecto's adapter selects by display name only.
+                control.ClearHits();
+                byName = true;
+                (finals, _) = await RunAsync(uids.Select(u => _names.GetValueOrDefault(u, u)).Distinct().ToList(), _timeout);
+            }
+        }
+        catch (Exception e) when (e is not FrameworkFailureException)
+        {
+            options.Log($"  per-test coverage: a group of {uids.Count} tests failed together ({e.GetType().Name}); {await RecoverAsync()}; its tests run alone");
+            if (Broken) throw new FrameworkFailureException("per-test coverage: the test process could not be restarted after a group of tests failed together");
+            return null;
+        }
+
+        var hits = control.ReadHits();
+        if (Foreign(finals) is { } node)
+            throw new FrameworkFailureException($"per-test coverage: running a group of tests with no mutant active failed outside any test (node '{node}'). The test framework can't serve a second request in one process.");
+        return finals.Count >= uids.Count && !finals.Values.Any(IsFailure) ? (hits, byName) : null;
     }
 
     /// <summary>
@@ -306,8 +411,11 @@ internal sealed class WarmServer(
         {
             ["INSTAR_MUTANT_FILE"] = control.Path,
         };
-        _session = await MtpSession.LaunchAsync(testAssembly, environment);
+        var session = await MtpSession.LaunchAsync(testAssembly, environment);
+        lock (_sessionGate) _session = session;
     }
+
+    private readonly object _sessionGate = new();
 
     private async Task RestartAsync()
     {
@@ -331,8 +439,13 @@ internal sealed class WarmServer(
 
     private async Task StopAsync()
     {
-        var session = _session;
-        _session = null;
+        MtpSession? session;
+        lock (_sessionGate)
+        {
+            session = _session;
+            _session = null;
+        }
+
         if (session is not null) await session.StopAsync();
     }
 

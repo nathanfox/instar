@@ -199,6 +199,30 @@ let hostWith (freshTests: FreshTests) (processes: int) (prepared: Prepared) (hit
     |> Async.AwaitTask
     |> Async.RunSynchronously
 
+/// Runs some of one test application's mutants through the host with up to `processes` test processes, building the
+/// per-test map as asked, in a work folder of its own.
+let hostMapping
+    (testMap: TestMap)
+    (processes: int)
+    (prepared: Prepared)
+    (hitCapacity: int)
+    (mutants: int list)
+    (assembly: string)
+    =
+    let options =
+        HostOptions(Log = Action<string>(appendLine prepared.Log), TestMap = testMap, Parallel = processes)
+
+    let work =
+        Path.Combine(
+            Path.GetDirectoryName prepared.Root,
+            $"work-map-{testMap}-{processes}",
+            Path.GetFileNameWithoutExtension assembly
+        )
+
+    ProjectRunner.RunAsync(assembly, mutants, hitCapacity, work, options)
+    |> Async.AwaitTask
+    |> Async.RunSynchronously
+
 /// Runs one test application's live mutants through the host.
 let host (prepared: Prepared) (hitCapacity: int) (assembly: string) =
     hostWith FreshTests.Auto 1 prepared hitCapacity assembly
