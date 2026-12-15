@@ -66,7 +66,9 @@ and `instar.log`.
 and `--tests <glob>` choose the projects to mutate and the test projects (repeatable); `--mutate <glob>` chooses
 projects (`.fsproj`) or source files, such as `src/Parser/**` (repeatable); `--target-framework` picks the framework
 for multi-targeted projects; `--parallel <n>` caps the test processes running at once (default: half the logical
-processors; test projects run side by side, and a project's mutants spread across several test processes);
+processors; test projects run side by side, and a project's mutants spread across several test processes, as many
+as fit in 80% of the memory available when the run starts, each counted at its coverage run's peak plus a quarter; a
+test process the kernel kills while others run, out of memory most likely, runs again alone);
 `--sample <n>` and `--seed` run a random sample; `--output` moves `.instar`; `--config`
 names the configuration file; `--verbose` shows more.
 

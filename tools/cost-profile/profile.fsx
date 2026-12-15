@@ -102,6 +102,7 @@ type Fixed =
         /// The fresh-process coverage map (M2 T3; 0 in older reports).
         FreshMap: float
         FreshUnits: int
+        PeakMemory: int64
         Restarts: int
         Mutants: float
     }
@@ -123,6 +124,7 @@ let fixedCosts =
                     TestMap = p.GetProperty("testMap").GetDouble()
                     FreshMap = tryProp p "freshMap" |> Option.map _.GetDouble() |> Option.defaultValue 0.0
                     FreshUnits = tryProp p "freshUnits" |> Option.map _.GetInt32() |> Option.defaultValue 0
+                    PeakMemory = tryProp p "peakMemory" |> Option.map _.GetInt64() |> Option.defaultValue 0L
                     Restarts = p.GetProperty("restarts").GetInt32()
                     Mutants = p.GetProperty("mutants").GetDouble()
                 }
@@ -294,6 +296,7 @@ let section (p: Fixed) : Section =
             $"## {p.Name}"
             ""
             $"- **Tests:** {p.Tests}; **restarts:** {p.Restarts}"
+            + (if p.PeakMemory > 0L then $"; **coverage run's peak memory:** {p.PeakMemory / 1048576L} MB" else "")
             $"- **Fixed costs:** {seconds fixedTotal}: coverage run {seconds p.CoverageRun}, warm start {seconds p.WarmStart}, warm baseline {seconds p.WarmBaseline}, per-test map {seconds p.TestMap}"
                 + (if p.FreshUnits > 0 then $", fresh-process map {seconds p.FreshMap} ({p.FreshUnits} units)" else "")
             ""

@@ -57,10 +57,12 @@ public sealed record HostOptions
     public int Parallel { get; init; } = 1;
 
     /// <summary>
-    /// Slots shared by every test project of a run: each run of tests (a coverage run, a baseline, a mutant's request,
-    /// a fresh or cold process) takes one while it runs, so at most that many run at once. Null: no shared cap.
+    /// Slots and memory shared by every test project of a run: each run of tests (a coverage run, a baseline, a
+    /// mutant's request, a fresh or cold process) takes a slot while it runs, with its project's expected memory for a
+    /// process of its own, so at most that many run at once and within the budget. Null: the project's own, with
+    /// <see cref="Parallel" /> slots and no memory budget.
     /// </summary>
-    public SemaphoreSlim? Slots { get; init; }
+    public RunSlots? Slots { get; init; }
 
     /// <summary>Which tests a mutant that needs a fresh process runs.</summary>
     public FreshTests FreshTests { get; init; } = FreshTests.Auto;

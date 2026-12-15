@@ -50,6 +50,9 @@ public sealed record ProjectResult(
     /// <summary>How many warm servers shared the warm mutants (M2 decision D8).</summary>
     public int WarmServers { get; init; } = 1;
 
+    /// <summary>The coverage run's peak memory in bytes, sampled (0: unknown): the expected size of a test process.</summary>
+    public long PeakMemory { get; init; }
+
     /// <summary>With <see cref="FreshTests.Both" />: how many fresh runs were checked against the whole suite.</summary>
     public int FreshCompared { get; init; }
 
@@ -97,6 +100,9 @@ public static class ProjectRunner
 
         public void Add(TimeSpan t) => Interlocked.Add(ref _ticks, t.Ticks);
     }
+
+    /// <summary>The margin over the coverage run's peak memory that a test process is expected to use.</summary>
+    internal const double MemoryMargin = 1.25;
 
     /// <summary>A warm try that a retry follows, for the retry's note.</summary>
     private static string FirstTry(MutantOutcome o) => $"warm: {o.Status}, {o.Note}";
@@ -161,29 +167,37 @@ public static class ProjectRunner
         // while waiting for another. Stopping (another project stopped, or a worker here failed) ends the waits.
         using var projectGate = new SemaphoreSlim(Math.Max(1, options.Parallel));
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancel);
+        var slots = options.Slots ?? new RunSlots(options.Parallel, long.MaxValue);
 
-        async Task<T> InSlot<T>(Func<Task<T>> run, Busy? busy = null)
+        // A run in a process of its own holds memory too: the project's expected peak for one test process, known after
+        // the coverage run (M2 T6). Warm servers hold theirs while they live, so their runs take none.
+        long perProcess = 0;
+
+        async Task<T> Timed<T>(Func<Task<T>> run, Busy? busy)
+        {
+            var watch = Stopwatch.StartNew();
+            try
+            {
+                return await run();
+            }
+            finally
+            {
+                busy?.Add(watch.Elapsed);
+            }
+        }
+
+        async Task<T> InSlot<T>(Func<Task<T>> run, Busy? busy = null, long memory = 0) =>
+            (await InSlotSharing(run, busy, memory)).Result;
+
+        // With whether another run held a slot meanwhile: a SIGKILL then may be the memory they used together.
+        async Task<(T Result, bool Shared)> InSlotSharing<T>(Func<Task<T>> run, Busy? busy, long memory)
         {
             await projectGate.WaitAsync(stop.Token);
             try
             {
-                if (options.Slots is { } slots) await slots.WaitAsync(stop.Token);
-                try
-                {
-                    var watch = Stopwatch.StartNew();
-                    try
-                    {
-                        return await run();
-                    }
-                    finally
-                    {
-                        busy?.Add(watch.Elapsed);
-                    }
-                }
-                finally
-                {
-                    options.Slots?.Release();
-                }
+                using var lease = await slots.TakeAsync(memory, stop.Token);
+                var result = await Timed(run, busy);
+                return (result, lease.Shared);
             }
             finally
             {
@@ -191,14 +205,39 @@ public static class ProjectRunner
             }
         }
 
+        // With every slot of the run, so no other test process runs tests meanwhile: for a run the kernel killed while
+        // others ran (SIGKILL, most likely out of memory), whose crash may say nothing about its mutant; one killed
+        // with nothing else running is the mutant's doing, and isn't run again. Not under this project's gate, which
+        // its other workers hold while they wait for a slot.
+        async Task<T> Alone<T>(Func<Task<T>> run, Busy? busy, long memory)
+        {
+            using var lease = await slots.TakeAllAsync(memory, stop.Token);
+            return await Timed(run, busy);
+        }
+
         // 1. Coverage.
         var coverageFile = Path.Combine(workDirectory, $"{name}.coverage.txt");
         File.Delete(coverageFile); // a file left by an earlier run must not pass for this run's coverage
-        var baseline = await InSlot(() => TestProcess.RunAsync(testAssembly,
+        Task<TestProcess.Result> CoverageRun() => TestProcess.RunAsync(testAssembly,
             new Dictionary<string, string?>(options.Environment) { ["INSTAR_COVERAGE_FILE"] = coverageFile },
-            options.BaselineTimeout));
+            options.BaselineTimeout);
+        // Its memory isn't known before it has run, so test projects' coverage runs can exhaust it together.
+        var (baseline, coverageShared) = await InSlotSharing(CoverageRun, null, 0);
+        if (MtpSession.KilledBySignal(baseline.ExitCode) && coverageShared)
+        {
+            options.Log($"{name}: the coverage run was killed (SIGKILL) while other test processes ran; running it again alone");
+            File.Delete(coverageFile);
+            baseline = await Alone(CoverageRun, null, 0);
+        }
+
         var coverageDone = DateTime.UtcNow;
-        options.Log($"{name}: coverage run: exit {baseline.ExitCode}, {baseline.Duration.TotalMilliseconds:F0} ms");
+        options.Log($"{name}: coverage run: exit {baseline.ExitCode}, {baseline.Duration.TotalMilliseconds:F0} ms"
+                    + (baseline.PeakMemory > 0 ? $", {RunSlots.Size(baseline.PeakMemory)} at most" : ""));
+        // A margin over the coverage run's peak: a mutant can use more, and sampling can miss a spike.
+        perProcess = (long)(baseline.PeakMemory * MemoryMargin);
+        if (perProcess > 0 && slots.Memory < long.MaxValue && slots.Memory / perProcess < options.Parallel)
+            options.Log($"{name}: about {RunSlots.Size(perProcess)} a test process: at most {Math.Max(1, slots.Memory / perProcess)} "
+                        + $"of its own at once in the run's {RunSlots.Size(slots.Memory)} of memory");
         if (baseline.TimedOut)
             throw new BaselineFailedException($"{name}: the tests took longer than {options.BaselineTimeout.TotalSeconds:F0} s with no mutant active");
         if (baseline.ExitCode != 0)
@@ -246,14 +285,22 @@ public static class ProjectRunner
         // mutants' classes stay unknown.
         if (toTest.Count == 0)
             return new ProjectResult(testAssembly, 0, baseline.Duration, covered, once, testsReaching, outcomes, 0)
-            { Planned = planned, CoverageDone = coverageDone };
+            { Planned = planned, CoverageDone = coverageDone, PeakMemory = baseline.PeakMemory };
 
         var coldLimit = TimeSpan.FromMilliseconds(Math.Max(15_000, baseline.Duration.TotalMilliseconds * 5));
 
         async Task<MutantOutcome> Cold(int id, string why, Busy busy)
         {
-            var r = await InSlot(() => TestProcess.RunAsync(testAssembly,
-                new Dictionary<string, string?>(options.Environment) { ["INSTAR_ACTIVE"] = id.ToString() }, coldLimit), busy);
+            Task<TestProcess.Result> Run() => TestProcess.RunAsync(testAssembly,
+                new Dictionary<string, string?>(options.Environment) { ["INSTAR_ACTIVE"] = id.ToString() }, coldLimit);
+            var (r, shared) = await InSlotSharing(Run, busy, perProcess);
+            if (MtpSession.KilledBySignal(r.ExitCode) && shared)
+            {
+                options.Log($"  {name} #{id}: killed (SIGKILL) while other test processes ran; running it again alone");
+                r = await Alone(Run, busy, perProcess);
+                why += "; run again alone, as the first run was killed (SIGKILL) while other test processes ran";
+            }
+
             return new MutantOutcome(id, TestProcess.StatusOf(r), r.Duration, RunMode.Cold,
                 r.TimedOut ? $"{why}; stopped at the time limit"
                 : r.ExitCode == 1 ? $"{why}; exit 1 (tests failed under the framework's own runner, or an unhandled failure)"
@@ -262,6 +309,9 @@ public static class ProjectRunner
         }
 
         // 2. The warm process.
+        // The first warm server's memory, held while it lives (declared first, so it's given back after the server has
+        // stopped): granted over the budget if need be, as the project can't do without it.
+        using var warmMemory = slots.Reserve(perProcess, force: true);
         using var control = new ControlFile(Path.Combine(workDirectory, $"{name}.control"), hitCapacity);
         await using var warm = new WarmServer(testAssembly, control, options);
         var tests = await InSlot(() => warm.StartAsync());
@@ -368,7 +418,7 @@ public static class ProjectRunner
             {
                 try
                 {
-                    groups = await InSlot(() => fresh.DiscoverGroupsAsync(options.LimitFor(baseline.Duration)), freshMapBusy);
+                    groups = await InSlot(() => fresh.DiscoverGroupsAsync(options.LimitFor(baseline.Duration)), freshMapBusy, perProcess);
                 }
                 catch (Exception e) when (e is not (FrameworkFailureException or OperationCanceledException))
                 {
@@ -406,11 +456,12 @@ public static class ProjectRunner
                 var selectors = map is null && byName
                     ? ByName()
                     : uids.Select(u => map?.GetValueOrDefault(u)?.Selector ?? u).Distinct().ToList();
-                var r = await InSlot(() => fresh.RunAsync(-1, selectors, unitLimit), freshMapBusy);
+                // A unit that fails (killed for memory included) just leaves its mutants to the whole suite.
+                var r = await InSlot(() => fresh.RunAsync(-1, selectors, unitLimit), freshMapBusy, perProcess);
                 if (r.Finals.Count == 0 && !r.TimedOut && r.Crash is null && !byName)
                 {
                     selectors = ByName();
-                    r = await InSlot(() => fresh.RunAsync(-1, selectors, unitLimit), freshMapBusy);
+                    r = await InSlot(() => fresh.RunAsync(-1, selectors, unitLimit), freshMapBusy, perProcess);
                 }
 
                 var usable = !r.TimedOut && r.Crash is null && r.Finals.Count >= uids.Count &&
@@ -483,13 +534,24 @@ public static class ProjectRunner
         {
             var selection = selectedTests ? await FreshTestsFor(id) : wholeSuite;
             var limit = options.LimitFor(selection.Expected);
-            var r = await InSlot(() => fresh.RunAsync(id, selection.Selectors, limit), busy);
+            // A run killed with SIGKILL while others ran runs again alone: the kernel's out-of-memory killer picks the
+            // largest process, which says nothing about its mutant (M2 T6: FSharpx's survivors reported crashed).
+            async Task<FreshServer.Run> Run(int active, IReadOnlyCollection<string>? selectors)
+            {
+                var (run, shared) = await InSlotSharing(() => fresh.RunAsync(active, selectors, limit), busy, perProcess);
+                if (!run.Killed || !shared) return run;
+                options.Log($"  {name} #{id}: a fresh process was killed (SIGKILL) while other test processes ran; running it again alone");
+                why += "; run again alone, as a process was killed (SIGKILL) while other test processes ran";
+                return await Alone(() => fresh.RunAsync(active, selectors, limit), busy, perProcess);
+            }
+
+            var r = await Run(id, selection.Selectors);
             if (!r.Hits.Contains(id) && !r.TimedOut && r.Crash is null && selection.Selectors is not null)
             {
                 // The tests that reached it alone didn't reach it with the mutant active: the whole suite decides.
                 selection = wholeSuite;
                 limit = options.LimitFor(selection.Expected);
-                r = await InSlot(() => fresh.RunAsync(id, null, limit), busy);
+                r = await Run(id, null);
                 why += "; the whole suite, as the tests that reach it didn't run it";
             }
 
@@ -516,7 +578,7 @@ public static class ProjectRunner
             {
                 // A failure outside the baseline's tests: the mutant broke test loading (a kill), unless the same
                 // selection fails that way with no mutant active too.
-                var check = await InSlot(() => fresh.RunAsync(-1, selection.Selectors, limit), busy);
+                var check = await Run(-1, selection.Selectors);
                 return !check.TimedOut && check.Crash is null && WarmServer.Foreign(check.Finals, warm.Known) is null &&
                        !check.Finals.Values.Any(WarmServer.IsFailure)
                     ? Outcome(MutantStatus.Killed, $"a failure outside any test (node '{node}'), which the run with no mutant active didn't have")
@@ -531,6 +593,19 @@ public static class ProjectRunner
         }
 
         // 3. The mutants.
+        // A warm server killed with SIGKILL while others ran (restarted since): the mutant runs again on it with no
+        // other test process running, as the out-of-memory killer most likely sent it.
+        async Task<(MutantOutcome Outcome, bool Executed)> WarmTry(int id, WarmServer server,
+            Func<Task<(MutantOutcome Outcome, bool Executed, bool Killed)>> run, Busy busy)
+        {
+            var (r, shared) = await InSlotSharing(run, busy, 0);
+            if (!r.Killed || !shared || server.Broken) return (r.Outcome, r.Executed);
+            options.Log($"  {name} #{id}: the warm process was killed (SIGKILL) while other test processes ran; running it again alone");
+            var again = await Alone(run, busy, 0);
+            return (again.Outcome with { Note = $"{again.Outcome.Note}; run again alone, as the first try's process was killed (SIGKILL) while other test processes ran" },
+                again.Executed);
+        }
+
         async Task<MutantOutcome> Warm(int id, WarmServer warm, Busy busy)
         {
             (MutantOutcome Outcome, bool Executed) run;
@@ -544,13 +619,13 @@ public static class ProjectRunner
                 // selectors reported then.
                 var selectors = uids.Select(u => map![u].Selector).Distinct().ToList();
                 var expectedCount = uids.SelectMany(u => map![u].Results).Distinct().Count();
-                run = await InSlot(() => warm.RunMutantAsync(id, selectors, options.LimitFor(expected), expectedCount), busy);
+                run = await WarmTry(id, warm, () => warm.RunMutantAsync(id, selectors, options.LimitFor(expected), expectedCount), busy);
                 run.Outcome = run.Outcome with { Selected = uids.Count, Expected = expected };
                 selected = true;
             }
             else
             {
-                run = await InSlot(() => warm.RunMutantAsync(id), busy);
+                run = await WarmTry(id, warm, () => warm.RunMutantAsync(id), busy);
             }
 
             // A per-instance lazy: only a kill counts warm. Another object may hold a value computed earlier in this
@@ -568,7 +643,7 @@ public static class ProjectRunner
             // control file, or tests that don't reach it this time). The full suite gets one more try.
             if (selected)
             {
-                var full = await InSlot(() => warm.RunMutantAsync(id), busy);
+                var full = await WarmTry(id, warm, () => warm.RunMutantAsync(id), busy);
                 // The first try's outcome stays in the note: a hang or crash there restarted the process.
                 if (full.Executed)
                     return full.Outcome with { Note = $"full suite, as the tests that reach it didn't run it ({FirstTry(run.Outcome)}): {full.Outcome.Note}" };
@@ -593,14 +668,22 @@ public static class ProjectRunner
         var warmIds = toTest.Where(id => !once.Contains(id)).ToList();
         var serverCount = ServersFor(options.Parallel, warmIds.Select(WarmRun).ToList(), warm.Baseline);
         // Every extra server is registered as it's made, so the finally below stops it whatever happens to the others.
-        var made = new ConcurrentBag<(WarmServer Server, ControlFile Control)>();
+        // Each holds its memory while it lives: a server that doesn't fit in the run's memory now isn't started.
+        var made = new ConcurrentBag<(WarmServer Server, ControlFile Control, RunSlots.Lease Memory)>();
+        var noMemory = 0;
         try
         {
             var started = await Task.WhenAll(Enumerable.Range(1, serverCount - 1).Select(async i =>
             {
+                if (slots.Reserve(perProcess, force: false) is not { } memory)
+                {
+                    Interlocked.Increment(ref noMemory);
+                    return null;
+                }
+
                 var c = new ControlFile(Path.Combine(workDirectory, $"{name}.control-{i}"), hitCapacity);
                 var server = new WarmServer(testAssembly, c, options);
-                made.Add((server, c));
+                made.Add((server, c, memory));
                 try
                 {
                     await InSlot(() => server.StartAsync());
@@ -610,11 +693,17 @@ public static class ProjectRunner
                                               or InvalidOperationException or TimeoutException)
                 {
                     options.Log($"{name}: warm server {i + 1} didn't start ({e.Message}); its share goes to the others");
+                    memory.Dispose();
                     return null;
                 }
             }));
             var servers = new List<WarmServer> { warm };
             servers.AddRange(started.OfType<WarmServer>());
+            if (noMemory > 0)
+                options.Log($"{name}: {noMemory} more warm server(s) would have paid, but didn't fit in the run's memory");
+            // A server that broke (its restart failed) has no process: its memory goes back at once.
+            var memoryOf = made.ToDictionary(m => m.Server, m => (RunSlots.Lease?)m.Memory);
+            memoryOf[warm] = warmMemory;
             if (servers.Count > 1)
                 options.Log($"{name}: {servers.Count} warm servers share {warmIds.Count} warm mutants");
 
@@ -648,6 +737,7 @@ public static class ProjectRunner
                 {
                     while (!stop.IsCancellationRequested)
                     {
+                        if (server is { Broken: true }) memoryOf[server]?.Dispose();
                         var takesWarm = server is not null && (!server.Broken || servers.All(s => s.Broken));
                         if (takesWarm && warmQueue.TryDequeue(out var w)) await RunMutant(w, server);
                         else if (freshQueue.TryDequeue(out var f)) await RunMutant(f, server);
@@ -682,15 +772,17 @@ public static class ProjectRunner
                 FreshCompared = freshCompared,
                 FreshDiffering = freshDiffering,
                 WarmServers = servers.Count,
+                PeakMemory = baseline.PeakMemory,
                 CoverageDone = coverageDone,
             };
         }
         finally
         {
-            foreach (var (server, c) in made)
+            foreach (var (server, c, memory) in made)
             {
                 await server.DisposeAsync();
                 c.Dispose();
+                memory.Dispose();
             }
         }
     }

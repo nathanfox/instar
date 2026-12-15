@@ -740,9 +740,9 @@ let private test
 
         let setup = started.Elapsed
 
-        // One cap for the whole run: every test project's runs of tests share these slots (M2 decision D8). Not
-        // disposed: a SemaphoreSlim holds nothing to release unless its wait handle is asked for, and this one's isn't.
-        let slots = new Threading.SemaphoreSlim(settings.Parallel)
+        // One cap for the whole run: every test project's runs of tests share these slots (M2 decision D8), and the
+        // memory available now, which each test process holds its project's expected share of (M2 T6).
+        let slots = RunSlots(settings.Parallel, RunSlots.AvailableMemory())
 
         let isSerial (project: string) =
             settings.SerialTests
@@ -873,7 +873,7 @@ let private test
 
         if assemblies.Length > 1 then
             o.Say
-                $"Testing {assemblies.Length} test projects at once, at most {settings.Parallel} test processes running"
+                $"Testing {assemblies.Length} test projects at once, at most {settings.Parallel} test processes running, within {RunSlots.Size slots.Memory} of memory"
 
         let testingStarted = DateTime.UtcNow
 

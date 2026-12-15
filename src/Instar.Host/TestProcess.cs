@@ -12,9 +12,11 @@ public static class TestProcess
     /// <summary>
     /// The result of one run: its exit code (-1 when it timed out), duration, and output (standard output, then
     /// standard error: what was read by the time the run ended, which a child process holding the pipes open can cut
-    /// short).
+    /// short), and the most memory the process was seen to use (its working set, sampled; 0 when it couldn't be read).
     /// </summary>
-    public sealed record Result(int ExitCode, TimeSpan Duration, bool TimedOut, string Output = "");
+    public sealed record Result(int ExitCode, TimeSpan Duration, bool TimedOut, string Output = "", long PeakMemory = 0);
+
+    private static readonly TimeSpan SampleEvery = TimeSpan.FromMilliseconds(200);
 
     /// <summary>
     /// Runs the test application with the environment, and waits at most <paramref name="timeout" />: then the process
@@ -40,9 +42,12 @@ public static class TestProcess
         var output = Pump(process.StandardOutput, outText);
         var error = Pump(process.StandardError, errText);
         using var cts = new CancellationTokenSource(timeout);
+        using var sampling = new CancellationTokenSource();
+        var peak = Sample(process, sampling.Token);
         try
         {
             await process.WaitForExitAsync(cts.Token);
+            await sampling.CancelAsync();
             // A child the tests started (FSharpLint's functional tests run a console) can outlive the test process and
             // hold its output open: stop waiting for the output soon after the exit.
             try
@@ -53,13 +58,39 @@ public static class TestProcess
             {
             }
 
-            return new Result(process.ExitCode, watch.Elapsed, false, Joined(outText, errText));
+            return new Result(process.ExitCode, watch.Elapsed, false, Joined(outText, errText), await peak);
         }
         catch (OperationCanceledException)
         {
+            await sampling.CancelAsync();
             process.Kill(entireProcessTree: true);
-            return new Result(-1, watch.Elapsed, true, Joined(outText, errText));
+            return new Result(-1, watch.Elapsed, true, Joined(outText, errText), await peak);
         }
+    }
+
+    /// <summary>
+    /// The largest working set seen while the process runs (M2 T6: how many test processes fit in memory at once).
+    /// Its peak since start isn't readable everywhere, so it's sampled; a short spike can be missed.
+    /// </summary>
+    private static async Task<long> Sample(Process process, CancellationToken stop)
+    {
+        long peak = 0;
+        try
+        {
+            while (!stop.IsCancellationRequested)
+            {
+                process.Refresh();
+                if (process.HasExited) break;
+                peak = Math.Max(peak, process.WorkingSet64);
+                await Task.Delay(SampleEvery, stop);
+            }
+        }
+        catch (Exception e) when (e is OperationCanceledException or InvalidOperationException
+                                      or System.ComponentModel.Win32Exception or NotSupportedException)
+        {
+        }
+
+        return peak;
     }
 
     // Copies a pipe into the builder until it closes; a pipe that fails (its process killed and disposed) just stops.

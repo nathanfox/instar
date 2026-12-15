@@ -131,7 +131,7 @@ internal sealed class MtpSession
     /// exit code, with the signal that ended it on Unix, and the last lines of what it wrote to standard error since
     /// the last run began (null when nothing). For the note and the log, so a crash can be told from a kill (M2 T6).
     /// </summary>
-    public async Task<(bool Exited, string Exit, string? Error)> DiedAsync(TimeSpan wait)
+    public async Task<(int? Code, string Exit, string? Error)> DiedAsync(TimeSpan wait)
     {
         var watch = Stopwatch.StartNew();
         while (_process.ExitCode is null && watch.Elapsed < wait) await Task.Delay(50);
@@ -147,7 +147,8 @@ internal sealed class MtpSession
         }
 
         var own = Since(error, _errorBefore);
-        return (_process.ExitCode is not null, ExitText(_process.ExitCode), own.Length == 0 ? null : LastLines(own, 20));
+        var code = _process.ExitCode;
+        return (code, ExitText(code), own.Length == 0 ? null : LastLines(own, 20));
     }
 
     private string _errorBefore = "";
@@ -172,6 +173,12 @@ internal sealed class MtpSession
         var at = now.LastIndexOf(tail, StringComparison.Ordinal);
         return (at < 0 ? now : now[(at + tail.Length)..]).Trim();
     }
+
+    /// <summary>
+    /// Whether an exit code says the process was killed with SIGKILL, which Instar sends only after a run's time limit
+    /// (and doesn't report as a crash): on Linux, most likely the out-of-memory killer.
+    /// </summary>
+    internal static bool KilledBySignal(int? code) => code == 137 && !OperatingSystem.IsWindows();
 
     /// <summary>An exit code as a note says it: a code over 128 on Unix is a signal's (128 plus its number).</summary>
     internal static string ExitText(int? code) =>

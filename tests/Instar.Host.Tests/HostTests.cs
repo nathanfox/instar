@@ -133,6 +133,118 @@ public class HostTests
     }
 
     [Fact]
+    public async Task Runs_wait_for_memory_as_well_as_for_a_slot()
+    {
+        // M2 T6: test processes that don't fit in memory at once wait, though slots are free.
+        var slots = new RunSlots(4, memory: 10);
+        var first = await slots.TakeAsync(6, CancellationToken.None);
+        var second = slots.TakeAsync(6, CancellationToken.None);
+        Assert.False(second.IsCompleted);
+        first.Dispose();
+        (await second.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken)).Dispose();
+    }
+
+    [Fact]
+    public async Task A_run_larger_than_the_budget_gets_in_when_nothing_else_runs()
+    {
+        var slots = new RunSlots(4, memory: 10);
+        using var big = await slots.TakeAsync(50, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        Assert.False(slots.TakeAsync(1, CancellationToken.None).IsCompleted);
+    }
+
+    [Fact]
+    public async Task Running_alone_waits_for_the_others_and_holds_back_later_runs()
+    {
+        var slots = new RunSlots(3, long.MaxValue);
+        var a = await slots.TakeAsync(0, CancellationToken.None);
+        var b = await slots.TakeAsync(0, CancellationToken.None);
+        var alone = slots.TakeAllAsync(0, CancellationToken.None);
+        // Waiters are served in order: a run after it doesn't take the free slot and starve it.
+        var later = slots.TakeAsync(0, CancellationToken.None);
+        Assert.False(alone.IsCompleted);
+        Assert.False(later.IsCompleted);
+        a.Dispose();
+        b.Dispose();
+        var lease = await alone.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        Assert.False(later.IsCompleted);
+        lease.Dispose();
+        (await later.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken)).Dispose();
+    }
+
+    [Fact]
+    public async Task A_warm_server_holds_memory_without_a_slot()
+    {
+        var slots = new RunSlots(2, memory: 10);
+        using var first = slots.Reserve(8, force: true);
+        Assert.NotNull(first);
+        // A second server is started only if it fits; a project's first is granted over the budget.
+        Assert.Null(slots.Reserve(8, force: false));
+        using var forced = slots.Reserve(8, force: true);
+        Assert.NotNull(forced);
+        // With nothing holding a slot, a run still gets in.
+        using var run = await slots.TakeAsync(8, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task A_cancelled_waiter_lets_the_next_one_in()
+    {
+        var slots = new RunSlots(1, long.MaxValue);
+        var held = await slots.TakeAsync(0, CancellationToken.None);
+        using var stop = new CancellationTokenSource();
+        var alone = slots.TakeAllAsync(0, stop.Token);
+        var next = slots.TakeAsync(0, CancellationToken.None);
+        await stop.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => alone);
+        held.Dispose();
+        (await next.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken)).Dispose();
+    }
+
+    [Fact]
+    public async Task A_run_that_needs_no_memory_of_its_own_waits_only_for_a_slot()
+    {
+        // A warm server's run: its memory is held by the server, so warm servers over the budget don't make every run
+        // wait for the others.
+        var slots = new RunSlots(4, memory: 10);
+        using var servers = slots.Reserve(16, force: true);
+        using var a = await slots.TakeAsync(0, TestContext.Current.CancellationToken);
+        using var b = await slots.TakeAsync(0, TestContext.Current.CancellationToken)
+            .WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        Assert.False(slots.TakeAsync(4, TestContext.Current.CancellationToken).IsCompleted);
+    }
+
+    [Fact]
+    public async Task A_run_knows_whether_another_ran_beside_it()
+    {
+        // A SIGKILL is run again alone only if the run shared the machine: alone, it's the mutant's doing.
+        var slots = new RunSlots(4, long.MaxValue);
+        var alone = await slots.TakeAsync(0, TestContext.Current.CancellationToken);
+        Assert.False(alone.Shared);
+        alone.Dispose();
+        var first = await slots.TakeAsync(0, TestContext.Current.CancellationToken);
+        var second = await slots.TakeAsync(0, TestContext.Current.CancellationToken);
+        second.Dispose();
+        Assert.True(first.Shared);
+        Assert.True(second.Shared);
+        first.Dispose();
+    }
+
+    [Fact]
+    public void A_process_that_exited_before_connecting_back_gives_its_exit_code()
+    {
+        Assert.Equal(137, FreshServer.LaunchExitCode(
+            "The Microsoft.Testing.Platform.ServerMode.Client.Protocol application 'x.dll' exited with code 137 before connecting back. "));
+        Assert.Null(FreshServer.LaunchExitCode("the test process didn't start within 60 s"));
+    }
+
+    [Fact]
+    public void Exit_code_137_on_Unix_is_a_SIGKILL()
+    {
+        Assert.Equal(!OperatingSystem.IsWindows(), MtpSession.KilledBySignal(137));
+        Assert.False(MtpSession.KilledBySignal(134));
+        Assert.False(MtpSession.KilledBySignal(null));
+    }
+
+    [Fact]
     public async Task A_project_stopped_by_another_starts_no_test_process()
     {
         // M2 T6: when one test project of a run can't produce verdicts, the others are cancelled.

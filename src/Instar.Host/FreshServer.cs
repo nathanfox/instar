@@ -25,14 +25,20 @@ internal sealed class FreshServer(
 
     /// <summary>
     /// One run: each test's final state by uid, the time from launch to the last result (or to the limit, or the
-    /// failure), whether it hit its limit or the process failed (the exception's type), and the sites it reached.
+    /// failure), whether it hit its limit or the process failed (the exception's type and how it ended), the sites it
+    /// reached, and the exit code of a process that failed (null when it didn't, or hadn't exited).
     /// </summary>
     public sealed record Run(
         Dictionary<string, string> Finals,
         TimeSpan Elapsed,
         bool TimedOut,
         string? Crash,
-        HashSet<int> Hits);
+        HashSet<int> Hits,
+        int? ExitCode = null)
+    {
+        /// <summary>Killed with SIGKILL while running: most likely by the out-of-memory killer.</summary>
+        public bool Killed => Crash is not null && MtpSession.KilledBySignal(ExitCode);
+    }
 
     /// <summary>
     /// Starts a process with <paramref name="active" /> as the active mutant (-1: none), runs the tests (the selectors,
@@ -45,6 +51,7 @@ internal sealed class FreshServer(
         var elapsed = TimeSpan.Zero;
         var timedOut = false;
         string? crash = null;
+        int? exitCode = null;
         using var control = new ControlFile(Path.Combine(workDirectory, $"{name}.fresh-{Interlocked.Increment(ref _runs)}.control"), hitCapacity);
         var watch = Stopwatch.StartNew();
         await WithSession(control, active, active >= 0 ? $"mutant {active}, fresh" : "a fresh run with no mutant", async session =>
@@ -60,14 +67,15 @@ internal sealed class FreshServer(
 
             elapsed = watch.Elapsed;
             return !timedOut;
-        }, (e, exit) =>
+        }, (e, exit, code) =>
         {
             crash = $"{e.GetType().Name}, {exit}";
+            exitCode = code;
             elapsed = watch.Elapsed;
         });
 
         // Read after the process is gone: the hit map holds everything it reached, children included.
-        return new Run(finals, elapsed, timedOut, crash, control.ReadHits());
+        return new Run(finals, elapsed, timedOut, crash, control.ReadHits(), exitCode);
     }
 
     /// <summary>
@@ -84,18 +92,28 @@ internal sealed class FreshServer(
         {
             groups = await session.DiscoverGroupsAsync(limit);
             return true;
-        }, (e, _) => failure = e);
+        }, (e, _, _) => failure = e);
         return groups ?? throw new InvalidOperationException("test discovery failed", failure);
     }
 
     /// <summary>
+    /// The exit code in the client's message for a process that exited before connecting back ("… exited with code N
+    /// before connecting back"), if there is one.
+    /// </summary>
+    internal static int? LaunchExitCode(string message) =>
+        System.Text.RegularExpressions.Regex.Match(message, @"exited with code (-?\d+) before connecting back") is
+            { Success: true } m && int.TryParse(m.Groups[1].Value, out var code)
+            ? code
+            : null;
+
+    /// <summary>
     /// Launches a process on <paramref name="control" /> with <paramref name="active" />, runs <paramref name="use" />
     /// (whose result says whether the process can exit cleanly), and stops it; a failure goes to
-    /// <paramref name="failed" />, with the process's exit code (its standard error goes to the log, headed by
+    /// <paramref name="failed" />, with how the process ended and its exit code (its standard error goes to the log, headed by
     /// <paramref name="what" />).
     /// </summary>
     private async Task WithSession(ControlFile control, int active, string what, Func<MtpSession, Task<bool>> use,
-        Action<Exception, string> failed)
+        Action<Exception, string, int?> failed)
     {
         control.SetActive(active);
         var environment = new Dictionary<string, string?>(options.Environment)
@@ -122,11 +140,14 @@ internal sealed class FreshServer(
         {
             clean = false;
             var exit = "it didn't start";
+            int? exitCode = null;
             if (session is null)
             {
                 // A process that exits before connecting back: the client's message has its exit code and standard
-                // error (a static initialiser's stack overflow, say).
+                // error (a static initialiser's stack overflow, or the out-of-memory killer while many start at once).
                 options.Log($"  {what}: the test process didn't start: {e.Message}");
+                exitCode = LaunchExitCode(e.Message);
+                if (exitCode is { } c) exit = $"it didn't start, {MtpSession.ExitText(c)}";
             }
             else if (e is TimeoutException)
             {
@@ -134,12 +155,12 @@ internal sealed class FreshServer(
             }
             else
             {
-                var (exited, code, error) = await session.DiedAsync(TimeSpan.FromSeconds(2));
-                exit = code;
-                if (error is not null) options.Log(WarmServer.DiedLine(what, exited, code, error));
+                var (code, text, error) = await session.DiedAsync(TimeSpan.FromSeconds(2));
+                (exit, exitCode) = (text, code);
+                if (error is not null) options.Log(WarmServer.DiedLine(what, code is not null, text, error));
             }
 
-            failed(e, exit);
+            failed(e, exit, exitCode);
         }
         finally
         {

@@ -351,6 +351,7 @@ let build
                         TestMap = run.Result.TestMap
                         FreshMap = run.Result.FreshMap
                         FreshUnits = run.Result.FreshUnits
+                        PeakMemory = run.Result.PeakMemory
                         Restarts = run.Result.Restarts
                         Mutants =
                             run.Result.Outcomes

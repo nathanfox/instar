@@ -132,6 +132,7 @@ let private write (w: Utf8JsonWriter) (report: Report) =
             w.WriteNumber("testMap", milliseconds t.TestMap)
             w.WriteNumber("freshMap", milliseconds t.FreshMap)
             w.WriteNumber("freshUnits", t.FreshUnits)
+            w.WriteNumber("peakMemory", t.PeakMemory)
             w.WriteNumber("restarts", t.Restarts)
             w.WriteNumber("mutants", milliseconds t.Mutants)
             w.WriteEndObject()

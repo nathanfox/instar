@@ -149,6 +149,7 @@ let ``each test project's fixed costs`` () =
             "testMap", "750"
             "freshMap", "2000"
             "freshUnits", "4"
+            "peakMemory", "3145728"
             "restarts", "1"
             "mutants", "13"
         ],

@@ -145,6 +145,7 @@ let full =
                     TestMap = TimeSpan.FromSeconds 0.75
                     FreshMap = TimeSpan.FromSeconds 2.0
                     FreshUnits = 4
+                    PeakMemory = 3L <<< 20
                     Restarts = 1
                     Mutants = TimeSpan.FromMilliseconds 13.0
                 }

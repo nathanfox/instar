@@ -381,6 +381,7 @@ let private costedRun name =
             TestMap = TimeSpan.FromSeconds 0.75,
             FreshMap = TimeSpan.FromSeconds 2.0,
             FreshUnits = 5,
+            PeakMemory = (7L <<< 20),
             Planned =
                 Dictionary(
                     dict
@@ -461,6 +462,7 @@ let ``tests completed sum over test projects, and a project's fixed costs are li
                     TestMap = TimeSpan.FromSeconds 0.75
                     FreshMap = TimeSpan.FromSeconds 2.0
                     FreshUnits = 5
+                    PeakMemory = 7L <<< 20
                     Restarts = 1
                     Mutants = TimeSpan.FromMilliseconds 2125.0
                 }

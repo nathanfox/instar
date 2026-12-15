@@ -159,6 +159,8 @@ type TestProjectCost =
         FreshMap: TimeSpan
         /// Its units: tests run alone, or groups (0 when it wasn't built).
         FreshUnits: int
+        /// The coverage run's peak memory in bytes, sampled (0: unknown).
+        PeakMemory: int64
         Restarts: int
         /// All its mutants' elapsed time.
         Mutants: TimeSpan
