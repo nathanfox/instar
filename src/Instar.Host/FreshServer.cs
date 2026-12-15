@@ -126,7 +126,7 @@ internal sealed class FreshServer(
     /// </summary>
     internal static int? LaunchExitCode(string message) =>
         System.Text.RegularExpressions.Regex.Match(message, @"exited with code (-?\d+) before connecting back") is
-            { Success: true } m && int.TryParse(m.Groups[1].Value, out var code)
+        { Success: true } m && int.TryParse(m.Groups[1].Value, out var code)
             ? code
             : null;
 

@@ -147,6 +147,17 @@ let ``a mutant whose site never runs while it's active gets no verdict`` () =
     Assert.All(ran, fun o -> Assert.Equal(MutantStatus.Ignored, o.Status))
     Assert.All(ran, fun o -> Assert.Contains("never ran", o.Note))
 
+/// A status as the acceptance checks compare it: Killed, Timeout and RuntimeError all mean detected. On a busy machine a
+/// mutant that overflows the stack can reach its time limit before the process has died (CI, 2026-12-14).
+let private verdict =
+    function
+    | MutantStatus.Timeout
+    | MutantStatus.RuntimeError -> MutantStatus.Killed
+    | other -> other
+
+let private verdicts (r: ProjectResult) =
+    r.Outcomes |> Seq.map (fun o -> o.Id, verdict o.Status) |> Map.ofSeq
+
 [<Fact>]
 let ``once-per-process mutants get the same verdicts with their selected tests in fresh processes as with the whole suite``
     ()
@@ -179,7 +190,7 @@ let ``once-per-process mutants get the same verdicts with their selected tests i
     Assert.Equal<int list>(Map.keys all |> List.ofSeq, Map.keys selected |> List.ofSeq)
 
     for KeyValue(id, o) in selected do
-        Assert.Equal(all[id].Status, o.Status)
+        Assert.Equal(verdict all[id].Status, verdict o.Status)
         Assert.True(o.Selected.HasValue && o.Selected.Value < selectedRun.Tests, $"#{id}: {o.Note}")
         Assert.False(all[id].Selected.HasValue, $"#{id} was selected under All: {all[id].Note}")
 
@@ -226,7 +237,7 @@ let ``the class-first per-test map finds the same tests and verdicts as each tes
                     | true, t -> List.ofSeq t
                     | _ -> []
 
-            Assert.Equal(status alone, status classFirst)
+            Assert.Equal(verdict (status alone), verdict (status classFirst))
 
             Assert.True(
                 tests alone = tests classFirst,
@@ -273,9 +284,6 @@ let ``several warm servers and fresh workers give the serial run's verdicts, on 
     for assembly in
         prepared.Assemblies
         |> List.filter (fun a -> not (a.EndsWith "EdgeCases.Tests.FsCheck.dll")) do
-        let statuses (r: ProjectResult) =
-            r.Outcomes |> Seq.map (fun o -> o.Id, o.Status) |> Map.ofSeq
-
         let serial = hostWith FreshTests.Auto 1 prepared prepared.Generation.NextId assembly
 
         let spread = hostWith FreshTests.Auto 4 prepared prepared.Generation.NextId assembly
@@ -287,13 +295,13 @@ let ``several warm servers and fresh workers give the serial run's verdicts, on 
             [
                 for KeyValue(id, s) in notes serial do
                     match (notes spread).TryFind id with
-                    | Some p when p.Status = s.Status -> ()
+                    | Some p when verdict p.Status = verdict s.Status -> ()
                     | Some p -> $"#{id}: serial {s.Status} ({s.Mode}: {s.Note}); spread {p.Status} ({p.Mode}: {p.Note})"
                     | None -> $"#{id}: not in the spread run"
             ]
 
         Assert.True(differing.IsEmpty, $"{Path.GetFileName assembly}:\n" + String.concat "\n" differing)
-        Assert.Equal<Map<int, MutantStatus>>(statuses serial, statuses spread)
+        Assert.Equal<Map<int, MutantStatus>>(verdicts serial, verdicts spread)
         Assert.Equal(1, serial.WarmServers)
 
 [<Fact>]
@@ -307,12 +315,9 @@ let ``a run with memory for less than one test process ends, with the same verdi
         prepared.Assemblies
         |> List.find (fun a -> a.EndsWith "EdgeCases.Tests.XunitV3.dll")
 
-    let statuses (r: ProjectResult) =
-        r.Outcomes |> Seq.map (fun o -> o.Id, o.Status) |> Map.ofSeq
-
     let serial = host prepared prepared.Generation.NextId assembly
     let tight = hostWithin 1L 4 prepared prepared.Generation.NextId assembly
-    Assert.Equal<Map<int, MutantStatus>>(statuses serial, statuses tight)
+    Assert.Equal<Map<int, MutantStatus>>(verdicts serial, verdicts tight)
     Assert.Contains(tight.Outcomes, (fun o -> o.Mode = RunMode.Fresh))
     // Only the first server, which a project can't do without, goes over the budget.
     Assert.Equal(1, tight.WarmServers)
