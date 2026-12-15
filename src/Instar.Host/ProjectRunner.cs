@@ -296,7 +296,8 @@ public static class ProjectRunner
         // back after the server has stopped).
         using var warmMemory = new LeaseHolder();
         using var control = new ControlFile(Path.Combine(workDirectory, $"{name}.control"), hitCapacity);
-        await using var warm = new WarmServer(testAssembly, control, options);
+        var firstFailure = new FirstFailure(testAssembly, options);
+        await using var warm = new WarmServer(testAssembly, control, options, firstFailure);
 
         // 1. Coverage.
         var coverageFile = Path.Combine(workDirectory, $"{name}.coverage.txt");
@@ -404,7 +405,7 @@ public static class ProjectRunner
         // Fresh processes (M2 decision D2), each with a control file of its own; and the tests' groups (class, fixture
         // or Expecto list), from discovery in a process of its own, for the class-first per-test map and the
         // fresh-process map, whichever needs them first.
-        var fresh = new FreshServer(testAssembly, workDirectory, name, hitCapacity, options);
+        var fresh = new FreshServer(testAssembly, workDirectory, name, hitCapacity, options, firstFailure);
         Task<Dictionary<string, string>?>? groupsTask = null;
         var groupsGate = new object();
 
@@ -689,6 +690,7 @@ public static class ProjectRunner
             MutantOutcome Outcome(MutantStatus status, string note) =>
                 new(id, status, r.Elapsed, RunMode.Fresh, $"{why}; {note}")
                 {
+                    KilledBy = status == MutantStatus.Killed && WarmServer.Foreign(r.Finals, warm.Known) is null ? r.FirstFailed : null,
                     Tests = r.Finals.Count,
                     Selected = selection.Uids?.Count,
                     Expected = selection.Expected,
@@ -720,7 +722,7 @@ public static class ProjectRunner
             }
 
             var failed = r.Finals.Values.Count(WarmServer.IsFailure);
-            if (failed > 0) return Outcome(MutantStatus.Killed, $"{r.Finals.Count} tests, {failed} failed");
+            if (failed > 0) return Outcome(MutantStatus.Killed, $"{r.Finals.Count} tests, {failed} failed{(r.CutShort && r.Finals.Count < selection.ExpectedResults ? ", stopped at the first failure" : "")}");
             if (r.Finals.Count < selection.ExpectedResults)
                 return Outcome(MutantStatus.RuntimeError, $"only {r.Finals.Count}/{selection.ExpectedResults} results");
             return Outcome(MutantStatus.Survived, $"{r.Finals.Count} tests, 0 failed");
@@ -822,7 +824,7 @@ public static class ProjectRunner
                 }
 
                 var c = new ControlFile(Path.Combine(workDirectory, $"{name}.control-{i}"), hitCapacity);
-                var server = new WarmServer(testAssembly, c, options);
+                var server = new WarmServer(testAssembly, c, options, firstFailure);
                 made.Add((server, c, memory));
                 try
                 {
@@ -886,7 +888,12 @@ public static class ProjectRunner
                 }
 
                 // Its time running tests, not the time it waited for a slot or for the fresh-process map.
-                outcome = outcome with { Elapsed = busy.Time };
+                // The killing test by the name the tests that reach it are listed by.
+                outcome = outcome with
+                {
+                    Elapsed = busy.Time,
+                    KilledBy = outcome.KilledBy is { } uid ? testNames.GetValueOrDefault(uid, uid) : null,
+                };
                 results[id] = outcome;
                 options.Log($"  {name} #{id} {outcome.Status} {outcome.Duration.TotalMilliseconds:F0} ms ({outcome.Mode}): {outcome.Note}");
             }

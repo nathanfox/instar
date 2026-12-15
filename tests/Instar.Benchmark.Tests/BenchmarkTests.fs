@@ -305,6 +305,38 @@ let ``several warm servers and fresh workers give the serial run's verdicts, on 
         Assert.Equal(1, serial.WarmServers)
 
 [<Fact>]
+let ``stopping at the first failure gives the verdicts of running every test, on every framework with fixed inputs``
+    ()
+    =
+    skipWhenAsked ()
+    // M2 T5 (decision D4). Not FsCheck's, whose inputs change each run.
+    let prepared = edgeCases.Value
+
+    for assembly in
+        prepared.Assemblies
+        |> List.filter (fun a -> not (a.EndsWith "EdgeCases.Tests.FsCheck.dll")) do
+        let name = Path.GetFileName assembly
+        let stopping = host prepared prepared.Generation.NextId assembly
+        let toTheEnd = hostToTheEnd prepared prepared.Generation.NextId assembly
+        Assert.Equal<Map<int, MutantStatus>>(verdicts toTheEnd, verdicts stopping)
+
+        for o in stopping.Outcomes do
+            let failure = o.Status = MutantStatus.Killed && o.Mode <> RunMode.Cold
+
+            Assert.True(
+                (failure = not (isNull o.KilledBy)),
+                $"{name} #{o.Id}: {o.Status}, killed by {o.KilledBy}: {o.Note}"
+            )
+
+        // NUnit stops by itself, however quick the tests. The others are cancelled once a failure is reported, which
+        // these suites mostly finish before (the host's tests cover slower ones).
+        if assembly.EndsWith "EdgeCases.Tests.NUnit.dll" then
+            Assert.Contains(stopping.Outcomes, (fun o -> o.Note.Contains "stopped at the first failure"))
+
+        // No run needed a restart for being stopped.
+        Assert.DoesNotContain(stopping.Outcomes, (fun o -> not (isNull o.KilledBy) && o.Note.Contains "; then "))
+
+[<Fact>]
 let ``a run with memory for less than one test process ends, with the same verdicts`` () =
     skipWhenAsked ()
     // M2 T4 (VM session 10): runs wait for memory that warm servers hold; none may wait for ever. xUnit v3's suite has

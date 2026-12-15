@@ -235,6 +235,40 @@ let ``tests: numbered per project by name, and each mutant lists the tests that 
     Assert.Empty(m["3"].CoveredBy)
 
 [<Fact>]
+let ``killedBy: the first failing test of each project that killed the mutant, listed even when not mapped`` () =
+    let killed test =
+        MutantOutcome(1, Status.Killed, TimeSpan.Zero, RunMode.Warm, "2 tests, 1 failed", KilledBy = test)
+
+    let project name (reaching: (int * string list) list) outcome =
+        let r = run name [] reaching []
+
+        { r with
+            Result =
+                ProjectResult(
+                    r.Result.TestAssembly,
+                    r.Result.Tests,
+                    r.Result.ColdBaseline,
+                    HashSet [ 1 ],
+                    r.Result.OncePerProcess,
+                    r.Result.TestsReaching,
+                    List [ outcome ],
+                    0
+                )
+        }
+
+    let report =
+        build
+            [
+                project "tests/A" [ 1, [ "a"; "b" ] ] (killed "b")
+                project "tests/B" [] (killed "c")
+            ]
+            Map.empty
+
+    let m = byId report
+    Assert.Equal<string list>([ "2"; "3" ], m["1"].KilledBy)
+    Assert.Equal<TestDefinition list>([ { Id = "3"; Name = "c" } ], report.TestFiles["tests/B"].Tests)
+
+[<Fact>]
 let ``two runs with one name are refused`` () =
     let a = run "tests/A" [] [] []
 

@@ -104,6 +104,8 @@ type MutantResult =
         Static: bool
         /// Ids of the tests that reach the mutant (see Report.TestFiles); empty when not measured.
         CoveredBy: string list
+        /// Ids of the first test to fail in each test project that killed it; the others weren't run to their end.
+        KilledBy: string list
         /// How long testing the mutant took.
         Duration: TimeSpan option
         /// Tests that reported a result in its runs, summed over test projects; None when any run's count is unknown.

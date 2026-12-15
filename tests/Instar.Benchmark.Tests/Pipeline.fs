@@ -223,6 +223,18 @@ let hostMapping
     |> Async.AwaitTask
     |> Async.RunSynchronously
 
+/// Runs one test application's live mutants through the host, every selected test to its end.
+let hostToTheEnd (prepared: Prepared) (hitCapacity: int) (assembly: string) =
+    let options =
+        HostOptions(Log = Action<string>(appendLine prepared.Log), StopAtFirstFailure = false)
+
+    let work =
+        Path.Combine(Path.GetDirectoryName prepared.Root, "work-to-the-end", Path.GetFileNameWithoutExtension assembly)
+
+    ProjectRunner.RunAsync(assembly, prepared.Live, hitCapacity, work, options)
+    |> Async.AwaitTask
+    |> Async.RunSynchronously
+
 /// Runs one test application's live mutants through the host with `processes` slots and a memory budget in bytes.
 let hostWithin (memory: int64) (processes: int) (prepared: Prepared) (hitCapacity: int) (assembly: string) =
     let options =

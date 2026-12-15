@@ -37,6 +37,11 @@ let private mutant (w: Utf8JsonWriter) (m: MutantResult) =
         m.CoveredBy |> List.iter w.WriteStringValue
         w.WriteEndArray()
 
+    if not m.KilledBy.IsEmpty then
+        w.WriteStartArray "killedBy"
+        m.KilledBy |> List.iter w.WriteStringValue
+        w.WriteEndArray()
+
     m.Duration |> Option.iter (fun d -> w.WriteNumber("duration", milliseconds d))
     m.TestsCompleted |> Option.iter (fun n -> w.WriteNumber("testsCompleted", n))
 

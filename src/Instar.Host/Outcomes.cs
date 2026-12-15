@@ -69,6 +69,9 @@ public sealed record MutantOutcome(int Id, MutantStatus Status, TimeSpan Duratio
     /// process, or a run stopped by a timeout or a crash).</summary>
     public int? Tests { get; init; }
 
+    /// <summary>The first test seen to fail, by display name (a server gives its uid); null when none did.</summary>
+    public string? KilledBy { get; init; }
+
     /// <summary>How many tests that run selected; null for the whole suite.</summary>
     public int? Selected { get; init; }
 

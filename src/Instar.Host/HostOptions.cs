@@ -96,6 +96,12 @@ public sealed record HostOptions
     /// <summary>Which tests a mutant that needs a fresh process runs.</summary>
     public FreshTests FreshTests { get; init; } = FreshTests.Auto;
 
+    /// <summary>
+    /// Stop a mutant's run at its first failing test (M2 decision D4), where the framework allows it: the verdict is the
+    /// same, and one killing test is known instead of all.
+    /// </summary>
+    public bool StopAtFirstFailure { get; init; } = true;
+
     /// <summary>What happens when a mutant's run goes silent.</summary>
     public Stalls Stalls { get; init; } = Stalls.Stop;
 

@@ -20,6 +20,7 @@ let mutant id status =
         StatusReason = None
         Static = false
         CoveredBy = []
+        KilledBy = []
         Duration = None
         TestsCompleted = None
         Costs = []
@@ -46,6 +47,7 @@ let full =
                                 { mutant 1 Killed with
                                     StatusReason = Some "3 tests, 1 failed"
                                     CoveredBy = [ "1"; "2" ]
+                                    KilledBy = [ "2" ]
                                     Duration = Some(TimeSpan.FromMilliseconds 12.4)
                                     TestsCompleted = Some 2
                                     Costs =

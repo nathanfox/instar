@@ -14,7 +14,8 @@ internal sealed class FreshServer(
     string workDirectory,
     string name,
     int hitCapacity,
-    HostOptions options)
+    HostOptions options,
+    FirstFailure firstFailure)
 {
     private static readonly TimeSpan LaunchLimit = TimeSpan.FromSeconds(60);
     private static readonly TimeSpan ExitWait = TimeSpan.FromSeconds(10);
@@ -41,6 +42,12 @@ internal sealed class FreshServer(
 
         /// <summary>When they went silent past the stall limit; null when they didn't.</summary>
         public TimeSpan? StalledAt { get; init; }
+
+        /// <summary>The uid of the first test to fail.</summary>
+        public string? FirstFailed { get; init; }
+
+        /// <summary>The run was being stopped for that failure: <see cref="Finals" /> can lack tests that didn't run.</summary>
+        public bool CutShort { get; init; }
 
         /// <summary>Why a run that <see cref="TimedOut" /> was stopped, for a mutant's note.</summary>
         public string Stopped { get; init; } = "";
@@ -71,7 +78,8 @@ internal sealed class FreshServer(
             var launched = watch.Elapsed;
             try
             {
-                run = await session.RunAsync(selectors, limit, _names, stall, options.Stalls == Stalls.Stop);
+                run = await session.RunAsync(selectors, limit, _names, stall, options.Stalls == Stalls.Stop,
+                    active >= 0 ? firstFailure.Stop : FirstFailureStop.None);
             }
             catch (RunStoppedException e)
             {
@@ -85,7 +93,7 @@ internal sealed class FreshServer(
             }
 
             elapsed = watch.Elapsed;
-            return stopped is null;
+            return stopped is null && run?.Unusable is null;
         }, (e, exit, code) =>
         {
             crash = $"{e.GetType().Name}, {exit}";
@@ -93,10 +101,16 @@ internal sealed class FreshServer(
             elapsed = watch.Elapsed;
         });
 
+        if (run is { Error: { } error, Unusable: { } why })
+            options.Log(WarmServer.DiedLine($"mutant {active}, fresh, after its first failure", true, why, error));
+        if (run?.EndedOnCancel is { } cleanly && firstFailure.Ended(cleanly)) options.Log(FirstFailure.GivenUp);
+
         // Read after the process is gone: the hit map holds everything it reached, children included.
         return new Run(run?.Finals ?? [], elapsed, stopped is not null, crash, control.ReadHits(), exitCode)
         {
             Silence = run?.Silence,
+            FirstFailed = run?.FirstFailed,
+            CutShort = run?.CutShort ?? false,
             StalledAt = stalledAt,
             Stopped = stopped?.Why ?? "",
         };
@@ -144,6 +158,7 @@ internal sealed class FreshServer(
         {
             ["INSTAR_MUTANT_FILE"] = control.Path,
         };
+        if (active >= 0) firstFailure.AddTo(environment);
         MtpSession? session = null;
         var clean = false;
         try

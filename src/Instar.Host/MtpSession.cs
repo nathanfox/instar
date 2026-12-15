@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Microsoft.Testing.Platform.ServerMode.Client;
+using Microsoft.Testing.Platform.ServerMode.Client.Protocol.ServerMode;
 
 namespace Instar.Host;
 
@@ -16,6 +17,21 @@ internal sealed record SessionRun(Dictionary<string, string> Finals, TimeSpan El
 
     /// <summary>When the run first went silent past its stall limit, with the limit only recorded.</summary>
     public TimeSpan? StalledAt { get; init; }
+
+    /// <summary>The uid of the first test to fail.</summary>
+    public string? FirstFailed { get; init; }
+
+    /// <summary>The run was being stopped for that failure: <see cref="Finals" /> can lack tests that didn't run.</summary>
+    public bool CutShort { get; init; }
+
+    /// <summary>Why the process must be restarted after a run cut short: it ended, or tests still running hung.</summary>
+    public string? Unusable { get; init; }
+
+    /// <summary>The process ended after the run was cancelled: whether cleanly (exit code 0). Null when it didn't.</summary>
+    public bool? EndedOnCancel { get; init; }
+
+    /// <summary>The end of the standard error of a process that ended after the failure.</summary>
+    public string? Error { get; init; }
 }
 
 /// <summary>A run past its time limit, or silent past its stall limit. The process is still running.</summary>
@@ -46,6 +62,7 @@ internal sealed class MtpSession
 {
     private readonly MtpServerProcess _process;
     private readonly MtpServerClient _client;
+    private int _requests = 1; // sent so far: the connection numbers them from 1, and the first initialises the client
 
     private MtpSession(MtpServerProcess process, MtpServerClient client)
     {
@@ -78,16 +95,21 @@ internal sealed class MtpSession
     /// Runs the tests (the given selectors, or all), recording display names in <paramref name="names" />. Throws
     /// <see cref="RunStoppedException" /> past <paramref name="timeout" />, or once no test has started or finished for
     /// <paramref name="stall" /> (null: no such limit), unless <paramref name="stopStalled" /> is false and the stall is
-    /// only recorded; the process is then still running, for the caller to stop. Every framework tried reports a test's
+    /// only recorded; the process is then still running, for the caller to stop. With <paramref name="atFailure" />, the
+    /// run ends at its first failing test, once the tests already running have finished; if they hang, or the process
+    /// ends, the run is returned all the same (<see cref="SessionRun.Unusable" />), as its failure is known. Every framework tried reports a test's
     /// start and result within about 0.2 s (spikes/result-streaming).
     /// </summary>
     public async Task<SessionRun> RunAsync(IReadOnlyCollection<string>? selectors, TimeSpan timeout,
-        Dictionary<string, string> names, TimeSpan? stall = null, bool stopStalled = true)
+        Dictionary<string, string> names, TimeSpan? stall = null, bool stopStalled = true,
+        FirstFailureStop atFailure = FirstFailureStop.None)
     {
         var final = new Dictionary<string, string>();
         var durations = new Dictionary<string, TimeSpan>();
         var running = new Dictionary<string, TimeSpan>(); // the tests started and not finished: when they started
         var (last, silence) = (TimeSpan.Zero, TimeSpan.Zero); // the last update, and the longest wait for one
+        string? firstFailed = null;
+        var failed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         // What the process wrote before this run isn't this run's, should it crash (a warm process runs many).
         _errorBefore = StandardError();
         TimeSpan? stalledAt = StalledAt = null;
@@ -111,7 +133,14 @@ internal sealed class MtpSession
                         continue;
                     }
 
-                    final[uid] = state;
+                    // A failure stays: a data-driven test can report each row under one uid.
+                    if (!final.TryGetValue(uid, out var before) || !WarmServer.IsFailure(before)) final[uid] = state;
+                    if (firstFailed is null && WarmServer.IsFailure(state))
+                    {
+                        firstFailed = uid;
+                        failed.TrySetResult();
+                    }
+
                     var invariant = System.Globalization.CultureInfo.InvariantCulture;
                     var own = c.Node.TryGetValue("time.duration-ms", out var d) &&
                               double.TryParse(Convert.ToString(d, invariant), invariant, out var ms)
@@ -128,20 +157,38 @@ internal sealed class MtpSession
         using var waits = new CancellationTokenSource();
         try
         {
+            var request = ++_requests;
             // On the thread pool, so a request that blocks before returning its task can't evade the timeout.
             var run = selectors is null
                 ? Task.Run(() => _client.RunTestsAsync())
                 : Task.Run(() => _client.RunTestsAsync(selectors));
+            var ending = false; // a test failed, and the run is being stopped for it
+            string? unusable = null;
+            bool? endedOnCancel = null;
+            string? error = null;
             while (!run.IsCompleted)
             {
+                if (!ending && atFailure != FirstFailureStop.None && failed.Task.IsCompleted)
+                {
+                    ending = true;
+                    // Not the client's own cancellation, which gives up on the reply: that says when the tests already
+                    // running have finished, so none runs on under the next mutant.
+                    if (atFailure == FirstFailureStop.Cancel) await CancelAsync(request);
+                    // The wait for them starts here.
+                    lock (final) last = watch.Elapsed;
+                    continue;
+                }
+
                 TimeSpan wait;
                 lock (final)
                 {
                     var now = watch.Elapsed;
                     var quiet = now - last;
-                    var stalled = stall is { } s && stalledAt is null && quiet >= s;
-                    if (stalled) StalledAt = stalledAt = now;
-                    if (now >= timeout || (stalled && stopStalled))
+                    var watched = stalledAt is null || ending; // a recorded stall isn't recorded again
+                    var stalled = stall is { } s && watched && quiet >= s;
+                    // Once a test has failed, a hang says nothing more about the mutant: it isn't recorded as a stall.
+                    if (stalled && !ending) StalledAt = stalledAt = now;
+                    if (now >= timeout || (stalled && (stopStalled || ending)))
                     {
                         // The abandoned request faults once the process is stopped; observe that, so it isn't reported
                         // as an unobserved task exception.
@@ -149,30 +196,69 @@ internal sealed class MtpSession
                         List<string> stuck;
                         lock (names)
                             stuck = running.OrderBy(r => r.Value).Select(r => names.GetValueOrDefault(r.Key, r.Key)).ToList();
-                        throw new RunStoppedException(now < timeout, now, quiet, stalledAt, stuck);
+                        var stopped = new RunStoppedException(now < timeout, now, quiet, stalledAt, stuck);
+                        if (!ending) throw stopped;
+                        unusable = stopped.Why;
+                        break;
                     }
 
                     wait = timeout - now;
-                    if (stall is { } limit && stalledAt is null && limit - quiet < wait) wait = limit - quiet;
+                    if (stall is { } limit && watched && limit - quiet < wait) wait = limit - quiet;
                 }
 
                 // Rounded up, so it doesn't wake just short of a limit and spin.
-                await Task.WhenAny(run, Task.Delay(wait + TimeSpan.FromMilliseconds(1), waits.Token));
+                var pause = Task.Delay(wait + TimeSpan.FromMilliseconds(1), waits.Token);
+                await (ending || atFailure == FirstFailureStop.None
+                    ? Task.WhenAny(run, pause)
+                    : Task.WhenAny(run, failed.Task, pause));
             }
 
-            await run;
+            if (unusable is null)
+                try
+                {
+                    await run;
+                }
+                catch (MtpServerErrorException) when (ending && atFailure == FirstFailureStop.Cancel)
+                {
+                    // The reply to a cancelled request.
+                }
+                catch (MtpServerClientException) when (ending)
+                {
+                    (var code, var exit, error) = await DiedAsync(TimeSpan.FromSeconds(2));
+                    unusable = $"the test process ended ({exit})";
+                    if (atFailure == FirstFailureStop.Cancel) endedOnCancel = code == 0;
+                }
+
             lock (final)
                 return new SessionRun(new Dictionary<string, string>(final), watch.Elapsed)
                 {
                     Durations = new Dictionary<string, TimeSpan>(durations),
                     Silence = Longer(silence, watch.Elapsed - last),
                     StalledAt = stalledAt,
+                    FirstFailed = firstFailed,
+                    CutShort = firstFailed is not null && atFailure != FirstFailureStop.None,
+                    Error = error,
+                    Unusable = unusable,
+                    EndedOnCancel = endedOnCancel,
                 };
         }
         finally
         {
             _client.TestNodesUpdated -= OnUpdate;
             await waits.CancelAsync();
+        }
+    }
+
+    private async Task CancelAsync(int request)
+    {
+        try
+        {
+            await _process.Connection.SendNotificationAsync(JsonRpcMethods.CancelRequest, new CancelRequestArgs(request),
+                CancellationToken.None);
+        }
+        catch (Exception)
+        {
+            // The connection broke: the run's own wait says so.
         }
     }
 
@@ -204,6 +290,7 @@ internal sealed class MtpSession
         _client.TestNodesUpdated += OnUpdate;
         try
         {
+            _requests++;
             var discover = Task.Run(() => _client.DiscoverTestsAsync());
             if (await Task.WhenAny(discover, Task.Delay(timeout)) != discover)
             {

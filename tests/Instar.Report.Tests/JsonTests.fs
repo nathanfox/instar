@@ -42,6 +42,8 @@ let ``a mutant's fields, and optional ones left out when empty`` () =
         [ for t in first.GetProperty("coveredBy").EnumerateArray() -> t.GetString() ]
     )
 
+    Assert.Equal<string list>([ "2" ], [ for t in first.GetProperty("killedBy").EnumerateArray() -> t.GetString() ])
+
     let start = first.GetProperty("location").GetProperty("start")
     let finish = first.GetProperty("location").GetProperty("end")
     Assert.Equal((2, 17), (start.GetProperty("line").GetInt32(), start.GetProperty("column").GetInt32()))
@@ -56,6 +58,7 @@ let ``a mutant's fields, and optional ones left out when empty`` () =
         [
             "statusReason"
             "coveredBy"
+            "killedBy"
             "duration"
             "static"
             "testsCompleted"

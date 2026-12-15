@@ -145,13 +145,14 @@ let build
     | Some(name, _) -> invalidArg (nameof runs) $"Two test runs are named \"{name}\"."
     | None -> ()
 
-    // Test ids: numbered in run order, then by name.
+    // Test ids: numbered in run order, then by name. A killing test is listed even without coverage per test.
     let tests =
         [
             for run in runs ->
                 run,
-                run.Result.TestsReaching.Values
-                |> Seq.concat
+                Seq.append
+                    (Seq.concat run.Result.TestsReaching.Values)
+                    (run.Result.Outcomes |> Seq.choose (fun o -> Option.ofObj o.KilledBy))
                 |> Seq.distinct
                 |> Seq.sortWith (fun a b -> String.CompareOrdinal(a, b))
                 |> List.ofSeq
@@ -269,6 +270,11 @@ let build
                                     yield testIds[run.Name, n]
                             | _ -> ()
                 ]
+                |> List.distinct
+            KilledBy =
+                ranAll
+                |> List.choose (fun (run, o) ->
+                    Option.ofObj o.KilledBy |> Option.map (fun name -> testIds[run.Name, name]))
                 |> List.distinct
             Duration = duration
             TestsCompleted =

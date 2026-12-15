@@ -11,7 +11,8 @@ namespace Instar.Host;
 internal sealed class WarmServer(
     string testAssembly,
     ControlFile control,
-    HostOptions options) : IAsyncDisposable
+    HostOptions options,
+    FirstFailure firstFailure) : IAsyncDisposable
 {
     private MtpSession? _session;
     private TimeSpan _timeout = TimeSpan.FromSeconds(10);
@@ -108,7 +109,7 @@ internal sealed class WarmServer(
                     .Order(StringComparer.Ordinal)
                     .ToList();
             throw new BaselineFailedException(
-                $"the warm baseline had {failed} failing tests{BaselineFailedException.Failing(failing)}");
+                $"the warm baseline had {(firstFailure.Stop == FirstFailureStop.Framework ? "at least " : "")}{failed} failing tests{BaselineFailedException.Failing(failing)}");
         }
         Baseline = elapsed;
         _timeout = options.LimitFor(elapsed);
@@ -299,7 +300,7 @@ internal sealed class WarmServer(
         var watch = Stopwatch.StartNew();
         try
         {
-            run = await RunAsync(selectors, limit, stall);
+            run = await RunAsync(selectors, limit, stall, firstFailure.Stop);
         }
         catch (RunStoppedException e)
         {
@@ -330,6 +331,14 @@ internal sealed class WarmServer(
         // Read before any other run: every run writes the hit map, whichever mutant is active.
         var executed = control.ReadHits().Contains(id);
         var (finals, elapsed) = run;
+        var ended = run.CutShort && finals.Count < expected ? ", stopped at the first failure" : "";
+        if (run.Unusable is { } why)
+        {
+            if (run.Error is { } error) options.Log(DiedLine($"mutant {id}, after its first failure", true, why, error));
+            if (run.EndedOnCancel is { } cleanly && firstFailure.Ended(cleanly)) options.Log(FirstFailure.GivenUp);
+            ended += $"; then {why}; {await RecoverAsync()}";
+        }
+
 
         if (Foreign(finals) is not null)
         {
@@ -360,8 +369,8 @@ internal sealed class WarmServer(
                 $"only {states.Count}/{expected} results")
             { Tests = states.Count, Limit = limit, StallLimit = stall, Silence = run.Silence, StalledAt = run.StalledAt }, executed, null, false);
         return (new MutantOutcome(id, failed > 0 ? MutantStatus.Killed : MutantStatus.Survived, elapsed, RunMode.Warm,
-            $"{states.Count} tests, {failed} failed")
-        { Tests = states.Count, Limit = limit, StallLimit = stall, Silence = run.Silence, StalledAt = run.StalledAt }, executed, null, false);
+            $"{states.Count} tests, {failed} failed{ended}")
+        { KilledBy = Foreign(finals) is null ? run.FirstFailed : null, Tests = states.Count, Limit = limit, StallLimit = stall, Silence = run.Silence, StalledAt = run.StalledAt }, executed, null, false);
     }
 
     /// <summary>
@@ -413,9 +422,10 @@ internal sealed class WarmServer(
         finals.FirstOrDefault(kv => !known.Contains(kv.Key) && IsFailure(kv.Value)).Key;
 
     /// <summary>Runs the given tests (null: all) and returns each test's final state by uid.</summary>
-    private Task<SessionRun> RunAsync(IReadOnlyCollection<string>? selectors, TimeSpan timeout, TimeSpan? stall = null) =>
+    private Task<SessionRun> RunAsync(IReadOnlyCollection<string>? selectors, TimeSpan timeout, TimeSpan? stall = null,
+        FirstFailureStop atFailure = FirstFailureStop.None) =>
         (_session ?? throw new InvalidOperationException("the test process isn't running"))
-        .RunAsync(selectors, timeout, _names, stall, options.Stalls == Stalls.Stop);
+        .RunAsync(selectors, timeout, _names, stall, options.Stalls == Stalls.Stop, atFailure);
 
     private async Task LaunchAsync()
     {
@@ -423,6 +433,7 @@ internal sealed class WarmServer(
         {
             ["INSTAR_MUTANT_FILE"] = control.Path,
         };
+        firstFailure.AddTo(environment);
         var session = await MtpSession.LaunchAsync(testAssembly, environment);
         lock (_sessionGate) _session = session;
     }
