@@ -51,4 +51,6 @@ let lines (hotspots: Hotspot list) : string list =
     hotspots
     |> List.map (fun h ->
         let noun = if h.Mutants = 1 then "mutant" else "mutants"
-        $"  {100.0 * h.Share:F0}%%  {Estimate.duration h.Cost}  {h.File}: {h.Binding} ({h.Mutants} {noun})")
+        // Code of the file's own, in no function, value or member with a name.
+        let binding = if h.Binding = "" then "(top level)" else h.Binding
+        $"  {100.0 * h.Share:F0}%%  {Estimate.duration h.Cost}  {h.File}: {binding} ({h.Mutants} {noun})")

@@ -64,14 +64,16 @@ and `instar.log`.
 
 **How long will it take?** `instar estimate` says, for all the code, the code you changed and each project, and which
 functions would take most of the time. It builds the projects, maps which tests reach what, and runs mutants only until
-it can tell: usually half a minute to two minutes of them, and up to 5% of a long run's time. The figure comes with a
+it can tell: usually half a minute to two minutes of them, and up to 5% of a long run's time. On a large suite most of its time is
+the mapping, which the run needs too. The figure comes with a
 range, as what decides a run's time is how many mutants hang. `instar run` makes the same estimate from its first mutants
 and then says how much time is left; its report lists where the time went.
 
 ```text
 Estimate, with at most 8 test processes running tests at once:
-  --full                                     24 min (19 min to 29 min), 1,168 mutants reached by tests
-  the code changed since main (the default)  2.1 min (2.0 min to 2.3 min), 9 mutants
+  --full                                                             1 h 27 min (1 h 8 min to 1 h 47 min), 1978 mutants reached by tests
+  --full --project src/FSharpLint.Console/FSharpLint.Console.fsproj  7.6 min (6.0 min to 9.2 min), 58 mutants
+  --full --project src/FSharpLint.Core/FSharpLint.Core.fsproj        1 h 27 min (1 h 8 min to 1 h 46 min), 1920 mutants
 ```
 
 **Options** (`instar run --help` lists them): `--full` and `--since <ref>` set the scope (above); `--project <glob>`

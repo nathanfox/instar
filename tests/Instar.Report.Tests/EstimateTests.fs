@@ -204,6 +204,11 @@ let ``hotspots: the bindings whose mutants cost the most, dearest first`` () =
         Hotspots.lines found
     )
 
+    Assert.Equal<string list>(
+        [ "  100%  5 s  A.fs: (top level) (1 mutant)" ],
+        Hotspots.lines (Hotspots.find 1 [ "A.fs", "", 5.0 ])
+    )
+
     // Under 1% isn't worth a line.
     Assert.Equal(3, (Hotspots.find 10 costs).Length)
     Assert.Empty(Hotspots.find 10 [])
