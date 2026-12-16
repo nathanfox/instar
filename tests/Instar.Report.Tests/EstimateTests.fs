@@ -64,6 +64,18 @@ let ``slow mutants still running count, so the quick ones beside them don't set 
     Assert.True(left.Point > 1.5 * blind.Point, $"{left.Point} against {blind.Point}")
 
 [<Fact>]
+let ``a mutant that has only just begun says little`` () =
+    let suite = [ for id in 1..100 -> mutant id CostClass.Fresh 100.0 120.0 ]
+
+    let at (seconds: float) =
+        (Estimate.remaining 1 [ project suite [] [ 1, seconds; 2, seconds ] 1 1 ]).Point
+
+    let none = (Estimate.remaining 1 [ project suite [] [] 1 1 ]).Point
+    close none (at 1.0)
+    // Two that have outlived the kills look like survivors.
+    Assert.True(at 60.0 > 1.1 * none)
+
+[<Fact>]
 let ``with every mutant run, nothing is left`` () =
     let left =
         Estimate.remaining 4 [ project hundred [ for id in 1..100 -> id, 5.0 ] [] 4 4 ]

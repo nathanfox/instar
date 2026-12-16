@@ -664,9 +664,7 @@ public static class ProjectRunner
                 await InSlot(() => server.StartAsync(abort));
                 return server;
             }
-            catch (Exception e) when (e is BaselineFailedException or FrameworkFailureException or IOException
-                                          or InvalidOperationException or TimeoutException ||
-                                      (abort.IsCancellationRequested && !stop.IsCancellationRequested))
+            catch (Exception e) when (!stop.IsCancellationRequested)
             {
                 if (!abort.IsCancellationRequested)
                     options.Log($"{name}: warm server {i + 1} didn't start ({e.Message}); its share goes to the others");
@@ -1145,24 +1143,34 @@ public static class ProjectRunner
 
         var warmIds = toTest.Where(id => !once.Contains(id)).ToList();
         var serverCount = ServersFor(options.Parallel, warmIds.Select(WarmRun).ToList(), warm.Baseline);
-        // Those that helped with the per-test map are there already, however many pay now. One that broke meanwhile gives
-        // its memory back; those still starting are given up where enough are ready, so no mutant waits for them; and more
+        // Where the memory holds fewer processes than may run at once, the warm servers share it with the fresh processes
+        // by the work each has, so neither kind waits for the other to end; a budget has the warm mutants go first.
+        var room = perProcess > 0 ? (int)Math.Min(slots.Memory / perProcess, options.Parallel) : options.Parallel;
+        var alwaysFresh = toTest.Count(once.Contains); // not the lazies, which the warm servers begin
+        var most = !options.OutOfTime.CanBeCanceled && alwaysFresh > 0 && room < options.Parallel
+            ? ServersBesideFresh(room, TimeSpan.FromSeconds(warmIds.Sum(id => WarmRun(id).TotalSeconds)), alwaysFresh, baseline.Duration)
+            : Math.Max(1, options.Parallel);
+        serverCount = Math.Min(serverCount, most);
+        // Those that helped with the per-test map are there already, however many pay now. One that broke meanwhile, or
+        // whose memory the fresh processes have more use for, gives it back; those still starting are given up where enough are ready, so no mutant waits for them; and more
         // are started for those missing.
         var ready = new List<WarmServer>();
-        foreach (var (server, _) in starting.Where(s => s.Server.IsCompletedSuccessfully))
+        // Split now: one can finish starting while another is being stopped.
+        var late = starting.Where(s => !s.Server.IsCompleted).ToList();
+        foreach (var (server, _) in starting.Except(late).ToList())
         {
             if (await server is not { } s) continue;
-            if (!s.Broken)
+            if (!s.Broken && ready.Count < most - 1)
             {
                 ready.Add(s);
                 continue;
             }
 
+
             await s.DisposeAsync();
             made.First(m => m.Server == s).Memory.Dispose();
         }
 
-        var late = starting.Where(s => !s.Server.IsCompleted).ToList();
         var missing = Math.Max(0, serverCount - 1 - ready.Count);
         foreach (var (_, abort) in late.Skip(missing)) await abort.CancelAsync();
         late = late.Take(missing).ToList();
@@ -1448,6 +1456,21 @@ public static class ProjectRunner
         var k = (int)Math.Floor(Math.Sqrt(work / Math.Max(baseline.TotalSeconds, 0.05)));
         return Math.Clamp(k, 1, Math.Max(1, Math.Min(parallel, warmRuns.Count)));
     }
+
+    /// <summary>
+    /// How many of the <paramref name="room" /> processes that fit in memory are warm servers at most, when mutants that
+    /// always need a fresh process have work too: their share of it. All of them when the fresh ones' is too small for a
+    /// process of its own; they then follow the servers. What a fresh mutant runs isn't known before its map, so it's
+    /// priced low, at <see cref="FreshShare" /> of the suite.
+    /// </summary>
+    internal static int ServersBesideFresh(int room, TimeSpan warmWork, int freshMutants, TimeSpan suite)
+    {
+        var (warm, fresh) = (CalibrationOrder.Ratio * warmWork.TotalSeconds, FreshShare * freshMutants * suite.TotalSeconds);
+        return Math.Clamp((int)Math.Round(room * warm / Math.Max(0.001, warm + fresh)), 1, Math.Max(1, room));
+    }
+
+    /// <summary>Of a suite's time, what a fresh mutant takes: 15 to 50% on the acceptance repositories.</summary>
+    private const double FreshShare = 0.15;
 
     /// <summary>Applies <paramref name="f" /> to each item, at most <paramref name="limit" /> at once, in order.</summary>
     private static async Task<List<TOut>> ForEachLimited<TIn, TOut>(IReadOnlyList<TIn> items, int limit,

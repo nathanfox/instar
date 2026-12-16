@@ -491,6 +491,16 @@ public class HostTests
         Assert.Empty(CalibrationOrder.Of([], seed: 1));
     }
 
+    [Theory]
+    [InlineData(3, 610, 121, 225, 1)] // FSharpx's Experimental.Tests: nearly all its work needs fresh processes
+    [InlineData(3, 4_800, 413, 110, 1)] // FSharpLint's Core.Tests
+    [InlineData(4, 3_000, 100, 60, 2)]
+    [InlineData(2, 9_000, 1, 1, 2)] // too little to give up a warm server for
+    [InlineData(1, 100, 100, 10, 1)] // only the server fits: the fresh ones follow it
+    public void Warm_servers_and_fresh_processes_share_the_memory_by_their_work(int room, double warm, int fresh, double suite,
+        int servers) =>
+        Assert.Equal(servers, ProjectRunner.ServersBesideFresh(room, TimeSpan.FromSeconds(warm), fresh, TimeSpan.FromSeconds(suite)));
+
     [Fact]
     public void With_a_budget_the_changed_code_s_mutants_run_first_and_then_the_cheapest()
     {

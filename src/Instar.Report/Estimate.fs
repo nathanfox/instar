@@ -29,15 +29,28 @@ type private Project =
         Alone: float
     }
 
-/// Before any mutant has run: the share of mutants that are incidents, weighing as much as this many mutants.
-let private incidentRate, private incidentWeight = 0.04, 10.0
+/// Before any mutant has run: the share of mutants that are incidents, rarer in fresh processes (about 1% of 700 seen on
+/// the acceptance repositories), weighing as much as this many mutants.
+let private incidentRate (cost: CostClass) =
+    if cost = CostClass.Fresh then 0.015 else 0.04
+
+let private incidentWeight = 10.0
 
 /// Before any mutant has run: the share of its expected time that an ordinary run takes, weighing as much as this many.
 let private ordinaryShare, private ordinaryWeight = 0.45, 3.0
 
-/// A mutant still running counts as one that will take this share of its expected time, at least: leaving it out would
-/// count the quick kills that finished beside it and not the slow survivors.
-let private runningShare = 0.85
+/// What share of its expected time a mutant that is still running at this share of it should take in the end. Leaving it
+/// out would count the quick kills that finished beside it and not the slow survivors; counting it as a survivor would
+/// make every mutant just begun a slow one. Roughly, two in five take nine tenths of the time or more, and a kill ends the
+/// others anywhere in the first half.
+let private shareOfRunning (soFar: float) =
+    let survive, full, half = 0.4, 0.9, 0.5
+
+    if soFar >= half then
+        max soFar full
+    else
+        let killed = (1.0 - survive) * (1.0 - soFar / half)
+        (survive * full + killed * (soFar + half) / 2.0) / (survive + killed)
 
 /// What the model of processes sharing the work can be out by, whatever the mutants take: up to a tenth in the replays of
 /// complete runs (tools/estimate-check).
@@ -86,6 +99,7 @@ let private priced (s: ProjectSnapshot) (counting: Counting) (mutants: PlannedMu
             | _, (true, t) when t > TimeSpan.Zero -> Some(m, t, false)
             | _ -> None)
 
+    let incidentRate = incidentRate mutants.Head.Class
     let incidents, ordinary = seen |> List.partition (fun (m, t, _) -> isIncident m t)
     let expected (m: PlannedMutant) = m.Expected.TotalSeconds
     let incident (m: PlannedMutant) = m.Incident.TotalSeconds
@@ -114,7 +128,9 @@ let private priced (s: ProjectSnapshot) (counting: Counting) (mutants: PlannedMu
         if over then
             t.TotalSeconds
         else
-            max t.TotalSeconds (runningShare * expected m)
+            match expected m with
+            | 0.0 -> t.TotalSeconds
+            | whole -> whole * shareOfRunning (t.TotalSeconds / whole)
 
     let typical = mutants |> List.averageBy expected
     let weight = ordinaryWeight * typical
