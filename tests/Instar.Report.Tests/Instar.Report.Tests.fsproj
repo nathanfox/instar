@@ -5,6 +5,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Sample.fs" />
+    <Compile Include="EstimateTests.fs" />
     <Compile Include="MetricsTests.fs" />
     <Compile Include="JsonTests.fs" />
     <Compile Include="SchemaTests.fs" />

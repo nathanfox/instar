@@ -5,6 +5,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="CommandLineTests.fs" />
+    <Compile Include="FollowTests.fs" />
     <Compile Include="RunTests.fs" />
   </ItemGroup>
   <ItemGroup>

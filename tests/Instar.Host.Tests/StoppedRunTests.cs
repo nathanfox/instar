@@ -37,9 +37,12 @@ public sealed class StoppedRunTests : IDisposable
         }
     }
 
-    private Task<ProjectResult> Run(int[] mutants, CancellationToken cancel, Action<string>? onLog = null) =>
+    private Task<ProjectResult> Run(int[] mutants, CancellationToken cancel, Action<string>? onLog = null,
+        ProjectProgress? progress = null, int seed = 0) =>
         ProjectRunner.RunAsync(Subject, mutants, 8, Path.Combine(_folder, "work"), new HostOptions
         {
+            Progress = progress,
+            Seed = seed,
             SourceRoot = Sources,
             OutputFolder = Path.Combine(_folder, "work"),
             Environment = new Dictionary<string, string?> { ["INSTAR_SUBJECT_SOURCES"] = Sources },
@@ -49,6 +52,11 @@ public sealed class StoppedRunTests : IDisposable
                 onLog?.Invoke(line);
             },
         }, null, cancel);
+
+    /// <summary>The seed that has these mutants, all of one kind, run in this order.</summary>
+    private static int SeedFor(params int[] order) =>
+        Enumerable.Range(0, 10_000).First(seed => CalibrationOrder.Of(order.Select(id =>
+            new PlannedMutant(id, CostClass.WarmWide, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(5))).ToList(), seed).SequenceEqual(order));
 
     private string Log
     {
@@ -71,7 +79,7 @@ public sealed class StoppedRunTests : IDisposable
             if (!line.Contains($"#{Survivor} Survived", StringComparison.Ordinal)) return;
             since.Restart();
             interrupt.CancelAfter(TimeSpan.FromMilliseconds(500));
-        });
+        }, seed: SeedFor(Killed, Survivor, Hang, CrashLeavesFile));
 
         Assert.InRange(since.Elapsed, TimeSpan.Zero, TimeSpan.FromSeconds(10));
         Assert.Equal(new Dictionary<int, MutantStatus>
@@ -88,6 +96,35 @@ public sealed class StoppedRunTests : IDisposable
         Assert.Contains(Hang, result.Covered);
         // The tests of this class run one after another, and no other class runs the subject.
         Assert.Empty(Process.GetProcessesByName("Instar.Host.Subject"));
+    }
+
+    [Fact]
+    public async Task A_project_tells_its_mutants_costs_and_how_far_it_is()
+    {
+        var progress = new ProjectProgress();
+        Assert.Null(progress.Snapshot().PlannedAt);
+        ProjectSnapshot? atHang = null;
+        using var interrupt = new CancellationTokenSource();
+        var watching = Task.Run(async () =>
+        {
+            while (progress.Snapshot() is var s && !(s.Running.TryGetValue(Hang, out var ran) && ran.TotalSeconds > 0.3))
+                await Task.Delay(20, TestContext.Current.CancellationToken);
+            atHang = progress.Snapshot();
+            await interrupt.CancelAsync();
+        }, TestContext.Current.CancellationToken);
+
+        await Run([Killed, Survivor, Hang, OnceCrashLeavesFile], interrupt.Token, null, progress,
+            SeedFor(Killed, Survivor, Hang));
+        await watching.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+
+        Assert.NotNull(atHang);
+        Assert.NotNull(atHang.PlannedAt);
+        Assert.Equal([Killed, Survivor, Hang, OnceCrashLeavesFile], atHang.Mutants.Select(m => m.Id));
+        Assert.Equal(CostClass.Fresh, atHang.Mutants.Single(m => m.Id == OnceCrashLeavesFile).Class);
+        Assert.All(atHang.Mutants, m => Assert.True(m.Expected > TimeSpan.Zero && m.Incident >= TimeSpan.FromSeconds(3), $"{m}"));
+        Assert.Equal([Hang], atHang.Running.Keys);
+        Assert.DoesNotContain(Hang, atHang.Finished.Keys);
+        Assert.InRange(atHang.Running[Hang].TotalSeconds, 0.2, 10);
     }
 
     [Fact]

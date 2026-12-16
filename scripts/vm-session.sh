@@ -10,7 +10,7 @@
 # comparison failed, 2 when a step failed.
 #
 # Usage (on the VM): INSTAR_SDKS="10.0.405 11.0.101" bash ~/instar/scripts/vm-session.sh \
-#                      <name>[:<sdk>][/<n>[,<class>...]][+<fresh-tests>][~<stalls>][%<processes>][@change]...
+#                      <name>[:<sdk>][/<n>[,<class>...]][+<fresh-tests>][~<stalls>][%<processes>][^<estimate>][@change]...
 #   <name>    an acceptance repository (acceptance/<name>/repo.json)
 #   <sdk>     passed to run.fsx --sdk (written into the clone's global.json); by default the repository's own choice
 #   <n>       passed to run.fsx --sample-per-class (seed 1): a profiling run, not compared
@@ -18,6 +18,7 @@
 #   <fresh-tests>  passed to run.fsx --fresh-tests (both: fresh runs checked against the whole suite)
 #   <stalls>  passed to run.fsx --stalls (check: each stalled run recorded, and left to its time limit)
 #   <processes>  passed to run.fsx --parallel (%1: a serial run, to compare a parallel one with)
+#   <estimate>  passed to run.fsx --estimate (first: `instar estimate` before the run; only: without it)
 #   @change   passed as run.fsx --change repo: a changed-code run on repo.json's "change" (M2 exit criterion 3)
 set -euo pipefail
 
@@ -35,7 +36,7 @@ finish() {
 }
 trap finish EXIT
 
-[ $# -gt 0 ] || { echo "usage: vm-session.sh <name>[:<sdk>][/<n>[,<class>...]][+<fresh-tests>][~<stalls>][%<processes>][@change]..." >&2; exit 2; }
+[ $# -gt 0 ] || { echo "usage: vm-session.sh <name>[:<sdk>][/<n>[,<class>...]][+<fresh-tests>][~<stalls>][%<processes>][^<estimate>][@change]..." >&2; exit 2; }
 [ -n "${INSTAR_SDKS:-}" ] || { echo "INSTAR_SDKS is not set" >&2; exit 2; }
 
 mkdir -p "$results"
@@ -83,6 +84,8 @@ for spec in "$@"; do
   rest="$spec"
   changed=""
   case "$rest" in *@change) changed=1; rest="${rest%@change}" ;; esac
+  estimate=""
+  case "$rest" in *^*) estimate="${rest##*^}"; rest="${rest%^*}" ;; esac
   processes=""
   case "$rest" in *%*) processes="${rest##*%}"; rest="${rest%\%*}" ;; esac
   stalls=""
@@ -96,7 +99,7 @@ for spec in "$@"; do
   name="${rest%%:*}"
   sdk=""
   if [ "$rest" != "$name" ]; then sdk="${rest#*:}"; fi
-  label="$name${sdk:+-sdk$sdk}${per_class:+-per-class$per_class}${classes:+-${classes//,/-}}${fresh:+-fresh-$fresh}${stalls:+-stalls-$stalls}${processes:+-parallel$processes}${changed:+-change}"
+  label="$name${sdk:+-sdk$sdk}${per_class:+-per-class$per_class}${classes:+-${classes//,/-}}${fresh:+-fresh-$fresh}${stalls:+-stalls-$stalls}${processes:+-parallel$processes}${estimate:+-estimate-$estimate}${changed:+-change}"
   work="$HOME/work/$label"
   args=(acceptance/run.fsx "$name" --instar "$HOME/tools/instar" --work "$work")
   if [ -n "$sdk" ]; then args+=(--sdk "$sdk"); fi
@@ -106,6 +109,7 @@ for spec in "$@"; do
   if [ -n "$stalls" ]; then args+=(--stalls "$stalls"); fi
   if [ -n "$changed" ]; then args+=(--change repo); fi
   if [ -n "$processes" ]; then args+=(--parallel "$processes"); fi
+  if [ -n "$estimate" ]; then args+=(--estimate "$estimate"); fi
 
   echo "== run $label: dotnet fsi ${args[*]}"
   start=$(date +%s)
@@ -121,7 +125,7 @@ for spec in "$@"; do
   # None when run.fsx stopped before making it (a usage error or a refused repository): that run's row still goes in.
   run="$(ls -dt "$work/$name"-*/ 2> /dev/null | head -1 || true)"
   if [ -n "$run" ]; then
-    for f in console.txt comparison.md run.md; do
+    for f in console.txt comparison.md run.md estimate.txt estimate.md; do
       if [ -f "$run$f" ]; then cp "$run$f" "$out/"; fi
     done
     if [ -d "${run}repo/.instar/runs" ]; then cp -R "${run}repo/.instar/runs" "$out/"; fi

@@ -143,6 +143,21 @@ let ``the configuration and SDK the code was built with`` () =
     Assert.Equal(("Release", "10.0.405"), (str build "configuration", str build "sdk"))
 
 [<Fact>]
+let ``the estimate, and the bindings that took the time`` () =
+    let own = (parse (Json.text full)).GetProperty "instar"
+
+    Assert.Equal<(string * int) list>(
+        [ "after", 30000; "point", 90000; "low", 80000; "high", 100000 ],
+        [
+            for p in own.GetProperty("estimate").EnumerateObject() -> p.Name, p.Value.GetInt32()
+        ]
+    )
+
+    let hotspot = Assert.Single(own.GetProperty("hotspots").EnumerateArray())
+    Assert.Equal(("src/Lib/Lib.fs", "add"), (str hotspot "file", str hotspot "binding"))
+    Assert.Equal((1, 13), (hotspot.GetProperty("mutants").GetInt32(), hotspot.GetProperty("elapsed").GetInt32()))
+
+[<Fact>]
 let ``a report is marked partial only when mutants weren't run`` () =
     Assert.True((parse (Json.text full)).GetProperty("instar").GetProperty("partial").GetBoolean())
     let complete = parse (Json.text (withStatuses [ Killed; Ignored ]))

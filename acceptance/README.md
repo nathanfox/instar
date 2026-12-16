@@ -116,7 +116,8 @@ into time per class. `--sample-class <class,...>` keeps only the cost classes li
 fresh process with its selected tests, which give the verdict, and with the whole suite too, and counts where the two
 differ (M2 exit criterion 2). `--stalls stop|ignore|check` passes the hidden option of that name: `check` records each
 run that goes silent past its stall limit and lets it go on, so one run compares stall detection with the plain time
-limits (M2 T4). `--parallel <n>` passes Instar's option of that name; with `--parallel 1` and the same
+limits (M2 T4). `--estimate first` runs `instar estimate` before the run and writes how far off it was to `estimate.md`
+(M2 exit criterion 4); `--estimate only` stops there, and needs no expected verdicts. `--parallel <n>` passes Instar's option of that name; with `--parallel 1` and the same
 sample, [`tools/compare-reports/compare.fsx`](../tools/compare-reports/compare.fsx) checks a parallel run's verdicts
 against the serial run's, mutant by mutant (M2 T6). The runs are long enough to heat a laptop: one repository at a time, with a pause between.
 

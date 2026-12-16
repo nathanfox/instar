@@ -52,7 +52,6 @@ let ``--version prints the tool's version`` () =
     Assert.Equal("", err)
 
 [<Theory>]
-[<InlineData("estimate", "M2")>]
 [<InlineData("rank", "M4")>]
 [<InlineData("report", "M3")>]
 [<InlineData("doctor", "M5")>]
@@ -66,7 +65,7 @@ let ``each command is a stub that says when it arrives`` (command: string, miles
 [<InlineData("", "ERROR: no command given.")>]
 [<InlineData("bogus", "ERROR: unrecognized argument: 'bogus'.")>]
 [<InlineData("run --bogus", "ERROR: unrecognized argument: '--bogus'.")>]
-[<InlineData("estimate rank", "ERROR: cannot run multiple subcommands.")>]
+[<InlineData("doctor rank", "ERROR: cannot run multiple subcommands.")>]
 [<InlineData("run estimate", "ERROR: unrecognized argument: 'estimate'.")>] // run has options of its own now
 let ``invalid command lines are usage errors with the usage on stderr`` (args: string, error: string) =
     let code, out, err = instar args
@@ -124,6 +123,22 @@ let ``run --help lists run's own options`` () =
         Assert.Contains(option, out)
 
     Assert.Equal("", err)
+
+[<Fact>]
+let ``estimate takes run's options that choose what it would do, and starts as run does`` () =
+    let code, out, _ = instar "estimate --help"
+    Assert.Equal(ExitCode.Success, code)
+    Assert.StartsWith("USAGE: instar estimate", out)
+
+    for option in [ "--project"; "--since"; "--parallel"; "--tests"; "--configuration" ] do
+        Assert.Contains(option, out)
+
+    for option in [ "--full"; "--sample"; "--seed" ] do
+        Assert.DoesNotContain(option + " ", out)
+
+    let code, _, err = instarIn [] "estimate --parallel 2"
+    Assert.Equal(ExitCode.CannotRun, code)
+    Assert.StartsWith("ERROR: no solution file", err)
 
 [<Fact>]
 let ``run reports every configuration problem, with positions, as a usage error`` () =
@@ -190,6 +205,16 @@ let ``changed code needs a git repository: outside one, run asks for --full`` ()
         Assert.Contains("isn't in a git repository", string err)
         Assert.Contains("pass --full", string err)
         Assert.Equal(ExitCode.UsageError, CommandLine.runIn dir out err [| "run"; "--full"; "--since"; "main" |]))
+
+[<Fact>]
+let ``an estimate asked for changed code that can't be found says what estimate can do`` () =
+    withTempDir "instar-nogit-" (fun dir ->
+        File.WriteAllText(Path.Combine(dir, "A.slnx"), "<Solution />")
+        use out = new StringWriter()
+        use err = new StringWriter()
+        Assert.Equal(ExitCode.UsageError, CommandLine.runIn dir out err [| "estimate"; "--since"; "main" |])
+        Assert.Contains("leave out --since", string err)
+        Assert.DoesNotContain("--full", string err))
 
 [<Fact>]
 let ``run with a valid configuration starts, and needs a solution`` () =

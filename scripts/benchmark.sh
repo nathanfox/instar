@@ -8,7 +8,7 @@
 #     rounds to 92%), no false kills, no false survivors, and every `none` and `dropped` marker met;
 #   - checks criterion 5: no file outside .instar changed (bin/ and obj/ included), git status unchanged, and a plain
 #     `dotnet test` still passes.
-# Then (not on Windows) it interrupts a run as Ctrl+C in a terminal does (M2 T7): exit 130 with a valid partial report,
+# Then it runs `instar estimate`, and (not on Windows) interrupts a run as Ctrl+C in a terminal does (M2 T7): exit 130 with a valid partial report,
 # and no test process left.
 # Works on Linux, macOS and Windows (Git Bash).
 #
@@ -226,8 +226,23 @@ interrupted() {
   cd "$root"
 }
 
+# estimated <suite>: `instar estimate` on its copy, after bench. The suite is too small to say how accurate it is (its
+# mutants are all run by the time it can tell): that's for the acceptance repositories (M2 exit criterion 4).
+estimated() {
+  local copy="$work/$1" log="$work/$1.estimate.txt" code=0
+  echo
+  echo "=== $1, estimated"
+  cd "$copy"
+  "$instar" estimate > "$log" 2>&1 || code=$?
+  [ "$code" = 0 ] || { cat "$log"; fail "$1: instar estimate exited with $code"; }
+  grep -Eq "^  --full +[0-9.]+ (s|min)" "$log" || { cat "$log"; fail "$1: no estimate for --full"; }
+  sed -n '/^Estimate/,$p' "$log"
+  cd "$root"
+}
+
 bench EdgeCases EdgeCases.slnx 170 162 231 6
 bench EdgeCasesPaket Inventory.slnx 3 3 5 1
+estimated EdgeCases
 case "$(uname -s)" in Linux | Darwin) interrupted EdgeCases ;; esac
 
 echo

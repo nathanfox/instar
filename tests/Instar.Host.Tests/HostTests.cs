@@ -458,4 +458,40 @@ public class HostTests
             ProjectRunner.RunAsync(tests, [1, 2], 3, work, new HostOptions(), cancel: TestContext.Current.CancellationToken));
         Assert.False(Directory.Exists(work));
     }
+
+    private static PlannedMutant Planned(int id, CostClass cost, double expected, double incident) =>
+        new(id, cost, TimeSpan.FromSeconds(expected), TimeSpan.FromSeconds(incident));
+
+    [Fact]
+    public void Mutants_run_first_in_the_order_that_tells_most_about_the_time_left()
+    {
+        var many = Enumerable.Range(1, 1000).Select(id => Planned(id, CostClass.Warm, 0.5, 60)).ToList();
+        var few = Enumerable.Range(1001, 20).Select(id => Planned(id, CostClass.WarmWide, 90, 400)).ToList();
+        var order = CalibrationOrder.Of([.. many, .. few], seed: 1);
+
+        Assert.Equal(1020, order.Distinct().Count());
+        // Both classes are seen early: the few long ones aren't left for last, nor all taken first.
+        Assert.InRange(order.Take(150).Count(id => id > 1000), 1, 19);
+        Assert.Contains(order.Take(10), id => id <= 1000);
+        // Not in the mutants' own order, which follows the files; the same for the same seed.
+        Assert.NotEqual(order.Where(id => id <= 1000).Order(), order.Where(id => id <= 1000));
+        Assert.Equal(order, CalibrationOrder.Of([.. many, .. few], seed: 1));
+        Assert.NotEqual(order, CalibrationOrder.Of([.. many, .. few], seed: 2));
+        Assert.Empty(CalibrationOrder.Of([], seed: 1));
+    }
+
+    [Fact]
+    public async Task A_mutant_s_clock_counts_its_runs_and_not_the_waits_between_them()
+    {
+        var clock = new MutantClock();
+        using (clock.Start())
+        {
+            await Task.Delay(50, TestContext.Current.CancellationToken);
+            Assert.InRange(clock.Time.TotalMilliseconds, 40, 5000); // under way
+        }
+
+        var ran = clock.Time;
+        await Task.Delay(50, TestContext.Current.CancellationToken);
+        Assert.Equal(ran, clock.Time);
+    }
 }

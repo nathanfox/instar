@@ -95,6 +95,8 @@ type MutantResult =
         /// Unique in the report.
         Id: string
         MutatorName: string
+        /// The function, value or member it's in, for grouping; "" when unknown.
+        Binding: string
         Replacement: string option
         Location: Location
         Status: MutantStatus
@@ -186,6 +188,17 @@ type BuildInfo =
         Sdk: string
     }
 
+/// What the run was estimated to take, whole, once its first mutants had shown what they cost (M2 decision D6). Instar's
+/// own data, outside the schema.
+type EstimateMade =
+    {
+        /// How long the run had taken when it was made.
+        After: TimeSpan
+        Point: TimeSpan
+        Low: TimeSpan
+        High: TimeSpan
+    }
+
 /// Time spent in each phase.
 type Performance =
     {
@@ -210,6 +223,7 @@ type Report =
         /// The settings the run used, free-form.
         Config: JsonObject option
         Build: BuildInfo option
+        Estimate: EstimateMade option
         /// Each test project's fixed costs, in run order.
         TestProjects: TestProjectCost list
     }
@@ -229,6 +243,7 @@ let empty thresholds =
         Performance = None
         Config = None
         Build = None
+        Estimate = None
         TestProjects = []
     }
 

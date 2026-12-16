@@ -273,6 +273,9 @@ let build
         {
             Id = string (List.min ids)
             MutatorName = m.Mutator
+            Binding =
+                let site, _, _ = same.Head
+                site.Site.Enclosing
             Replacement = Some m.Replacement
             Location =
                 {
@@ -381,6 +384,7 @@ let build
         Performance = None
         Config = None
         Build = None
+        Estimate = None
         TestProjects =
             [
                 for run in runs ->

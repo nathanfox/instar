@@ -61,7 +61,7 @@ check() {
 check 0 "instar $version" --version
 check 0 "USAGE: instar" --help
 check 4 "ERROR: no solution file" run
-check 3 "instar estimate: not implemented yet" estimate
+check 4 "ERROR: no solution file" estimate
 check 2 "ERROR: unrecognized argument: 'bogus'" bogus
 
 # The runtime switch ships inside the tool (M1 decision D3), and is no longer a package of its own.

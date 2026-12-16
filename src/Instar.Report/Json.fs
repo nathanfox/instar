@@ -48,6 +48,10 @@ let private mutant (w: Utf8JsonWriter) (m: MutantResult) =
     // Instar's own data, which the schema allows beside its own properties (M2's cost profile). Times in ms.
     if not m.Costs.IsEmpty then
         w.WriteStartObject "instar"
+
+        if m.Binding <> "" then
+            w.WriteString("binding", m.Binding)
+
         w.WriteStartArray "costs"
 
         for c in m.Costs do
@@ -96,6 +100,9 @@ let private testProject (w: Utf8JsonWriter) (t: TestProjectCost) =
     w.WriteNumber("mutants", milliseconds t.Mutants)
     t.Incomplete |> Option.iter (fun why -> w.WriteString("incomplete", why))
     w.WriteEndObject()
+
+/// How many hotspots a report lists.
+let private hotspotsWritten = 20
 
 let private write (w: Utf8JsonWriter) (report: Report) =
     w.WriteStartObject()
@@ -146,6 +153,7 @@ let private write (w: Utf8JsonWriter) (report: Report) =
         w.WriteEndObject())
 
     let partial = isPartial report
+    let hotspots = Hotspots.ofReport hotspotsWritten report
 
     if partial || report.Build.IsSome || not report.TestProjects.IsEmpty then
         w.WriteStartObject "instar"
@@ -160,6 +168,29 @@ let private write (w: Utf8JsonWriter) (report: Report) =
             w.WriteString("configuration", b.Configuration)
             w.WriteString("sdk", b.Sdk)
             w.WriteEndObject())
+
+        report.Estimate
+        |> Option.iter (fun e ->
+            w.WriteStartObject "estimate"
+            w.WriteNumber("after", milliseconds e.After)
+            w.WriteNumber("point", milliseconds e.Point)
+            w.WriteNumber("low", milliseconds e.Low)
+            w.WriteNumber("high", milliseconds e.High)
+            w.WriteEndObject())
+
+        // The bindings whose mutants took the most time.
+        if not hotspots.IsEmpty then
+            w.WriteStartArray "hotspots"
+
+            for h in hotspots do
+                w.WriteStartObject()
+                w.WriteString("file", h.File)
+                w.WriteString("binding", h.Binding)
+                w.WriteNumber("mutants", h.Mutants)
+                w.WriteNumber("elapsed", milliseconds (TimeSpan.FromSeconds h.Cost))
+                w.WriteEndObject()
+
+            w.WriteEndArray()
 
         if not report.TestProjects.IsEmpty then
             w.WriteStartArray "testProjects"

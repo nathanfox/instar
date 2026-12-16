@@ -106,6 +106,9 @@ let private buildTimeout = TimeSpan.FromMinutes 30.0
 /// Rollback rounds after the first instrumented build.
 let private maxRollbackRounds = 5
 
+/// How many hotspots the console lists.
+let private hotspotsShown = 5
+
 /// How many survivors the console lists without --verbose.
 let private survivorsShown = 20
 
@@ -380,11 +383,52 @@ type private TestAssembly =
 let private relativeTo (root: string) (path: string) =
     Path.GetRelativePath(root, path).Replace('\\', '/')
 
+/// What the run is for.
+type Purpose =
+    /// Testing the mutants and reporting their verdicts: `instar run`.
+    | Testing
+    /// Finding out how long that would take: `instar estimate`, which runs mutants only until it can tell.
+    | Estimating
+
+/// The code changed since `since`, or the base branch.
+let private changedCode (purpose: Purpose) (root: string) (since: string option) : Result<Changes.Changed, Stop> =
+    let shown = relativeTo root
+
+    let otherwise =
+        match purpose with
+        | Testing -> "pass --full to mutate everything"
+        | Estimating -> "leave out --since (and \"since\" in instar.json) to estimate the whole code only"
+
+    match Changes.find root since with
+    | Ok c -> Ok c
+    | Error Changes.NotARepository ->
+        Error(
+            NeedsOption $"{shown root} isn't in a git repository, so Instar can't tell which code changed: {otherwise}"
+        )
+    | Error(Changes.NoBaseRef [ r ]) ->
+        Error(
+            NeedsOption
+                $"no commit or ref named {r} (from --since, or \"since\" in instar.json): fetch it, or {otherwise}"
+        )
+    | Error(Changes.NoBaseRef tried) ->
+        let refs = String.concat ", " tried
+
+        Error(
+            NeedsOption
+                $"no base branch to compare with (tried {refs}): pass --since <ref>, set \"since\" in instar.json, or pass --full"
+        )
+    | Error(Changes.NoMergeBase r) ->
+        fail
+            $"HEAD and {r} have no common commit here, as in a shallow clone: fetch the history (actions/checkout's fetch-depth: 0), or {otherwise}"
+    | Error(Changes.GitFailed(command, output)) -> fail $"{command} failed: {output}"
+
 /// What the first phase leaves for the instrumented build and the tests.
 type private Planned =
     {
         Solution: string
-        /// The code changed since the base branch; None with --full.
+        /// The code changed since the base branch, when only that is mutated; None with --full.
+        Scope: Changes.Changed option
+        /// The code changed since the base branch, when known: for an estimate, a part of what's mutated.
         Changed: Changes.Changed option
         /// The build's settings, for the test projects.
         Build: InstrumentedBuild.Settings
@@ -440,7 +484,7 @@ let private noteUnlisted
         |> Result.map ignore
 
 /// The first phase: the solution, changed code, discovery, the plain build, analysis and the first generation.
-let private plan (version: string) (settings: Settings) (o: Output) : Result<Plan, Stop> =
+let private plan (version: string) (purpose: Purpose) (settings: Settings) (o: Output) : Result<Plan, Stop> =
     result {
         let root = settings.WorkingDirectory
         let shown = relativeTo root
@@ -449,34 +493,16 @@ let private plan (version: string) (settings: Settings) (o: Output) : Result<Pla
         o.Say $"Instar {version.Split('+')[0]}: {shown solution}"
 
         // The code changed since the base branch, by default; everything with --full (M2 decision D5). Found first: it's
-        // cheap, and a run that can't find it shouldn't build anything.
-        let! changed =
-            if settings.Full then
-                Ok None
-            else
-                match Changes.find root settings.Since with
-                | Ok c -> Ok(Some c)
-                | Error Changes.NotARepository ->
-                    Error(
-                        NeedsOption
-                            $"{shown root} isn't in a git repository, so Instar can't tell which code changed: pass --full to mutate everything"
-                    )
-                | Error(Changes.NoBaseRef [ r ]) ->
-                    Error(
-                        NeedsOption
-                            $"no commit or ref named {r} (from --since, or \"since\" in instar.json): fetch it, or pass --full to mutate everything"
-                    )
-                | Error(Changes.NoBaseRef tried) ->
-                    let refs = String.concat ", " tried
-
-                    Error(
-                        NeedsOption
-                            $"no base branch to compare with (tried {refs}): pass --since <ref>, set \"since\" in instar.json, or pass --full"
-                    )
-                | Error(Changes.NoMergeBase r) ->
-                    fail
-                        $"HEAD and {r} have no common commit here, as in a shallow clone: fetch the history (actions/checkout's fetch-depth: 0), or pass --full"
-                | Error(Changes.GitFailed(command, output)) -> fail $"{command} failed: {output}"
+        // cheap, and a run that can't find it shouldn't build anything. An estimate prices the whole code, and the changed
+        // code as a part of it, if it can be found; asked for with --since, it must be.
+        let! scope, changed =
+            match purpose with
+            | Testing when settings.Full -> Ok(None, None)
+            | Testing -> changedCode purpose root settings.Since |> Result.map (fun c -> Some c, Some c)
+            | Estimating ->
+                match changedCode purpose root settings.Since with
+                | Error stop when settings.Since.IsSome -> Error stop
+                | changed -> Ok(None, Result.toOption changed)
 
         // Recorded with the configuration: both decide what code the compiler makes, and so the verdicts (D13).
         let! sdk = Dotnet.sdkVersion root |> orFail
@@ -626,7 +652,7 @@ let private plan (version: string) (settings: Settings) (o: Output) : Result<Pla
             (settings.MutateFiles.IsEmpty || matchesAny settings.MutateFiles file)
             && not (matchesAny settings.Exclude file)
 
-        let inChange = changed |> Option.map (Changes.overlaps ignoreCase)
+        let inChange = scope |> Option.map (Changes.overlaps ignoreCase)
 
         let siteWanted (file: string) (site: Sites.Site) =
             match inChange with
@@ -677,7 +703,7 @@ let private plan (version: string) (settings: Settings) (o: Output) : Result<Pla
                     }
             ]
 
-        match changed with
+        match scope with
         | Some c ->
             let inScope = mutantsIn analyses
             let short = c.MergeBase.Substring(0, min 7 c.MergeBase.Length)
@@ -709,7 +735,7 @@ let private plan (version: string) (settings: Settings) (o: Output) : Result<Pla
             else
                 " in the files mutate and exclude leave"
 
-        match changed with
+        match scope with
         | Some c when mutantCount = 0 ->
             return
                 NothingToMutate
@@ -722,6 +748,7 @@ let private plan (version: string) (settings: Settings) (o: Output) : Result<Pla
                 Mutants
                     {
                         Solution = solution
+                        Scope = scope
                         Changed = changed
                         Build = build
                         Sdk = sdk
@@ -738,10 +765,160 @@ type private Finished =
         ExitCode: int
         /// Why some test projects couldn't give verdicts, or not all of theirs.
         Problems: string list
+        /// What that means for what was written.
+        Note: string option
     }
+
+/// Says what a run would take, for each way to ask for one (M2 decision D6): the whole code, the code changed since the
+/// base branch, and each project. `parts` has what each test project spent before its mutants and where it was, and
+/// whether it failed. `builds` is the time before the tests, `took` the estimate's own.
+let private estimated
+    (settings: Settings)
+    (o: Output)
+    (runFolder: string)
+    (builds: TimeSpan)
+    (took: TimeSpan)
+    (calibrated: Follow.Calibrated option)
+    (changed: Changes.Changed option)
+    (generation: Generation.Generation)
+    (mutated: Discovery.ProjectFacts list)
+    (parts: (bool * Follow.Fixed * ProjectSnapshot) list)
+    =
+    let live = generation.Sites |> List.filter (fun s -> not s.Dropped)
+
+    let idsOf (sites: Generation.NumberedSite list) =
+        sites |> List.collect (Generation.mutants >> List.map fst) |> Set.ofList
+
+    // The snapshots the estimate was made from, as stopping the tests takes a moment; without the projects that failed.
+    let parts =
+        match calibrated with
+        | Some c ->
+            List.zip parts c.Projects
+            |> List.map (fun ((failed, before, _), s) -> failed, before, s)
+        | None -> parts
+
+    let parts =
+        parts
+        |> List.choose (fun (failed, before, s) -> if failed then None else Some(before, s))
+
+    let point, low, high =
+        match calibrated with
+        | Some c -> c.Estimate.Point, c.Estimate.Low, c.Estimate.High
+        | None -> took, took, took
+
+    // For scripts, such as the acceptance run's comparison with what the run then takes.
+    File.WriteAllText(
+        Path.Combine(runFolder, "estimate.json"),
+        JsonObject(
+            dict
+                [
+                    "seconds", JsonValue.Create(Math.Round(point.TotalSeconds, 1)) :> JsonNode
+                    "low", JsonValue.Create(Math.Round(low.TotalSeconds, 1))
+                    "high", JsonValue.Create(Math.Round(high.TotalSeconds, 1))
+                    "took", JsonValue.Create(Math.Round(took.TotalSeconds, 1))
+                    "parallel", JsonValue.Create settings.Parallel
+                ]
+        )
+            .ToJsonString()
+        + "\n"
+    )
+
+    let planned = calibrated |> Option.map _.Planned |> Option.defaultValue took
+
+    let reached =
+        parts |> List.collect (fun (_, s) -> [ for m in s.Mutants -> m.Id ]) |> set
+
+    let scopes: Follow.Scope list =
+        [
+            match changed with
+            | Some c ->
+                let overlaps = Changes.overlaps ignoreCase c
+
+                {
+                    Name = $"the code changed since {c.BaseRef} (the default)"
+                    Mutants =
+                        live
+                        |> List.filter (fun s -> overlaps s.File (fst s.Site.Declaration) (snd s.Site.Declaration))
+                        |> idsOf
+                }
+            | None -> ()
+
+            match live |> List.groupBy _.Project with
+            | []
+            | [ _ ] -> ()
+            | projects ->
+                for name, sites in projects do
+                    // As `--project` takes it: a path.
+                    let path =
+                        mutated
+                        |> List.tryFind (fun p -> Path.GetFileNameWithoutExtension p.Path = name)
+                        |> Option.map (fun p -> relativeTo settings.WorkingDirectory p.Path)
+                        |> Option.defaultValue name
+
+                    {
+                        Name = $"--full --project {path}"
+                        Mutants = idsOf sites
+                    }
+        ]
+
+    let rows =
+        let whole = Follow.rangeText point.TotalSeconds low.TotalSeconds high.TotalSeconds
+
+        let mutants = plural reached.Count "mutant"
+
+        ("--full", $"{whole}, {mutants} reached by tests")
+        :: [
+            for scope in scopes do
+                let time, count = Follow.scopeTime settings.Parallel builds.TotalSeconds parts scope
+
+                let mutants = plural count "mutant"
+
+                scope.Name,
+                if scope.Mutants.IsEmpty then
+                    "nothing to mutate"
+                else
+                    $"{Follow.rangeText time.Point time.Low time.High}, {mutants}"
+        ]
+
+    let width = rows |> List.map (fst >> String.length) |> List.max
+    o.Say ""
+    o.Say $"Estimate, with at most {settings.Parallel} test processes running tests at once:"
+
+    for name, time in rows do
+        o.Say $"  {name.PadRight width}  {time}"
+
+    o.Say
+        $"Of the whole run, {Estimate.duration planned.TotalSeconds} are the builds ({Estimate.duration builds.TotalSeconds}), coverage and maps."
+
+    let byId =
+        [
+            for s in live do
+                for id, _ in Generation.mutants s -> id, s
+        ]
+        |> Map.ofList
+
+    let root = settings.WorkingDirectory
+
+    match
+        Estimate.costs (parts |> List.map snd)
+        |> Map.toList
+        |> List.map (fun (id, cost) -> relativeTo root byId[id].File, byId[id].Site.Enclosing, cost)
+        |> Hotspots.find hotspotsShown
+    with
+    | [] -> ()
+    | hotspots ->
+        o.Say ""
+        o.Say "Where the mutants' time would go (over all test processes):"
+        Hotspots.lines hotspots |> List.iter o.Say
+
+    o.Say ""
+
+    o.Say
+        $"The estimate took {Estimate.duration took.TotalSeconds}. A run makes the same one as it goes, from its first mutants."
 
 /// The second phase: the instrumented build with rollback, the tests and the reports.
 let private test
+    (purpose: Purpose)
     (settings: Settings)
     (o: Output)
     (runFolder: string)
@@ -755,6 +932,7 @@ let private test
 
         let {
                 Solution = solution
+                Scope = scope
                 Changed = changed
                 Build = build
                 Sdk = sdk
@@ -860,8 +1038,9 @@ let private test
             settings.SerialTests
             |> List.exists (fun p -> Glob.isMatch ignoreCase p.Pattern (Path.GetRelativePath(p.Base, project)))
 
-        let options (project: string) =
+        let options (project: string) (progress: ProjectProgress) =
             HostOptions(
+                Progress = progress,
                 Parallel = (if isSerial project then 1 else settings.Parallel),
                 Slots = slots,
                 BaselineTimeout = TimeSpan.FromSeconds(float settings.Timeouts.BaselineSeconds),
@@ -965,7 +1144,10 @@ let private test
         // Test projects at once (M2 decision D8), sharing the slots, each awaited as a task rather than on a blocked
         // thread. One that can't give verdicts doesn't stop the others: their verdicts stand, but for the mutants it may
         // reach too, which aren't survivors while it hasn't run them (M2 decision D9).
-        let runProject (i: int, a: TestAssembly) : Task<ProjectResult> =
+        let runProject
+            (stop: CancellationToken)
+            (i: int, (a: TestAssembly, progress: ProjectProgress))
+            : Task<ProjectResult> =
             task {
                 // A folder per test application: two frameworks of one project share its file names.
                 let work =
@@ -990,6 +1172,11 @@ let private test
 
                     withoutVerdicts inShort why true []
 
+                use _ =
+                    { new IDisposable with
+                        member _.Dispose() = progress.End()
+                    }
+
                 try
                     // Every live mutant goes in, so a sample's report still classes the ones it leaves out (their cost
                     // profile). The host's two failures are its own exceptions (C#), turned into results here.
@@ -999,13 +1186,16 @@ let private test
                             live,
                             generation.NextId,
                             work,
-                            options a.Project,
+                            options a.Project progress,
                             toRun,
-                            interrupt
+                            stop
                         )
 
                     if outcome.CoverageKnown then
-                        summarise a outcome watch.Elapsed
+                        // An estimate stops them with most mutants not run.
+                        if purpose = Testing then
+                            summarise a outcome watch.Elapsed
+
                         return outcome
                     else
                         return withoutVerdicts outcome.Incomplete outcome.Incomplete false outcome.LeftInSources
@@ -1034,15 +1224,45 @@ let private test
         // Not a `use`, which the builder doesn't have.
         let stopping =
             interrupt.Register(fun () ->
+                if purpose = Testing then
+                    o.Say
+                        "Interrupted: stopping the tests and writing the report. Ctrl+C again exits at once, without one.")
+
+        // An estimate stops the projects as soon as it's good enough (M2 decision D6).
+        let enough = CancellationTokenSource.CreateLinkedTokenSource interrupt
+        let ended = new CancellationTokenSource()
+        let progress = assemblies |> List.map (fun _ -> ProjectProgress())
+        let calibrated: Follow.Calibrated option ref = ref None
+
+        let following =
+            Follow.projects
                 o.Say
-                    "Interrupted: stopping the tests and writing the report. Ctrl+C again exits at once, without one.")
+                (purpose = Estimating)
+                settings.Parallel
+                started
+                progress
+                (fun c ->
+                    calibrated.Value <- Some c
+
+                    if purpose = Estimating then
+                        enough.Cancel())
+                ended.Token
 
         let outcomes =
             try
-                (List.indexed assemblies |> List.map runProject |> Task.WhenAll).GetAwaiter().GetResult()
+                (List.zip assemblies progress
+                 |> List.indexed
+                 |> List.map (runProject enough.Token)
+                 |> Task.WhenAll)
+                    .GetAwaiter()
+                    .GetResult()
                 |> List.ofArray
             finally
+                ended.Cancel()
+                following.GetAwaiter().GetResult()
                 stopping.Dispose()
+                enough.Dispose()
+                ended.Dispose()
 
         let problems =
             List.zip assemblies outcomes
@@ -1058,98 +1278,166 @@ let private test
                 let files = String.concat ", " left
                 o.Say $"Files that appeared among the sources meanwhile, which the stopped tests may have left: {files}"
 
-        // Nothing to report: no test project got as far as a verdict, or as knowing what its tests reach. (With no mutant
-        // to run, as when every one was rolled back, the report says so.)
-        if
-            (interrupt.IsCancellationRequested || not problems.IsEmpty)
-            && outcomes
-               |> List.forall (fun r -> r.Outcomes |> Seq.forall (fun x -> x.Status = MutantStatus.Pending))
-        then
-            return! Error(if problems.IsEmpty then Interrupted else CannotRun problems)
-
-        let runs =
-            List.zip assemblies outcomes
-            |> List.map (fun (a, outcome) -> ({ Name = a.Name; Result = outcome }: Results.TestRun))
-
         // 4. The reports.
-        // Test projects overlap, so the initial phase (coverage runs) ends when the last of them ends.
-        let baselines =
-            runs
-            |> List.map (fun r -> r.Result.CoverageDone - testingStarted)
-            |> List.fold max TimeSpan.Zero
+        let report () =
+            result {
+                // Nothing to report: no test project got as far as a verdict, or as knowing what its tests reach. (With no mutant
+                // to run, as when every one was rolled back, the report says so.)
+                if
+                    (interrupt.IsCancellationRequested || not problems.IsEmpty)
+                    && outcomes
+                       |> List.forall (fun r -> r.Outcomes |> Seq.forall (fun x -> x.Status = MutantStatus.Pending))
+                then
+                    return! Error(if problems.IsEmpty then Interrupted else CannotRun problems)
 
-        let testing = started.Elapsed - setup
+                let runs =
+                    List.zip assemblies outcomes
+                    |> List.map (fun (a, outcome) -> ({ Name = a.Name; Result = outcome }: Results.TestRun))
 
-        let rolledBackFor = InstrumentedBuild.rollbackCauses instrumented
+                // Test projects overlap, so the initial phase (coverage runs) ends when the last of them ends.
+                let baselines =
+                    runs
+                    |> List.map (fun r -> r.Result.CoverageDone - testingStarted)
+                    |> List.fold max TimeSpan.Zero
 
-        let report =
-            { Results.build root settings.Thresholds generation rolledBackFor runs notRun with
-                Config = Some(config settings root changed seed)
-                Build =
-                    Some
-                        {
-                            Configuration = settings.Configuration
-                            Sdk = sdk
-                        }
-                Performance =
-                    Some
-                        {
-                            Setup = setup
-                            InitialRun = baselines
-                            Mutation = max TimeSpan.Zero (testing - baselines)
-                        }
+                let testing = started.Elapsed - setup
+
+                let rolledBackFor = InstrumentedBuild.rollbackCauses instrumented
+
+                let report =
+                    { Results.build root settings.Thresholds generation rolledBackFor runs notRun with
+                        Config = Some(config settings root scope seed)
+                        Build =
+                            Some
+                                {
+                                    Configuration = settings.Configuration
+                                    Sdk = sdk
+                                }
+                        Estimate = calibrated.Value |> Option.map _.Estimate
+                        Performance =
+                            Some
+                                {
+                                    Setup = setup
+                                    InitialRun = baselines
+                                    Mutation = max TimeSpan.Zero (testing - baselines)
+                                }
+                    }
+
+                let written =
+                    Reports.write runFolder (Path.GetFileNameWithoutExtension solution) report
+
+                o.Say ""
+
+                Summary.lines (if settings.Verbose then None else Some survivorsShown) report
+                |> List.iter o.Say
+
+                match Hotspots.ofReport hotspotsShown report with
+                | hotspots when testing.TotalSeconds >= 60.0 && not hotspots.IsEmpty ->
+                    o.Say ""
+                    o.Say "Where the mutants' time went (over all test processes):"
+                    Hotspots.lines hotspots |> List.iter o.Say
+                | _ -> ()
+
+                scope
+                |> Option.iter (fun c ->
+                    o.Say $"The score covers the code changed since {c.BaseRef}; --full covers all the code.")
+
+                if not settings.Tests.IsEmpty then
+                    let names = assemblies |> List.map shortNameOf |> String.concat ", "
+
+                    o.Say
+                        $"The verdicts are those of the tests chosen (--tests, or \"tests\" in instar.json): {names}. Other tests may detect more."
+
+                o.Say ""
+                o.Say $"Reports: {shown written.Html}"
+                o.Say $"         {shown written.Json}"
+
+                match calibrated.Value with
+                | Some c when
+                    (c.Estimate.Point - c.Estimate.After).TotalSeconds >= 30.0
+                    && not interrupt.IsCancellationRequested
+                    ->
+                    let whole = Estimate.duration c.Estimate.Point.TotalSeconds
+                    let after = Estimate.duration c.Estimate.After.TotalSeconds
+                    o.Say $"Done in {seconds started.Elapsed} (estimated at {whole} after {after})."
+                | _ -> o.Say $"Done in {seconds started.Elapsed}."
+
+                return
+                    {
+                        ExitCode =
+                            // The break threshold applies to the verdicts there are, partial or not (M2 decision D9); what cut
+                            // the run short says more.
+                            if interrupt.IsCancellationRequested then
+                                ExitCode.Interrupted
+                            elif not problems.IsEmpty then
+                                ExitCode.CannotRun
+                            elif Metrics.belowBreak settings.Thresholds (Metrics.ofReport report) then
+                                ExitCode.BelowThreshold
+                            else
+                                ExitCode.Success
+                        Problems = problems
+                        Note =
+                            Some
+                                "The report is partial: mutants those test projects may reach count only if other tests detected them."
+                    }
             }
 
-        let written =
-            Reports.write runFolder (Path.GetFileNameWithoutExtension solution) report
+        match purpose with
+        | Testing -> return! report ()
+        | Estimating when interrupt.IsCancellationRequested -> return! Error Interrupted
+        | Estimating when outcomes |> List.forall (fun r -> r.Failed && not r.CoverageKnown) ->
+            return! Error(CannotRun problems)
+        | Estimating ->
+            let parts =
+                List.zip outcomes progress
+                |> List.map (fun (r, p) ->
+                    r.Failed,
+                    ({
+                        Coverage = r.ColdBaseline.TotalSeconds
+                        WarmBaseline = r.WarmBaseline.TotalSeconds
+                        TestMap = r.TestMap.TotalSeconds
+                        FreshMap = r.FreshMap.TotalSeconds
+                    }
+                    : Follow.Fixed),
+                    p.Snapshot())
 
-        o.Say ""
+            estimated
+                settings
+                o
+                runFolder
+                setup
+                started.Elapsed
+                calibrated.Value
+                changed
+                generation
+                selection.Mutate
+                parts
 
-        Summary.lines (if settings.Verbose then None else Some survivorsShown) report
-        |> List.iter o.Say
+            let failures = problems |> List.map (fun p -> $"{p} (left out of the estimate)")
 
-        changed
-        |> Option.iter (fun c ->
-            o.Say $"The score covers the code changed since {c.BaseRef}; --full covers all the code.")
-
-        if not settings.Tests.IsEmpty then
-            let names = assemblies |> List.map shortNameOf |> String.concat ", "
-
-            o.Say
-                $"The verdicts are those of the tests chosen (--tests, or \"tests\" in instar.json): {names}. Other tests may detect more."
-
-        o.Say ""
-        o.Say $"Reports: {shown written.Html}"
-        o.Say $"         {shown written.Json}"
-        o.Say $"Done in {seconds started.Elapsed}."
-
-        return
-            {
-                ExitCode =
-                    // The break threshold applies to the verdicts there are, partial or not (M2 decision D9); what cut
-                    // the run short says more.
-                    if interrupt.IsCancellationRequested then
-                        ExitCode.Interrupted
-                    elif not problems.IsEmpty then
-                        ExitCode.CannotRun
-                    elif Metrics.belowBreak settings.Thresholds (Metrics.ofReport report) then
-                        ExitCode.BelowThreshold
-                    else
-                        ExitCode.Success
-                Problems = problems
-            }
+            return
+                {
+                    ExitCode =
+                        if problems.IsEmpty then
+                            ExitCode.Success
+                        else
+                            ExitCode.CannotRun
+                    Problems = failures
+                    Note = None
+                }
     }
 
 /// The run, phase by phase: how it ended, or why it stopped.
 let private execute
     (version: string)
+    (purpose: Purpose)
     (settings: Settings)
     (o: Output)
     (runFolder: string)
     (started: Stopwatch)
     (interrupt: CancellationToken)
     =
-    interruptible interrupt (fun () -> plan version settings o)
+    interruptible interrupt (fun () -> plan version purpose settings o)
     |> Result.bind (function
         | NothingToMutate message ->
             o.Say message
@@ -1158,8 +1446,9 @@ let private execute
                 {
                     ExitCode = ExitCode.Success
                     Problems = []
+                    Note = None
                 }
-        | Mutants planned -> test settings o runFolder started interrupt planned)
+        | Mutants planned -> test purpose settings o runFolder started interrupt planned)
 
 /// Prepares Instar's folder and claims a run folder, `<output>/runs/<local time>`, by creating its log: a second run
 /// started in the same second gets the next suffix.
@@ -1182,10 +1471,11 @@ let private claimRunFolder (settings: Settings) =
         with :? IOException when File.Exists logPath ->
             None)
 
-/// Runs `instar run` with loaded settings, writing progress to `out` and problems to `err`; returns the exit code.
+/// Runs `instar run`, or `instar estimate`, with loaded settings, writing progress to `out` and problems to `err`; returns the exit code.
 /// `interrupt` (Ctrl+C) stops it: the tests' processes are stopped, and the report has the verdicts so far.
 let run
     (version: string)
+    (purpose: Purpose)
     (settings: Settings)
     (interrupt: CancellationToken)
     (out: TextWriter)
@@ -1209,11 +1499,16 @@ let run
         let shownLog =
             Path.GetRelativePath(settings.WorkingDirectory, logPath).Replace('\\', '/')
 
+        let without =
+            match purpose with
+            | Testing -> "The run can't produce verdicts"
+            | Estimating -> "There's no estimate"
+
         // Caught here, only around the run itself: an exception is a bug, reported like a stop with the exception in
         // the log. A stop's own reporting stays outside, so a failure while reporting it isn't taken for a bug.
         match
             (try
-                Ok(execute version settings o folder started interrupt)
+                Ok(execute version purpose settings o folder started interrupt)
              with e ->
                  Error e)
         with
@@ -1223,13 +1518,19 @@ let run
                 log.WriteLine $"ERROR: {p}"
 
             if not finished.Problems.IsEmpty then
-                err.WriteLine
-                    $"The report is partial: mutants those test projects may reach count only if other tests detected them. Details: {shownLog}"
+                let note = finished.Note |> Option.map (fun n -> n + " ") |> Option.defaultValue ""
+                err.WriteLine $"{note}Details: {shownLog}"
 
             finished.ExitCode
         | Ok(Error Interrupted) ->
             log.WriteLine "Interrupted."
-            err.WriteLine "Interrupted before any mutant was tested, so there's no report."
+
+            err.WriteLine(
+                match purpose with
+                | Testing -> "Interrupted before any mutant was tested, so there's no report."
+                | Estimating -> "Interrupted, so there's no estimate."
+            )
+
             ExitCode.Interrupted
         | Ok(Error(NeedsOption problem)) ->
             log.WriteLine $"Stopped: {problem}"
@@ -1242,10 +1543,10 @@ let run
                 err.WriteLine(if p.StartsWith "  " then p else $"ERROR: {p}")
                 log.WriteLine p
 
-            err.WriteLine $"The run can't produce verdicts. Details: {shownLog}"
+            err.WriteLine $"{without}. Details: {shownLog}"
             ExitCode.CannotRun
         | Error e ->
             log.WriteLine(string e)
             err.WriteLine $"ERROR: Instar failed unexpectedly: {e.Message}"
-            err.WriteLine $"The run can't produce verdicts. Details: {shownLog}"
+            err.WriteLine $"{without}. Details: {shownLog}"
             ExitCode.CannotRun

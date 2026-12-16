@@ -7,7 +7,7 @@
 //                                        [--sdk <version>] [--sample-per-class <n> [--seed <seed>] [--sample-class <c,...>]]
 //                                        [--fresh-tests auto|selected|all|both] [--stalls stop|ignore|check]
 //                                        [--change repo|<file>:<line>]
-//                                        [--parallel <n>]
+//                                        [--parallel <n>] [--estimate first|only]
 //   dotnet fsi acceptance/run.fsx <name> --report <mutation-report.json>
 //
 // The first form clones the repository from `--from` (default: its URL in repo.json) into a new folder under
@@ -32,6 +32,9 @@
 // `--parallel` passes Instar's option of that name through (M2 decision D8: `--parallel 1` gives the serial run that
 // tools/compare-reports checks a parallel one against).
 //
+// `--estimate first` runs `instar estimate` before the run, in the same clone, and records how far off it was (M2 exit
+// criterion 4); `only` ends there, and works without expected verdicts.
+//
 // The comparison passes only if the same mutants exist (keyed by file, start, end, mutator and replacement) and each
 // is in the same class: detected (Killed, Timeout, RuntimeError), undetected (Survived) or not covered (NoCoverage).
 // Status changes inside the detected class are listed, not failed. Exit code 0 when it passes, 1 when it doesn't, 2
@@ -51,7 +54,7 @@ let usage () =
     eprintfn "usage: dotnet fsi acceptance/run.fsx <name> --instar <path> [--from <clone or URL>] [--work <folder>] [--sdk <version>]"
     eprintfn "                                       [--sample-per-class <n> [--seed <seed>] [--sample-class <c,...>]]"
     eprintfn "                                       [--fresh-tests auto|selected|all|both] [--stalls stop|ignore|check] [--change repo|<file>:<line>]"
-    eprintfn "                                       [--parallel <n>]"
+    eprintfn "                                       [--parallel <n>] [--estimate first|only]"
     eprintfn "       dotnet fsi acceptance/run.fsx <name> --report <mutation-report.json>"
     exit 2
 
@@ -87,6 +90,7 @@ for key in options.Keys do
                     "--stalls"
                     "--change"
                     "--parallel"
+                    "--estimate"
                 ]
         )
     then
@@ -171,7 +175,15 @@ let processes =
         | true, n when n >= 1 -> n
         | _ -> usage ())
 
-if isNull repo["expected"] && perClass.IsNone && change.IsNone then
+let estimate = options.TryFind "--estimate"
+
+// An estimate is of a full run.
+match estimate with
+| None -> ()
+| Some("first" | "only") when perClass.IsNone && change.IsNone && freshTests.IsNone && stalls.IsNone -> ()
+| Some _ -> usage ()
+
+if isNull repo["expected"] && perClass.IsNone && change.IsNone && estimate <> Some "only" then
     fail $"{name} has no expected verdicts yet (M2 records its first complete run as the reference)"
 
 if not (isNull repo["trialHostArguments"]) && not (strings repo["trialHostArguments"]).IsEmpty then
@@ -179,7 +191,7 @@ if not (isNull repo["trialHostArguments"]) && not (strings repo["trialHostArgume
 
 if
     options.ContainsKey "--report"
-    && [ "--instar"; "--from"; "--work"; "--sdk"; "--sample-per-class"; "--seed"; "--sample-class"; "--fresh-tests"; "--stalls"; "--change"; "--parallel" ]
+    && [ "--instar"; "--from"; "--work"; "--sdk"; "--sample-per-class"; "--seed"; "--sample-class"; "--fresh-tests"; "--stalls"; "--change"; "--parallel"; "--estimate" ]
        |> List.exists options.ContainsKey
 then
     usage ()
@@ -392,6 +404,43 @@ let reportPath, workFolder, minutes, sdk =
                     text f
             ]
 
+        // What `estimate` takes of the options above.
+        let estimated =
+            estimate
+            |> Option.map (fun _ ->
+                let arguments = "estimate" :: (arguments |> List.filter (fun a -> a <> "run" && a <> "--full"))
+                printfn "== instar %s" (String.concat " " arguments)
+
+                if run clone instar arguments (Some(Path.Combine(root, "estimate.txt"))) <> 0 then
+                    fail $"instar estimate failed; see {root}/estimate.txt"
+
+                let written =
+                    Directory.GetFiles(Path.Combine(clone, ".instar", "runs"), "estimate.json", SearchOption.AllDirectories)
+                    |> Array.exactlyOne
+
+                use doc = JsonDocument.Parse(File.ReadAllText written)
+                let minutes (name: string) = doc.RootElement.GetProperty(name).GetDouble() / 60.0
+                minutes "seconds", minutes "low", minutes "high", minutes "took")
+
+        if estimate = Some "only" then
+            let commit = text repo["commit"]
+            let point, low, high, took = estimated.Value
+
+            let lines =
+                [
+                    $"# Estimate: {name}"
+                    ""
+                    $"- **Commit:** `{commit}`"
+                    $"- **SDK:** {sdk}"
+                    $"- **Estimate of a full run:** {point:F1} min ({low:F1} to {high:F1})"
+                    $"- **Time the estimate took:** {took:F1} min"
+                ]
+
+            let summary = String.concat "\n" lines + "\n"
+            printfn "\n%s" summary
+            File.WriteAllText(Path.Combine(root, "run.md"), summary)
+            exit 0
+
         printfn "== instar %s" (String.concat " " arguments)
         let watch = Stopwatch.StartNew()
         let code = run clone instar arguments (Some(Path.Combine(root, "console.txt")))
@@ -409,6 +458,24 @@ let reportPath, workFolder, minutes, sdk =
             Directory.GetDirectories runs |> Array.maxBy Directory.GetCreationTimeUtc
 
         let report = Path.Combine(latest, "mutation-report.json")
+
+        estimated
+        |> Option.iter (fun (point, low, high, took) ->
+            let off = 100.0 * (point / elapsed - 1.0)
+            let verdict = if abs off <= 30.0 then "within 30%" else "NOT within 30%"
+
+            let lines =
+                [
+                    $"# Estimate against the run: {name}"
+                    ""
+                    $"- **Estimate:** {point:F1} min ({low:F1} to {high:F1}), which took {took:F1} min"
+                    $"- **The run:** {elapsed:F1} min"
+                    $"- **Off by:** {off:F0}%% ({verdict})"
+                ]
+
+            let summary = String.concat "\n" lines + "\n"
+            printfn "\n%s" summary
+            File.WriteAllText(Path.Combine(root, "estimate.md"), summary))
 
         // A per-class sample is for the cost profile: its verdicts cover a few mutants per class, so it isn't compared.
         perClass

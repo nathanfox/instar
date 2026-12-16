@@ -131,21 +131,16 @@ public static class ProjectRunner
         HashSet<int> Hits,
         TimeSpan Silence);
 
-    /// <summary>The time one mutant spent running tests, across its runs, wherever they ran: not the time it waited.</summary>
-    private sealed class Busy
-    {
-        private long _ticks;
-
-        public TimeSpan Time => TimeSpan.FromTicks(Interlocked.Read(ref _ticks));
-
-        public void Add(TimeSpan t) => Interlocked.Add(ref _ticks, t.Ticks);
-    }
-
     /// <summary>
     /// The per-test map runs groups first when the tests outnumber the warm mutants this many times over: a
     /// changed-code run's handful (FSharpx: 9 against 1,006 tests), not a full run (about as many mutants as tests).
     /// </summary>
     internal const int ClassFirstRatio = 4;
+
+    /// <summary>
+    /// How long an estimate waits for the fresh-process map once mutants run: its processes can be waiting for memory.
+    /// </summary>
+    private static readonly TimeSpan FreshMapPatience = TimeSpan.FromSeconds(60);
 
     /// <summary>A warm server's memory, reserved once its expected size is known.</summary>
     private sealed class LeaseHolder : IDisposable
@@ -345,24 +340,17 @@ public static class ProjectRunner
         // the coverage run (M2 T6). Warm servers hold theirs while they live, so their runs take none.
         long perProcess = 0;
 
-        async Task<T> Timed<T>(Func<Task<T>> run, Busy? busy)
+        async Task<T> Timed<T>(Func<Task<T>> run, MutantClock? busy)
         {
-            var watch = Stopwatch.StartNew();
-            try
-            {
-                return await run();
-            }
-            finally
-            {
-                busy?.Add(watch.Elapsed);
-            }
+            using var timing = busy?.Start();
+            return await run();
         }
 
-        async Task<T> InSlot<T>(Func<Task<T>> run, Busy? busy = null, long memory = 0) =>
+        async Task<T> InSlot<T>(Func<Task<T>> run, MutantClock? busy = null, long memory = 0) =>
             (await InSlotSharing(run, busy, memory)).Result;
 
         // With whether another run held a slot meanwhile: a SIGKILL then may be the memory they used together.
-        async Task<(T Result, bool Shared)> InSlotSharing<T>(Func<Task<T>> run, Busy? busy, long memory)
+        async Task<(T Result, bool Shared)> InSlotSharing<T>(Func<Task<T>> run, MutantClock? busy, long memory)
         {
             await projectGate.WaitAsync(stop.Token);
             try
@@ -381,7 +369,7 @@ public static class ProjectRunner
         // others ran (SIGKILL, most likely out of memory), whose crash may say nothing about its mutant; one killed
         // with nothing else running is the mutant's doing, and isn't run again. Not under this project's gate, which
         // its other workers hold while they wait for a slot.
-        async Task<T> Alone<T>(Func<Task<T>> run, Busy? busy, long memory)
+        async Task<T> Alone<T>(Func<Task<T>> run, MutantClock? busy, long memory)
         {
             using var lease = await slots.TakeAllAsync(memory, stop.Token);
             return await Timed(run, busy);
@@ -395,6 +383,7 @@ public static class ProjectRunner
         // coverage run does. A project's first warm server holds its memory while it lives (declared first, so given
         // back after the server has stopped).
         using var warmMemory = new LeaseHolder();
+        using var besideWarm = new LeaseHolder(); // for fresh processes beside a serial project's warm server
         using var control = new ControlFile(Path.Combine(workDirectory, $"{name}.control"), hitCapacity);
         var firstFailure = new FirstFailure(testAssembly, options);
         // What's there before any test runs, to tell what tests cut off leave behind.
@@ -484,7 +473,7 @@ public static class ProjectRunner
 
         var coldLimit = TimeSpan.FromMilliseconds(Math.Max(15_000, baseline.Duration.TotalMilliseconds * 5));
 
-        async Task<MutantOutcome> Cold(int id, string why, Busy busy)
+        async Task<MutantOutcome> Cold(int id, string why, MutantClock busy)
         {
             Task<TestProcess.Result> Run() => TestProcess.RunAsync(testAssembly,
                 new Dictionary<string, string?>(options.Environment) { ["INSTAR_ACTIVE"] = id.ToString() }, coldLimit, stop.Token);
@@ -514,7 +503,7 @@ public static class ProjectRunner
         string? unsound = null;
         Action<int> runAgain = _ => { };
 
-        async Task CheckTests(int id, DateTime since, bool suspect, Busy busy)
+        async Task CheckTests(int id, DateTime since, bool suspect, MutantClock busy)
         {
             if (!suspect && Untouched()) return;
             using var lease = await slots.TakeAllAsync(perProcess, stop.Token);
@@ -564,10 +553,10 @@ public static class ProjectRunner
         var groupsGate = new object();
 
         // Discovery's time counts toward the map that asked first.
-        var discoveryBusy = new Busy();
-        Busy? discoveryFor = null;
+        var discoveryBusy = new MutantClock();
+        MutantClock? discoveryFor = null;
 
-        Task<Dictionary<string, string>?> Groups(Busy busy)
+        Task<Dictionary<string, string>?> Groups(MutantClock busy)
         {
             lock (groupsGate)
             {
@@ -593,7 +582,7 @@ public static class ProjectRunner
         Dictionary<int, List<string>>? uidsReaching = null;
         // Phases' times are time running tests (M2 T6): with several test projects sharing the slots, the time waiting
         // for one isn't the phase's cost.
-        var testMapBusy = new Busy();
+        var testMapBusy = new MutantClock();
         // The per-test map pays when the mutants it serves would otherwise cost more with the whole suite (M2 decision
         // D5): a changed-code run often has a handful, where mapping a large suite costs minutes. A per-class sample
         // needs it for the classes.
@@ -663,7 +652,7 @@ public static class ProjectRunner
         List<FreshUnit>? freshUnits = null;
         Dictionary<int, List<FreshUnit>>? reachingUnits = null;
         // Summed over its units, which run at once: what the map would take with one process at a time.
-        var freshMapBusy = new Busy();
+        var freshMapBusy = new MutantClock();
 
         // The map pays only when it saves more than it costs: each unit is a launch and a process's start-up (about
         // twice the warm server's start), and the units run every test once between them; without it, each mutant
@@ -676,6 +665,9 @@ public static class ProjectRunner
         Task<List<FreshUnit>?>? freshMapTask = null;
         var freshGate = new object();
 
+        // Tells the estimate what each mutant should cost; again, for good, once the fresh-process map is settled.
+        Action<bool> publish = _ => { };
+
         Task<List<FreshUnit>?> FreshMap()
         {
             lock (freshGate) return freshMapTask ??= BuildFreshMapOnce();
@@ -685,13 +677,16 @@ public static class ProjectRunner
         {
             try
             {
-                return await BuildFreshMap();
+                var map = await BuildFreshMap();
+                publish(true);
+                return map;
             }
             catch (Exception e) when (e is not (FrameworkFailureException or OperationCanceledException))
             {
                 // Built whole or not at all: whatever failed, the mutants run the whole suite.
                 options.Log($"{name}: the fresh-process map failed ({e.GetType().Name}: {e.Message}); fresh runs use the whole suite");
                 mapPays = false;
+                publish(true);
                 return null;
             }
         }
@@ -774,7 +769,7 @@ public static class ProjectRunner
             foreach (var unit in built)
                 foreach (var id in unit.Hits)
                     (reaching.TryGetValue(id, out var l) ? l : reaching[id] = []).Add(unit);
-            (freshUnits, reachingUnits) = (built, reaching);
+            lock (freshGate) (freshUnits, reachingUnits) = (built, reaching);
             options.Log($"{name}: fresh-process map of {built.Count} {(perTest ? "tests" : "groups")}");
             return built;
         }
@@ -785,11 +780,21 @@ public static class ProjectRunner
         {
             if (!options.SelectTests || options.FreshTests == FreshTests.All || await FreshMap() is null)
                 return wholeSuite;
-            if (!reachingUnits!.TryGetValue(id, out var units) || units.Count == 0 || units.Any(u => !u.Usable))
+            var selection = MappedFreshTests(id);
+            if (selection.Uids is null) return selection;
+            var names = selection.Uids.Select(u => testNames.GetValueOrDefault(u, u)).Order(StringComparer.Ordinal).ToList();
+            lock (testsReaching) testsReaching[id] = names;
+            return selection;
+        }
+
+        // As the fresh-process map has them now: the whole suite without it.
+        FreshSelection MappedFreshTests(int id)
+        {
+            Dictionary<int, List<FreshUnit>>? reaching;
+            lock (freshGate) reaching = reachingUnits;
+            if (reaching is null || !reaching.TryGetValue(id, out var units) || units.Count == 0 || units.Any(u => !u.Usable))
                 return wholeSuite;
             var uids = units.SelectMany(u => u.Uids).Distinct().ToList();
-            var names = uids.Select(u => testNames.GetValueOrDefault(u, u)).Order(StringComparer.Ordinal).ToList();
-            lock (testsReaching) testsReaching[id] = names;
             var expected = TimeSpan.FromTicks(Math.Min(units.Sum(u => u.Elapsed.Ticks), baseline.Duration.Ticks));
             return new FreshSelection(units.SelectMany(u => u.Selectors).Distinct().ToList(), uids,
                 units.SelectMany(u => u.Results).Distinct().Count(), expected,
@@ -802,7 +807,7 @@ public static class ProjectRunner
         var freshDiffering = new List<int>();
 
         // With FreshTests.Both: the selected tests' verdict, checked against the whole suite's.
-        async Task<MutantOutcome> Fresh(int id, string why, Busy busy)
+        async Task<MutantOutcome> Fresh(int id, string why, MutantClock busy)
         {
             var outcome = await FreshOnce(id, why, selectedTests: true, busy);
             if (options.FreshTests != FreshTests.Both || outcome.Selected is null) return outcome;
@@ -818,7 +823,7 @@ public static class ProjectRunner
             return outcome with { Note = $"{outcome.Note}; the whole suite: {whole.Status}" };
         }
 
-        async Task<MutantOutcome> FreshOnce(int id, string why, bool selectedTests, Busy busy)
+        async Task<MutantOutcome> FreshOnce(int id, string why, bool selectedTests, MutantClock busy)
         {
             var selection = selectedTests ? await FreshTestsFor(id) : wholeSuite;
             var limit = options.LimitFor(selection.Expected);
@@ -894,7 +899,7 @@ public static class ProjectRunner
         // A warm server killed with SIGKILL while others ran (restarted since): the mutant runs again on it with no
         // other test process running, as the out-of-memory killer most likely sent it.
         async Task<(MutantOutcome Outcome, bool Executed)> WarmTry(int id, WarmServer server,
-            Func<Task<(MutantOutcome Outcome, bool Executed, bool Killed)>> run, Busy busy)
+            Func<Task<(MutantOutcome Outcome, bool Executed, bool Killed)>> run, MutantClock busy)
         {
             // Whether the server can be used again.
             async Task<bool> Settled(DateTime since)
@@ -934,7 +939,7 @@ public static class ProjectRunner
 
         // The outcome, or why a fresh process must decide it: that run goes to the queue, not to this server's worker,
         // which could wait for memory its own server holds.
-        async Task<(MutantOutcome? Outcome, string Fresh)> Warm(int id, WarmServer warm, Busy busy)
+        async Task<(MutantOutcome? Outcome, string Fresh)> Warm(int id, WarmServer warm, MutantClock busy)
         {
             (MutantOutcome Outcome, bool Executed) run;
             var selected = false;
@@ -1042,17 +1047,64 @@ public static class ProjectRunner
 
             // Workers: one per warm server, taking warm mutants first; and, while fresh-process mutants wait, more
             // without a server, up to the project's limit.
-            var warmQueue = new ConcurrentQueue<int>(warmIds);
-            var freshQueue = new ConcurrentQueue<int>(toTest.Where(once.Contains));
+            // Planned costs, and the order that tells soonest how long the rest takes (M2 decision D6).
+            var restart = warm.StartTime + warm.Baseline;
+
+            PlannedMutant PlanOf(int id)
+            {
+                TimeSpan Stopped(TimeSpan expected, TimeSpan longest)
+                {
+                    var (limit, stall) = (options.LimitFor(expected), options.StallFor(longest));
+                    return stall < limit && options.Stalls == Stalls.Stop ? stall : limit;
+                }
+
+                PlannedMutant Fresh(FreshSelection s) =>
+                    new(id, CostClass.Fresh, s.Expected, Stopped(s.Expected, s.Longest) + warm.StartTime);
+
+                if (once.Contains(id)) return Fresh(MappedFreshTests(id));
+                var expected = WarmRun(id);
+                var inWarm = new PlannedMutant(id, planned.GetValueOrDefault(id, CostClass.WarmWide), expected,
+                    Stopped(expected, warm.LongestSilence(Selection(id))) + restart);
+                // Most per-instance lazies run again in a fresh process.
+                return lazyWarm.Contains(id)
+                    ? inWarm with { Expected = expected + MappedFreshTests(id).Expected }
+                    : inWarm;
+            }
+
+            var plan = toTest.Select(PlanOf).ToList();
+            // A project that runs one test process at a time has one worker, as its tests may share files: what a mutant's
+            // run left behind is dealt with before the next begins. It takes both kinds in one order, so the estimate sees
+            // both early, if the server and a fresh process beside it fit well within the run's memory, held for both from
+            // here on. If not, the fresh ones follow once the server has stopped.
+            var serial = options.Parallel <= 1 && slots.Memory / 4 >= perProcess;
+            var fits = perProcess > 0 ? (int)Math.Clamp(slots.Memory / perProcess, 1, options.Parallel) : options.Parallel;
+            if (serial && toTest.Any(once.Contains))
+            {
+                besideWarm.Lease = slots.Reserve(perProcess, force: true);
+                perProcess = 0; // held: a run takes a slot only
+            }
+
+            var warmOrder = CalibrationOrder.Of(plan.Where(m => serial || !once.Contains(m.Id)).ToList(), options.Seed);
+            // The first in a fresh process settles what they all cost, so it goes first.
+            if (warmOrder.FindIndex(once.Contains) is > 0 and var first)
+            {
+                warmOrder.Insert(0, warmOrder[first]);
+                warmOrder.RemoveAt(first + 1);
+            }
+
+            var warmQueue = new ConcurrentQueue<int>(warmOrder);
+            var freshQueue = new ConcurrentQueue<int>(
+                CalibrationOrder.Of(plan.Where(m => !serial && once.Contains(m.Id)).ToList(), options.Seed));
             // Mutants the warm run couldn't decide: why, and the time they've taken so far.
-            var followUps = new ConcurrentDictionary<int, (string Why, Busy Busy)>();
+            var followUps = new ConcurrentDictionary<int, (string Why, MutantClock Busy)>();
 
             // In a fresh process: the warm servers can have stopped, as no warm mutant was left.
             void RunAgain(int id)
             {
                 options.Log($"  {name} #{id} runs again: files another mutant's run left behind may have failed its tests");
-                followUps[id] = ("fresh process: run again, as files another mutant's run left behind may have failed its tests", new Busy());
+                followUps[id] = ("fresh process: run again, as files another mutant's run left behind may have failed its tests", new MutantClock());
                 freshQueue.Enqueue(id);
+                options.Progress?.Reopen(id);
             }
 
             runAgain = RunAgain;
@@ -1060,9 +1112,11 @@ public static class ProjectRunner
             async Task RunMutant(int id, WarmServer? server)
             {
                 var started = DateTime.UtcNow;
-                var busy = new Busy();
+                var busy = new MutantClock();
                 MutantOutcome? outcome;
-                if (followUps.TryRemove(id, out var earlier))
+                var follows = followUps.TryRemove(id, out var earlier);
+                options.Progress?.Begin(id, follows ? earlier.Busy : busy);
+                if (follows)
                 {
                     busy = earlier.Busy;
                     outcome = await Fresh(id, earlier.Why, busy);
@@ -1096,6 +1150,7 @@ public static class ProjectRunner
                     Elapsed = busy.Time,
                     KilledBy = outcome.KilledBy is { } uid ? testNames.GetValueOrDefault(uid, uid) : null,
                 };
+                options.Progress?.Finish(id, outcome.Elapsed);
                 if (!progress.Verdicts.Record(outcome, started, DateTime.UtcNow))
                 {
                     RunAgain(id);
@@ -1160,7 +1215,23 @@ public static class ProjectRunner
                 }
             }
 
-            var serverless = freshQueue.IsEmpty ? 0 : Math.Max(0, options.Parallel - servers.Count);
+            // One at least, so the estimate sees what fresh processes cost before the warm mutants are done. Every worker
+            // still waits for a place to run tests.
+            var serverless = freshQueue.IsEmpty || options.Parallel <= 1 ? 0 : Math.Max(1, options.Parallel - servers.Count);
+            publish = settled => options.Progress?.Plan(toTest.Select(PlanOf).ToList(), Math.Min(servers.Count, fits),
+                Math.Min(Math.Min(servers.Count + serverless, options.Parallel), fits), settled);
+            // The first fresh mutant has the map built, and then they're known. Where none can start while the warm servers
+            // hold the memory, they're priced at the whole suite until then.
+            publish(!toTest.Any(once.Contains) || !options.SelectTests || options.FreshTests == FreshTests.All ||
+                    !(serial || (serverless > 0 && fits > 1)));
+            _ = PublishAnyway();
+
+            async Task PublishAnyway()
+            {
+                await Task.WhenAny(Task.Delay(FreshMapPatience, stop.Token));
+                if (!stop.IsCancellationRequested) publish(true);
+            }
+
             await Task.WhenAll(servers.Select(Worker).Concat(Enumerable.Range(0, serverless).Select(_ => Worker(null))));
             if (fault is not null && !cancel.IsCancellationRequested) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(fault).Throw();
             progress.Known = progress.Known with

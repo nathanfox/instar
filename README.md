@@ -62,6 +62,18 @@ and writes `.instar/runs/<time>/` with `mutation-report.html` (opens offline), `
 [mutation-testing report schema](https://github.com/stryker-mutator/mutation-testing-elements), as Stryker writes)
 and `instar.log`.
 
+**How long will it take?** `instar estimate` says, for all the code, the code you changed and each project, and which
+functions would take most of the time. It builds the projects, maps which tests reach what, and runs mutants only until
+it can tell: usually half a minute to two minutes of them, and up to 5% of a long run's time. The figure comes with a
+range, as what decides a run's time is how many mutants hang. `instar run` makes the same estimate from its first mutants
+and then says how much time is left; its report lists where the time went.
+
+```text
+Estimate, with at most 8 test processes running tests at once:
+  --full                                     24 min (19 min to 29 min), 1,168 mutants reached by tests
+  the code changed since main (the default)  2.1 min (2.0 min to 2.3 min), 9 mutants
+```
+
 **Options** (`instar run --help` lists them): `--full` and `--since <ref>` set the scope (above); `--project <glob>`
 and `--tests <glob>` choose the projects to mutate and the test projects (repeatable); `--mutate <glob>` chooses
 projects (`.fsproj`) or source files, such as `src/Parser/**` (repeatable); `--target-framework` picks the framework
@@ -126,7 +138,7 @@ mutants, NUnit 3), or one of several test projects can't, with the reason and th
 Microsoft.Testing.Platform. NUnit 3 is refused (its runner can't serve a warm process); VSTest-only projects aren't
 supported yet.
 
-**Not yet:** a full run on a large project can take hours (estimates and time budgets are M2's; Ctrl+C keeps the verdicts so far); no Stryker.NET
+**Not yet:** a full run on a large project can take hours (time budgets are M2's; Ctrl+C keeps the verdicts so far); no Stryker.NET
 merging for C# (M3) or AI survivor ranking (M4).
 
 ## Licence

@@ -14,6 +14,7 @@ let mutant id status =
     {
         Id = string id
         MutatorName = "Arithmetic"
+        Binding = "add"
         Replacement = Some "-"
         Location = { Start = at 2 17; End = at 2 18 }
         Status = status
@@ -144,6 +145,14 @@ let full =
                 {
                     Configuration = "Release"
                     Sdk = "10.0.405"
+                }
+        Estimate =
+            Some
+                {
+                    After = TimeSpan.FromSeconds 30.0
+                    Point = TimeSpan.FromSeconds 90.0
+                    Low = TimeSpan.FromSeconds 80.0
+                    High = TimeSpan.FromSeconds 100.0
                 }
         TestProjects =
             [

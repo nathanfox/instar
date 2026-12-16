@@ -59,11 +59,42 @@ type RunArguments =
                 "when a mutant's run goes silent: stop (it's a Timeout), ignore (only the time limit stops it) or check (record it and go on)."
             | Verbose -> "print more detail while running."
 
+/// `instar estimate`'s options: those of `run` that choose what it would do.
+[<RequireQualifiedAccess; HelpFlags("--help", "-h")>]
+type EstimateArguments =
+    | [<Unique>] Config of path: string
+    | [<AltCommandLine("-p")>] Project of pattern: string
+    | Mutate of pattern: string
+    | [<Unique>] Since of git_ref: string
+    | [<Unique>] Parallel of count: int
+    | Tests of pattern: string
+    | [<Unique>] Target_Framework of tfm: string
+    | [<Unique; AltCommandLine("-c")>] Configuration of name: string
+    | [<Unique>] Output of path: string
+    | [<Unique; AltCommandLine("-v")>] Verbose
+
+    interface IArgParserTemplate with
+        member this.Usage =
+            let asRun (argument: RunArguments) = (argument :> IArgParserTemplate).Usage
+
+            match this with
+            | Config path -> asRun (RunArguments.Config path)
+            | Project pattern -> asRun (RunArguments.Project pattern)
+            | Mutate pattern -> asRun (RunArguments.Mutate pattern)
+            | Since _ ->
+                "also estimate the code changed since this git ref's merge base with HEAD (default: as for run, if there is one)."
+            | Parallel count -> asRun (RunArguments.Parallel count)
+            | Tests pattern -> asRun (RunArguments.Tests pattern)
+            | Target_Framework tfm -> asRun (RunArguments.Target_Framework tfm)
+            | Configuration name -> asRun (RunArguments.Configuration name)
+            | Output path -> asRun (RunArguments.Output path)
+            | Verbose -> asRun RunArguments.Verbose
+
 /// What Argu parses. Each command is a subcommand; M1+ give them options of their own.
 [<RequireQualifiedAccess; HelpFlags("--help", "-h")>]
 type Arguments =
     | [<SubCommand; CliPrefix(CliPrefix.None)>] Run of ParseResults<RunArguments>
-    | [<SubCommand; CliPrefix(CliPrefix.None)>] Estimate
+    | [<SubCommand; CliPrefix(CliPrefix.None)>] Estimate of ParseResults<EstimateArguments>
     | [<SubCommand; CliPrefix(CliPrefix.None)>] Rank
     | [<SubCommand; CliPrefix(CliPrefix.None)>] Report
     | [<SubCommand; CliPrefix(CliPrefix.None)>] Doctor
@@ -73,7 +104,7 @@ type Arguments =
         member this.Usage =
             match this with
             | Run _ -> "mutation-test the F# projects, and merge Stryker.NET's C# reports."
-            | Estimate -> "estimate a run's cost before spending it."
+            | Estimate _ -> "estimate how long a run would take: all the code, the changed code and each project."
             | Rank -> "rank surviving mutants with AI, as advice (opt-in)."
             | Report -> "write or merge reports: Stryker schema JSON and HTML."
             | Doctor -> "check the environment: .NET SDK, test frameworks, Stryker.NET."
@@ -81,7 +112,7 @@ type Arguments =
 
 type Command =
     | Run of CommandLineSettings
-    | Estimate
+    | Estimate of CommandLineSettings
     | Rank
     | Report
     | Doctor
@@ -90,7 +121,7 @@ module Command =
     let name =
         function
         | Run _ -> "run"
-        | Estimate -> "estimate"
+        | Estimate _ -> "estimate"
         | Rank -> "rank"
         | Report -> "report"
         | Doctor -> "doctor"
@@ -99,7 +130,7 @@ module Command =
     let plannedFor =
         function
         | Run _ -> "M1"
-        | Estimate -> "M2"
+        | Estimate _ -> "M2"
         | Report -> "M3"
         | Rank -> "M4"
         | Doctor -> "M5"
@@ -133,6 +164,20 @@ let private runSettings (r: ParseResults<RunArguments>) : CommandLineSettings =
         Verbose = r.Contains RunArguments.Verbose
     }
 
+let private estimateSettings (r: ParseResults<EstimateArguments>) : CommandLineSettings =
+    { noCommandLineSettings with
+        Config = r.TryGetResult EstimateArguments.Config
+        Projects = r.GetResults EstimateArguments.Project
+        Mutate = r.GetResults EstimateArguments.Mutate
+        Since = r.TryGetResult EstimateArguments.Since
+        Parallel = r.TryGetResult EstimateArguments.Parallel
+        Tests = r.GetResults EstimateArguments.Tests
+        TargetFramework = r.TryGetResult EstimateArguments.Target_Framework
+        Configuration = r.TryGetResult EstimateArguments.Configuration
+        Output = r.TryGetResult EstimateArguments.Output
+        Verbose = r.Contains EstimateArguments.Verbose
+    }
+
 let parse (argv: string array) : ParseOutcome =
     try
         let results = parser.ParseCommandLine(argv, raiseOnUsage = true)
@@ -141,7 +186,7 @@ let parse (argv: string array) : ParseOutcome =
         | all when List.contains Arguments.Version all -> Version
         | [] -> Invalid("ERROR: no command given.\n" + parser.PrintUsage())
         | [ Arguments.Run r ] -> Execute(Run(runSettings r))
-        | [ Arguments.Estimate ] -> Execute Estimate
+        | [ Arguments.Estimate r ] -> Execute(Estimate(estimateSettings r))
         | [ Arguments.Rank ] -> Execute Rank
         | [ Arguments.Report ] -> Execute Report
         | [ Arguments.Doctor ] -> Execute Doctor
@@ -213,7 +258,8 @@ let runInterruptible
     | Invalid message ->
         err.WriteLine message
         ExitCode.UsageError
-    | Execute(Run cli) ->
+    | Execute(Run cli as command)
+    | Execute(Estimate cli as command) ->
         // A bad configuration is a usage error, reported in full before anything runs.
         match Settings.load workingDirectory Instar.FSharp.Generator.Mutators.names cli with
         | Error problems ->
@@ -221,7 +267,13 @@ let runInterruptible
                 err.WriteLine $"ERROR: {problem}"
 
             ExitCode.UsageError
-        | Ok settings -> Run.run (version ()) settings interrupt out err
+        | Ok settings ->
+            let purpose =
+                match command with
+                | Estimate _ -> Run.Estimating
+                | _ -> Run.Testing
+
+            Run.run (version ()) purpose settings interrupt out err
     | Execute command -> notImplemented err command
 
 /// Runs the command line in `workingDirectory`, with nothing to interrupt it.

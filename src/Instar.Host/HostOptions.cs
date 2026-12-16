@@ -127,6 +127,9 @@ public sealed record HostOptions
     /// <summary>Extra environment variables for the test processes.</summary>
     public IReadOnlyDictionary<string, string?> Environment { get; init; } = new Dictionary<string, string?>();
 
+    /// <summary>Told how far the project has got, for an estimate of the time left (M2 decision D6). Null: nobody asks.</summary>
+    public ProjectProgress? Progress { get; init; }
+
     /// <summary>Receives progress lines.</summary>
     public Action<string> Log { get; init; } = _ => { };
 
