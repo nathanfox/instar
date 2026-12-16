@@ -150,6 +150,37 @@ public static class ProjectRunner
         public void Dispose() => Lease?.Dispose();
     }
 
+    /// <summary>A project's warm servers after the first: stopped, and their starts ended, when it's done with.</summary>
+    private sealed class ExtraServers(
+        ConcurrentBag<(WarmServer Server, ControlFile Control, RunSlots.Lease Memory)> made,
+        List<(Task<WarmServer?> Server, CancellationTokenSource Abort)> starting,
+        List<Task> helping,
+        CancellationTokenSource stop) : IAsyncDisposable
+    {
+        public async ValueTask DisposeAsync()
+        {
+            // A server still starting (given up, or the project left early by a failure) would outlive the project.
+            var all = starting.Select(s => (Task)s.Server).Concat(helping).ToList();
+            if (all.Exists(s => !s.IsCompleted)) await stop.CancelAsync();
+            try
+            {
+                await Task.WhenAll(all);
+            }
+            catch (Exception)
+            {
+                // Reported where they were waited for, or stopped just now.
+            }
+
+            await Task.WhenAll(made.Select(async m =>
+            {
+                await m.Server.DisposeAsync();
+                m.Control.Dispose();
+                m.Memory.Dispose();
+            }));
+            foreach (var (_, abort) in starting) abort.Dispose();
+        }
+    }
+
     /// <summary>The processors the warm server's start beside the coverage run needs, so they don't slow each other.</summary>
     internal const int EarlyStartProcessors = 4;
 
@@ -578,11 +609,106 @@ public static class ProjectRunner
             }
         }
 
+        // More warm servers (M2 decision D8), each with a control file of its own, and holding its memory while it lives: one
+        // that doesn't fit in the run's memory now isn't started (null), nor is one that fails to; its share goes to the
+        // others. Registered as they're made, so they're stopped whatever happens to the others.
+        var made = new ConcurrentBag<(WarmServer Server, ControlFile Control, RunSlots.Lease Memory)>();
+        var starting = new List<(Task<WarmServer?> Server, CancellationTokenSource Abort)>();
+        var helping = new List<Task>(); // helpers waiting to map, or mapping
+        await using var extraServers = new ExtraServers(made, starting, helping, stop);
+        var noMemory = 0;
+        var numbered = 0;
+
+        void StartMore(int count, Action<Task<WarmServer?>>? then = null)
+        {
+            for (var i = 0; i < count; i++)
+            {
+                var abort = new CancellationTokenSource();
+                var server = StartServer(abort.Token);
+                starting.Add((server, abort));
+                then?.Invoke(server);
+            }
+        }
+
+        async Task<WarmServer?> StartServer(CancellationToken abort)
+        {
+            // Room is left for a fresh process when more than a few mutants need one: they'd otherwise all wait for the
+            // warm servers to finish. (Another test project can still take it.)
+            var spare = toTest.Count(id => once.Contains(id) || lazyWarm.Contains(id)) >= options.Parallel ? perProcess : 0;
+            if (slots.Reserve(perProcess, force: false, spare) is not { } memory)
+            {
+                Interlocked.Increment(ref noMemory);
+                return null;
+            }
+
+            var i = Interlocked.Increment(ref numbered);
+            var c = new ControlFile(Path.Combine(workDirectory, $"{name}.control-{i}"), hitCapacity);
+            var server = new WarmServer(testAssembly, c, options, firstFailure, stop.Token);
+            made.Add((server, c, memory));
+            try
+            {
+                await InSlot(() => server.StartAsync(abort));
+                return server;
+            }
+            catch (Exception e) when (e is BaselineFailedException or FrameworkFailureException or IOException
+                                          or InvalidOperationException or TimeoutException ||
+                                      (abort.IsCancellationRequested && !stop.IsCancellationRequested))
+            {
+                if (!abort.IsCancellationRequested)
+                    options.Log($"{name}: warm server {i + 1} didn't start ({e.Message}); its share goes to the others");
+                await server.DisposeAsync(); // its process can be running still, when its baseline failed
+                memory.Dispose();
+                return null;
+            }
+        }
+
+        // Phases' times are time running tests (M2 T6): with several test projects sharing the slots, the time waiting
+        // for one isn't the phase's cost. The map's is the first server's, which is at it from start to end.
+        var testMapBusy = new MutantClock();
+
+        // Maps the tests with the first server, and with helpers where they pay: those join once their baselines are done,
+        // and go on to the mutants. Ends with the last test: a helper still starting, or waiting for a slot, isn't waited for.
+        async Task MapTests(IReadOnlyCollection<string> tests, ConcurrentDictionary<string, WarmServer.SoloRun> into)
+        {
+            var queue = new ConcurrentQueue<string>(tests);
+            var mapping = new List<Task>(); // the helpers', under its own lock
+            var over = false;
+
+            async Task Help(Task<WarmServer?> starts)
+            {
+                if (await starts is not { } server || queue.IsEmpty) return;
+                await InSlot(async () =>
+                {
+                    Task maps;
+                    lock (mapping)
+                    {
+                        if (over) return false;
+                        maps = server.MapTestsAsync(queue, into, helper: true);
+                        mapping.Add(maps);
+                    }
+
+                    await maps;
+                    return true;
+                });
+            }
+
+            // The first server asks for its slot before the helpers do: it's ready, and they'd fill them with baselines.
+            var first = InSlot(async () =>
+            {
+                await warm.MapTestsAsync(queue, into, helper: false);
+                return true;
+            }, testMapBusy);
+            StartMore((options.MapServers ?? MapServers(options.Parallel, warm.Baseline, tests.Count)) - 1,
+                server => helping.Add(Help(server)));
+            await first;
+            List<Task> last;
+            lock (mapping) (over, last) = (true, [.. mapping]);
+            await Task.WhenAll(last);
+            if (last.Count > 0) options.Log($"{name}: {last.Count + 1} warm servers shared the per-test coverage");
+        }
+
         Dictionary<string, WarmServer.SoloRun>? map = null;
         Dictionary<int, List<string>>? uidsReaching = null;
-        // Phases' times are time running tests (M2 T6): with several test projects sharing the slots, the time waiting
-        // for one isn't the phase's cost.
-        var testMapBusy = new MutantClock();
         // The per-test map pays when the mutants it serves would otherwise cost more with the whole suite (M2 decision
         // D5): a changed-code run often has a handful, where mapping a large suite costs minutes. A per-class sample
         // needs it for the classes.
@@ -607,7 +733,11 @@ public static class ProjectRunner
                              (options.TestMap == TestMap.Auto && options.SamplePerClass is null &&
                               warmTargets.Count * ClassFirstRatio < warm.Passing.Count);
             var groups = classFirst ? await Groups(testMapBusy) : null;
-            map = await InSlot(() => warm.MapCoverageAsync(groups, groups is null ? null : warmTargets), testMapBusy);
+            var solo = new ConcurrentDictionary<string, WarmServer.SoloRun>();
+            await MapTests(groups is null
+                ? warm.Passing
+                : await InSlot(() => warm.MapGroupsAsync(groups, warmTargets, solo), testMapBusy), solo);
+            map = warm.Passing.Where(solo.ContainsKey).ToDictionary(uid => uid, uid => solo[uid]);
             uidsReaching = new Dictionary<int, List<string>>();
             foreach (var run in map.Values)
                 foreach (var id in run.Ids.Where(covered.Contains))
@@ -1001,265 +1131,247 @@ public static class ProjectRunner
 
         var warmIds = toTest.Where(id => !once.Contains(id)).ToList();
         var serverCount = ServersFor(options.Parallel, warmIds.Select(WarmRun).ToList(), warm.Baseline);
-        // Every extra server is registered as it's made, so the finally below stops it whatever happens to the others.
-        // Each holds its memory while it lives: a server that doesn't fit in the run's memory now isn't started.
-        var made = new ConcurrentBag<(WarmServer Server, ControlFile Control, RunSlots.Lease Memory)>();
-        var noMemory = 0;
-        try
+        // Those that helped with the per-test map are there already, however many pay now. One that broke meanwhile gives
+        // its memory back; those still starting are given up where enough are ready, so no mutant waits for them; and more
+        // are started for those missing.
+        var ready = new List<WarmServer>();
+        foreach (var (server, _) in starting.Where(s => s.Server.IsCompletedSuccessfully))
         {
-            var started = await Task.WhenAll(Enumerable.Range(1, serverCount - 1).Select(async i =>
+            if (await server is not { } s) continue;
+            if (!s.Broken)
             {
-                // Room is left for a fresh process when more than a few mutants need one: they'd otherwise all wait for
-                // the warm servers to finish. (Another test project can still take it.)
-                var spare = freshPlanned >= options.Parallel ? perProcess : 0;
-                if (slots.Reserve(perProcess, force: false, spare) is not { } memory)
-                {
-                    Interlocked.Increment(ref noMemory);
-                    return null;
-                }
-
-                var c = new ControlFile(Path.Combine(workDirectory, $"{name}.control-{i}"), hitCapacity);
-                var server = new WarmServer(testAssembly, c, options, firstFailure, stop.Token);
-                made.Add((server, c, memory));
-                try
-                {
-                    await InSlot(() => server.StartAsync());
-                    return server;
-                }
-                catch (Exception e) when (e is BaselineFailedException or FrameworkFailureException or IOException
-                                              or InvalidOperationException or TimeoutException)
-                {
-                    options.Log($"{name}: warm server {i + 1} didn't start ({e.Message}); its share goes to the others");
-                    await server.DisposeAsync(); // its process can be running still, when its baseline failed
-                    memory.Dispose();
-                    return null;
-                }
-            }));
-            var servers = new List<WarmServer> { warm };
-            servers.AddRange(started.OfType<WarmServer>());
-            if (noMemory > 0)
-                options.Log($"{name}: {noMemory} more warm server(s) would have paid, but didn't fit in the run's memory");
-            // A server that broke (its restart failed) has no process: its memory goes back at once.
-            var memoryOf = made.ToDictionary(m => m.Server, m => (RunSlots.Lease?)m.Memory);
-            memoryOf[warm] = warmMemory.Lease;
-            if (servers.Count > 1)
-                options.Log($"{name}: {servers.Count} warm servers share {warmIds.Count} warm mutants");
-
-            // Workers: one per warm server, taking warm mutants first; and, while fresh-process mutants wait, more
-            // without a server, up to the project's limit.
-            // Planned costs, and the order that tells soonest how long the rest takes (M2 decision D6).
-            var restart = warm.StartTime + warm.Baseline;
-
-            PlannedMutant PlanOf(int id)
-            {
-                TimeSpan Stopped(TimeSpan expected, TimeSpan longest)
-                {
-                    var (limit, stall) = (options.LimitFor(expected), options.StallFor(longest));
-                    return stall < limit && options.Stalls == Stalls.Stop ? stall : limit;
-                }
-
-                PlannedMutant Fresh(FreshSelection s) =>
-                    new(id, CostClass.Fresh, s.Expected, Stopped(s.Expected, s.Longest) + warm.StartTime);
-
-                if (once.Contains(id)) return Fresh(MappedFreshTests(id));
-                var expected = WarmRun(id);
-                var inWarm = new PlannedMutant(id, planned.GetValueOrDefault(id, CostClass.WarmWide), expected,
-                    Stopped(expected, warm.LongestSilence(Selection(id))) + restart);
-                // Most per-instance lazies run again in a fresh process.
-                return lazyWarm.Contains(id)
-                    ? inWarm with { Expected = expected + MappedFreshTests(id).Expected }
-                    : inWarm;
+                ready.Add(s);
+                continue;
             }
 
-            var plan = toTest.Select(PlanOf).ToList();
-            // A project that runs one test process at a time has one worker, as its tests may share files: what a mutant's
-            // run left behind is dealt with before the next begins. It takes both kinds in one order, so the estimate sees
-            // both early, if the server and a fresh process beside it fit well within the run's memory, held for both from
-            // here on. If not, the fresh ones follow once the server has stopped.
-            var serial = options.Parallel <= 1 && slots.Memory / 4 >= perProcess;
-            var fits = perProcess > 0 ? (int)Math.Clamp(slots.Memory / perProcess, 1, options.Parallel) : options.Parallel;
-            if (serial && toTest.Any(once.Contains))
+            await s.DisposeAsync();
+            made.First(m => m.Server == s).Memory.Dispose();
+        }
+
+        var late = starting.Where(s => !s.Server.IsCompleted).ToList();
+        var missing = Math.Max(0, serverCount - 1 - ready.Count);
+        foreach (var (_, abort) in late.Skip(missing)) await abort.CancelAsync();
+        late = late.Take(missing).ToList();
+        noMemory = 0; // it's what fits now that counts
+        var before = starting.Count;
+        StartMore(missing - late.Count);
+        var started = await Task.WhenAll(late.Concat(starting.Skip(before)).Select(s => s.Server));
+        var servers = new List<WarmServer> { warm };
+        servers.AddRange(ready);
+        servers.AddRange(started.OfType<WarmServer>());
+        if (noMemory > 0)
+            options.Log($"{name}: {noMemory} more warm server(s) would have paid, but didn't fit in the run's memory");
+        // A server that broke (its restart failed) has no process: its memory goes back at once.
+        var memoryOf = made.ToDictionary(m => m.Server, m => (RunSlots.Lease?)m.Memory);
+        memoryOf[warm] = warmMemory.Lease;
+        if (servers.Count > 1)
+            options.Log($"{name}: {servers.Count} warm servers share {warmIds.Count} warm mutants");
+
+        // Workers: one per warm server, taking warm mutants first; and, while fresh-process mutants wait, more
+        // without a server, up to the project's limit.
+        // Planned costs, and the order that tells soonest how long the rest takes (M2 decision D6).
+        var restart = warm.StartTime + warm.Baseline;
+
+        PlannedMutant PlanOf(int id)
+        {
+            TimeSpan Stopped(TimeSpan expected, TimeSpan longest)
             {
-                besideWarm.Lease = slots.Reserve(perProcess, force: true);
-                perProcess = 0; // held: a run takes a slot only
+                var (limit, stall) = (options.LimitFor(expected), options.StallFor(longest));
+                return stall < limit && options.Stalls == Stalls.Stop ? stall : limit;
             }
 
-            var warmOrder = CalibrationOrder.Of(plan.Where(m => serial || !once.Contains(m.Id)).ToList(), options.Seed);
-            // The first in a fresh process settles what they all cost, so it goes first.
-            if (warmOrder.FindIndex(once.Contains) is > 0 and var first)
+            PlannedMutant Fresh(FreshSelection s) =>
+                new(id, CostClass.Fresh, s.Expected, Stopped(s.Expected, s.Longest) + warm.StartTime);
+
+            if (once.Contains(id)) return Fresh(MappedFreshTests(id));
+            var expected = WarmRun(id);
+            var inWarm = new PlannedMutant(id, planned.GetValueOrDefault(id, CostClass.WarmWide), expected,
+                Stopped(expected, warm.LongestSilence(Selection(id))) + restart);
+            // Most per-instance lazies run again in a fresh process.
+            return lazyWarm.Contains(id)
+                ? inWarm with { Expected = expected + MappedFreshTests(id).Expected }
+                : inWarm;
+        }
+
+        var plan = toTest.Select(PlanOf).ToList();
+        // A project that runs one test process at a time has one worker, as its tests may share files: what a mutant's
+        // run left behind is dealt with before the next begins. It takes both kinds in one order, so the estimate sees
+        // both early, if the server and a fresh process beside it fit well within the run's memory, held for both from
+        // here on. If not, the fresh ones follow once the server has stopped.
+        var serial = options.Parallel <= 1 && slots.Memory / 4 >= perProcess;
+        var fits = perProcess > 0 ? (int)Math.Clamp(slots.Memory / perProcess, 1, options.Parallel) : options.Parallel;
+        if (serial && toTest.Any(once.Contains))
+        {
+            besideWarm.Lease = slots.Reserve(perProcess, force: true);
+            perProcess = 0; // held: a run takes a slot only
+        }
+
+        var warmOrder = CalibrationOrder.Of(plan.Where(m => serial || !once.Contains(m.Id)).ToList(), options.Seed);
+        // The first in a fresh process settles what they all cost, so it goes first.
+        if (warmOrder.FindIndex(once.Contains) is > 0 and var first)
+        {
+            warmOrder.Insert(0, warmOrder[first]);
+            warmOrder.RemoveAt(first + 1);
+        }
+
+        var warmQueue = new ConcurrentQueue<int>(warmOrder);
+        var freshQueue = new ConcurrentQueue<int>(
+            CalibrationOrder.Of(plan.Where(m => !serial && once.Contains(m.Id)).ToList(), options.Seed));
+        // Mutants the warm run couldn't decide: why, and the time they've taken so far.
+        var followUps = new ConcurrentDictionary<int, (string Why, MutantClock Busy)>();
+
+        // In a fresh process: the warm servers can have stopped, as no warm mutant was left.
+        void RunAgain(int id)
+        {
+            options.Log($"  {name} #{id} runs again: files another mutant's run left behind may have failed its tests");
+            followUps[id] = ("fresh process: run again, as files another mutant's run left behind may have failed its tests", new MutantClock());
+            freshQueue.Enqueue(id);
+            options.Progress?.Reopen(id);
+        }
+
+        runAgain = RunAgain;
+
+        async Task RunMutant(int id, WarmServer? server)
+        {
+            var started = DateTime.UtcNow;
+            var busy = new MutantClock();
+            MutantOutcome? outcome;
+            var follows = followUps.TryRemove(id, out var earlier);
+            options.Progress?.Begin(id, follows ? earlier.Busy : busy);
+            if (follows)
             {
-                warmOrder.Insert(0, warmOrder[first]);
-                warmOrder.RemoveAt(first + 1);
+                busy = earlier.Busy;
+                outcome = await Fresh(id, earlier.Why, busy);
             }
-
-            var warmQueue = new ConcurrentQueue<int>(warmOrder);
-            var freshQueue = new ConcurrentQueue<int>(
-                CalibrationOrder.Of(plan.Where(m => !serial && once.Contains(m.Id)).ToList(), options.Seed));
-            // Mutants the warm run couldn't decide: why, and the time they've taken so far.
-            var followUps = new ConcurrentDictionary<int, (string Why, MutantClock Busy)>();
-
-            // In a fresh process: the warm servers can have stopped, as no warm mutant was left.
-            void RunAgain(int id)
+            else if (once.Contains(id))
             {
-                options.Log($"  {name} #{id} runs again: files another mutant's run left behind may have failed its tests");
-                followUps[id] = ("fresh process: run again, as files another mutant's run left behind may have failed its tests", new MutantClock());
-                freshQueue.Enqueue(id);
-                options.Progress?.Reopen(id);
+                outcome = await Fresh(id, "fresh process: reached from once-per-process code", busy);
             }
-
-            runAgain = RunAgain;
-
-            async Task RunMutant(int id, WarmServer? server)
+            else if (server is null || server.Broken)
             {
-                var started = DateTime.UtcNow;
-                var busy = new MutantClock();
-                MutantOutcome? outcome;
-                var follows = followUps.TryRemove(id, out var earlier);
-                options.Progress?.Begin(id, follows ? earlier.Busy : busy);
-                if (follows)
+                outcome = await Cold(id, "fresh process: the warm process couldn't restart", busy);
+            }
+            else
+            {
+                (outcome, var why) = await Warm(id, server, busy);
+                if (outcome is null)
                 {
-                    busy = earlier.Busy;
-                    outcome = await Fresh(id, earlier.Why, busy);
-                }
-                else if (once.Contains(id))
-                {
-                    outcome = await Fresh(id, "fresh process: reached from once-per-process code", busy);
-                }
-                else if (server is null || server.Broken)
-                {
-                    outcome = await Cold(id, "fresh process: the warm process couldn't restart", busy);
-                }
-                else
-                {
-                    (outcome, var why) = await Warm(id, server, busy);
-                    if (outcome is null)
-                    {
-                        // This worker takes it, once no warm mutant is left, unless another does first.
-                        followUps[id] = (why, busy);
-                        freshQueue.Enqueue(id);
-                        return;
-                    }
-                }
-
-                cancel.ThrowIfCancellationRequested();
-
-                // Its time running tests, not the time it waited for a slot or for the fresh-process map.
-                // The killing test by the name the tests that reach it are listed by.
-                outcome = outcome with
-                {
-                    Elapsed = busy.Time,
-                    KilledBy = outcome.KilledBy is { } uid ? testNames.GetValueOrDefault(uid, uid) : null,
-                };
-                options.Progress?.Finish(id, outcome.Elapsed);
-                if (!progress.Verdicts.Record(outcome, started, DateTime.UtcNow))
-                {
-                    RunAgain(id);
+                    // This worker takes it, once no warm mutant is left, unless another does first.
+                    followUps[id] = (why, busy);
+                    freshQueue.Enqueue(id);
                     return;
                 }
-
-                options.Log($"  {name} #{id} {outcome.Status} {outcome.Duration.TotalMilliseconds:F0} ms ({outcome.Mode}): {outcome.Note}");
             }
 
-            // A worker whose server broke leaves warm mutants to the healthy servers, unless none is left: then they
-            // run cold. The first failure stops every worker (the others' results would be thrown away with it), and
-            // is the one reported.
-            Exception? fault = null;
+            cancel.ThrowIfCancellationRequested();
 
-            // Whether its process is gone: a failure here isn't the remaining mutants'. Its memory then stays held, and the
-            // finally below tries again.
-            async Task<bool> Stopped(WarmServer server)
+            // Its time running tests, not the time it waited for a slot or for the fresh-process map.
+            // The killing test by the name the tests that reach it are listed by.
+            outcome = outcome with
             {
-                try
-                {
-                    await server.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(60));
-                    return true;
-                }
-                catch (Exception e)
-                {
-                    options.Log($"{name}: a warm server didn't stop ({e.GetType().Name}: {e.Message})");
-                    return false;
-                }
-            }
-
-            async Task Worker(WarmServer? server)
-            {
-                var stopped = false;
-                try
-                {
-                    while (!stop.IsCancellationRequested)
-                    {
-                        // It broke, or no warm mutant is left to take (none is ever added): its process goes, and its
-                        // memory with it, for the fresh processes to come. What they ask of the first server (its
-                        // tests, names and times) outlives its process.
-                        if (server is not null && !stopped && (server.Broken || warmQueue.IsEmpty))
-                        {
-                            stopped = true;
-                            if (await Stopped(server)) memoryOf[server]?.Dispose();
-                        }
-
-                        var takesWarm = server is not null && (!server.Broken || servers.All(s => s.Broken));
-                        if (takesWarm && warmQueue.TryDequeue(out var w)) await RunMutant(w, server);
-                        else if (freshQueue.TryDequeue(out var f)) await RunMutant(f, server);
-                        else break;
-                    }
-                }
-                catch (Exception e) when (stop.IsCancellationRequested)
-                {
-                    // Stopped, which can fail what uses a test process in any way.
-                    if (e is not OperationCanceledException) options.Log($"{name}: stopped ({e.GetType().Name}: {e.Message})");
-                }
-                catch (Exception e)
-                {
-                    Interlocked.CompareExchange(ref fault, e, null);
-                    await stop.CancelAsync();
-                }
-            }
-
-            // One at least, so the estimate sees what fresh processes cost before the warm mutants are done. Every worker
-            // still waits for a place to run tests.
-            var serverless = freshQueue.IsEmpty || options.Parallel <= 1 ? 0 : Math.Max(1, options.Parallel - servers.Count);
-            publish = settled => options.Progress?.Plan(toTest.Select(PlanOf).ToList(), Math.Min(servers.Count, fits),
-                Math.Min(Math.Min(servers.Count + serverless, options.Parallel), fits), settled);
-            // The first fresh mutant has the map built, and then they're known. Where none can start while the warm servers
-            // hold the memory, they're priced at the whole suite until then.
-            publish(!toTest.Any(once.Contains) || !options.SelectTests || options.FreshTests == FreshTests.All ||
-                    !(serial || (serverless > 0 && fits > 1)));
-            _ = PublishAnyway();
-
-            async Task PublishAnyway()
-            {
-                await Task.WhenAny(Task.Delay(FreshMapPatience, stop.Token));
-                if (!stop.IsCancellationRequested) publish(true);
-            }
-
-            await Task.WhenAll(servers.Select(Worker).Concat(Enumerable.Range(0, serverless).Select(_ => Worker(null))));
-            if (fault is not null && !cancel.IsCancellationRequested) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(fault).Throw();
-            progress.Known = progress.Known with
-            {
-                Restarts = servers.Sum(server => server.Restarts),
-                FreshMap = freshMapBusy.Time + (discoveryFor == freshMapBusy ? discoveryBusy.Time : TimeSpan.Zero),
-                FreshUnits = freshUnits?.Count ?? 0,
-                FreshCompared = freshCompared,
-                FreshDiffering = freshDiffering,
-                WarmServers = servers.Count,
+                Elapsed = busy.Time,
+                KilledBy = outcome.KilledBy is { } uid ? testNames.GetValueOrDefault(uid, uid) : null,
             };
-            // The last verdicts can be an interrupt's doing that Instar hasn't seen yet.
-            if (cancel.CanBeCanceled) await Task.WhenAny(Task.Delay(VerdictLog.InterruptWait, cancel));
-            cancel.ThrowIfCancellationRequested(); // the caller makes the result
-            if (unsound is not null) return progress.Stopped(unsound, failed: true);
-            if (toTest.Find(id => progress.Verdicts[id] is null) is var left and not 0)
-                throw new InvalidOperationException($"{name}: mutant #{left} was left without a verdict");
-            return progress.Stopped(Interrupted, failed: false) with { LeftInSources = [] };
-        }
-        finally
-        {
-            await Task.WhenAll(made.Select(async m =>
+            options.Progress?.Finish(id, outcome.Elapsed);
+            if (!progress.Verdicts.Record(outcome, started, DateTime.UtcNow))
             {
-                await m.Server.DisposeAsync();
-                m.Control.Dispose();
-                m.Memory.Dispose();
-            }));
+                RunAgain(id);
+                return;
+            }
+
+            options.Log($"  {name} #{id} {outcome.Status} {outcome.Duration.TotalMilliseconds:F0} ms ({outcome.Mode}): {outcome.Note}");
         }
+
+        // A worker whose server broke leaves warm mutants to the healthy servers, unless none is left: then they
+        // run cold. The first failure stops every worker (the others' results would be thrown away with it), and
+        // is the one reported.
+        Exception? fault = null;
+
+        // Whether its process is gone: a failure here isn't the remaining mutants'. Its memory then stays held, and the
+        // finally below tries again.
+        async Task<bool> Stopped(WarmServer server)
+        {
+            try
+            {
+                await server.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(60));
+                return true;
+            }
+            catch (Exception e)
+            {
+                options.Log($"{name}: a warm server didn't stop ({e.GetType().Name}: {e.Message})");
+                return false;
+            }
+        }
+
+        async Task Worker(WarmServer? server)
+        {
+            var stopped = false;
+            try
+            {
+                while (!stop.IsCancellationRequested)
+                {
+                    // It broke, or no warm mutant is left to take (none is ever added): its process goes, and its
+                    // memory with it, for the fresh processes to come. What they ask of the first server (its
+                    // tests, names and times) outlives its process.
+                    if (server is not null && !stopped && (server.Broken || warmQueue.IsEmpty))
+                    {
+                        stopped = true;
+                        if (await Stopped(server)) memoryOf[server]?.Dispose();
+                    }
+
+                    var takesWarm = server is not null && (!server.Broken || servers.All(s => s.Broken));
+                    if (takesWarm && warmQueue.TryDequeue(out var w)) await RunMutant(w, server);
+                    else if (freshQueue.TryDequeue(out var f)) await RunMutant(f, server);
+                    else break;
+                }
+            }
+            catch (Exception e) when (stop.IsCancellationRequested)
+            {
+                // Stopped, which can fail what uses a test process in any way.
+                if (e is not OperationCanceledException) options.Log($"{name}: stopped ({e.GetType().Name}: {e.Message})");
+            }
+            catch (Exception e)
+            {
+                Interlocked.CompareExchange(ref fault, e, null);
+                await stop.CancelAsync();
+            }
+        }
+
+        // One at least, so the estimate sees what fresh processes cost before the warm mutants are done. Every worker
+        // still waits for a place to run tests.
+        var serverless = freshQueue.IsEmpty || options.Parallel <= 1 ? 0 : Math.Max(1, options.Parallel - servers.Count);
+        publish = settled => options.Progress?.Plan(toTest.Select(PlanOf).ToList(), Math.Min(servers.Count, fits),
+            Math.Min(Math.Min(servers.Count + serverless, options.Parallel), fits), settled);
+        // The first fresh mutant has the map built, and then they're known. Where none can start while the warm servers
+        // hold the memory, they're priced at the whole suite until then.
+        publish(!toTest.Any(once.Contains) || !options.SelectTests || options.FreshTests == FreshTests.All ||
+                !(serial || (serverless > 0 && fits > 1)));
+        _ = PublishAnyway();
+
+        async Task PublishAnyway()
+        {
+            await Task.WhenAny(Task.Delay(FreshMapPatience, stop.Token));
+            if (!stop.IsCancellationRequested) publish(true);
+        }
+
+        await Task.WhenAll(servers.Select(Worker).Concat(Enumerable.Range(0, serverless).Select(_ => Worker(null))));
+        if (fault is not null && !cancel.IsCancellationRequested) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(fault).Throw();
+        progress.Known = progress.Known with
+        {
+            Restarts = servers.Sum(server => server.Restarts),
+            FreshMap = freshMapBusy.Time + (discoveryFor == freshMapBusy ? discoveryBusy.Time : TimeSpan.Zero),
+            FreshUnits = freshUnits?.Count ?? 0,
+            FreshCompared = freshCompared,
+            FreshDiffering = freshDiffering,
+            WarmServers = servers.Count,
+        };
+        // The last verdicts can be an interrupt's doing that Instar hasn't seen yet.
+        if (cancel.CanBeCanceled) await Task.WhenAny(Task.Delay(VerdictLog.InterruptWait, cancel));
+        cancel.ThrowIfCancellationRequested(); // the caller makes the result
+        if (unsound is not null) return progress.Stopped(unsound, failed: true);
+        if (toTest.Find(id => progress.Verdicts[id] is null) is var left and not 0)
+            throw new InvalidOperationException($"{name}: mutant #{left} was left without a verdict");
+        return progress.Stopped(Interrupted, failed: false) with { LeftInSources = [] };
     }
 
     /// <summary>
@@ -1322,6 +1434,18 @@ public static class ProjectRunner
     /// <summary>The per-test map's estimated cost in seconds: about the baseline again, plus a request per test.</summary>
     private static double MapCost(TimeSpan baseline, int tests) =>
         baseline.TotalSeconds + tests * MapCostPerTest.TotalSeconds;
+
+    /// <summary>
+    /// How many warm servers map the tests: as many more than the first as their baselines cost no more than the map
+    /// itself, at most <paramref name="parallel" />. They're ready one baseline later, so the map must take well over
+    /// that to gain by them (FSharpx's Experimental.Tests: 451 s and more for one server, with a baseline of 190 s).
+    /// </summary>
+    internal static int MapServers(int parallel, TimeSpan baseline, int tests)
+    {
+        var (map, start) = (MapCost(baseline, tests), Math.Max(baseline.TotalSeconds, 0.05));
+        if (map < 1.5 * start || map - start < 10) return 1;
+        return Math.Clamp(1 + (int)(map / start), 1, Math.Max(1, parallel));
+    }
 
     /// <summary>
     /// Whether mapping each of <paramref name="tests" /> passing tests pays: <paramref name="warmMutants" /> runs of the

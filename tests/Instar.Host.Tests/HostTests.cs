@@ -74,6 +74,17 @@ public class HostTests
         Assert.Equal(pays, ProjectRunner.MapPays(warmMutants, TimeSpan.FromSeconds(baselineSeconds), tests));
 
     [Theory]
+    [InlineData(8, 190.0, 1279, 2)] // FSharpx's Experimental.Tests
+    [InlineData(8, 3.1, 2293, 8)] // FsToolkit's ErrorHandling.Tests: the map took 218 s
+    [InlineData(8, 0.9, 141, 8)] // Argu
+    [InlineData(1, 3.1, 2293, 1)] // a serial project
+    [InlineData(8, 5.0, 29, 1)] // FSharpLint's Console.Tests: mapped before a second server is ready
+    [InlineData(8, 0.3, 40, 1)] // a small suite
+    public void Servers_help_map_the_tests_where_the_map_takes_longer_than_they_do_to_start(
+        int parallel, double baselineSeconds, int tests, int servers) =>
+        Assert.Equal(servers, ProjectRunner.MapServers(parallel, TimeSpan.FromSeconds(baselineSeconds), tests));
+
+    [Theory]
     // About sqrt(work / baseline), at least 1, at most the project's limit and one per mutant.
     [InlineData(244, 0.5, 0.85, 8, 8)] // Argu, a full run: 122 s of warm work
     [InlineData(7, 2.65, 2.65, 8, 2)] // FsToolkit, one changed function, whole-suite runs

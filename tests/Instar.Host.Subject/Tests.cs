@@ -34,7 +34,16 @@ internal static class Once
     public static readonly bool CrashInSettings = MutantControl.On(7);
 }
 
-public class ArithmeticTests
+/// <summary>Makes each test take as long as StoppedRunTests asks, if it does.</summary>
+public abstract class Slowed
+{
+    protected Slowed()
+    {
+        if (int.TryParse(Environment.GetEnvironmentVariable("INSTAR_SUBJECT_SLOW_MS"), out var ms)) Thread.Sleep(ms);
+    }
+}
+
+public class ArithmeticTests : Slowed
 {
     [Fact]
     public void Adds() => Assert.Equal(4, Code.Add(2, 2));
@@ -47,7 +56,7 @@ public class ArithmeticTests
 }
 
 /// <summary>One class, so its tests run one after another, as tests that share a file must.</summary>
-public class FileTests
+public class FileTests : Slowed
 {
     // Read as the process starts, as a program reads its configuration: whichever test runs first, one left by an earlier
     // process is seen.

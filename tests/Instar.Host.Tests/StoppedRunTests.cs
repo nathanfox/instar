@@ -66,6 +66,39 @@ public sealed class StoppedRunTests : IDisposable
         }
     }
 
+    [Fact]
+    public async Task Several_servers_map_the_tests_as_one_does()
+    {
+        async Task<ProjectResult> Mapped(int servers) => await ProjectRunner.RunAsync(Subject, [Killed, Survivor, Hang], 8,
+            Path.Combine(_folder, $"work-{servers}"), new HostOptions
+            {
+                // Without the sources' folder the tests write no files, so they can run side by side.
+                Parallel = 3,
+                TestMap = TestMap.PerTest,
+                MapServers = servers,
+                // So the map outlasts the helpers' baselines.
+                Environment = new Dictionary<string, string?> { ["INSTAR_SUBJECT_SLOW_MS"] = "700" },
+                Log = line =>
+                {
+                    lock (_log) _log.Add(line);
+                },
+            }, [Killed, Survivor], TestContext.Current.CancellationToken);
+
+        static string[] Map(ProjectResult r) =>
+            r.TestsReaching.OrderBy(t => t.Key).Select(t => $"{t.Key}: {string.Join(", ", t.Value)}").ToArray();
+
+        var one = await Mapped(1);
+        var three = await Mapped(3);
+        Assert.Equal(3, one.TestsReaching.Count); // each mutant is reached by one test
+        Assert.Equal(Map(one), Map(three));
+        Assert.Equal(Verdicts(one), Verdicts(three));
+        Assert.Equal(MutantStatus.Survived, Verdicts(three)[Survivor]);
+        Assert.Contains("warm servers shared the per-test coverage", Log);
+        Assert.Equal(1, one.WarmServers);
+        // They go on to the mutants.
+        Assert.InRange(three.WarmServers, 2, 3);
+    }
+
     private static Dictionary<int, MutantStatus> Verdicts(ProjectResult r) => r.Outcomes.ToDictionary(o => o.Id, o => o.Status);
 
     [Fact]

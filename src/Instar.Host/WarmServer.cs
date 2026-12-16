@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 
 namespace Instar.Host;
@@ -133,54 +134,54 @@ internal sealed class WarmServer(
         (uids ?? _durations.Keys).Select(uid => _durations.GetValueOrDefault(uid)).Append(_silence).Max();
 
     /// <summary>
-    /// Runs each test on its own with no mutant active and reads the hit map after it: test uid -> the mutant ids it
-    /// reached, and its time. A test that fails alone or reports no result (order-dependent) gets no time: the mutants
-    /// it reached then run the full suite, since running it alone would fail with no mutant active.
+    /// Which tests to map one by one, with <paramref name="groups" /> (each test's class, fixture or Expecto list) and
+    /// <paramref name="targets" /> (the mutants to be run): each group runs first as one request, and only the tests of
+    /// groups that reach a target need to run alone (M2 T8: a changed-code run's handful of mutants, where mapping each of
+    /// FSharpx's 1,006 tests took 163 s). The others go <paramref name="into" /> the map with no mutant reached and no
+    /// time. A group that fails, hangs or reports fewer results has its tests run alone.
     /// </summary>
-    /// <remarks>
-    /// With <paramref name="groups" /> (each test's class, fixture or Expecto list) and <paramref name="targets" />
-    /// (the mutants to be run), each group runs first as one request, and only the tests of groups that reach a target
-    /// run alone (M2 T8: a changed-code run's handful of mutants, where mapping each of FSharpx's 1,006 tests took
-    /// 163 s). The others are listed with no mutant reached and no time. A group that fails, hangs or reports fewer
-    /// results has its tests run alone.
-    /// </remarks>
-    public async Task<Dictionary<string, SoloRun>> MapCoverageAsync(IReadOnlyDictionary<string, string>? groups = null,
-        IReadOnlySet<int>? targets = null)
+    public async Task<List<string>> MapGroupsAsync(IReadOnlyDictionary<string, string> groups, IReadOnlySet<int> targets,
+        ConcurrentDictionary<string, SoloRun> into)
     {
-        var result = new Dictionary<string, SoloRun>();
-        IEnumerable<string> alone = _passing;
-        if (groups is not null && targets is not null)
+        var units = _passing.GroupBy(uid => groups.GetValueOrDefault(uid, $"test {uid}")).Select(g => g.ToList()).ToList();
+        var alone = new List<string>();
+        var skipped = 0;
+        foreach (var unit in units)
         {
-            var units = _passing.GroupBy(uid => groups.GetValueOrDefault(uid, $"test {uid}")).Select(g => g.ToList()).ToList();
-            var toMap = new List<string>();
-            var skipped = 0;
-            foreach (var unit in units)
+            if (unit.Count == 1)
             {
-                if (unit.Count == 1)
-                {
-                    toMap.Add(unit[0]);
-                    continue;
-                }
-
-                var group = await GroupHitsAsync(unit);
-                if (group is not { } g || g.Hits.Overlaps(targets))
-                {
-                    toMap.AddRange(unit);
-                    continue;
-                }
-
-                skipped += unit.Count;
-                foreach (var uid in unit)
-                    result[uid] = new SoloRun(uid, [], null, g.ByName ? _names.GetValueOrDefault(uid, uid) : uid, []);
+                alone.Add(unit[0]);
+                continue;
             }
 
-            MapGroups = units.Count;
-            options.Log($"  per-test coverage: {units.Count} groups run first; {toMap.Count} tests in those reaching the "
-                        + $"{targets.Count} mutants run alone, {skipped} others not");
-            alone = toMap;
+            var group = await GroupHitsAsync(unit);
+            if (group is not { } g || g.Hits.Overlaps(targets))
+            {
+                alone.AddRange(unit);
+                continue;
+            }
+
+            skipped += unit.Count;
+            foreach (var uid in unit)
+                into[uid] = new SoloRun(uid, [], null, g.ByName ? _names.GetValueOrDefault(uid, uid) : uid, []);
         }
 
-        foreach (var uid in alone)
+        MapGroups = units.Count;
+        options.Log($"  per-test coverage: {units.Count} groups run first; {alone.Count} tests in those reaching the "
+                    + $"{targets.Count} mutants run alone, {skipped} others not");
+        return alone;
+    }
+
+    /// <summary>
+    /// Takes tests from the queue, which other servers may share, and runs each on its own with no mutant active, reading
+    /// the hit map after it: test uid -> the mutant ids it reached, and its time. A test that fails alone or reports no
+    /// result (order-dependent) gets no time: the mutants it reached then run the full suite, since running it alone
+    /// would fail with no mutant active. A server that can't be restarted after a test broke it leaves the rest to the
+    /// others when it's a <paramref name="helper" />; the first one can't be done without.
+    /// </summary>
+    public async Task MapTestsAsync(ConcurrentQueue<string> tests, ConcurrentDictionary<string, SoloRun> into, bool helper)
+    {
+        while (tests.TryDequeue(out var uid))
         {
             control.ClearHits();
             var selector = uid;
@@ -209,12 +210,12 @@ internal sealed class WarmServer(
                 var what = e is TimeoutException ? $"timed out alone after {_timeout.TotalSeconds:F0} s"
                     : $"crashed the test process alone ({e.GetType().Name}, {(await DiedAsync($"per-test coverage of '{uid}'")).Exit})";
                 options.Log($"  per-test coverage: '{uid}' {what}; {await RecoverAsync()}; the {reached.Count} mutants it reached run the full suite");
+                into[uid] = new SoloRun(uid, reached, null, selector, []);
                 if (Suspect) await RestartAgainAsync();
                 control.ClearHits();
-                result[uid] = new SoloRun(uid, reached, null, selector, []);
-                if (Broken)
-                    throw new FrameworkFailureException($"per-test coverage: the test process could not be restarted after '{uid}' {what}");
-                continue;
+                if (!Broken) continue;
+                if (helper) return;
+                throw new FrameworkFailureException($"per-test coverage: the test process could not be restarted after '{uid}' {what}");
             }
 
             var ids = control.ReadHits();
@@ -227,11 +228,10 @@ internal sealed class WarmServer(
                 duration = null;
             }
 
-            result[uid] = new SoloRun(uid, ids, duration, selector, finals.Keys.ToHashSet());
+            into[uid] = new SoloRun(uid, ids, duration, selector, finals.Keys.ToHashSet());
         }
 
         control.ClearHits();
-        return result;
     }
 
     /// <summary>

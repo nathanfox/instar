@@ -108,6 +108,9 @@ public sealed record HostOptions
     /// <summary>How the per-test map is built (with <see cref="SelectTests" />).</summary>
     public TestMap TestMap { get; init; } = TestMap.Auto;
 
+    /// <summary>How many warm servers build the per-test map, for checks; null: as many as pay.</summary>
+    public int? MapServers { get; init; }
+
     /// <summary>
     /// Mutant ids whose sites sit inside a <c>lazy</c> evaluated per call or per object (the generator's
     /// <c>InstanceLazy</c>): when coverage finds them only through a Lazy factory, they run warm first, and fresh only if
