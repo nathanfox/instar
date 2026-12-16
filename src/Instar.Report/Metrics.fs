@@ -123,6 +123,29 @@ let isUntested (report: Report) =
 
     c.Pending > 0 && detected c + c.Survived + c.RuntimeError = 0 && not ran
 
-/// A report's score is below `break`, partial or not (M2 decision D9), unless nothing was tested.
+/// How many mutants that weren't run everywhere survived the test projects that did run them: those that will be survivors
+/// if nothing else detects them. Not one whose verdict a test project withheld (Ignored), which can't be.
+let survivedSoFar (report: Report) =
+    let ran (status: MutantStatus) (m: MutantResult) =
+        m.Costs
+        |> List.exists (fun c -> c.Run |> Option.exists (fun r -> r.Status = status))
+
+    mutants report
+    |> List.filter (fun (_, m) -> m.Status = Pending && ran Survived m && not (ran Ignored m))
+    |> List.length
+
+/// What the break threshold judges (M2 decision D9, amended in T10): the verdicts there are, with the mutants that have
+/// survived so far as survivors. One test project settles a detection and only all of them a survivor, so a partial score
+/// leans high, and a run cut short would pass too easily.
+let forBreak (report: Report) : Counts =
+    let c = ofReport report
+    let soFar = survivedSoFar report
+
+    { c with
+        Survived = c.Survived + soFar
+        Pending = c.Pending - soFar
+    }
+
+/// A report is below `break`, partial or not, unless nothing was tested.
 let failsBreak (report: Report) =
-    not (isUntested report) && belowBreak report.Thresholds (ofReport report)
+    not (isUntested report) && belowBreak report.Thresholds (forBreak report)

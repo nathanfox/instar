@@ -282,6 +282,8 @@ let merge (workingDirectory: string) (configFile: string option) (file: FileSett
             match cli.Budget with
             | Some b when (duration b).IsNone -> $"--budget must be a time such as 20m, 90s or 1h30m, not {b}"
             | _ -> ()
+            if cli.Budget.IsSome && cli.SamplePerClass.IsSome then
+                "--budget and --sample-per-class can't be combined"
             match cli.FreshTests with
             | Some v when not (List.contains v [ "auto"; "selected"; "all"; "both" ]) ->
                 $"--fresh-tests must be auto, selected, all or both, not {v}"

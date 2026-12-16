@@ -123,18 +123,42 @@ let lines (survivors: int option) (report: Report) : string list =
         else
             ""
 
+    let soFar = survivedSoFar report
+
+    // What the break threshold made of it; with mutants that survived so far, it judges another score than the one shown.
+    let judged =
+        let limit = report.Thresholds.Break
+
+        [
+            if soFar > 0 && limit > 0 then
+                let counted =
+                    if soFar = 1 then
+                        "one mutant that has survived so far as a survivor"
+                    else
+                        $"{soFar} mutants that have survived so far as survivors"
+
+                let judged = formatScore (forBreak report)
+
+                if failsBreak report then
+                    $"Counting the {counted}, it's {judged}, below the break threshold, {limit}%%: the run fails."
+                else
+                    $"Counting the {counted}, it's {judged}, not below the break threshold, {limit}%%."
+            elif failsBreak report then
+                $"The score is below the break threshold, {limit}%%: the run fails."
+        ]
+
     let verdict =
         match band report.Thresholds total with
         | _ when isUntested report -> [ $"Mutation score: n/a{partly}: no mutant has been tested." ]
         | None ->
             [
                 $"Mutation score: n/a. None of the {Metrics.total total} mutants got a verdict that counts towards the score{partly}."
+                yield! judged
             ]
         | Some b ->
             [
                 $"Mutation score: {formatScore total} ({detected total} of {valid total} detected{partly}), {bandText report.Thresholds b}."
-                if failsBreak report then
-                    $"The score is below the break threshold, {report.Thresholds.Break}%%: the run fails."
+                yield! judged
             ]
 
     let survived =
@@ -162,9 +186,6 @@ let lines (survivors: int option) (report: Report) : string list =
             | -1 -> reason
             | i -> reason.Substring(0, i))
         |> List.sortByDescending snd
-
-    let survivedSoFar =
-        pending |> List.filter (fun r -> r.Contains survivedOthers) |> List.length
 
     let shown =
         match survivors with
@@ -197,7 +218,7 @@ let lines (survivors: int option) (report: Report) : string list =
             yield! dearNotRun report
 
             // One test project detecting a mutant settles it; surviving takes them all, so a partial score leans high.
-            if survivedSoFar > 0 then
+            if soFar > 0 then
                 yield
-                    $"  {survivedSoFar} of them survived the tests that did run, and aren't in the score, which is likely too high."
+                    $"  {soFar} of them survived the tests that did run, and aren't in the score, which is likely too high."
     ]
