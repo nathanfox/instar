@@ -16,7 +16,7 @@
 #     was interrupted, and checks that it's gone.
 #
 # Usage: scripts/vm-run.sh [--hours <h>] [--out <folder>] [--yes]
-#                          <name>[:<sdk>][/<n>[,<class>...]][+<fresh-tests>][~<stalls>][%<processes>][^<estimate>][@change]...
+#                          <name>[:<sdk>][/<n>[,<class>...]][+<fresh-tests>][~<stalls>][%<processes>][^<estimate>][=<budget>][@change]...
 #        scripts/vm-run.sh --cleanup [--yes]
 #   <name>[:<sdk>][/<n>[,<class>...]][+<fresh-tests>]  an acceptance repository, optionally with the SDK run.fsx
 #                   writes into its global.json (argu:11.0.101), a per-class sample of n mutants for the cost profile
@@ -25,7 +25,8 @@
 #                   suite), Instar's --stalls mode (argu~check: each stalled run recorded, and left to its time limit
 #                   to see whether it would have finished), and Instar's --parallel (fsharplint/20%1: a serial run, to compare a parallel one with),
 #                   and `instar estimate` (argu^first: before the run, to compare it with; fsharpx^only: without the
-#                   run, which then needs no expected verdicts);
+#                   run, which then needs no expected verdicts), and a run with a time budget (fsharplint=10m, run.fsx
+#                   --budget, M2 exit criterion 5: checked, not compared);
 #                   without a sample the repository needs expected verdicts. @change runs on changed code
 #                   instead (run.fsx --change repo: repo.json's "change", M2 exit criterion 3). Each run's report also
 #                   gets a cost profile (tools/cost-profile)
@@ -52,7 +53,7 @@ vm="instar-longrun"
 user="instar"
 
 usage() {
-  echo "usage: scripts/vm-run.sh [--hours <h>] [--out <folder>] [--yes] <name>[:<sdk>][/<n>[,<class>...]][+<fresh-tests>][~<stalls>][%<processes>][^<estimate>][@change]..." >&2
+  echo "usage: scripts/vm-run.sh [--hours <h>] [--out <folder>] [--yes] <name>[:<sdk>][/<n>[,<class>...]][+<fresh-tests>][~<stalls>][%<processes>][^<estimate>][=<budget>][@change]..." >&2
   echo "       scripts/vm-run.sh --cleanup [--yes]" >&2
   exit 2
 }
@@ -161,9 +162,17 @@ case "$sdks" in *[!0-9a-z.\ -]* | "") fail "INSTAR_VM_SDKS: expected SDK version
 # Each run: an acceptance repository with expected verdicts, and optionally one of the SDKs the VM gets. Checked
 # here, before anything is created; they also go into a remote command line, so only plain characters are allowed.
 for spec in "${specs[@]}"; do
-  # @change may only end the spec, ^<estimate> and %<processes> come just before it, and ~<stalls> before them; the rest is checked
+  # @change may only end the spec, =<budget>, ^<estimate> and %<processes> come just before it, and ~<stalls> before them; the rest is checked
   # without them.
   stripped="${spec%@change}"
+  budget=""
+  case "$stripped" in *=*)
+    budget="${stripped##*=}"
+    stripped="${stripped%=*}"
+    case "$budget" in "" | *[!0-9hms]* | [hms]*) fail "$spec: =<budget> must be a time such as 10m" ;; esac
+    case "$spec" in *@change | *[/+~^]*) fail "$spec: a budget is for a full run, without @change or a sample, check or estimate" ;; esac
+    ;;
+  esac
   estimate=""
   case "$stripped" in *^*)
     estimate="${stripped##*^}"
@@ -189,7 +198,7 @@ for spec in "${specs[@]}"; do
     *+*+* | *+*/* | *+*:* | *+*,* | *+ | *,*/* | *,*:*) bad_spec=1 ;;
     *) bad_spec="" ;;
   esac
-  [ -z "$bad_spec" ] || fail "not a run: '$spec' (expected <name>[:<sdk>][/<n>[,<class>...]][+<fresh-tests>][~<stalls>][%<processes>][^<estimate>][@change])"
+  [ -z "$bad_spec" ] || fail "not a run: '$spec' (expected <name>[:<sdk>][/<n>[,<class>...]][+<fresh-tests>][~<stalls>][%<processes>][^<estimate>][=<budget>][@change])"
   rest="$stripped"
   changed=""
   case "$spec" in *@change) changed=1 ;; esac
@@ -215,7 +224,7 @@ for spec in "${specs[@]}"; do
     grep -q '"change"' "$root/acceptance/$name/repo.json" || fail "$name's repo.json has no \"change\" for @change"
   elif [ -n "$per_class" ]; then
     case "$per_class" in *[!0-9]* | 0*) fail "$spec: the per-class sample must be a whole number from 1" ;; esac
-  elif [ "$estimate" = only ]; then
+  elif [ "$estimate" = only ] || [ -n "$budget" ]; then
     :
   elif grep -Eq '"expected": *null' "$root/acceptance/$name/repo.json"; then
     fail "$name has no expected verdicts yet: run it with a per-class sample ($name/<n>) for the cost profile"

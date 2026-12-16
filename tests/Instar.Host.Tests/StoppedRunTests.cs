@@ -38,11 +38,13 @@ public sealed class StoppedRunTests : IDisposable
     }
 
     private Task<ProjectResult> Run(int[] mutants, CancellationToken cancel, Action<string>? onLog = null,
-        ProjectProgress? progress = null, int seed = 0) =>
+        ProjectProgress? progress = null, int seed = 0, CancellationToken outOfTime = default, int? first = null) =>
         ProjectRunner.RunAsync(Subject, mutants, 8, Path.Combine(_folder, "work"), new HostOptions
         {
             Progress = progress,
             Seed = seed,
+            OutOfTime = outOfTime,
+            First = first is { } id ? new HashSet<int> { id } : [],
             SourceRoot = Sources,
             OutputFolder = Path.Combine(_folder, "work"),
             Environment = new Dictionary<string, string?> { ["INSTAR_SUBJECT_SOURCES"] = Sources },
@@ -129,6 +131,65 @@ public sealed class StoppedRunTests : IDisposable
         Assert.Contains(Hang, result.Covered);
         // The tests of this class run one after another, and no other class runs the subject.
         Assert.Empty(Process.GetProcessesByName("Instar.Host.Subject"));
+    }
+
+    [Fact]
+    public async Task At_the_budget_s_end_the_mutant_running_counts_as_not_run_and_the_verdicts_so_far_stand()
+    {
+        using var budget = new CancellationTokenSource();
+        var since = Stopwatch.StartNew();
+        var result = await Run([Killed, Survivor, Hang], TestContext.Current.CancellationToken, line =>
+        {
+            if (!line.Contains($"#{Survivor} Survived", StringComparison.Ordinal)) return;
+            since.Restart();
+            budget.CancelAfter(TimeSpan.FromMilliseconds(500));
+        }, outOfTime: budget.Token);
+
+        Assert.InRange(since.Elapsed, TimeSpan.Zero, TimeSpan.FromSeconds(10));
+        Assert.Equal("not run: budget reached", result.Outcomes.Single(o => o.Id == Hang).Note);
+        Assert.Equal([MutantStatus.Killed, MutantStatus.Survived, MutantStatus.Pending],
+            new[] { Killed, Survivor, Hang }.Select(id => Verdicts(result)[id]));
+        Assert.Equal("budget reached", result.Incomplete);
+        Assert.False(result.Failed);
+        Assert.Empty(Process.GetProcessesByName("Instar.Host.Subject"));
+    }
+
+    [Fact]
+    public async Task A_budget_used_up_before_the_tests_still_gets_their_coverage()
+    {
+        using var budget = new CancellationTokenSource();
+        await budget.CancelAsync();
+        // 0 is a mutant no test reaches.
+        var result = await Run([0, Killed, Survivor], TestContext.Current.CancellationToken, outOfTime: budget.Token);
+        Assert.True(result.CoverageKnown);
+        Assert.Equal([Killed, Survivor], result.Covered.Order());
+        Assert.Equal([MutantStatus.NoCoverage, MutantStatus.Pending, MutantStatus.Pending],
+            result.Outcomes.OrderBy(o => o.Id).Select(o => o.Status));
+    }
+
+    [Fact]
+    public async Task With_time_enough_a_budget_changes_no_verdict_and_changed_code_goes_first()
+    {
+        using var budget = new CancellationTokenSource(TimeSpan.FromMinutes(5));
+        var result = await Run([Killed, Survivor, OnceCrashLeavesFile], TestContext.Current.CancellationToken,
+            outOfTime: budget.Token, first: OnceCrashLeavesFile);
+        Assert.Null(result.Incomplete);
+        Assert.Equal([MutantStatus.Killed, MutantStatus.Survived, MutantStatus.RuntimeError],
+            new[] { Killed, Survivor, OnceCrashLeavesFile }.Select(id => Verdicts(result)[id]));
+        // Though it needs a process of its own, which costs more.
+        Assert.True(Log.IndexOf($"#{OnceCrashLeavesFile} RuntimeError", StringComparison.Ordinal) <
+                    Log.IndexOf($"#{Killed} Killed", StringComparison.Ordinal), Log);
+    }
+
+    [Fact]
+    public async Task A_budget_s_end_doesn_t_excuse_a_project_whose_tests_fail()
+    {
+        using var budget = new CancellationTokenSource();
+        await budget.CancelAsync();
+        // Broken from the start: the coverage run fails, budget or not.
+        await File.WriteAllTextAsync(Path.Combine(Sources, "settings.json"), "broken", TestContext.Current.CancellationToken);
+        await Assert.ThrowsAsync<BaselineFailedException>(() =>
+            Run([Killed], TestContext.Current.CancellationToken, outOfTime: budget.Token));
     }
 
     [Fact]

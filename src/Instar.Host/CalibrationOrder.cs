@@ -7,10 +7,10 @@ namespace Instar.Host;
 internal static class CalibrationOrder
 {
     /// <summary>The share of mutants that hang or crash, before any has run: 0 to 25% on the acceptance repositories.</summary>
-    private const double IncidentRate = 0.04;
+    internal const double IncidentRate = 0.04;
 
     /// <summary>The share of its expected time a mutant's run takes otherwise, as a kill ends it early.</summary>
-    private const double Ratio = 0.45;
+    internal const double Ratio = 0.45;
 
     /// <summary>
     /// Shuffles each class with <paramref name="seed" />, and takes next from the class where one more mutant narrows the

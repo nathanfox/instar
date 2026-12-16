@@ -192,7 +192,7 @@ let ``--fresh-tests and --sample-class are accepted but kept out of run's help: 
 let ``run's help lists the scope options`` () =
     let _, out, _ = instar "run --help"
 
-    for option in [ "--full"; "--since"; "--mutate"; "--parallel" ] do
+    for option in [ "--full"; "--since"; "--mutate"; "--parallel"; "--budget" ] do
         Assert.Contains(option, out)
 
 [<Fact>]

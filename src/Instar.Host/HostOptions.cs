@@ -108,6 +108,16 @@ public sealed record HostOptions
     /// <summary>How the per-test map is built (with <see cref="SelectTests" />).</summary>
     public TestMap TestMap { get; init; } = TestMap.Auto;
 
+    /// <summary>
+    /// The time budget's end (M2 decision D7): no mutant is run after it, and those running are stopped and count as not
+    /// run. The coverage run is finished all the same, as nothing is known without it. With one, the mutants run in the
+    /// order that gives the most verdicts: <see cref="First" />, then the cheapest.
+    /// </summary>
+    public CancellationToken OutOfTime { get; init; }
+
+    /// <summary>With <see cref="OutOfTime" />, the mutants to run before the others: those of the changed code.</summary>
+    public IReadOnlySet<int> First { get; init; } = new HashSet<int>();
+
     /// <summary>How many warm servers build the per-test map, for checks; null: as many as pay.</summary>
     public int? MapServers { get; init; }
 

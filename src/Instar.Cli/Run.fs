@@ -106,6 +106,9 @@ let private buildTimeout = TimeSpan.FromMinutes 30.0
 /// Rollback rounds after the first instrumented build.
 let private maxRollbackRounds = 5
 
+/// The longest a timer can be set for, nearly: a longer budget never ends.
+let private longestTimer = TimeSpan.FromDays 45.0
+
 /// How many hotspots the console lists.
 let private hotspotsShown = 5
 
@@ -346,6 +349,9 @@ let private config (settings: Settings) (root: string) (changed: Changes.Changed
     seed |> Option.iter (fun s -> o["seed"] <- JsonValue.Create s)
     o["parallel"] <- JsonValue.Create settings.Parallel
 
+    settings.Budget
+    |> Option.iter (fun b -> o["budgetSeconds"] <- JsonValue.Create b.TotalSeconds)
+
     if not settings.SerialTests.IsEmpty then
         o["serialTests"] <- list settings.SerialTests
 
@@ -428,7 +434,8 @@ type private Planned =
         Solution: string
         /// The code changed since the base branch, when only that is mutated; None with --full.
         Scope: Changes.Changed option
-        /// The code changed since the base branch, when known: for an estimate, a part of what's mutated.
+        /// The code changed since the base branch, when known: a part of what's mutated, which an estimate prices and a run
+        /// with a budget starts with.
         Changed: Changes.Changed option
         /// The build's settings, for the test projects.
         Build: InstrumentedBuild.Settings
@@ -497,6 +504,9 @@ let private plan (version: string) (purpose: Purpose) (settings: Settings) (o: O
         // code as a part of it, if it can be found; asked for with --since, it must be.
         let! scope, changed =
             match purpose with
+            // With a budget, the changed code goes first, if it can be found.
+            | Testing when settings.Full && settings.Budget.IsSome ->
+                Ok(None, changedCode purpose root settings.Since |> Result.toOption)
             | Testing when settings.Full -> Ok(None, None)
             | Testing -> changedCode purpose root settings.Since |> Result.map (fun c -> Some c, Some c)
             | Estimating ->
@@ -1038,6 +1048,40 @@ let private test
             settings.SerialTests
             |> List.exists (fun p -> Glob.isMatch ignoreCase p.Pattern (Path.GetRelativePath(p.Base, project)))
 
+        // The budget's end (M2 decision D7), counted from the run's start. A source that's never cancelled wouldn't do for a
+        // run without one: the host asks whether there's a budget.
+        let budgetEnds =
+            settings.Budget
+            |> Option.map (fun b ->
+                new CancellationTokenSource(max TimeSpan.Zero (min longestTimer (b - started.Elapsed))))
+
+        let budget =
+            budgetEnds |> Option.map _.Token |> Option.defaultValue CancellationToken.None
+
+        let changedFirst =
+            match settings.Budget, scope, changed with
+            | Some _, None, Some c ->
+                let overlaps = Changes.overlaps ignoreCase c
+
+                Collections.Generic.HashSet(
+                    generation.Sites
+                    |> List.filter (fun s -> overlaps s.File (fst s.Site.Declaration) (snd s.Site.Declaration))
+                    |> List.collect (Generation.mutants >> List.map fst)
+                )
+            | _ -> Collections.Generic.HashSet()
+
+        settings.Budget
+        |> Option.iter (fun b ->
+            let used = Estimate.duration started.Elapsed.TotalSeconds
+
+            let order =
+                if changedFirst.Count = 0 then
+                    "The cheapest mutants run first."
+                else
+                    "The changed code's mutants run first, then the cheapest."
+
+            o.Say $"Budget: {Estimate.duration b.TotalSeconds}, {used} of it used. {order}")
+
         let options (project: string) (progress: ProjectProgress) =
             HostOptions(
                 Progress = progress,
@@ -1077,6 +1121,8 @@ let private test
                                     yield! Generation.mutants s |> List.map fst
                         ]
                     ),
+                OutOfTime = budget,
+                First = changedFirst,
                 SourceRoot = root,
                 OutputFolder = settings.Output,
                 Log = Action<string> o.Detail
@@ -1234,19 +1280,24 @@ let private test
         let progress = assemblies |> List.map (fun _ -> ProjectProgress())
         let calibrated: Follow.Calibrated option ref = ref None
 
+        // With a budget there's nothing to estimate: the run ends when it does, and its first mutants, the cheapest, would
+        // say little about the others.
         let following =
-            Follow.projects
-                o.Say
-                (purpose = Estimating)
-                settings.Parallel
-                started
-                progress
-                (fun c ->
-                    calibrated.Value <- Some c
+            if settings.Budget.IsSome then
+                Task.CompletedTask
+            else
+                Follow.projects
+                    o.Say
+                    (purpose = Estimating)
+                    settings.Parallel
+                    started
+                    progress
+                    (fun c ->
+                        calibrated.Value <- Some c
 
-                    if purpose = Estimating then
-                        enough.Cancel())
-                ended.Token
+                        if purpose = Estimating then
+                            enough.Cancel())
+                    ended.Token
 
         let outcomes =
             try
@@ -1263,6 +1314,7 @@ let private test
                 stopping.Dispose()
                 enough.Dispose()
                 ended.Dispose()
+                budgetEnds |> Option.iter _.Dispose()
 
         let problems =
             List.zip assemblies outcomes
@@ -1338,6 +1390,16 @@ let private test
                     Hotspots.lines hotspots |> List.iter o.Say
                 | _ -> ()
 
+                match settings.Budget with
+                | Some b when
+                    Metrics.isUntested report
+                    && budget.IsCancellationRequested
+                    && not interrupt.IsCancellationRequested
+                    ->
+                    o.Say
+                        $"The budget, {Estimate.duration b.TotalSeconds}, was used up by the builds, coverage and maps: no mutant was tested. `instar estimate` says how long they take."
+                | _ -> ()
+
                 scope
                 |> Option.iter (fun c ->
                     o.Say $"The score covers the code changed since {c.BaseRef}; --full covers all the code.")
@@ -1371,7 +1433,7 @@ let private test
                                 ExitCode.Interrupted
                             elif not problems.IsEmpty then
                                 ExitCode.CannotRun
-                            elif Metrics.belowBreak settings.Thresholds (Metrics.ofReport report) then
+                            elif Metrics.failsBreak report then
                                 ExitCode.BelowThreshold
                             else
                                 ExitCode.Success

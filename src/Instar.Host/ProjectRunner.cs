@@ -238,6 +238,9 @@ public static class ProjectRunner
     /// <summary>Why a mutant wasn't run, for one left over when the run was stopped.</summary>
     internal const string Interrupted = "interrupted";
 
+    /// <summary>The same, when the time budget ended first.</summary>
+    internal const string BudgetReached = "budget reached";
+
     /// <summary>What's known so far, for the result of a run that stops early (M2 decision D9).</summary>
     private sealed class Progress(string testAssembly, IReadOnlyCollection<int> toRun)
     {
@@ -251,6 +254,9 @@ public static class ProjectRunner
 
         /// <summary>The verdicts so far.</summary>
         public VerdictLog Verdicts { get; } = new();
+
+        /// <summary>What went wrong with the project itself, if anything.</summary>
+        public Exception? Fault { get; set; }
 
         /// <summary>The files there when the run began, and when that was.</summary>
         public Leftovers? Leftovers { get; set; }
@@ -339,16 +345,22 @@ public static class ProjectRunner
         {
             return await RunAsync(testAssembly, mutants, hitCapacity, workDirectory, options, toRun, progress, cancel);
         }
-        catch (Exception e) when (e is not OperationCanceledException || cancel.IsCancellationRequested)
+        catch (Exception e) when (e is not OperationCanceledException || cancel.IsCancellationRequested || OutOfTime())
         {
+            if (e is BaselineFailedException or FrameworkFailureException) progress.Fault = e;
             // Stopping the test processes can fail what uses them in any way; and a terminal's Ctrl+C reaches them too,
             // perhaps before Instar has seen it.
-            if (!cancel.IsCancellationRequested) await Task.WhenAny(Task.Delay(VerdictLog.InterruptWait, cancel));
-            if (!cancel.IsCancellationRequested) throw;
+            if (!cancel.IsCancellationRequested && !OutOfTime())
+                await Task.WhenAny(Task.Delay(VerdictLog.InterruptWait, cancel));
+            if (!cancel.IsCancellationRequested && !OutOfTime()) throw;
             if (e is not OperationCanceledException)
                 options.Log($"{Path.GetFileNameWithoutExtension(testAssembly)}: stopped ({e.GetType().Name}: {e.Message})");
-            return progress.Stopped(Interrupted, failed: false);
+            return progress.Stopped(cancel.IsCancellationRequested ? Interrupted : BudgetReached, failed: false);
         }
+
+        // The budget ends nothing before coverage is known. Nor does it excuse a project that can't give verdicts: stopping
+        // the test processes for it only ever cancels.
+        bool OutOfTime() => options.OutOfTime.IsCancellationRequested && progress is { Known.CoverageKnown: true, Fault: null };
     }
 
     private static async Task<ProjectResult> RunAsync(string testAssembly, IReadOnlyCollection<int> mutants,
@@ -498,6 +510,8 @@ public static class ProjectRunner
         progress.Known = new ProjectResult(testAssembly, 0, baseline.Duration, covered, once, testsReaching, outcomes, 0)
         { Planned = planned, CoverageDone = coverageDone, PeakMemory = baseline.PeakMemory };
         progress.ToTest = toTest;
+        // From here on the budget's end stops everything, even if it came before.
+        using var outOfTime = options.OutOfTime.Register(() => stop.Cancel());
         // Nothing to run here (no mutant covered, or none of a sample's): no warm process, so the other covered
         // mutants' classes stay unknown.
         if (toTest.Count == 0) return progress.Known;
@@ -1206,26 +1220,36 @@ public static class ProjectRunner
             perProcess = 0; // held: a run takes a slot only
         }
 
-        var warmOrder = CalibrationOrder.Of(plan.Where(m => serial || !once.Contains(m.Id)).ToList(), options.Seed);
+        // With a time budget, the order that gives the most verdicts instead (D7).
+        var budgeted = options.OutOfTime.CanBeCanceled;
+        List<int> InOrder(IEnumerable<PlannedMutant> mutants) =>
+            budgeted ? BudgetOrder.Of(mutants, options.First) : CalibrationOrder.Of(mutants.ToList(), options.Seed);
+
+        var warmOrder = InOrder(plan.Where(m => serial || !once.Contains(m.Id)));
         // The first in a fresh process settles what they all cost, so it goes first.
-        if (warmOrder.FindIndex(once.Contains) is > 0 and var first)
+        if (!budgeted && warmOrder.FindIndex(once.Contains) is > 0 and var first)
         {
             warmOrder.Insert(0, warmOrder[first]);
             warmOrder.RemoveAt(first + 1);
         }
 
         var warmQueue = new ConcurrentQueue<int>(warmOrder);
+        // With a budget, the changed code's mutants that need a fresh process wait for no others.
+        var urgent = new ConcurrentQueue<int>(
+            InOrder(plan.Where(m => budgeted && !serial && once.Contains(m.Id) && options.First.Contains(m.Id))));
         var freshQueue = new ConcurrentQueue<int>(
-            CalibrationOrder.Of(plan.Where(m => !serial && once.Contains(m.Id)).ToList(), options.Seed));
+            InOrder(plan.Where(m => !serial && once.Contains(m.Id) && !urgent.Contains(m.Id))));
         // Mutants the warm run couldn't decide: why, and the time they've taken so far.
         var followUps = new ConcurrentDictionary<int, (string Why, MutantClock Busy)>();
+
+        void EnqueueFresh(int id) => (budgeted && options.First.Contains(id) ? urgent : freshQueue).Enqueue(id);
 
         // In a fresh process: the warm servers can have stopped, as no warm mutant was left.
         void RunAgain(int id)
         {
             options.Log($"  {name} #{id} runs again: files another mutant's run left behind may have failed its tests");
             followUps[id] = ("fresh process: run again, as files another mutant's run left behind may have failed its tests", new MutantClock());
-            freshQueue.Enqueue(id);
+            EnqueueFresh(id);
             options.Progress?.Reopen(id);
         }
 
@@ -1234,6 +1258,22 @@ public static class ProjectRunner
         async Task RunMutant(int id, WarmServer? server)
         {
             var started = DateTime.UtcNow;
+            try
+            {
+                await RunMutantFrom(started, id, server);
+            }
+            catch (Exception) when (stop.IsCancellationRequested)
+            {
+                // Stopped before its leftovers could be dealt with, if they're that: the mutants detected since it began
+                // aren't known to be, and count as not run.
+                if (leftovers.Since(started).Count > 0 || leftovers.Changed().Count > 0)
+                    progress.Verdicts.Disturbed(id, started, DateTime.UtcNow);
+                throw;
+            }
+        }
+
+        async Task RunMutantFrom(DateTime started, int id, WarmServer? server)
+        {
             var busy = new MutantClock();
             MutantOutcome? outcome;
             var follows = followUps.TryRemove(id, out var earlier);
@@ -1258,7 +1298,7 @@ public static class ProjectRunner
                 {
                     // This worker takes it, once no warm mutant is left, unless another does first.
                     followUps[id] = (why, busy);
-                    freshQueue.Enqueue(id);
+                    EnqueueFresh(id);
                     return;
                 }
             }
@@ -1319,8 +1359,23 @@ public static class ProjectRunner
                         if (await Stopped(server)) memoryOf[server]?.Dispose();
                     }
 
+                    if (server is null && urgent.TryDequeue(out var changed))
+                    {
+                        await RunMutant(changed, server);
+                        continue;
+                    }
+
+                    // With a time budget the warm mutants, the cheap ones, go before those that need a fresh process, if
+                    // their servers can fill every slot.
+                    if (server is null && budgeted && servers.Count >= options.Parallel && !warmQueue.IsEmpty)
+                    {
+                        await Task.Delay(100, stop.Token);
+                        continue;
+                    }
+
                     var takesWarm = server is not null && (!server.Broken || servers.All(s => s.Broken));
                     if (takesWarm && warmQueue.TryDequeue(out var w)) await RunMutant(w, server);
+                    else if (urgent.TryDequeue(out var u)) await RunMutant(u, server);
                     else if (freshQueue.TryDequeue(out var f)) await RunMutant(f, server);
                     else break;
                 }
@@ -1339,7 +1394,10 @@ public static class ProjectRunner
 
         // One at least, so the estimate sees what fresh processes cost before the warm mutants are done. Every worker
         // still waits for a place to run tests.
-        var serverless = freshQueue.IsEmpty || options.Parallel <= 1 ? 0 : Math.Max(1, options.Parallel - servers.Count);
+        var lazyFirst = budgeted && toTest.Exists(id => lazyWarm.Contains(id) && options.First.Contains(id));
+        var serverless = options.Parallel <= 1 || (freshQueue.IsEmpty && urgent.IsEmpty && !lazyFirst)
+            ? 0
+            : Math.Max(1, options.Parallel - servers.Count);
         publish = settled => options.Progress?.Plan(toTest.Select(PlanOf).ToList(), Math.Min(servers.Count, fits),
             Math.Min(Math.Min(servers.Count + serverless, options.Parallel), fits), settled);
         // The first fresh mutant has the map built, and then they're known. Where none can start while the warm servers
@@ -1355,6 +1413,8 @@ public static class ProjectRunner
         }
 
         await Task.WhenAll(servers.Select(Worker).Concat(Enumerable.Range(0, serverless).Select(_ => Worker(null))));
+        // Recorded before anything was stopped, so it isn't the budget's doing, whenever that ended.
+        progress.Fault = fault;
         if (fault is not null && !cancel.IsCancellationRequested) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(fault).Throw();
         progress.Known = progress.Known with
         {
@@ -1369,6 +1429,8 @@ public static class ProjectRunner
         if (cancel.CanBeCanceled) await Task.WhenAny(Task.Delay(VerdictLog.InterruptWait, cancel));
         cancel.ThrowIfCancellationRequested(); // the caller makes the result
         if (unsound is not null) return progress.Stopped(unsound, failed: true);
+        if (toTest.Exists(id => progress.Verdicts[id] is null))
+            options.OutOfTime.ThrowIfCancellationRequested(); // so does it
         if (toTest.Find(id => progress.Verdicts[id] is null) is var left and not 0)
             throw new InvalidOperationException($"{name}: mutant #{left} was left without a verdict");
         return progress.Stopped(Interrupted, failed: false) with { LeftInSources = [] };

@@ -7,7 +7,7 @@
 //                                        [--sdk <version>] [--sample-per-class <n> [--seed <seed>] [--sample-class <c,...>]]
 //                                        [--fresh-tests auto|selected|all|both] [--stalls stop|ignore|check]
 //                                        [--change repo|<file>:<line>]
-//                                        [--parallel <n>] [--estimate first|only]
+//                                        [--parallel <n>] [--estimate first|only] [--budget <time>]
 //   dotnet fsi acceptance/run.fsx <name> --report <mutation-report.json>
 //
 // The first form clones the repository from `--from` (default: its URL in repo.json) into a new folder under
@@ -35,6 +35,10 @@
 // `--estimate first` runs `instar estimate` before the run, in the same clone, and records how far off it was (M2 exit
 // criterion 4); `only` ends there, and works without expected verdicts.
 //
+// `--budget` checks a run with a time budget (M2 exit criterion 5), such as 10m: it must end within the budget plus 30 s,
+// mark its report partial if it left mutants, and call none of those a survivor. It isn't compared, and works without
+// expected verdicts.
+//
 // The comparison passes only if the same mutants exist (keyed by file, start, end, mutator and replacement) and each
 // is in the same class: detected (Killed, Timeout, RuntimeError), undetected (Survived) or not covered (NoCoverage).
 // Status changes inside the detected class are listed, not failed. Exit code 0 when it passes, 1 when it doesn't, 2
@@ -45,6 +49,7 @@
 open System
 open System.Diagnostics
 open System.IO
+open System.Text
 open System.Text.Json
 open System.Text.Json.Nodes
 
@@ -54,7 +59,7 @@ let usage () =
     eprintfn "usage: dotnet fsi acceptance/run.fsx <name> --instar <path> [--from <clone or URL>] [--work <folder>] [--sdk <version>]"
     eprintfn "                                       [--sample-per-class <n> [--seed <seed>] [--sample-class <c,...>]]"
     eprintfn "                                       [--fresh-tests auto|selected|all|both] [--stalls stop|ignore|check] [--change repo|<file>:<line>]"
-    eprintfn "                                       [--parallel <n>] [--estimate first|only]"
+    eprintfn "                                       [--parallel <n>] [--estimate first|only] [--budget <time>]"
     eprintfn "       dotnet fsi acceptance/run.fsx <name> --report <mutation-report.json>"
     exit 2
 
@@ -91,6 +96,7 @@ for key in options.Keys do
                     "--change"
                     "--parallel"
                     "--estimate"
+                    "--budget"
                 ]
         )
     then
@@ -183,7 +189,26 @@ match estimate with
 | Some("first" | "only") when perClass.IsNone && change.IsNone && freshTests.IsNone && stalls.IsNone -> ()
 | Some _ -> usage ()
 
-if isNull repo["expected"] && perClass.IsNone && change.IsNone && estimate <> Some "only" then
+/// The budget, as Instar takes it, and in seconds.
+let budget =
+    options.TryFind "--budget"
+    |> Option.map (fun text ->
+        let m = RegularExpressions.Regex.Match(text, @"^(?:(\d{1,4})h)?(?:(\d{1,5})m)?(?:(\d{1,6})s)?$")
+        let part (i: int) = if m.Groups[i].Success then float m.Groups[i].Value else 0.0
+        let seconds = 3600.0 * part 1 + 60.0 * part 2 + part 3
+
+        if seconds = 0.0 || perClass.IsSome || change.IsSome || estimate.IsSome then
+            usage ()
+
+        text, seconds)
+
+if
+    isNull repo["expected"]
+    && perClass.IsNone
+    && change.IsNone
+    && budget.IsNone
+    && estimate <> Some "only"
+then
     fail $"{name} has no expected verdicts yet (M2 records its first complete run as the reference)"
 
 if not (isNull repo["trialHostArguments"]) && not (strings repo["trialHostArguments"]).IsEmpty then
@@ -191,7 +216,7 @@ if not (isNull repo["trialHostArguments"]) && not (strings repo["trialHostArgume
 
 if
     options.ContainsKey "--report"
-    && [ "--instar"; "--from"; "--work"; "--sdk"; "--sample-per-class"; "--seed"; "--sample-class"; "--fresh-tests"; "--stalls"; "--change"; "--parallel"; "--estimate" ]
+    && [ "--instar"; "--from"; "--work"; "--sdk"; "--sample-per-class"; "--seed"; "--sample-class"; "--fresh-tests"; "--stalls"; "--change"; "--parallel"; "--estimate"; "--budget" ]
        |> List.exists options.ContainsKey
 then
     usage ()
@@ -391,6 +416,11 @@ let reportPath, workFolder, minutes, sdk =
                     "--parallel"
                     string n
                 | None -> ()
+                match budget with
+                | Some(text, _) ->
+                    "--budget"
+                    text
+                | None -> ()
                 for t in strings repo["build"] do
                     "--tests"
                     t
@@ -476,6 +506,61 @@ let reportPath, workFolder, minutes, sdk =
             let summary = String.concat "\n" lines + "\n"
             printfn "\n%s" summary
             File.WriteAllText(Path.Combine(root, "estimate.md"), summary))
+
+        // A run with a budget: whether it kept to it, and is honest about what it left.
+        budget
+        |> Option.iter (fun (text, seconds) ->
+            use doc = JsonDocument.Parse(File.ReadAllText report)
+            let own = doc.RootElement.GetProperty "instar"
+            let partial = own.TryGetProperty "partial" |> fst
+
+            let mutants =
+                [
+                    for f in doc.RootElement.GetProperty("files").EnumerateObject() do
+                        for m in f.Value.GetProperty("mutants").EnumerateArray() ->
+                            m.GetProperty("status").GetString(),
+                            [
+                                match m.TryGetProperty "instar" with
+                                | true, own ->
+                                    for c in own.GetProperty("costs").EnumerateArray() -> c.TryGetProperty "run" |> fst
+                                | _ -> ()
+                            ]
+                ]
+
+            let left = mutants |> List.filter (fun (status, _) -> status = "Pending") |> List.length
+            // Each test project that reaches a survivor has run it.
+            let early = mutants |> List.filter (fun (status, ran) -> status = "Survived" && List.contains false ran) |> List.length
+            let over = elapsed * 60.0 - seconds
+            let console = File.ReadAllText(Path.Combine(root, "console.txt"))
+
+            let problems =
+                [
+                    if over > 30.0 then $"it took {over:F0} s more than its budget"
+                    if early > 0 then $"{early} survivors weren't run by every test project that reaches them"
+                    if partial <> (left > 0) then $"{left} mutants weren't run, and the report's partial mark is {partial}"
+                    if left > 0 && not (console.Contains "; partial, as ") then "the console doesn't say that the score is partial"
+                ]
+
+            let counts =
+                mutants |> List.countBy fst |> List.sort |> List.map (fun (s, n) -> $"{n} {s}") |> String.concat ", "
+
+            let result = if problems.IsEmpty then "PASS" else "FAIL: " + String.concat "; " problems
+
+            let lines =
+                [
+                    $"# Run with a budget: {name}"
+                    ""
+                    $"- **Budget:** {text}"
+                    $"- **The run:** {elapsed:F1} min ({over:F0} s against the budget)"
+                    $"- **SDK:** {sdk}"
+                    $"- **Mutants:** {counts}"
+                    $"- **Result:** {result}"
+                ]
+
+            let summary = String.concat "\n" lines + "\n"
+            printfn "\n%s" summary
+            File.WriteAllText(Path.Combine(root, "run.md"), summary)
+            exit (if problems.IsEmpty then 0 else 1))
 
         // A per-class sample is for the cost profile: its verdicts cover a few mutants per class, so it isn't compared.
         perClass

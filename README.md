@@ -76,6 +76,11 @@ Estimate, with at most 8 test processes running tests at once:
   --full --project src/FSharpLint.Core/FSharpLint.Core.fsproj        1 h 27 min (1 h 8 min to 1 h 46 min), 1920 mutants
 ```
 
+**A time budget:** `--budget 20m` ends a run on time, builds included. The changed code's mutants go first when all the
+code is mutated, then the cheapest, so most of the verdicts come early; what's left is mostly the mutants that need a
+process of their own or most of a suite's tests. They're reported as not run, never as survivors, and the score is said
+to be partial. The builds and the coverage run are finished whatever the budget, as nothing is known without them.
+
 **Options** (`instar run --help` lists them): `--full` and `--since <ref>` set the scope (above); `--project <glob>`
 and `--tests <glob>` choose the projects to mutate and the test projects (repeatable); `--mutate <glob>` chooses
 projects (`.fsproj`) or source files, such as `src/Parser/**` (repeatable); `--target-framework` picks the framework
@@ -140,7 +145,7 @@ mutants, NUnit 3), or one of several test projects can't, with the reason and th
 Microsoft.Testing.Platform. NUnit 3 is refused (its runner can't serve a warm process); VSTest-only projects aren't
 supported yet.
 
-**Not yet:** a full run on a large project can take hours (time budgets are M2's; Ctrl+C keeps the verdicts so far); no Stryker.NET
+**Not yet:** a full run on a large project can take hours (`--budget` and Ctrl+C keep the verdicts so far); no Stryker.NET
 merging for C# (M3) or AI survivor ranking (M4).
 
 ## Licence

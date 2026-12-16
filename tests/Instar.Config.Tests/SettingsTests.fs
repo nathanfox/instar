@@ -125,6 +125,29 @@ let ``--seed needs a sample, and a sample needs at least one mutant`` () =
 
     Assert.Equal((Some 5, Some 1), (perClass.SamplePerClass, perClass.Seed))
 
+[<Theory>]
+[<InlineData("20m", 1200.0)>]
+[<InlineData("90s", 90.0)>]
+[<InlineData("1h", 3600.0)>]
+[<InlineData("1h30m", 5400.0)>]
+[<InlineData(" 1H5S ", 3605.0)>]
+let ``a budget is a time in hours, minutes and seconds`` (text: string, seconds: float) =
+    let s = mergeOk empty { cli with Budget = Some text }
+    Assert.Equal(Some(TimeSpan.FromSeconds seconds), s.Budget)
+
+[<Theory>]
+[<InlineData("")>]
+[<InlineData("20")>]
+[<InlineData("0m")>]
+[<InlineData("30m1h")>]
+[<InlineData("-5m")>]
+[<InlineData("soon")>]
+let ``anything else is refused`` (text: string) =
+    Assert.Equal<string list>(
+        [ $"--budget must be a time such as 20m, 90s or 1h30m, not {text}" ],
+        problemsOf empty { cli with Budget = Some text }
+    )
+
 [<Fact>]
 let ``--sample and --sample-per-class can't be combined`` () =
     Assert.Equal<string list>(

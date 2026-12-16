@@ -3,6 +3,7 @@ module Instar.Config.Settings
 
 open System
 open System.IO
+open System.Text.RegularExpressions
 open Instar.Config.ConfigFile
 
 /// A path or glob, and the folder it's relative to: the working directory for one given on the command line, the
@@ -38,6 +39,8 @@ type Settings =
         Since: string option
         /// The most test processes running tests at once, across test projects (M2 decision D8).
         Parallel: int
+        /// The run's whole time, builds included (M2 decision D7). None: until every mutant has run.
+        Budget: TimeSpan option
         /// Test projects whose mutants run in one test process at a time: their tests can't share the machine with
         /// themselves (files, ports or folders they all write).
         SerialTests: PathPattern list
@@ -82,6 +85,8 @@ type CommandLineSettings =
         Full: bool
         Since: string option
         Parallel: int option
+        /// `--budget`: a time such as 20m.
+        Budget: string option
         Tests: string list
         TargetFramework: string option
         Configuration: string option
@@ -104,6 +109,7 @@ let noCommandLineSettings =
         Full = false
         Since = None
         Parallel = None
+        Budget = None
         Tests = []
         TargetFramework = None
         Configuration = None
@@ -137,6 +143,24 @@ let DefaultConfiguration = "Debug"
 
 /// The default for --parallel: half the logical processors, as Stryker.NET does (M2 decision D8), at least 1.
 let defaultParallel () = max 1 (Environment.ProcessorCount / 2)
+
+/// A time as `--budget` takes it: 90s, 20m, 1h, or several in that order's reverse, as in 1h30m.
+let duration (text: string) : TimeSpan option =
+    let m =
+        Regex.Match(text.Trim(), @"^(?:(\d{1,4})h)?(?:(\d{1,5})m)?(?:(\d{1,6})s)?$", RegexOptions.IgnoreCase)
+
+    let part (i: int) =
+        if m.Groups[i].Success then float m.Groups[i].Value else 0.0
+
+    let time =
+        TimeSpan.FromHours(part 1)
+        + TimeSpan.FromMinutes(part 2)
+        + TimeSpan.FromSeconds(part 3)
+
+    if m.Success && time > TimeSpan.Zero then
+        Some time
+    else
+        None
 
 /// Merges the three sources and checks the result, returning every problem found. File values are relative to the
 /// configuration file's folder (or the working directory when there's no file); command-line values to the working
@@ -194,6 +218,7 @@ let merge (workingDirectory: string) (configFile: string option) (file: FileSett
                 cli.Parallel
                 |> Option.orElse file.Parallel
                 |> Option.defaultValue (defaultParallel ())
+            Budget = cli.Budget |> Option.bind duration
             SerialTests = file.SerialTests |> Option.defaultValue [] |> patterns fileBase
             Tests = choose cli.Tests file.Tests
             TargetFramework = cli.TargetFramework |> Option.orElse file.TargetFramework
@@ -253,6 +278,9 @@ let merge (workingDirectory: string) (configFile: string option) (file: FileSett
             yield! cli.Since |> Option.bind (blank "--since") |> Option.toList
             match cli.Parallel with
             | Some n when n < 1 -> $"--parallel must be at least 1, not {n}"
+            | _ -> ()
+            match cli.Budget with
+            | Some b when (duration b).IsNone -> $"--budget must be a time such as 20m, 90s or 1h30m, not {b}"
             | _ -> ()
             match cli.FreshTests with
             | Some v when not (List.contains v [ "auto"; "selected"; "all"; "both" ]) ->

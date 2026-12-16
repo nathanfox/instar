@@ -68,9 +68,91 @@ let ``a partial score says so, and why mutants weren't run`` () =
     )
 
     Assert.Contains(
-        "Mutation score: n/a. None of the 1 mutants got a verdict that counts towards the score; partial, as 1 of 1 mutants weren't run.",
+        "Mutation score: n/a; partial, as 1 of 1 mutants weren't run: no mutant has been tested.",
         Summary.lines None (withStatuses [ Pending ])
     )
+
+[<Fact>]
+let ``a run that tested nothing isn't judged by the mutants no test reaches`` () =
+    let untested = withStatuses [ NoCoverage; NoCoverage; Pending ]
+    Assert.False(Metrics.failsBreak untested)
+    Assert.DoesNotContain("the run fails", text None untested)
+    // Nor is one whose mutants survived a test project and wait for another, but they were tested.
+    let run: MutantRun =
+        {
+            Mode = "warm"
+            Status = Survived
+            Tests = None
+            Selected = None
+            Expected = None
+            Limit = None
+            StallLimit = None
+            Silence = None
+            StalledAt = None
+            Duration = System.TimeSpan.Zero
+            Elapsed = System.TimeSpan.Zero
+        }
+
+    let waiting =
+        { untested with
+            Files =
+                untested.Files
+                |> Map.map (fun _ f ->
+                    { f with
+                        Mutants =
+                            f.Mutants
+                            |> List.map (fun m ->
+                                { m with
+                                    Costs =
+                                        [
+                                            {
+                                                TestProject = "T"
+                                                Class = None
+                                                Run = if m.Status = Pending then Some run else None
+                                            }
+                                        ]
+                                })
+                    })
+        }
+
+    Assert.False(Metrics.isUntested waiting)
+    // One that tested some is, partial or not.
+    Assert.True(Metrics.failsBreak (withStatuses [ NoCoverage; NoCoverage; Killed; Pending ]))
+    Assert.True(Metrics.failsBreak (withStatuses [ NoCoverage; NoCoverage ]))
+
+[<Fact>]
+let ``the dear mutants left out are counted`` () =
+    let cost kind =
+        {
+            TestProject = "T"
+            Class = Some kind
+            Run = None
+        }
+
+    let report = withStatuses [ Killed; Pending; Pending; Pending ]
+
+    let report =
+        { report with
+            Files =
+                report.Files
+                |> Map.map (fun _ f ->
+                    { f with
+                        Mutants =
+                            f.Mutants
+                            |> List.map (fun m ->
+                                { m with
+                                    Costs =
+                                        match m.Id with
+                                        | "2" -> [ cost Fresh; cost WarmWide ]
+                                        | "3" -> [ cost Fresh ]
+                                        | _ -> [ cost Warm ]
+                                })
+                    })
+        }
+
+    let lines = Summary.lines None report
+    Assert.Contains("  2 of them need a test process of their own (code that runs once per process).", lines)
+    Assert.Contains("  1 of them are reached by half of a suite's tests or more.", lines)
 
 [<Fact>]
 let ``the score against the thresholds`` () =

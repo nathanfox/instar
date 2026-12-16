@@ -10,7 +10,7 @@
 # comparison failed, 2 when a step failed.
 #
 # Usage (on the VM): INSTAR_SDKS="10.0.405 11.0.101" bash ~/instar/scripts/vm-session.sh \
-#                      <name>[:<sdk>][/<n>[,<class>...]][+<fresh-tests>][~<stalls>][%<processes>][^<estimate>][@change]...
+#                      <name>[:<sdk>][/<n>[,<class>...]][+<fresh-tests>][~<stalls>][%<processes>][^<estimate>][=<budget>][@change]...
 #   <name>    an acceptance repository (acceptance/<name>/repo.json)
 #   <sdk>     passed to run.fsx --sdk (written into the clone's global.json); by default the repository's own choice
 #   <n>       passed to run.fsx --sample-per-class (seed 1): a profiling run, not compared
@@ -19,6 +19,7 @@
 #   <stalls>  passed to run.fsx --stalls (check: each stalled run recorded, and left to its time limit)
 #   <processes>  passed to run.fsx --parallel (%1: a serial run, to compare a parallel one with)
 #   <estimate>  passed to run.fsx --estimate (first: `instar estimate` before the run; only: without it)
+#   <budget>  passed to run.fsx --budget: a run with a time budget, such as 10m
 #   @change   passed as run.fsx --change repo: a changed-code run on repo.json's "change" (M2 exit criterion 3)
 set -euo pipefail
 
@@ -36,7 +37,7 @@ finish() {
 }
 trap finish EXIT
 
-[ $# -gt 0 ] || { echo "usage: vm-session.sh <name>[:<sdk>][/<n>[,<class>...]][+<fresh-tests>][~<stalls>][%<processes>][^<estimate>][@change]..." >&2; exit 2; }
+[ $# -gt 0 ] || { echo "usage: vm-session.sh <name>[:<sdk>][/<n>[,<class>...]][+<fresh-tests>][~<stalls>][%<processes>][^<estimate>][=<budget>][@change]..." >&2; exit 2; }
 [ -n "${INSTAR_SDKS:-}" ] || { echo "INSTAR_SDKS is not set" >&2; exit 2; }
 
 mkdir -p "$results"
@@ -84,6 +85,8 @@ for spec in "$@"; do
   rest="$spec"
   changed=""
   case "$rest" in *@change) changed=1; rest="${rest%@change}" ;; esac
+  budget=""
+  case "$rest" in *=*) budget="${rest##*=}"; rest="${rest%=*}" ;; esac
   estimate=""
   case "$rest" in *^*) estimate="${rest##*^}"; rest="${rest%^*}" ;; esac
   processes=""
@@ -99,7 +102,7 @@ for spec in "$@"; do
   name="${rest%%:*}"
   sdk=""
   if [ "$rest" != "$name" ]; then sdk="${rest#*:}"; fi
-  label="$name${sdk:+-sdk$sdk}${per_class:+-per-class$per_class}${classes:+-${classes//,/-}}${fresh:+-fresh-$fresh}${stalls:+-stalls-$stalls}${processes:+-parallel$processes}${estimate:+-estimate-$estimate}${changed:+-change}"
+  label="$name${sdk:+-sdk$sdk}${per_class:+-per-class$per_class}${classes:+-${classes//,/-}}${fresh:+-fresh-$fresh}${stalls:+-stalls-$stalls}${processes:+-parallel$processes}${estimate:+-estimate-$estimate}${budget:+-budget-$budget}${changed:+-change}"
   work="$HOME/work/$label"
   args=(acceptance/run.fsx "$name" --instar "$HOME/tools/instar" --work "$work")
   if [ -n "$sdk" ]; then args+=(--sdk "$sdk"); fi
@@ -109,6 +112,7 @@ for spec in "$@"; do
   if [ -n "$stalls" ]; then args+=(--stalls "$stalls"); fi
   if [ -n "$changed" ]; then args+=(--change repo); fi
   if [ -n "$processes" ]; then args+=(--parallel "$processes"); fi
+  if [ -n "$budget" ]; then args+=(--budget "$budget"); fi
   if [ -n "$estimate" ]; then args+=(--estimate "$estimate"); fi
 
   echo "== run $label: dotnet fsi ${args[*]}"

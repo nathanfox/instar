@@ -492,6 +492,21 @@ public class HostTests
     }
 
     [Fact]
+    public void With_a_budget_the_changed_code_s_mutants_run_first_and_then_the_cheapest()
+    {
+        PlannedMutant[] mutants =
+        [
+            Planned(1, CostClass.WarmWide, 90, 400),
+            Planned(2, CostClass.Warm, 2, 100),
+            Planned(3, CostClass.Warm, 1, 100),
+            Planned(4, CostClass.Fresh, 60, 300),
+            Planned(5, CostClass.Warm, 1, 100),
+        ];
+        Assert.Equal([3, 5, 2, 4, 1], BudgetOrder.Of(mutants, new HashSet<int>()));
+        Assert.Equal([4, 1, 3, 5, 2], BudgetOrder.Of(mutants, new HashSet<int> { 1, 4 }));
+    }
+
+    [Fact]
     public async Task A_mutant_s_clock_counts_its_runs_and_not_the_waits_between_them()
     {
         var clock = new MutantClock();

@@ -110,3 +110,19 @@ let band (thresholds: Thresholds) (c: Counts) =
 let belowBreak (thresholds: Thresholds) (c: Counts) =
     let v = valid c
     v > 0 && int64 (detected c) * 100L < int64 thresholds.Break * int64 v
+
+/// Whether a partial report says nothing yet: no mutant was tested, only those that no test reaches are known. Its score,
+/// 0%, is no judgement of the tests.
+let isUntested (report: Report) =
+    let c = ofReport report
+
+    // One that survived a test project and waits for another was tested, though it has no verdict.
+    let ran =
+        mutants report
+        |> List.exists (fun (_, m) -> m.Costs |> List.exists _.Run.IsSome)
+
+    c.Pending > 0 && detected c + c.Survived + c.RuntimeError = 0 && not ran
+
+/// A report's score is below `break`, partial or not (M2 decision D9), unless nothing was tested.
+let failsBreak (report: Report) =
+    not (isUntested report) && belowBreak report.Thresholds (ofReport report)

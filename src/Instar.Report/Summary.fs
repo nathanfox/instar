@@ -61,6 +61,26 @@ let private bandText (t: Thresholds) =
 /// How many different reasons for not running mutants are listed.
 let private reasonsShown = 5
 
+/// What the mutants that weren't run would have needed, where that's dear: a budget leaves those for last, so a partial
+/// score says least about them.
+let private dearNotRun (report: Report) =
+    let classes =
+        mutants report
+        |> List.filter (fun (_, m) -> m.Status = Pending)
+        |> List.map (fun (_, m) -> m.Costs |> List.choose _.Class |> set)
+
+    let count cost =
+        classes |> List.filter (Set.contains cost) |> List.length
+
+    [
+        match count Fresh with
+        | 0 -> ()
+        | n -> $"  {n} of them need a test process of their own (code that runs once per process)."
+        match count WarmWide with
+        | 0 -> ()
+        | n -> $"  {n} of them are reached by half of a suite's tests or more."
+    ]
+
 /// The summary's lines. At most `survivors` survivors are listed (all of them when None). With mutants that weren't run,
 /// the score is said to be partial, and why they weren't is listed.
 let lines (survivors: int option) (report: Report) : string list =
@@ -105,6 +125,7 @@ let lines (survivors: int option) (report: Report) : string list =
 
     let verdict =
         match band report.Thresholds total with
+        | _ when isUntested report -> [ $"Mutation score: n/a{partly}: no mutant has been tested." ]
         | None ->
             [
                 $"Mutation score: n/a. None of the {Metrics.total total} mutants got a verdict that counts towards the score{partly}."
@@ -112,7 +133,7 @@ let lines (survivors: int option) (report: Report) : string list =
         | Some b ->
             [
                 $"Mutation score: {formatScore total} ({detected total} of {valid total} detected{partly}), {bandText report.Thresholds b}."
-                if belowBreak report.Thresholds total then
+                if failsBreak report then
                     $"The score is below the break threshold, {report.Thresholds.Break}%%: the run fails."
             ]
 
@@ -172,6 +193,8 @@ let lines (survivors: int option) (report: Report) : string list =
 
             if notRun.Length > reasonsShown then
                 yield $"  ... and {notRun.Length - reasonsShown} more reasons: see the HTML report."
+
+            yield! dearNotRun report
 
             // One test project detecting a mutant settles it; surviving takes them all, so a partial score leans high.
             if survivedSoFar > 0 then
