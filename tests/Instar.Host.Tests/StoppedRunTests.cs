@@ -38,13 +38,13 @@ public sealed class StoppedRunTests : IDisposable
     }
 
     private Task<ProjectResult> Run(int[] mutants, CancellationToken cancel, Action<string>? onLog = null,
-        ProjectProgress? progress = null, int seed = 0, CancellationToken outOfTime = default, int? first = null) =>
+        ProjectProgress? progress = null, int seed = 0, CancellationToken outOfTime = default, params int[] first) =>
         ProjectRunner.RunAsync(Subject, mutants, 8, Path.Combine(_folder, "work"), new HostOptions
         {
             Progress = progress,
             Seed = seed,
             OutOfTime = outOfTime,
-            First = first is { } id ? new HashSet<int> { id } : [],
+            First = first.ToHashSet(),
             SourceRoot = Sources,
             OutputFolder = Path.Combine(_folder, "work"),
             Environment = new Dictionary<string, string?> { ["INSTAR_SUBJECT_SOURCES"] = Sources },
@@ -137,13 +137,17 @@ public sealed class StoppedRunTests : IDisposable
     public async Task At_the_budget_s_end_the_mutant_running_counts_as_not_run_and_the_verdicts_so_far_stand()
     {
         using var budget = new CancellationTokenSource();
+        var verdicts = 0;
         var since = Stopwatch.StartNew();
         var result = await Run([Killed, Survivor, Hang], TestContext.Current.CancellationToken, line =>
         {
-            if (!line.Contains($"#{Survivor} Survived", StringComparison.Ordinal)) return;
+            // Once, when the last of the two before the hang has its verdict: which of them is dearer depends on the machine.
+            if (!line.Contains($"#{Killed} Killed", StringComparison.Ordinal) &&
+                !line.Contains($"#{Survivor} Survived", StringComparison.Ordinal)) return;
+            if (++verdicts < 2) return;
             since.Restart();
             budget.CancelAfter(TimeSpan.FromMilliseconds(500));
-        }, outOfTime: budget.Token);
+        }, outOfTime: budget.Token, first: [Killed, Survivor]);
 
         Assert.InRange(since.Elapsed, TimeSpan.Zero, TimeSpan.FromSeconds(10));
         Assert.Equal("not run: budget reached", result.Outcomes.Single(o => o.Id == Hang).Note);
@@ -172,7 +176,7 @@ public sealed class StoppedRunTests : IDisposable
     {
         using var budget = new CancellationTokenSource(TimeSpan.FromMinutes(5));
         var result = await Run([Killed, Survivor, OnceCrashLeavesFile], TestContext.Current.CancellationToken,
-            outOfTime: budget.Token, first: OnceCrashLeavesFile);
+            outOfTime: budget.Token, first: [OnceCrashLeavesFile]);
         Assert.Null(result.Incomplete);
         Assert.Equal([MutantStatus.Killed, MutantStatus.Survived, MutantStatus.RuntimeError],
             new[] { Killed, Survivor, OnceCrashLeavesFile }.Select(id => Verdicts(result)[id]));
