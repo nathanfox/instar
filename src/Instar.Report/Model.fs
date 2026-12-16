@@ -174,6 +174,16 @@ type TestProjectCost =
         Mutants: TimeSpan
     }
 
+/// What compiled the code under test: the same source can compile to different code under another configuration or SDK,
+/// and then get other verdicts (M2 decision D13). Instar's own data, outside the schema.
+type BuildInfo =
+    {
+        /// "Debug", "Release" or a configuration of the user's own.
+        Configuration: string
+        /// The .NET SDK's version.
+        Sdk: string
+    }
+
 /// Time spent in each phase.
 type Performance =
     {
@@ -197,6 +207,7 @@ type Report =
         Performance: Performance option
         /// The settings the run used, free-form.
         Config: JsonObject option
+        Build: BuildInfo option
         /// Each test project's fixed costs, in run order.
         TestProjects: TestProjectCost list
     }
@@ -215,6 +226,7 @@ let empty thresholds =
         System = None
         Performance = None
         Config = None
+        Build = None
         TestProjects = []
     }
 

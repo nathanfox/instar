@@ -348,6 +348,7 @@ let build
         System = Some(currentSystem ())
         Performance = None
         Config = None
+        Build = None
         TestProjects =
             [
                 for run in runs ->

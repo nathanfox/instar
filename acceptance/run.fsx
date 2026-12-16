@@ -622,6 +622,17 @@ let shown (key: string) =
 
 let commit = text repo["commit"]
 
+/// The configuration and SDK the report says the code was built with (reports written before M2 D13 don't say).
+let builtWith =
+    use doc = JsonDocument.Parse(File.ReadAllText reportPath)
+
+    match doc.RootElement.TryGetProperty "instar" with
+    | true, own ->
+        match own.TryGetProperty "build" with
+        | true, build -> Some(build.GetProperty("configuration").GetString(), build.GetProperty("sdk").GetString())
+        | _ -> None
+    | _ -> None
+
 let lines =
     [
         $"# Acceptance: {name}"
@@ -631,8 +642,11 @@ let lines =
         match minutes with
         | Some m -> $"- **Run time:** {m:F1} min"
         | None -> ()
-        match sdk with
+        match sdk |> Option.orElse (builtWith |> Option.map snd) with
         | Some v -> $"- **SDK:** {v}"
+        | None -> ()
+        match builtWith with
+        | Some(configuration, _) -> $"- **Configuration:** {configuration}"
         | None -> ()
         match change with
         | Some(file, line) ->

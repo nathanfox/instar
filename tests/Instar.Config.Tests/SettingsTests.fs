@@ -38,6 +38,18 @@ let ``with nothing set, the defaults apply`` () =
 
     Assert.Equal(Path.Combine(repo, ".instar"), s.Output)
     Assert.Equal(repo, s.WorkingDirectory)
+    Assert.Equal("Debug", s.Configuration)
+
+[<Fact>]
+let ``the configuration comes from the command line, else the file`` () =
+    let file =
+        { empty with
+            Configuration = Some "Release"
+        }
+
+    Assert.Equal("Release", (mergeOk file cli).Configuration)
+
+    Assert.Equal("CI", (mergeOk file { cli with Configuration = Some "CI" }).Configuration)
 
 [<Fact>]
 let ``the command line overrides the file, and the file overrides the defaults`` () =
@@ -133,6 +145,7 @@ let ``blank command-line values are rejected`` () =
             "--tests needs a value"
             "--output needs a value"
             "--target-framework needs a value"
+            "--configuration needs a value"
         ],
         problemsOf
             empty
@@ -141,6 +154,7 @@ let ``blank command-line values are rejected`` () =
                 Tests = [ "" ]
                 Output = Some ""
                 TargetFramework = Some " "
+                Configuration = Some ""
             }
     )
 

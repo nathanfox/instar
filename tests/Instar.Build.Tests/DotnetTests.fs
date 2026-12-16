@@ -41,3 +41,20 @@ let ``a child that keeps the output open doesn't hold the run past dotnet's exit
                     Process.GetProcessById(p).Kill()
                 with _ ->
                     ()))
+
+[<Fact>]
+let ``the SDK's version is the one dotnet resolves in the folder`` () =
+    withTempDir "instar-sdk-" (fun dir ->
+        match Dotnet.sdkVersion dir with
+        | Ok version -> Assert.Matches(@"^\d+\.\d+\.\d+", version)
+        | Error e -> failwith e
+
+        // One that isn't installed: an error, not the version of another.
+        File.WriteAllText(
+            Path.Combine(dir, "global.json"),
+            "{ \"sdk\": { \"version\": \"99.0.100\", \"rollForward\": \"disable\" } }"
+        )
+
+        match Dotnet.sdkVersion dir with
+        | Ok version -> failwith $"found {version}"
+        | Error e -> Assert.Contains("99.0.100", e))

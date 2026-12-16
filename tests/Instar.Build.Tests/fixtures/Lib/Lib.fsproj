@@ -5,6 +5,9 @@
     <TargetFramework>net10.0</TargetFramework>
     <WarnOn>FS3569;$(WarnOn)</WarnOn>
     <WarningsAsErrors>FS3569;$(WarningsAsErrors)</WarningsAsErrors>
+    <!-- A library that packs when it builds, outside the artifacts folder: Instar must not. -->
+    <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
+    <PackageOutputPath>$(MSBuildThisFileDirectory)../dist</PackageOutputPath>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Ops.fs" />

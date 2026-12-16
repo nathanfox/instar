@@ -24,6 +24,7 @@ let ``a complete file is read`` () =
   "mutate": [ "src/**/*.fsproj" ],
   "tests": [ "tests/Unit/Unit.fsproj" ],
   "targetFramework": "net10.0",
+  "configuration": "Release",
   "mutators": { "String": false, "Option": true },
   "thresholds": { "high": 90, "low": 70, "break": 50 },
   "timeouts": { "baselineSeconds": 900, "extraSeconds": 10 },
@@ -33,6 +34,7 @@ let ``a complete file is read`` () =
     Assert.Equal(Some [ "src/**/*.fsproj" ], s.Mutate)
     Assert.Equal(Some [ "tests/Unit/Unit.fsproj" ], s.Tests)
     Assert.Equal(Some "net10.0", s.TargetFramework)
+    Assert.Equal(Some "Release", s.Configuration)
     Assert.Equal<Map<string, bool>>(Map [ "String", false; "Option", true ], s.Mutators)
 
     Assert.Equal(

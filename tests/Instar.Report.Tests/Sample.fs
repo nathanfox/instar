@@ -139,6 +139,12 @@ let full =
                     Mutation = TimeSpan.FromSeconds 3.0
                 }
         Config = Some(JsonObject(dict [ "sample", JsonValue.Create 150 :> JsonNode ]))
+        Build =
+            Some
+                {
+                    Configuration = "Release"
+                    Sdk = "10.0.405"
+                }
         TestProjects =
             [
                 {

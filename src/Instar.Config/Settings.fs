@@ -45,6 +45,8 @@ type Settings =
         Tests: PathPattern list
         /// The framework to analyse and test when projects target several.
         TargetFramework: string option
+        /// The build configuration to mutate and test (M2 decision D13).
+        Configuration: string
         /// Mutators switched on (true) or off (false). Unlisted mutators keep their default.
         Mutators: Map<string, bool>
         Thresholds: Thresholds
@@ -82,6 +84,7 @@ type CommandLineSettings =
         Parallel: int option
         Tests: string list
         TargetFramework: string option
+        Configuration: string option
         Output: string option
         Sample: int option
         SamplePerClass: int option
@@ -103,6 +106,7 @@ let noCommandLineSettings =
         Parallel = None
         Tests = []
         TargetFramework = None
+        Configuration = None
         Output = None
         Sample = None
         SamplePerClass = None
@@ -126,6 +130,10 @@ let DefaultConfigFile = "instar.json"
 
 [<Literal>]
 let DefaultOutput = ".instar"
+
+/// As for `dotnet test`, so verdicts describe the tests as they're usually run (M2 decision D13).
+[<Literal>]
+let DefaultConfiguration = "Debug"
 
 /// The default for --parallel: half the logical processors, as Stryker.NET does (M2 decision D8), at least 1.
 let defaultParallel () = max 1 (Environment.ProcessorCount / 2)
@@ -189,6 +197,10 @@ let merge (workingDirectory: string) (configFile: string option) (file: FileSett
             SerialTests = file.SerialTests |> Option.defaultValue [] |> patterns fileBase
             Tests = choose cli.Tests file.Tests
             TargetFramework = cli.TargetFramework |> Option.orElse file.TargetFramework
+            Configuration =
+                cli.Configuration
+                |> Option.orElse file.Configuration
+                |> Option.defaultValue DefaultConfiguration
             Mutators = file.Mutators
             Thresholds = { High = high; Low = low; Break = brk }
             Timeouts =
@@ -221,6 +233,7 @@ let merge (workingDirectory: string) (configFile: string option) (file: FileSett
             yield! cli.Tests |> List.choose (blank "--tests")
             yield! cli.Output |> Option.bind (blank "--output") |> Option.toList
             yield! cli.TargetFramework |> Option.bind (blank "--target-framework") |> Option.toList
+            yield! cli.Configuration |> Option.bind (blank "--configuration") |> Option.toList
             if low > high then
                 $"thresholds: low ({lowText}) must not be above high ({highText})"
             if brk > low then

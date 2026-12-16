@@ -138,6 +138,11 @@ let ``a mutant's tests completed, and its costs per test project as Instar's own
     Assert.False(second.TryGetProperty("run") |> fst)
 
 [<Fact>]
+let ``the configuration and SDK the code was built with`` () =
+    let build = (parse (Json.text full)).GetProperty("instar").GetProperty("build")
+    Assert.Equal(("Release", "10.0.405"), (str build "configuration", str build "sdk"))
+
+[<Fact>]
 let ``each test project's fixed costs`` () =
     let projects =
         (parse (Json.text full)).GetProperty("instar").GetProperty("testProjects")

@@ -81,6 +81,21 @@ let private mutant (w: Utf8JsonWriter) (m: MutantResult) =
 
     w.WriteEndObject()
 
+let private testProject (w: Utf8JsonWriter) (t: TestProjectCost) =
+    w.WriteStartObject()
+    w.WriteString("name", t.Name)
+    w.WriteNumber("tests", t.Tests)
+    w.WriteNumber("coverageRun", milliseconds t.CoverageRun)
+    w.WriteNumber("warmStart", milliseconds t.WarmStart)
+    w.WriteNumber("warmBaseline", milliseconds t.WarmBaseline)
+    w.WriteNumber("testMap", milliseconds t.TestMap)
+    w.WriteNumber("freshMap", milliseconds t.FreshMap)
+    w.WriteNumber("freshUnits", t.FreshUnits)
+    w.WriteNumber("peakMemory", t.PeakMemory)
+    w.WriteNumber("restarts", t.Restarts)
+    w.WriteNumber("mutants", milliseconds t.Mutants)
+    w.WriteEndObject()
+
 let private write (w: Utf8JsonWriter) (report: Report) =
     w.WriteStartObject()
     w.WriteString("schemaVersion", SchemaVersion)
@@ -129,26 +144,21 @@ let private write (w: Utf8JsonWriter) (report: Report) =
         w.WriteNumber("mutation", milliseconds p.Mutation)
         w.WriteEndObject())
 
-    if not report.TestProjects.IsEmpty then
+    if report.Build.IsSome || not report.TestProjects.IsEmpty then
         w.WriteStartObject "instar"
-        w.WriteStartArray "testProjects"
 
-        for t in report.TestProjects do
-            w.WriteStartObject()
-            w.WriteString("name", t.Name)
-            w.WriteNumber("tests", t.Tests)
-            w.WriteNumber("coverageRun", milliseconds t.CoverageRun)
-            w.WriteNumber("warmStart", milliseconds t.WarmStart)
-            w.WriteNumber("warmBaseline", milliseconds t.WarmBaseline)
-            w.WriteNumber("testMap", milliseconds t.TestMap)
-            w.WriteNumber("freshMap", milliseconds t.FreshMap)
-            w.WriteNumber("freshUnits", t.FreshUnits)
-            w.WriteNumber("peakMemory", t.PeakMemory)
-            w.WriteNumber("restarts", t.Restarts)
-            w.WriteNumber("mutants", milliseconds t.Mutants)
-            w.WriteEndObject()
+        report.Build
+        |> Option.iter (fun b ->
+            w.WriteStartObject "build"
+            w.WriteString("configuration", b.Configuration)
+            w.WriteString("sdk", b.Sdk)
+            w.WriteEndObject())
 
-        w.WriteEndArray()
+        if not report.TestProjects.IsEmpty then
+            w.WriteStartArray "testProjects"
+            report.TestProjects |> List.iter (testProject w)
+            w.WriteEndArray()
+
         w.WriteEndObject()
 
     report.Framework

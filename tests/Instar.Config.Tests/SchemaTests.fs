@@ -36,6 +36,7 @@ let ``the schema's defaults are the code's defaults`` () =
     Assert.Equal(Settings.defaultTimeouts.BaselineSeconds, (defaultOf "timeouts.baselineSeconds").GetInt32())
     Assert.Equal(Settings.defaultTimeouts.ExtraSeconds, (defaultOf "timeouts.extraSeconds").GetInt32())
     Assert.Equal(Settings.DefaultOutput, (defaultOf "output").GetString())
+    Assert.Equal(Settings.DefaultConfiguration, (defaultOf "configuration").GetString())
 
 [<Fact>]
 let ``the schema forbids keys it doesn't list`` () =

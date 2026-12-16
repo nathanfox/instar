@@ -17,7 +17,7 @@ type Settings =
         Output: string
         /// The projects to build: the test projects, which build the projects they reference.
         Projects: string list
-        /// `Debug` unless the user asks otherwise. Passed to restore too: a bare restore sets no configuration before
+        /// `Debug` unless the user asks otherwise (M2 decision D13). Passed to restore too: a bare restore sets no configuration before
         /// `Directory.Build.props` runs (real-world trial: FSharpLint then made restore warnings errors).
         Configuration: string
         /// How long one restore or build of one project may take before it's stopped and counted as failed.
@@ -36,6 +36,9 @@ let globalProperties (settings: Settings) =
     [
         "ArtifactsPath", artifactsPath settings
         "Configuration", settings.Configuration
+        // A project that packs when it builds, often only in Release, with a `PackageOutputPath` of its own would leave
+        // a package of the mutated library in the user's folder.
+        "GeneratePackageOnBuild", "false"
     ]
 
 /// One step over all projects: the commands it ran, and whether all succeeded.

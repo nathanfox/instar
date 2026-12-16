@@ -36,9 +36,11 @@ Each folder holds:
 decide which compiled path the tests run. SDK 10.0.405's compiler moved 44 of FsToolkit's verdicts from SDK
 10.0.401's, on the same runtime and with the same mutants: its Debug builds compile the task builders' state machines,
 so their dynamic fallback, where those mutants sit, no longer runs (42 became NoCoverage, 2 moved from Timeout to
-Survived). The evidence is in [M2's progress notes](../docs/milestones/m2-cost-control.md#progress) (T2), and the build
-configuration question is [M2 decision D13](../docs/milestones/m2-cost-control.md#d13-the-build-configuration-mutation-runs-use).
-So `run.fsx` records the SDK it ran with in `comparison.md` and `run.md`, and after an SDK update a failing comparison
+Survived). The evidence is in [M2's progress notes](../docs/milestones/m2-cost-control.md#progress) (T2), and the
+expected verdicts here are all for Debug builds, Instar's default
+([M2 decision D13](../docs/milestones/m2-cost-control.md#d13-the-build-configuration-mutation-runs-use)).
+So `run.fsx` records the configuration and the SDK it ran with in `comparison.md` (`run.md` has the SDK), and after an
+SDK update a failing comparison
 is first checked for a compiler cause: if the moved mutants all sit in code the compiler now builds differently,
 record them in `changes.tsv` with the cause, in a commit that says why.
 

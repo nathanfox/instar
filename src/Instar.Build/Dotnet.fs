@@ -104,3 +104,18 @@ let run (workingDirectory: string) (timeout: TimeSpan) (arguments: string list) 
         Duration = watch.Elapsed
         TimedOut = timedOut
     }
+
+/// How long asking for the SDK's version may take.
+let private versionTimeout = TimeSpan.FromMinutes 1.0
+
+/// The version of the SDK `dotnet` resolves in `workingDirectory`, its global.json applied: the one builds there use.
+let sdkVersion (workingDirectory: string) =
+    let asked = run workingDirectory versionTimeout [ "--version" ]
+
+    match
+        asked.StandardOutput
+        |> List.filter (String.IsNullOrWhiteSpace >> not)
+        |> List.tryLast
+    with
+    | Some version when succeeded asked -> Ok(version.Trim())
+    | _ -> Error $"finding the .NET SDK failed:\n{String.concat Environment.NewLine asked.Output}"

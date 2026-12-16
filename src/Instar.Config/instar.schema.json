@@ -29,6 +29,12 @@
       "minLength": 1,
       "description": "The target framework to analyse and test when projects target several, for example net10.0."
     },
+    "configuration": {
+      "type": "string",
+      "minLength": 1,
+      "default": "Debug",
+      "description": "The build configuration to mutate and test, such as Debug (the default, as for dotnet test) or Release: the projects' own, not one the solution maps to it. Inline-heavy code can compile differently in each, so verdicts hold for the configuration they came from. The --configuration option replaces it."
+    },
     "since": {
       "type": "string",
       "minLength": 1,

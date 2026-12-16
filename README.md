@@ -29,8 +29,8 @@ instar run
 [Microsoft.Testing.Platform](https://learn.microsoft.com/dotnet/core/testing/microsoft-testing-platform-intro) (the
 default for new .NET 10 test projects); and tests that pass. Instar builds everything in its own folder, `.instar/`,
 and leaves your `bin/`, `obj/` and source files alone. So tests that look for a build output at its usual path
-(`bin/Debug/<framework>/`, for example to start a console app the solution builds) don't find it under Instar and
-fail with no mutant active; the error names the failing tests it can find in their output, and `instar.log` keeps the
+(such as `bin/Debug/<framework>/`, for example to start a console app the solution builds) don't find it under Instar
+and fail with no mutant active; the error names the failing tests it can find in their output, and `instar.log` keeps the
 end of that output.
 
 **What it mutates:** by default, the code you changed: every mutant whose top-level function, member or value overlaps
@@ -65,7 +65,8 @@ and `instar.log`.
 **Options** (`instar run --help` lists them): `--full` and `--since <ref>` set the scope (above); `--project <glob>`
 and `--tests <glob>` choose the projects to mutate and the test projects (repeatable); `--mutate <glob>` chooses
 projects (`.fsproj`) or source files, such as `src/Parser/**` (repeatable); `--target-framework` picks the framework
-for multi-targeted projects; `--parallel <n>` caps the test processes running at once (default: half the logical
+for multi-targeted projects; `--configuration <name>` picks the build configuration (below); `--parallel <n>` caps
+the test processes running at once (default: half the logical
 processors; test projects run side by side, and a project's mutants spread across several test processes, as many
 as fit in 80% of the memory available when the run starts, each counted at its coverage run's peak plus a quarter; a
 test process the kernel kills while others run, out of memory most likely, runs again alone);
@@ -83,11 +84,19 @@ for editors:
   "mutate": [ "src/Core/*.fsproj" ],
   "exclude": [ "**/Generated/**" ],
   "since": "develop",
+  "configuration": "Release",
   "mutators": { "String": false },
   "thresholds": { "high": 80, "low": 60, "break": 50 },
   "timeouts": { "baselineSeconds": 600, "extraSeconds": 30 }
 }
 ```
+
+**Build configuration:** Debug by default, as for `dotnet test`. `--configuration Release` (or `"configuration"` in
+`instar.json`) mutates and tests what you ship instead. The compiler can turn the same source into different code in
+each, above all in libraries with much `inline` code, so a mutant can get another verdict. The report records the
+configuration and the SDK: compare verdicts only between runs that share both. Name the projects' configuration, not one
+your solution maps to it. Where that configuration turns warnings into errors, a mutant that causes a warning doesn't
+compile, and is left out of the score like any other compile error.
 
 **Timeouts:** a mutant that makes the tests hang is a Timeout, which counts as detected. Its run is stopped at its time
 limit (at most 3 times the expected time plus `extraSeconds`), or earlier, once no test has started or finished for 5

@@ -264,6 +264,8 @@ let private config (settings: Settings) (root: string) (seed: int option) =
     settings.TargetFramework
     |> Option.iter (fun f -> o["targetFramework"] <- JsonValue.Create f)
 
+    o["configuration"] <- JsonValue.Create settings.Configuration
+
     let mutators = JsonObject()
 
     for KeyValue(name, on) in settings.Mutators do
@@ -343,6 +345,8 @@ type private Planned =
         Changed: Changes.Changed option
         /// The build's settings, for the test projects.
         Build: InstrumentedBuild.Settings
+        /// The .NET SDK the builds use.
+        Sdk: string
         Globals: (string * string) list
         Selection: Discovery.Selection
         /// The instrumented code, with the given sites rolled back.
@@ -355,6 +359,40 @@ type private Plan =
     | NothingToMutate of message: string
     /// Mutants to build instrumented and test.
     | Mutants of Planned
+
+/// Says which projects don't list a configuration other than Debug and Release. MSBuild builds a project in any
+/// configuration it's given, without optimisation or that configuration's settings, so a misspelt one would go
+/// unnoticed: restoring the whole solution refuses one the solution doesn't have, but restoring the projects `tests`
+/// names doesn't. Nor would one the solution maps to another (its CI to the projects' Release), as Instar builds the
+/// projects themselves. Only a note: a project can use a configuration without listing it.
+let private noteUnlisted
+    (configuration: string)
+    (root: string)
+    (globals: (string * string) list)
+    (o: Output)
+    (projects: Discovery.ProjectFacts list)
+    : Result<unit, Stop> =
+    let isConfiguration (name: string) =
+        String.Equals(name, configuration, StringComparison.OrdinalIgnoreCase)
+
+    if [ "Debug"; "Release" ] |> List.exists isConfiguration then
+        Ok()
+    else
+        projects
+        |> traverse (fun p ->
+            Msbuild.properties root globals p.Path [ "Configurations" ]
+            |> orFail
+            |> Result.map (fun properties ->
+                let listed =
+                    properties["Configurations"]
+                        .Split(';', StringSplitOptions.RemoveEmptyEntries ||| StringSplitOptions.TrimEntries)
+
+                if not (Array.exists isConfiguration listed) then
+                    let known = String.concat ", " listed
+
+                    o.Say
+                        $"Note: {relativeTo root p.Path} doesn't list the configuration {configuration} (it lists {known}). Instar builds projects directly, so name a project's configuration, not one the solution maps to it."))
+        |> Result.map ignore
 
 /// The first phase: the solution, changed code, discovery, the plain build, analysis and the first generation.
 let private plan (version: string) (settings: Settings) (o: Output) : Result<Plan, Stop> =
@@ -395,12 +433,16 @@ let private plan (version: string) (settings: Settings) (o: Output) : Result<Pla
                         $"HEAD and {r} have no common commit here, as in a shallow clone: fetch the history (actions/checkout's fetch-depth: 0), or pass --full"
                 | Error(Changes.GitFailed(command, output)) -> fail $"{command} failed: {output}"
 
+        // Recorded with the configuration: both decide what code the compiler makes, and so the verdicts (D13).
+        let! sdk = Dotnet.sdkVersion root |> orFail
+        o.Say $"Building in {settings.Configuration} with SDK {sdk}"
+
         let build: InstrumentedBuild.Settings =
             {
                 Root = root
                 Output = settings.Output
                 Projects = []
-                Configuration = "Debug"
+                Configuration = settings.Configuration
                 Timeout = buildTimeout
             }
 
@@ -454,6 +496,14 @@ let private plan (version: string) (settings: Settings) (o: Output) : Result<Pla
 
         o.Say $"Test projects: {names selection.Tests}"
         o.Say $"Mutating: {names selection.Mutate}"
+
+        do!
+            noteUnlisted
+                settings.Configuration
+                root
+                globals
+                o
+                (selection.Tests @ selection.Mutate |> List.distinctBy _.Path)
 
         let build =
             { build with
@@ -629,6 +679,7 @@ let private plan (version: string) (settings: Settings) (o: Output) : Result<Pla
                         Solution = solution
                         Changed = changed
                         Build = build
+                        Sdk = sdk
                         Globals = globals
                         Selection = selection
                         Generate = generate
@@ -651,6 +702,7 @@ let private test
                 Solution = solution
                 Changed = changed
                 Build = build
+                Sdk = sdk
                 Globals = globals
                 Selection = selection
                 Generate = generate
@@ -925,6 +977,12 @@ let private test
         let report =
             { Results.build root settings.Thresholds generation runs notRun with
                 Config = Some(config settings root seed)
+                Build =
+                    Some
+                        {
+                            Configuration = settings.Configuration
+                            Sdk = sdk
+                        }
                 Performance =
                     Some
                         {

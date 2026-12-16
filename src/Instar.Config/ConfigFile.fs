@@ -36,6 +36,7 @@ type FileSettings =
         Exclude: string list option
         Tests: string list option
         TargetFramework: string option
+        Configuration: string option
         Since: string option
         Parallel: int option
         SerialTests: string list option
@@ -51,6 +52,7 @@ let empty =
         Exclude = None
         Tests = None
         TargetFramework = None
+        Configuration = None
         Since = None
         Parallel = None
         SerialTests = None
@@ -77,6 +79,7 @@ let keys =
         "exclude", "array"
         "tests", "array"
         "targetFramework", "string"
+        "configuration", "string"
         "since", "string"
         "parallel", "integer"
         "serialTests", "array"
@@ -212,6 +215,10 @@ let parse (file: string) (knownMutators: Set<string>) (text: string) : Result<Fi
             | "targetFramework" ->
                 { settings with
                     TargetFramework = text' key value
+                }
+            | "configuration" ->
+                { settings with
+                    Configuration = text' key value
                 }
             | "output" ->
                 { settings with

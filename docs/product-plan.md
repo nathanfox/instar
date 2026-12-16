@@ -271,20 +271,20 @@ hardware on 2026-12-13 (§1). Still open:
 
 1. **Name check:** "Instar" was chosen to avoid "Mutagen". Before publishing: a NuGet and trademark search.
 
-2. **Build configuration for mutation runs** (Debug, Release or the user's choice). Raised 2026-12-13 by M2's cost
-   profile: the compiler and configuration decide which compiled path inline code runs, and an SDK update moved 44 of
-   FsToolkit's verdicts. Proposed as [M2 decision D13](milestones/m2-cost-control.md#d13-the-build-configuration-mutation-runs-use);
-   to settle before M2's reference runs.
-
 Settled:
 
-3. **Acceptance hardware** for the long runs (FSharpLint, FSharpx). **Decided** (owner, 2026-12-13,
+2. **Acceptance hardware** for the long runs (FSharpLint, FSharpx). **Decided** (owner, 2026-12-13,
    [M2 decision D1](milestones/m2-cost-control.md#d1-where-the-long-runs-happen)): an on-demand Azure VM, Linux x64,
    `Standard_D16as_v6` (16 vCPUs, 64 GiB), created by a script for each session and deleted at its end, with
    auto-shutdown as a backstop. The owner approves each session with its expected hours and cost, and timings from
    the VM are reported apart from the laptop's. Not the AKS cluster (it would need a new node pool, an image and a
    registry) and not GitHub Actions (private-repository minute limits and multi-hour runs). M1's short runs (Argu,
    FsToolkit) happened on the owner's laptop (M1 decision D8); in M2 they can move to the VM too.
+
+3. **Build configuration for mutation runs.** **Decided** (owner, 2026-12-16,
+   [M2 decision D13](milestones/m2-cost-control.md#d13-the-build-configuration-mutation-runs-use)): Debug by default,
+   as for `dotnet test`, with a setting to choose another; the report records the configuration and the SDK, since both
+   decide which compiled path inline code runs (an SDK update moved 44 of FsToolkit's verdicts).
 
 FCS note: the PoCs pin FSharp.Compiler.Service 43.13.404. Instar moves to 43.14.102 (§1); M1 confirms the
 benchmark and acceptance suite pass on it.

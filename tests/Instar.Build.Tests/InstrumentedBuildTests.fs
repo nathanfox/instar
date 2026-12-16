@@ -82,7 +82,9 @@ let ``the instrumented build rolls back FS3569 and a broken inline function, the
             Assert.True(File.Exists(Path.Combine(Path.GetDirectoryName app, "Instar.MutantControl.dll")))
         | other -> failwithf "unexpected target paths: %A" other
 
-        // Nothing was written beside the projects.
+        // Nothing was written beside the projects, the package Lib makes when it builds included.
+        Assert.False(Directory.Exists(Path.Combine(root, "dist")))
+
         for project in [ "Lib"; "App" ] do
             Assert.False(Directory.Exists(Path.Combine(root, project, "bin")))
             Assert.False(Directory.Exists(Path.Combine(root, project, "obj"))))

@@ -113,6 +113,7 @@ let ``run --help lists run's own options`` () =
             "--project"
             "--tests"
             "--target-framework"
+            "--configuration"
             "--output"
             "--sample"
             "--seed"
