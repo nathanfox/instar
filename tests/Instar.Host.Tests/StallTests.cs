@@ -76,9 +76,12 @@ public class StallTests
     [Fact]
     public async Task A_recorded_stall_lets_the_run_go_on_to_its_time_limit()
     {
-        var e = await Stopped("endless", TimeSpan.FromSeconds(5), Stall, stopStalled: false);
+        // Long enough for a slow machine: CI's Windows took 3 s to report the first test.
+        var limit = TimeSpan.FromSeconds(15);
+        var e = await Stopped("endless", limit, Stall, stopStalled: false);
         Assert.False(e.Stalled);
-        Assert.InRange(e.StalledAt!.Value, Stall, e.After - TimeSpan.FromSeconds(1));
+        Assert.InRange(e.After, limit, TimeSpan.FromSeconds(30));
+        Assert.InRange(e.StalledAt!.Value, Stall, limit - TimeSpan.FromSeconds(1));
     }
 
     [Fact]
@@ -92,6 +95,16 @@ public class StallTests
         Assert.InRange(run.Silence, TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(30));
         Assert.InRange(run.Durations.Values.Max(), TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(30));
     }
+
+    [Theory]
+    [InlineData(5000, null, 5001)] // no stall limit, or one already recorded
+    [InlineData(5000, 2000, 2001)]
+    [InlineData(1000, 2000, 1001)]
+    [InlineData(5000, -14, 1)] // woken late: a negative wait is an error (CI's Windows, 2026-12-16)
+    [InlineData(-3, null, 1)]
+    public void The_next_look_at_a_run_is_at_the_nearer_limit_and_never_in_the_past(int timeLeft, int? stallLeft, int wait) =>
+        Assert.Equal(wait, MtpSession.NextLook(TimeSpan.FromMilliseconds(timeLeft),
+            stallLeft is { } s ? TimeSpan.FromMilliseconds(s) : null).TotalMilliseconds);
 
     [Theory]
     [InlineData(0, 30, 10)] // a pause doesn't shrink with the tests

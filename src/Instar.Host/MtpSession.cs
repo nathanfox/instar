@@ -184,8 +184,8 @@ internal sealed class MtpSession
                 {
                     var now = watch.Elapsed;
                     var quiet = now - last;
-                    var watched = stalledAt is null || ending; // a recorded stall isn't recorded again
-                    var stalled = stall is { } s && watched && quiet >= s;
+                    // A recorded stall isn't recorded again.
+                    var stalled = stall is { } s && (stalledAt is null || ending) && quiet >= s;
                     // Once a test has failed, a hang says nothing more about the mutant: it isn't recorded as a stall.
                     if (stalled && !ending) StalledAt = stalledAt = now;
                     if (now >= timeout || (stalled && (stopStalled || ending)))
@@ -202,12 +202,11 @@ internal sealed class MtpSession
                         break;
                     }
 
-                    wait = timeout - now;
-                    if (stall is { } limit && watched && limit - quiet < wait) wait = limit - quiet;
+                    // Once a stall is recorded, only the time limit is left.
+                    wait = NextLook(timeout - now, stalledAt is null || ending ? stall - quiet : null);
                 }
 
-                // Rounded up, so it doesn't wake just short of a limit and spin.
-                var pause = Task.Delay(wait + TimeSpan.FromMilliseconds(1), waits.Token);
+                var pause = Task.Delay(wait, waits.Token);
                 await (ending || atFailure == FirstFailureStop.None
                     ? Task.WhenAny(run, pause)
                     : Task.WhenAny(run, failed.Task, pause));
@@ -247,6 +246,17 @@ internal sealed class MtpSession
             _client.TestNodesUpdated -= OnUpdate;
             await waits.CancelAsync();
         }
+    }
+
+    /// <summary>
+    /// How long to wait before looking at a run's limits again, with this much left of its time limit and (null: not
+    /// watched) its stall limit: until the nearer, rounded up so as not to wake just short of it and spin, and never
+    /// less than that, as a limit can already be past when a timer wakes late (Windows' tick is about 15 ms).
+    /// </summary>
+    internal static TimeSpan NextLook(TimeSpan timeLeft, TimeSpan? stallLeft)
+    {
+        var left = stallLeft is { } s && s < timeLeft ? s : timeLeft;
+        return Longer(left, TimeSpan.Zero) + TimeSpan.FromMilliseconds(1);
     }
 
     private async Task CancelAsync(int request)
