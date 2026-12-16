@@ -170,6 +170,8 @@ type TestProjectCost =
         /// The coverage run's peak memory in bytes, sampled (0: unknown).
         PeakMemory: int64
         Restarts: int
+        /// Why it left mutants without a verdict, if it did: the run was stopped, or its tests can't give verdicts.
+        Incomplete: string option
         /// All its mutants' elapsed time.
         Mutants: TimeSpan
     }
@@ -229,6 +231,14 @@ let empty thresholds =
         Build = None
         TestProjects = []
     }
+
+/// What a Pending mutant's reason goes on with when it survived the test projects that did run it, then their names.
+let survivedOthers = "; it survived "
+
+/// Mutants weren't run that another run could decide, so the score covers only part of them (M2 decision D9).
+let isPartial (report: Report) =
+    report.Files
+    |> Seq.exists (fun f -> f.Value.Mutants |> List.exists (fun m -> m.Status = Pending))
 
 /// Every mutant in the report, with its file's path, in path order.
 let mutants (report: Report) =

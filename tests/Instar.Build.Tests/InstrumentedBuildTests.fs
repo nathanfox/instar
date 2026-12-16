@@ -71,6 +71,13 @@ let ``the instrumented build rolls back FS3569 and a broken inline function, the
             |> List.map (fun r -> r.Dropped, r.Errors |> List.map _.Code |> List.distinct, r.Mapping.Sites)
         )
 
+        Assert.Equal<(int * string) list>(
+            [ 1, "FS0001"; 3, "FS3569" ],
+            InstrumentedBuild.rollbackCauses result
+            |> Map.toList
+            |> List.map (fun (id, e) -> id, e.Code)
+        )
+
         // The test assembly is in the artifacts folder, with the switch beside it.
         let assemblies =
             Msbuild.targetPaths root (InstrumentedBuild.globalProperties settings) (List.head settings.Projects)

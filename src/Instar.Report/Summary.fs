@@ -25,10 +25,21 @@ let original (source: string) (location: Location) =
     else
         first.Substring(start).TrimEnd() + " ..."
 
-let private columns =
-    [ "Score"; "Killed"; "Timeout"; "Survived"; "No cov."; "Errors"; "Ignored" ]
+let private columns (partial: bool) =
+    [
+        "Score"
+        "Killed"
+        "Timeout"
+        "Survived"
+        "No cov."
+        "Errors"
+        "Ignored"
+        // Only in a partial report.
+        if partial then
+            "Not run"
+    ]
 
-let private cells (c: Counts) =
+let private cells (partial: bool) (c: Counts) =
     [
         formatScore c
         string c.Killed
@@ -36,7 +47,9 @@ let private cells (c: Counts) =
         string c.Survived
         string c.NoCoverage
         string (invalid c)
-        string (c.Ignored + c.Pending)
+        string c.Ignored
+        if partial then
+            string c.Pending
     ]
 
 let private bandText (t: Thresholds) =
@@ -45,18 +58,23 @@ let private bandText (t: Thresholds) =
     | Low -> $"below the high threshold, {t.High}%%, and at or above the low, {t.Low}%%"
     | Danger -> $"below the low threshold, {t.Low}%%"
 
-/// The summary's lines. At most `survivors` survivors are listed (all of them when None).
+/// How many different reasons for not running mutants are listed.
+let private reasonsShown = 5
+
+/// The summary's lines. At most `survivors` survivors are listed (all of them when None). With mutants that weren't run,
+/// the score is said to be partial, and why they weren't is listed.
 let lines (survivors: int option) (report: Report) : string list =
     let byFile =
         [ for KeyValue(path, file) in report.Files -> path, ofMutants file.Mutants ]
 
     let total = ofReport report
+    let partial = isPartial report
 
     let rows =
         [
-            yield "File" :: columns
-            for path, c in byFile -> path :: cells c
-            yield "All files" :: cells total
+            yield "File" :: columns partial
+            for path, c in byFile -> path :: cells partial c
+            yield "All files" :: cells partial total
         ]
 
     let widths =
@@ -78,15 +96,22 @@ let lines (survivors: int option) (report: Report) : string list =
         @ (rows.Tail |> List.take byFile.Length |> List.map format)
         @ [ rule; format (List.last rows) ]
 
+    // The score is of the mutants that ran: left out, as the schema's metrics do, and said so.
+    let partly =
+        if partial then
+            $"; partial, as {total.Pending} of {Metrics.total total} mutants weren't run"
+        else
+            ""
+
     let verdict =
         match band report.Thresholds total with
         | None ->
             [
-                $"Mutation score: n/a. None of the {Metrics.total total} mutants got a verdict that counts towards the score."
+                $"Mutation score: n/a. None of the {Metrics.total total} mutants got a verdict that counts towards the score{partly}."
             ]
         | Some b ->
             [
-                $"Mutation score: {formatScore total} ({detected total} of {valid total} detected), {bandText report.Thresholds b}."
+                $"Mutation score: {formatScore total} ({detected total} of {valid total} detected{partly}), {bandText report.Thresholds b}."
                 if belowBreak report.Thresholds total then
                     $"The score is below the break threshold, {report.Thresholds.Break}%%: the run fails."
             ]
@@ -100,6 +125,25 @@ let lines (survivors: int option) (report: Report) : string list =
 
                     $"  {path}:{m.Location.Start.Line}:{m.Location.Start.Column}  {m.MutatorName}: `{original source m.Location}` -> `{replacement}`"
         ]
+
+    let pending =
+        mutants report
+        |> List.choose (fun (_, m) ->
+            if m.Status = Pending then
+                Some(m.StatusReason |> Option.defaultValue "not run")
+            else
+                None)
+
+    let notRun =
+        pending
+        |> List.countBy (fun reason ->
+            match reason.IndexOf(survivedOthers, StringComparison.Ordinal) with
+            | -1 -> reason
+            | i -> reason.Substring(0, i))
+        |> List.sortByDescending snd
+
+    let survivedSoFar =
+        pending |> List.filter (fun r -> r.Contains survivedOthers) |> List.length
 
     let shown =
         match survivors with
@@ -118,4 +162,19 @@ let lines (survivors: int option) (report: Report) : string list =
 
             if shown.Length < survived.Length then
                 yield $"  ... and {survived.Length - shown.Length} more: see the HTML report."
+
+        if not notRun.IsEmpty then
+            yield ""
+            yield $"Not run ({total.Pending}):"
+
+            for reason, count in List.truncate reasonsShown notRun do
+                yield $"  {count}: {reason}"
+
+            if notRun.Length > reasonsShown then
+                yield $"  ... and {notRun.Length - reasonsShown} more reasons: see the HTML report."
+
+            // One test project detecting a mutant settles it; surviving takes them all, so a partial score leans high.
+            if survivedSoFar > 0 then
+                yield
+                    $"  {survivedSoFar} of them survived the tests that did run, and aren't in the score, which is likely too high."
     ]

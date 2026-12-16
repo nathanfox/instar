@@ -119,6 +119,12 @@ type Outcome =
 type Result =
     { Rounds: Round list; Outcome: Outcome }
 
+/// Why each rolled-back site was dropped: the first compile error that mapped to it.
+let rollbackCauses (result: Result) : Map<int, Rollback.CompileError> =
+    result.Rounds
+    |> List.rev
+    |> List.fold (fun causes round -> Map.fold (fun m id e -> Map.add id e m) causes round.Mapping.Causes) Map.empty
+
 /// Generates (with the sites dropped so far), writes the glue, and builds; on compile errors, drops the sites they map
 /// to and tries again, at most `maxRounds` times after the first. `generate` must number sites the same way each
 /// time (`Generation.generate` does), so a dropped id always names the same site. `ignoreCase` follows the file

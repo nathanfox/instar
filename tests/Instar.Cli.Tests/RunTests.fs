@@ -4,6 +4,7 @@ open Xunit
 open Instar.Cli
 open Instar.Config
 open Instar.Config.Settings
+open Instar.FSharp.Generator
 
 let private settings sample seed =
     match Settings.merge "/work" None ConfigFile.empty noCommandLineSettings with
@@ -128,3 +129,45 @@ let ``--target-framework picks among a test project's frameworks, ignoring case,
     Assert.Equal<(string * string) list>([ several[1] ], Run.testTargets (Some "NET10.0") several)
     Assert.Equal<(string * string) list>(several, Run.testTargets None several)
     Assert.Empty(Run.testTargets (Some "net8.0") several)
+
+[<Fact>]
+let ``a test project may reach the mutants of the projects it references, directly or not`` () =
+    let core = project "/r/src/Core/Core.fsproj" []
+    let app = project "/r/src/App/App.fsproj" [ core.Path ]
+    let other = project "/r/src/Other/Other.fsproj" []
+    let tests = project "/r/tests/T/T.fsproj" [ app.Path ]
+
+    let site id name : Generation.NumberedSite =
+        {
+            Id = id
+            Project = name
+            File = $"/r/src/{name}/{name}.fs"
+            Site =
+                {
+                    Kind = Sites.BooleanLiteral
+                    Start = 0
+                    End = 0
+                    Mutants =
+                        [
+                            {
+                                Mutator = "Boolean"
+                                Replacement = "false"
+                                Start = { Line = 1; Column = 1 }
+                                End = { Line = 1; Column = 5 }
+                                Original = "true"
+                            }
+                        ]
+                    Enclosing = "f"
+                    Generic = false
+                    InlineFunction = None
+                    InstanceLazy = false
+                    Declaration = (1, 1)
+                }
+            Marker = ""
+            Dropped = false
+        }
+
+    let sites = [ site 1 "Core"; site 2 "App"; site 3 "Other" ]
+
+    Assert.Equal<int list>([ 1; 2 ], Run.reachable [ core; app; other; tests ] sites tests.Path [ 1; 2; 3 ])
+    Assert.Equal<int list>([ 2 ], Run.reachable [ core; app; other; tests ] sites tests.Path [ 2; 3 ])

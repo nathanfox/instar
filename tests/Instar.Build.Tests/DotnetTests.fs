@@ -58,3 +58,22 @@ let ``the SDK's version is the one dotnet resolves in the folder`` () =
         match Dotnet.sdkVersion dir with
         | Ok version -> failwith $"found {version}"
         | Error e -> Assert.Contains("99.0.100", e))
+
+[<Fact>]
+let ``a command is killed when its run is stopped, and no other starts`` () =
+    withTempDir "instar-dotnet-" (fun dir ->
+        File.WriteAllText(Path.Combine(dir, "wait.fsx"), "System.Threading.Thread.Sleep 60000\n")
+        use stop = new Threading.CancellationTokenSource(TimeSpan.FromSeconds 3.0)
+        let watch = Stopwatch.StartNew()
+
+        Dotnet.stoppable stop.Token (fun () ->
+            let run = Dotnet.run dir (TimeSpan.FromMinutes 2.0) [ "fsi"; "wait.fsx" ]
+            Assert.False(Dotnet.succeeded run)
+            Assert.True(watch.Elapsed < TimeSpan.FromSeconds 30.0, $"took {watch.Elapsed}")
+
+            Assert.ThrowsAny<OperationCanceledException>(fun () ->
+                Dotnet.run dir (TimeSpan.FromMinutes 2.0) [ "--version" ] |> ignore)
+            |> ignore)
+
+        // Only within `stoppable`.
+        Assert.True(Dotnet.succeeded (Dotnet.run dir (TimeSpan.FromMinutes 2.0) [ "--version" ])))

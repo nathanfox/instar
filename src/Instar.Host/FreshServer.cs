@@ -15,7 +15,8 @@ internal sealed class FreshServer(
     string name,
     int hitCapacity,
     HostOptions options,
-    FirstFailure firstFailure)
+    FirstFailure firstFailure,
+    CancellationToken stop)
 {
     private static readonly TimeSpan LaunchLimit = TimeSpan.FromSeconds(60);
     private static readonly TimeSpan ExitWait = TimeSpan.FromSeconds(10);
@@ -49,6 +50,9 @@ internal sealed class FreshServer(
         /// <summary>The run was being stopped for that failure: <see cref="Finals" /> can lack tests that didn't run.</summary>
         public bool CutShort { get; init; }
 
+        /// <summary>The process was stopped, or ended, in the middle of a test, which can have left files behind.</summary>
+        public bool CutOff { get; init; }
+
         /// <summary>Why a run that <see cref="TimedOut" /> was stopped, for a mutant's note.</summary>
         public string Stopped { get; init; } = "";
 
@@ -60,7 +64,7 @@ internal sealed class FreshServer(
     /// Starts a process with <paramref name="active" /> as the active mutant (-1: none), runs the tests (the selectors,
     /// or all) with at most <paramref name="limit" /> for the tests, and <paramref name="stall" /> (null: no such limit)
     /// without one starting or finishing, and stops it. Never throws for the test
-    /// application's failures: a launch that fails or hangs is a crash.
+    /// application's failures: a launch that fails or hangs is a crash. Stopping the run does throw.
     /// </summary>
     public async Task<Run> RunAsync(int active, IReadOnlyCollection<string>? selectors, TimeSpan limit,
         TimeSpan? stall = null)
@@ -79,7 +83,7 @@ internal sealed class FreshServer(
             try
             {
                 run = await session.RunAsync(selectors, limit, _names, stall, options.Stalls == Stalls.Stop,
-                    active >= 0 ? firstFailure.Stop : FirstFailureStop.None);
+                    active >= 0 ? firstFailure.Stop : FirstFailureStop.None, stop);
             }
             catch (RunStoppedException e)
             {
@@ -111,6 +115,7 @@ internal sealed class FreshServer(
             Silence = run?.Silence,
             FirstFailed = run?.FirstFailed,
             CutShort = run?.CutShort ?? false,
+            CutOff = stopped is not null || crash is not null || run?.Unusable is not null,
             StalledAt = stalledAt,
             Stopped = stopped?.Why ?? "",
         };
@@ -128,7 +133,7 @@ internal sealed class FreshServer(
         using var control = new ControlFile(Path.Combine(workDirectory, $"{name}.discovery.control"), hitCapacity);
         await WithSession(control, -1, "test discovery", async session =>
         {
-            groups = await session.DiscoverGroupsAsync(limit);
+            groups = await session.DiscoverGroupsAsync(limit, stop);
             return true;
         }, (e, _, _) => failure = e);
         return groups ?? throw new InvalidOperationException("test discovery failed", failure);
@@ -163,7 +168,7 @@ internal sealed class FreshServer(
         var clean = false;
         try
         {
-            var launch = MtpSession.LaunchAsync(testAssembly, environment);
+            var launch = MtpSession.LaunchAsync(testAssembly, environment, stop);
             if (await Task.WhenAny(launch, Task.Delay(LaunchLimit)) != launch)
             {
                 // Stopped whenever it finishes starting; its control file is its own, so it can't touch another run.
@@ -175,7 +180,7 @@ internal sealed class FreshServer(
             session = await launch;
             clean = await use(session);
         }
-        catch (Exception e)
+        catch (Exception e) when (!stop.IsCancellationRequested)
         {
             clean = false;
             var exit = "it didn't start";

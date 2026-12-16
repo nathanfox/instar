@@ -62,6 +62,8 @@ let parse (lines: string seq) =
 type Mapping =
     {
         Sites: int list
+        /// The first error that maps to each of the sites.
+        Causes: Map<int, CompileError>
         Unmapped: CompileError list
     }
 
@@ -182,7 +184,7 @@ let map (ignoreCase: bool) (generation: Generation) (errors: CompileError list) 
                 |> Option.exists (fun n -> named.Contains n || used.Contains n)))
         |> List.map _.Id
 
-    let found = SortedSet<int>()
+    let causes = SortedDictionary<int, CompileError>()
     let unmapped = ResizeArray<CompileError>()
 
     for e in
@@ -204,15 +206,16 @@ let map (ignoreCase: bool) (generation: Generation) (errors: CompileError list) 
                 | _ -> None
 
         match direct with
-        | Some id -> found.Add id |> ignore
+        | Some id -> causes.TryAdd(id, e) |> ignore
         | None ->
             match viaInline e with
             | [] -> unmapped.Add e
             | ids ->
                 for id in ids do
-                    found.Add id |> ignore
+                    causes.TryAdd(id, e) |> ignore
 
     {
-        Sites = List.ofSeq found
+        Sites = List.ofSeq causes.Keys
+        Causes = causes |> Seq.map (|KeyValue|) |> Map.ofSeq
         Unmapped = List.ofSeq unmapped
     }

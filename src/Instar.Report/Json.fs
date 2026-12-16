@@ -94,6 +94,7 @@ let private testProject (w: Utf8JsonWriter) (t: TestProjectCost) =
     w.WriteNumber("peakMemory", t.PeakMemory)
     w.WriteNumber("restarts", t.Restarts)
     w.WriteNumber("mutants", milliseconds t.Mutants)
+    t.Incomplete |> Option.iter (fun why -> w.WriteString("incomplete", why))
     w.WriteEndObject()
 
 let private write (w: Utf8JsonWriter) (report: Report) =
@@ -144,8 +145,14 @@ let private write (w: Utf8JsonWriter) (report: Report) =
         w.WriteNumber("mutation", milliseconds p.Mutation)
         w.WriteEndObject())
 
-    if report.Build.IsSome || not report.TestProjects.IsEmpty then
+    let partial = isPartial report
+
+    if partial || report.Build.IsSome || not report.TestProjects.IsEmpty then
         w.WriteStartObject "instar"
+
+        // Only when so: some mutants are Pending, and the score is the others'.
+        if partial then
+            w.WriteBoolean("partial", true)
 
         report.Build
         |> Option.iter (fun b ->

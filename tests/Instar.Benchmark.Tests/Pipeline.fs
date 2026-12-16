@@ -310,6 +310,7 @@ let run (prepared: Prepared) =
             prepared.Root
             Instar.Config.Settings.defaultThresholds
             prepared.Generation
+            Map.empty
             [
                 for r in results ->
                     {

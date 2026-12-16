@@ -143,6 +143,12 @@ let ``the configuration and SDK the code was built with`` () =
     Assert.Equal(("Release", "10.0.405"), (str build "configuration", str build "sdk"))
 
 [<Fact>]
+let ``a report is marked partial only when mutants weren't run`` () =
+    Assert.True((parse (Json.text full)).GetProperty("instar").GetProperty("partial").GetBoolean())
+    let complete = parse (Json.text (withStatuses [ Killed; Ignored ]))
+    Assert.False(complete.TryGetProperty "instar" |> fst)
+
+[<Fact>]
 let ``each test project's fixed costs`` () =
     let projects =
         (parse (Json.text full)).GetProperty("instar").GetProperty("testProjects")
@@ -162,6 +168,7 @@ let ``each test project's fixed costs`` () =
             "peakMemory", "3145728"
             "restarts", "1"
             "mutants", "13"
+            "incomplete", "interrupted"
         ],
         [
             for p in projects[0].EnumerateObject() ->

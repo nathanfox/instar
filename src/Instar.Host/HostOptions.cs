@@ -115,6 +115,15 @@ public sealed record HostOptions
     /// </summary>
     public IReadOnlySet<int> InstanceLazy { get; init; } = new HashSet<int>();
 
+    /// <summary>
+    /// The folder of the user's sources, watched with the test application's own folder for files that tests cut off by a
+    /// crash or a time limit leave behind (M2 T7). Null: only the test application's folder is watched.
+    /// </summary>
+    public string? SourceRoot { get; init; }
+
+    /// <summary>Instar's own folder, left out of <see cref="SourceRoot" />.</summary>
+    public string? OutputFolder { get; init; }
+
     /// <summary>Extra environment variables for the test processes.</summary>
     public IReadOnlyDictionary<string, string?> Environment { get; init; } = new Dictionary<string, string?>();
 

@@ -8,6 +8,8 @@
 #     rounds to 92%), no false kills, no false survivors, and every `none` and `dropped` marker met;
 #   - checks criterion 5: no file outside .instar changed (bin/ and obj/ included), git status unchanged, and a plain
 #     `dotnet test` still passes.
+# Then (not on Windows) it interrupts a run as Ctrl+C in a terminal does (M2 T7): exit 130 with a valid partial report,
+# and no test process left.
 # Works on Linux, macOS and Windows (Git Bash).
 #
 # Usage: scripts/benchmark.sh [--sdk <version>] [--out <folder>]
@@ -190,8 +192,43 @@ bench() {
   cd "$root"
 }
 
+# interrupted <suite>: its copy, built by bench. Windows has no signal to send to a process group from here: there,
+# StoppedRunTests stop runs in process.
+interrupted() {
+  local copy="$work/$1" log="$work/$1.interrupted.txt" code=0 pid
+  echo
+  echo "=== $1, interrupted"
+  cd "$copy"
+  rm -rf .instar/runs
+  # With job control, a background job is a process group of its own, as in a terminal: the test processes get the
+  # signal too.
+  set -m
+  "$instar" run --full --verbose > "$log" 2>&1 &
+  pid=$!
+  set +m
+  # Until some mutants have a verdict.
+  while kill -0 "$pid" 2> /dev/null && [ "$(grep -c "ms (Warm)" "$log" || true)" -lt 10 ]; do sleep 0.1; done
+  kill -INT -- "-$pid" || { cat "$log"; fail "$1: the run ended before it could be interrupted"; }
+  wait "$pid" || code=$?
+  [ "$code" = 130 ] || { cat "$log"; fail "$1: an interrupted run exited with $code, expected 130"; }
+  local report
+  report="$(echo .instar/runs/*/mutation-report.json)"
+  [ -s "$report" ] || { cat "$log"; fail "$1: an interrupted run wrote no report"; }
+  grep -q '"partial": true' "$report" || fail "$1: the interrupted run's report isn't marked partial"
+  grep -q '"status": "Killed"' "$report" || fail "$1: the interrupted run's report has no verdicts"
+  grep -q 'not run: interrupted' "$report" || fail "$1: the interrupted run's report lists no mutant as not run"
+  grep -q "^Mutation score: .*partial" "$log" || { cat "$log"; fail "$1: the console doesn't say the score is partial"; }
+  sleep 2
+  local left
+  left="$(ps -axo pid,command | grep -F "$(basename "$work")/$1/.instar/build" | grep -v grep || true)"
+  [ -z "$left" ] || fail "$1: test processes left after an interrupt: $left"
+  echo "ok: interrupted: exit 130, $(grep -c '"status": "Pending"' "$report") mutants reported as not run, no test process left"
+  cd "$root"
+}
+
 bench EdgeCases EdgeCases.slnx 170 162 231 6
 bench EdgeCasesPaket Inventory.slnx 3 3 5 1
+case "$(uname -s)" in Linux | Darwin) interrupted EdgeCases ;; esac
 
 echo
 cat "$summary"

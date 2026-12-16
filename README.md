@@ -103,16 +103,30 @@ limit (at most 3 times the expected time plus `extraSeconds`), or earlier, once 
 times the slowest test's time plus a third of `extraSeconds`. Raise `extraSeconds` if healthy mutants time out on a busy
 machine.
 
-**Exit codes:** 0 done (or nothing changed to mutate); 1 the score is below `thresholds.break`; 2 the command line or
-configuration is invalid, or the run needs `--full` (no git repository, or no base branch to compare with); 4 the run
-can't produce verdicts (no solution, a build that fails even after rollback, tests failing without mutants,
-NUnit 3), with the reason and the log's path.
+**Stopping a run:** Ctrl+C stops the tests and writes the reports with the verdicts so far; a second one, a second or more
+later, exits at once without a report. Mutants that weren't run are listed as not run (`Pending` in the report) and left
+out of the score, which is then said to be partial. With several test projects a partial score leans high: one project
+can detect a mutant, but only all those that reach it together can call it a survivor.
+
+**A test project that can't give verdicts** (its tests fail with no mutant active, say) doesn't stop the others. Their
+verdicts are reported, and the mutants it may reach count only if other tests detect them. The run exits with 4.
+
+**Tests that change files:** a test that's cut off, as when a mutant crashes it, can leave behind a file it would have
+deleted. If the tests then fail with no mutant active, Instar moves the files added since that test's run began into
+`.instar/runs/<time>/work/<test project>/left-by-tests/` and tries again. If they still fail, because an existing file
+was changed, say, that test project stops there and its other mutants are reported as not run. Instar never changes your
+existing files back.
+
+**Exit codes:** 0 done (or nothing changed to mutate); 1 the score is below `thresholds.break`, partial or not; 2 the
+command line or configuration is invalid, or the run needs `--full` (no git repository, or no base branch to compare
+with); 4 the run can't produce verdicts (no solution, a build that fails even after rollback, tests failing without
+mutants, NUnit 3), or one of several test projects can't, with the reason and the log's path; 130 interrupted.
 
 **Test frameworks:** xUnit v3, NUnit 4, MSTest, Expecto (YoloDev's adapter with MTP) and FsCheck through them, all on
 Microsoft.Testing.Platform. NUnit 3 is refused (its runner can't serve a warm process); VSTest-only projects aren't
 supported yet.
 
-**Not yet:** a full run on a large project can take hours (estimates and time budgets are M2's); no Stryker.NET
+**Not yet:** a full run on a large project can take hours (estimates and time budgets are M2's; Ctrl+C keeps the verdicts so far); no Stryker.NET
 merging for C# (M3) or AI survivor ranking (M4).
 
 ## Licence

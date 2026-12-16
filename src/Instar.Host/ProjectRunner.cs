@@ -64,6 +64,41 @@ public sealed record ProjectResult(
     /// (detected, survived, no verdict) than with the whole suite.
     /// </summary>
     public IReadOnlyList<int> FreshDiffering { get; init; } = [];
+
+    /// <summary>
+    /// False when the run was stopped before its coverage run ended, or the tests failed in it: which mutants the project
+    /// reaches isn't known, so it may reach any.
+    /// </summary>
+    public bool CoverageKnown { get; init; } = true;
+
+    /// <summary>
+    /// Why some mutants have no verdict here (they're <see cref="MutantStatus.Pending" />); null when the run is complete.
+    /// </summary>
+    public string? Incomplete { get; init; }
+
+    /// <summary>
+    /// The run is incomplete because the project's tests can't give verdicts, or no longer can, not because it was stopped.
+    /// </summary>
+    public bool Failed { get; init; }
+
+    /// <summary>
+    /// For a run that was stopped: files that appeared among the sources meanwhile and are still there, which the tests
+    /// cut off may have left.
+    /// </summary>
+    public IReadOnlyList<string> LeftInSources { get; init; } = [];
+
+    /// <summary>
+    /// The result of a project that gave no verdict at all, with the whole reason: every mutant is Pending, for the
+    /// reason in a few words.
+    /// </summary>
+    public static ProjectResult WithoutVerdicts(string testAssembly, IEnumerable<int> mutants, string inShort, string why,
+        bool failed, IReadOnlyList<string>? leftInSources = null) =>
+        new(testAssembly, 0, TimeSpan.Zero, new HashSet<int>(), new HashSet<int>(), new Dictionary<int, IReadOnlyList<string>>(),
+            mutants.Select(id => NotRun(id, inShort)).ToList(), 0)
+        { CoverageKnown = false, Incomplete = why, Failed = failed, LeftInSources = leftInSources ?? [] };
+
+    internal static MutantOutcome NotRun(int id, string why) =>
+        new(id, MutantStatus.Pending, TimeSpan.Zero, RunMode.None, $"not run: {why}");
 }
 
 /// <summary>Runs one test project's mutants (PoC 1's host, with the real-world trial's changes).</summary>
@@ -174,6 +209,45 @@ public static class ProjectRunner
     /// <summary>The margin over the coverage run's peak memory that a test process is expected to use.</summary>
     internal const double MemoryMargin = 1.25;
 
+    /// <summary>Why a mutant wasn't run, for one left over when the run was stopped.</summary>
+    internal const string Interrupted = "interrupted";
+
+    /// <summary>What's known so far, for the result of a run that stops early (M2 decision D9).</summary>
+    private sealed class Progress(string testAssembly, IReadOnlyCollection<int> toRun)
+    {
+        /// <summary>The result's facts as they become known; its outcomes are those of the mutants no test reaches.</summary>
+        public ProjectResult Known { get; set; } = new(testAssembly, 0, TimeSpan.Zero, new HashSet<int>(), new HashSet<int>(),
+            new Dictionary<int, IReadOnlyList<string>>(), [], 0)
+        { CoverageKnown = false };
+
+        /// <summary>The mutants to test: all asked for, until coverage is known.</summary>
+        public IReadOnlyCollection<int> ToTest { get; set; } = toRun;
+
+        /// <summary>The verdicts so far.</summary>
+        public VerdictLog Verdicts { get; } = new();
+
+        /// <summary>The files there when the run began, and when that was.</summary>
+        public Leftovers? Leftovers { get; set; }
+
+        public DateTime Started { get; } = DateTime.UtcNow;
+
+        /// <summary>The result as it stands: the mutants without a verdict are Pending, for the reason given.</summary>
+        public ProjectResult Stopped(string why, bool failed)
+        {
+            // A verdict missing is the only thing that makes a result incomplete.
+            var outcomes = ToTest.Select(id => Verdicts[id] ?? ProjectResult.NotRun(id, why)).ToList();
+            var incomplete = outcomes.Exists(o => o.Status == MutantStatus.Pending);
+            return Known with
+            {
+                Outcomes = [.. Known.Outcomes, .. outcomes],
+                CoverageDone = Known.CoverageKnown ? Known.CoverageDone : DateTime.UtcNow,
+                Incomplete = incomplete ? why : null,
+                Failed = failed && incomplete,
+                LeftInSources = failed ? [] : Leftovers?.AmongSources(Started) ?? [],
+            };
+        }
+    }
+
     /// <summary>A warm try that a retry follows, for the retry's note.</summary>
     private static string FirstTry(MutantOutcome o) => $"warm: {o.Status}, {o.Note}";
 
@@ -221,22 +295,48 @@ public static class ProjectRunner
     /// NoCoverage. <paramref name="hitCapacity" /> must exceed every mutant id in the build. Files go in
     /// <paramref name="workDirectory" />. With <paramref name="toRun" />, only those of the mutants run and get an
     /// outcome (a sample); coverage, the tests that reach each and its cost class cover them all.
+    /// <paramref name="cancel" /> ends the run early: the test processes are stopped, those running a mutant too, and the
+    /// result has the verdicts so far, the other mutants being <see cref="MutantStatus.Pending" /> (M2 decision D9). So
+    /// does one whose tests fail with no mutant active after a mutant's run was cut off, as later verdicts couldn't be
+    /// trusted (<see cref="ProjectResult.Failed" />).
     /// </summary>
     /// <exception cref="BaselineFailedException">A test failed with no mutant active.</exception>
     /// <exception cref="FrameworkFailureException">The framework can't run warm, or failed outside any test.</exception>
-    /// <exception cref="OperationCanceledException"><paramref name="cancel" /> was cancelled: another test project of
-    /// the run stopped it.</exception>
     public static async Task<ProjectResult> RunAsync(string testAssembly, IReadOnlyCollection<int> mutants,
         int hitCapacity, string workDirectory, HostOptions options, IReadOnlyCollection<int>? toRun = null,
         CancellationToken cancel = default)
     {
         if (WarmRefusal(testAssembly) is { } refusal) throw new FrameworkFailureException(refusal);
+        var progress = new Progress(testAssembly, toRun is null ? mutants : mutants.Where(toRun.ToHashSet().Contains).ToList());
+        using var interrupted = cancel.Register(() => progress.Verdicts.Interrupted = DateTime.UtcNow);
+        try
+        {
+            return await RunAsync(testAssembly, mutants, hitCapacity, workDirectory, options, toRun, progress, cancel);
+        }
+        catch (Exception e) when (e is not OperationCanceledException || cancel.IsCancellationRequested)
+        {
+            // Stopping the test processes can fail what uses them in any way; and a terminal's Ctrl+C reaches them too,
+            // perhaps before Instar has seen it.
+            if (!cancel.IsCancellationRequested) await Task.WhenAny(Task.Delay(VerdictLog.InterruptWait, cancel));
+            if (!cancel.IsCancellationRequested) throw;
+            if (e is not OperationCanceledException)
+                options.Log($"{Path.GetFileNameWithoutExtension(testAssembly)}: stopped ({e.GetType().Name}: {e.Message})");
+            return progress.Stopped(Interrupted, failed: false);
+        }
+    }
+
+    private static async Task<ProjectResult> RunAsync(string testAssembly, IReadOnlyCollection<int> mutants,
+        int hitCapacity, string workDirectory, HostOptions options, IReadOnlyCollection<int>? toRun, Progress progress,
+        CancellationToken cancel)
+    {
+        cancel.ThrowIfCancellationRequested();
         var name = Path.GetFileNameWithoutExtension(testAssembly);
         Directory.CreateDirectory(workDirectory);
 
         // Each run of tests takes one of this project's places (options.Parallel) and one of the run's shared slots
         // while it runs (M2 decision D8): only the leaf calls that start or use a test process do, so neither is held
-        // while waiting for another. Stopping (another project stopped, or a worker here failed) ends the waits.
+        // while waiting for another. Stopping (the run was interrupted, a worker here failed, or the tests no longer pass
+        // with no mutant active) ends the waits, and the runs.
         using var projectGate = new SemaphoreSlim(Math.Max(1, options.Parallel));
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancel);
         var slots = options.Slots ?? new RunSlots(options.Parallel, long.MaxValue);
@@ -297,14 +397,18 @@ public static class ProjectRunner
         using var warmMemory = new LeaseHolder();
         using var control = new ControlFile(Path.Combine(workDirectory, $"{name}.control"), hitCapacity);
         var firstFailure = new FirstFailure(testAssembly, options);
-        await using var warm = new WarmServer(testAssembly, control, options, firstFailure);
+        // What's there before any test runs, to tell what tests cut off leave behind.
+        var leftovers = new Leftovers(Path.GetDirectoryName(Path.GetFullPath(testAssembly))!, options.SourceRoot,
+            options.OutputFolder, Path.Combine(workDirectory, "left-by-tests"), options.Log);
+        progress.Leftovers = leftovers;
+        await using var warm = new WarmServer(testAssembly, control, options, firstFailure, stop.Token);
 
         // 1. Coverage.
         var coverageFile = Path.Combine(workDirectory, $"{name}.coverage.txt");
         File.Delete(coverageFile); // a file left by an earlier run must not pass for this run's coverage
         Task<TestProcess.Result> CoverageRun() => TestProcess.RunAsync(testAssembly,
             new Dictionary<string, string?>(options.Environment) { ["INSTAR_COVERAGE_FILE"] = coverageFile },
-            options.BaselineTimeout);
+            options.BaselineTimeout, stop.Token);
         // Its memory isn't known before it has run, so test projects' coverage runs can exhaust it together.
         var coverageTask = InSlotSharing(CoverageRun, null, 0);
         await using var warmStart = new EarlyStart(abort => InSlot(() => warm.StartAsync(abort)));
@@ -370,18 +474,21 @@ public static class ProjectRunner
         var testsReaching = new Dictionary<int, IReadOnlyList<string>>();
         var planned = once.ToDictionary(id => id, _ => CostClass.Fresh);
         var toTest = mutants.Where(id => running.Contains(id) && covered.Contains(id)).ToList();
+        // The collections are the run's own, filled in as it goes.
+        progress.Known = new ProjectResult(testAssembly, 0, baseline.Duration, covered, once, testsReaching, outcomes, 0)
+        { Planned = planned, CoverageDone = coverageDone, PeakMemory = baseline.PeakMemory };
+        progress.ToTest = toTest;
         // Nothing to run here (no mutant covered, or none of a sample's): no warm process, so the other covered
         // mutants' classes stay unknown.
-        if (toTest.Count == 0)
-            return new ProjectResult(testAssembly, 0, baseline.Duration, covered, once, testsReaching, outcomes, 0)
-            { Planned = planned, CoverageDone = coverageDone, PeakMemory = baseline.PeakMemory };
+        if (toTest.Count == 0) return progress.Known;
 
         var coldLimit = TimeSpan.FromMilliseconds(Math.Max(15_000, baseline.Duration.TotalMilliseconds * 5));
 
         async Task<MutantOutcome> Cold(int id, string why, Busy busy)
         {
             Task<TestProcess.Result> Run() => TestProcess.RunAsync(testAssembly,
-                new Dictionary<string, string?>(options.Environment) { ["INSTAR_ACTIVE"] = id.ToString() }, coldLimit);
+                new Dictionary<string, string?>(options.Environment) { ["INSTAR_ACTIVE"] = id.ToString() }, coldLimit, stop.Token);
+            var since = DateTime.UtcNow;
             var (r, shared) = await InSlotSharing(Run, busy, perProcess);
             if (MtpSession.KilledBySignal(r.ExitCode) && shared)
             {
@@ -390,6 +497,8 @@ public static class ProjectRunner
                 why += "; run again alone, as the first run was killed (SIGKILL) while other test processes ran";
             }
 
+            if (r.TimedOut || TestProcess.StatusOf(r) == MutantStatus.RuntimeError) await CheckTests(id, since, false, busy);
+
             return new MutantOutcome(id, TestProcess.StatusOf(r), r.Duration, RunMode.Cold,
                 r.TimedOut ? $"{why}; stopped at the time limit"
                 : r.ExitCode == 1 ? $"{why}; exit 1 (tests failed under the framework's own runner, or an unhandled failure)"
@@ -397,15 +506,60 @@ public static class ProjectRunner
             { Limit = coldLimit };
         }
 
+        // Whether the tests still pass with no mutant active, after a mutant's run was cut off and files were added or
+        // changed since, or (suspect) the warm process's own baseline failed after it. If they don't without the files
+        // added either, nothing later could be trusted (every mutant would look killed), and the project stops there
+        // (M2 T7). With every slot of the run, so no other test process is using the files meanwhile. The mutants that
+        // looked detected while the tests failed run again.
+        string? unsound = null;
+        Action<int> runAgain = _ => { };
+
+        async Task CheckTests(int id, DateTime since, bool suspect, Busy busy)
+        {
+            if (!suspect && Untouched()) return;
+            using var lease = await slots.TakeAllAsync(perProcess, stop.Token);
+            if (!suspect && Untouched()) return; // another mutant's check dealt with them
+            if (await Pass())
+            {
+                leftovers.Accept();
+                return;
+            }
+
+            var moved = leftovers.MoveAside(since);
+            var passes = await Pass();
+            if (passes && moved.Count > 0)
+                options.Log($"{name}: the tests failed with no mutant active after #{id} and pass without {Leftovers.Names(moved)}, left by its tests");
+            else if (passes)
+                options.Log($"{name}: the tests failed once with no mutant active after #{id}, then passed");
+            foreach (var other in progress.Verdicts.Disturbed(id, since, DateTime.UtcNow))
+                if (passes)
+                    runAgain(other);
+            if (passes) return;
+
+            var changed = leftovers.Changed();
+            unsound = $"the tests fail with no mutant active since the run of mutant #{id} was cut off"
+                      + (changed.Count == 0 ? "" : $" (files changed since the start: {Leftovers.Names(changed)})");
+            options.Log($"{name}: {unsound}; no further mutant is run here{(changed.Count == 0 ? "" : $". Changed: {string.Join(", ", changed)}")}");
+            await stop.CancelAsync();
+            return;
+
+            bool Untouched() => leftovers.Since(since).Count == 0 && leftovers.Changed().Count == 0;
+
+            async Task<bool> Pass() =>
+                (await Timed(() => TestProcess.RunAsync(testAssembly, options.Environment, options.BaselineTimeout, stop.Token), busy))
+                .ExitCode == 0;
+        }
+
         // 2. The warm process, started beside the coverage run. Its memory is granted over the budget if need be, as the
         // project can't do without it.
         var tests = await warmStart.ClaimAsync();
+        progress.Known = progress.Known with { Tests = tests, WarmStart = warm.StartTime, WarmBaseline = warm.Baseline };
         warmMemory.Lease = slots.Reserve(perProcess, force: true);
 
         // Fresh processes (M2 decision D2), each with a control file of its own; and the tests' groups (class, fixture
         // or Expecto list), from discovery in a process of its own, for the class-first per-test map and the
         // fresh-process map, whichever needs them first.
-        var fresh = new FreshServer(testAssembly, workDirectory, name, hitCapacity, options, firstFailure);
+        var fresh = new FreshServer(testAssembly, workDirectory, name, hitCapacity, options, firstFailure, stop.Token);
         Task<Dictionary<string, string>?>? groupsTask = null;
         var groupsGate = new object();
 
@@ -477,6 +631,8 @@ public static class ProjectRunner
         // Test discovery counts toward the map that asked for it first (the fresh-process map uses it too).
         var testMap = testMapBusy.Time + (discoveryFor == testMapBusy ? discoveryBusy.Time : TimeSpan.Zero);
 
+        progress.Known = progress.Known with { TestMap = testMap, TestMapGroups = warm.MapGroups };
+
         // The tests' display names as the first server knows them now: workers read them while that server, running
         // mutants, may still add to its own copy.
         var testNames = new Dictionary<string, string>(warm.Names);
@@ -498,6 +654,7 @@ public static class ProjectRunner
             toTest = SamplePerClass(toTest, planned, perClass, options.Seed);
             if (options.SampleClasses is { } only)
                 toTest = toTest.Where(id => only.Contains(planned[id])).ToList();
+            progress.ToTest = toTest;
             options.Log($"{name}: sampling at most {perClass} mutants per cost class: {toTest.Count} to run");
         }
 
@@ -677,6 +834,7 @@ public static class ProjectRunner
                 return await Alone(() => fresh.RunAsync(active, selectors, limit, Stall()), busy, perProcess);
             }
 
+            var since = DateTime.UtcNow;
             var r = await Run(id, selection.Selectors);
             if (!r.Hits.Contains(id) && !r.TimedOut && r.Crash is null && selection.Selectors is not null)
             {
@@ -686,6 +844,8 @@ public static class ProjectRunner
                 r = await Run(id, null);
                 why += "; the whole suite, as the tests that reach it didn't run it";
             }
+
+            if (r.CutOff) await CheckTests(id, since, false, busy);
 
             MutantOutcome Outcome(MutantStatus status, string note) =>
                 new(id, status, r.Elapsed, RunMode.Fresh, $"{why}; {note}")
@@ -729,17 +889,47 @@ public static class ProjectRunner
         }
 
         // 3. The mutants.
+        // A run whose process crashed or was stopped, and whose restart then failed its baseline: what its tests left
+        // behind is dealt with first, as it would fail every later run, and a crash is then tried again.
         // A warm server killed with SIGKILL while others ran (restarted since): the mutant runs again on it with no
         // other test process running, as the out-of-memory killer most likely sent it.
         async Task<(MutantOutcome Outcome, bool Executed)> WarmTry(int id, WarmServer server,
             Func<Task<(MutantOutcome Outcome, bool Executed, bool Killed)>> run, Busy busy)
         {
+            // Whether the server can be used again.
+            async Task<bool> Settled(DateTime since)
+            {
+                if (!server.Suspect) return !server.Broken;
+                await CheckTests(id, since, true, busy);
+                if (stop.IsCancellationRequested) return false;
+                await InSlot(async () =>
+                {
+                    await server.RestartAgainAsync();
+                    return true;
+                }, busy);
+                return !server.Broken;
+            }
+
+            var since = DateTime.UtcNow;
             var (r, shared) = await InSlotSharing(run, busy, 0);
-            if (!r.Killed || !shared || server.Broken) return (r.Outcome, r.Executed);
-            options.Log($"  {name} #{id}: the warm process was killed (SIGKILL) while other test processes ran; running it again alone");
-            var again = await Alone(run, busy, 0);
-            return (again.Outcome with { Note = $"{again.Outcome.Note}; run again alone, as the first try's process was killed (SIGKILL) while other test processes ran" },
-                again.Executed);
+            var suspect = server.Suspect;
+            if (!await Settled(since)) return (r.Outcome, r.Executed);
+            if (r.Killed && shared)
+            {
+                options.Log($"  {name} #{id}: the warm process was killed (SIGKILL) while other test processes ran; running it again alone");
+                since = DateTime.UtcNow;
+                var again = await Alone(run, busy, 0);
+                await Settled(since);
+                return (again.Outcome with { Note = $"{again.Outcome.Note}; run again alone, as the first try's process was killed (SIGKILL) while other test processes ran" },
+                    again.Executed);
+            }
+
+            if (!suspect || r.Outcome.Status != MutantStatus.RuntimeError) return (r.Outcome, r.Executed);
+            since = DateTime.UtcNow;
+            var retry = (await InSlotSharing(run, busy, 0)).Result;
+            await Settled(since);
+            return (retry.Outcome with { Note = $"{retry.Outcome.Note}; the second try, as the first's tests left the others failing ({r.Outcome.Note})" },
+                retry.Executed);
         }
 
         // The outcome, or why a fresh process must decide it: that run goes to the queue, not to this server's worker,
@@ -824,7 +1014,7 @@ public static class ProjectRunner
                 }
 
                 var c = new ControlFile(Path.Combine(workDirectory, $"{name}.control-{i}"), hitCapacity);
-                var server = new WarmServer(testAssembly, c, options, firstFailure);
+                var server = new WarmServer(testAssembly, c, options, firstFailure, stop.Token);
                 made.Add((server, c, memory));
                 try
                 {
@@ -854,12 +1044,22 @@ public static class ProjectRunner
             // without a server, up to the project's limit.
             var warmQueue = new ConcurrentQueue<int>(warmIds);
             var freshQueue = new ConcurrentQueue<int>(toTest.Where(once.Contains));
-            var results = new ConcurrentDictionary<int, MutantOutcome>();
             // Mutants the warm run couldn't decide: why, and the time they've taken so far.
             var followUps = new ConcurrentDictionary<int, (string Why, Busy Busy)>();
 
+            // In a fresh process: the warm servers can have stopped, as no warm mutant was left.
+            void RunAgain(int id)
+            {
+                options.Log($"  {name} #{id} runs again: files another mutant's run left behind may have failed its tests");
+                followUps[id] = ("fresh process: run again, as files another mutant's run left behind may have failed its tests", new Busy());
+                freshQueue.Enqueue(id);
+            }
+
+            runAgain = RunAgain;
+
             async Task RunMutant(int id, WarmServer? server)
             {
+                var started = DateTime.UtcNow;
                 var busy = new Busy();
                 MutantOutcome? outcome;
                 if (followUps.TryRemove(id, out var earlier))
@@ -887,6 +1087,8 @@ public static class ProjectRunner
                     }
                 }
 
+                cancel.ThrowIfCancellationRequested();
+
                 // Its time running tests, not the time it waited for a slot or for the fresh-process map.
                 // The killing test by the name the tests that reach it are listed by.
                 outcome = outcome with
@@ -894,7 +1096,12 @@ public static class ProjectRunner
                     Elapsed = busy.Time,
                     KilledBy = outcome.KilledBy is { } uid ? testNames.GetValueOrDefault(uid, uid) : null,
                 };
-                results[id] = outcome;
+                if (!progress.Verdicts.Record(outcome, started, DateTime.UtcNow))
+                {
+                    RunAgain(id);
+                    return;
+                }
+
                 options.Log($"  {name} #{id} {outcome.Status} {outcome.Duration.TotalMilliseconds:F0} ms ({outcome.Mode}): {outcome.Note}");
             }
 
@@ -941,8 +1148,10 @@ public static class ProjectRunner
                         else break;
                     }
                 }
-                catch (OperationCanceledException) when (stop.IsCancellationRequested)
+                catch (Exception e) when (stop.IsCancellationRequested)
                 {
+                    // Stopped, which can fail what uses a test process in any way.
+                    if (e is not OperationCanceledException) options.Log($"{name}: stopped ({e.GetType().Name}: {e.Message})");
                 }
                 catch (Exception e)
                 {
@@ -953,35 +1162,32 @@ public static class ProjectRunner
 
             var serverless = freshQueue.IsEmpty ? 0 : Math.Max(0, options.Parallel - servers.Count);
             await Task.WhenAll(servers.Select(Worker).Concat(Enumerable.Range(0, serverless).Select(_ => Worker(null))));
-            if (fault is not null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(fault).Throw();
-            cancel.ThrowIfCancellationRequested();
-            outcomes.AddRange(toTest.Select(id => results[id]));
-
-            return new ProjectResult(testAssembly, tests, baseline.Duration, covered, once, testsReaching, outcomes,
-                servers.Sum(server => server.Restarts))
+            if (fault is not null && !cancel.IsCancellationRequested) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(fault).Throw();
+            progress.Known = progress.Known with
             {
-                WarmStart = warm.StartTime,
-                WarmBaseline = warm.Baseline,
-                TestMap = testMap,
-                Planned = planned,
+                Restarts = servers.Sum(server => server.Restarts),
                 FreshMap = freshMapBusy.Time + (discoveryFor == freshMapBusy ? discoveryBusy.Time : TimeSpan.Zero),
                 FreshUnits = freshUnits?.Count ?? 0,
                 FreshCompared = freshCompared,
                 FreshDiffering = freshDiffering,
                 WarmServers = servers.Count,
-                PeakMemory = baseline.PeakMemory,
-                TestMapGroups = warm.MapGroups,
-                CoverageDone = coverageDone,
             };
+            // The last verdicts can be an interrupt's doing that Instar hasn't seen yet.
+            if (cancel.CanBeCanceled) await Task.WhenAny(Task.Delay(VerdictLog.InterruptWait, cancel));
+            cancel.ThrowIfCancellationRequested(); // the caller makes the result
+            if (unsound is not null) return progress.Stopped(unsound, failed: true);
+            if (toTest.Find(id => progress.Verdicts[id] is null) is var left and not 0)
+                throw new InvalidOperationException($"{name}: mutant #{left} was left without a verdict");
+            return progress.Stopped(Interrupted, failed: false) with { LeftInSources = [] };
         }
         finally
         {
-            foreach (var (server, c, memory) in made)
+            await Task.WhenAll(made.Select(async m =>
             {
-                await server.DisposeAsync();
-                c.Dispose();
-                memory.Dispose();
-            }
+                await m.Server.DisposeAsync();
+                m.Control.Dispose();
+                m.Memory.Dispose();
+            }));
         }
     }
 

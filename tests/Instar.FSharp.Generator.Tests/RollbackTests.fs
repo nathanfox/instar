@@ -192,6 +192,7 @@ let ``the trial's FS3569 from a [<TailCall>] function maps to the mutated ||`` (
 
         let mapping = map false generation errors
         Assert.Equal<int list>([ 1550 ], mapping.Sites)
+        Assert.Equal("FS3569", mapping.Causes[1550].Code)
         Assert.Empty mapping.Unmapped)
 
 [<Fact>]

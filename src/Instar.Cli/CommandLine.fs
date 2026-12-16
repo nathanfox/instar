@@ -4,6 +4,7 @@ module Instar.Cli.CommandLine
 open System
 open System.IO
 open System.Reflection
+open System.Threading
 open Argu
 open Instar.Config
 open Instar.Config.Settings
@@ -191,8 +192,15 @@ and private resolveLinks (folder: string) =
             | target -> physicalPath target.FullName)
         root
 
-/// Runs the command line in `workingDirectory`, writing to `out` and `err`, and returns the exit code.
-let runIn (workingDirectory: string) (out: TextWriter) (err: TextWriter) (argv: string array) : int =
+/// Runs the command line in `workingDirectory`, writing to `out` and `err`, and returns the exit code. `interrupt`
+/// (Ctrl+C) stops a run early.
+let runInterruptible
+    (interrupt: CancellationToken)
+    (workingDirectory: string)
+    (out: TextWriter)
+    (err: TextWriter)
+    (argv: string array)
+    : int =
     let workingDirectory = physicalPath workingDirectory
 
     match parse argv with
@@ -213,8 +221,12 @@ let runIn (workingDirectory: string) (out: TextWriter) (err: TextWriter) (argv: 
                 err.WriteLine $"ERROR: {problem}"
 
             ExitCode.UsageError
-        | Ok settings -> Run.run (version ()) settings out err
+        | Ok settings -> Run.run (version ()) settings interrupt out err
     | Execute command -> notImplemented err command
+
+/// Runs the command line in `workingDirectory`, with nothing to interrupt it.
+let runIn (workingDirectory: string) (out: TextWriter) (err: TextWriter) (argv: string array) : int =
+    runInterruptible CancellationToken.None workingDirectory out err argv
 
 /// Runs the command line in the current directory.
 let run (out: TextWriter) (err: TextWriter) (argv: string array) : int =

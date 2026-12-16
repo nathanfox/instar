@@ -14,14 +14,62 @@ let ``a table of files with a total`` () =
 
     Assert.Equal<string list>(
         [
-            "File               Score  Killed  Timeout  Survived  No cov.  Errors  Ignored"
-            "----------------  ------  ------  -------  --------  -------  ------  -------"
-            "src/Lib/Lib.fs    50.00%       1        1         1        1       2        2"
-            "src/Lib/Other.fs     n/a       0        0         0        0       0        0"
-            "----------------  ------  ------  -------  --------  -------  ------  -------"
-            "All files         50.00%       1        1         1        1       2        2"
+            "File               Score  Killed  Timeout  Survived  No cov.  Errors  Ignored  Not run"
+            "----------------  ------  ------  -------  --------  -------  ------  -------  -------"
+            "src/Lib/Lib.fs    50.00%       1        1         1        1       2        1        1"
+            "src/Lib/Other.fs     n/a       0        0         0        0       0        0        0"
+            "----------------  ------  ------  -------  --------  -------  ------  -------  -------"
+            "All files         50.00%       1        1         1        1       2        1        1"
         ],
         List.take 6 lines
+    )
+
+    // "Not run" only when some weren't.
+    Assert.EndsWith("Errors  Ignored", Summary.lines None (withStatuses [ Killed; Ignored ]) |> List.head)
+
+[<Fact>]
+let ``a partial score says so, and why mutants weren't run`` () =
+    let report = withStatuses [ Killed; Survived; Pending; Pending; Pending ]
+
+    let report =
+        { report with
+            Files =
+                report.Files
+                |> Map.map (fun _ f ->
+                    { f with
+                        Mutants =
+                            f.Mutants
+                            |> List.map (fun m ->
+                                { m with
+                                    StatusReason =
+                                        match m.Id with
+                                        | "3" -> Some "not run: interrupted"
+                                        | "4" -> Some "not run: interrupted; it survived T1"
+                                        | "5" -> Some "T2: not run: its tests fail"
+                                        | _ -> None
+                                })
+                    })
+        }
+
+    let lines = Summary.lines None report
+
+    Assert.Contains(
+        "Mutation score: 50.00% (1 of 2 detected; partial, as 3 of 5 mutants weren't run), below the low threshold, 60%.",
+        lines
+    )
+
+    Assert.Contains("Not run (3):", lines)
+    Assert.Contains("  2: not run: interrupted", lines)
+    Assert.Contains("  1: T2: not run: its tests fail", lines)
+
+    Assert.Contains(
+        "  1 of them survived the tests that did run, and aren't in the score, which is likely too high.",
+        lines
+    )
+
+    Assert.Contains(
+        "Mutation score: n/a. None of the 1 mutants got a verdict that counts towards the score; partial, as 1 of 1 mutants weren't run.",
+        Summary.lines None (withStatuses [ Pending ])
     )
 
 [<Fact>]

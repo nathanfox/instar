@@ -17,7 +17,12 @@ let UsageError = 2
 [<Literal>]
 let NotImplemented = 3
 
-/// The run can't produce verdicts: discovery found nothing to run, a build failed even after rollback, the tests
-/// fail with no mutant active, or a test framework can't run warm (NUnit 3).
+/// The run can't produce verdicts, or not all of them: discovery found nothing to run, a build failed even after rollback, the tests
+/// fail with no mutant active, or a test framework can't run warm (NUnit 3). With several test projects, the others
+/// still run and a partial report is written.
 [<Literal>]
 let CannotRun = 4
+
+/// Stopped with Ctrl+C: as shells report a program ended by SIGINT (128 + 2). The report has the verdicts so far.
+[<Literal>]
+let Interrupted = 130

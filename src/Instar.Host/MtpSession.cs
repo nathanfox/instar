@@ -70,16 +70,20 @@ internal sealed class MtpSession
         _client = client;
     }
 
-    /// <summary>Starts the test application in server mode with the environment, and initialises the client.</summary>
-    public static async Task<MtpSession> LaunchAsync(string testAssembly, IReadOnlyDictionary<string, string?> environment)
+    /// <summary>
+    /// Starts the test application in server mode with the environment, and initialises the client.
+    /// <paramref name="cancel" /> stops the launch, and the process with it.
+    /// </summary>
+    public static async Task<MtpSession> LaunchAsync(string testAssembly, IReadOnlyDictionary<string, string?> environment,
+        CancellationToken cancel = default)
     {
         var options = new MtpServerClientOptions { ClientName = "instar", IsStateful = true };
         foreach (var (k, v) in environment) options.EnvironmentVariables[k] = v;
-        var process = await MtpServerProcess.StartAsync(testAssembly, options);
+        var process = await MtpServerProcess.StartAsync(testAssembly, options, cancel);
         var client = new MtpServerClient(process.Connection, options);
         try
         {
-            await client.InitializeAsync();
+            await client.InitializeAsync(cancel);
         }
         catch
         {
@@ -98,12 +102,14 @@ internal sealed class MtpSession
     /// only recorded; the process is then still running, for the caller to stop. With <paramref name="atFailure" />, the
     /// run ends at its first failing test, once the tests already running have finished; if they hang, or the process
     /// ends, the run is returned all the same (<see cref="SessionRun.Unusable" />), as its failure is known. Every framework tried reports a test's
-    /// start and result within about 0.2 s (spikes/result-streaming).
+    /// start and result within about 0.2 s (spikes/result-streaming). <paramref name="cancel" /> gives the run up at
+    /// once, throwing <see cref="OperationCanceledException" />: the process is then still running it.
     /// </summary>
     public async Task<SessionRun> RunAsync(IReadOnlyCollection<string>? selectors, TimeSpan timeout,
         Dictionary<string, string> names, TimeSpan? stall = null, bool stopStalled = true,
-        FirstFailureStop atFailure = FirstFailureStop.None)
+        FirstFailureStop atFailure = FirstFailureStop.None, CancellationToken cancel = default)
     {
+        cancel.ThrowIfCancellationRequested();
         var final = new Dictionary<string, string>();
         var durations = new Dictionary<string, TimeSpan>();
         var running = new Dictionary<string, TimeSpan>(); // the tests started and not finished: when they started
@@ -154,7 +160,7 @@ internal sealed class MtpSession
         }
 
         _client.TestNodesUpdated += OnUpdate;
-        using var waits = new CancellationTokenSource();
+        using var waits = CancellationTokenSource.CreateLinkedTokenSource(cancel);
         try
         {
             var request = ++_requests;
@@ -168,6 +174,12 @@ internal sealed class MtpSession
             string? error = null;
             while (!run.IsCompleted)
             {
+                if (cancel.IsCancellationRequested)
+                {
+                    _ = run.ContinueWith(t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted);
+                    throw new OperationCanceledException(cancel);
+                }
+
                 if (!ending && atFailure != FirstFailureStop.None && failed.Task.IsCompleted)
                 {
                     ending = true;
@@ -282,7 +294,7 @@ internal sealed class MtpSession
     /// <c>location.type</c>), or for Expecto its test list (spikes/test-groups: every framework tried reports them).
     /// A test without a location is a group of its own.
     /// </summary>
-    public async Task<Dictionary<string, string>> DiscoverGroupsAsync(TimeSpan timeout)
+    public async Task<Dictionary<string, string>> DiscoverGroupsAsync(TimeSpan timeout, CancellationToken cancel = default)
     {
         var groups = new Dictionary<string, string>();
 
@@ -302,9 +314,10 @@ internal sealed class MtpSession
         {
             _requests++;
             var discover = Task.Run(() => _client.DiscoverTestsAsync());
-            if (await Task.WhenAny(discover, Task.Delay(timeout)) != discover)
+            if (await Task.WhenAny(discover, Task.Delay(timeout, cancel)) != discover)
             {
                 _ = discover.ContinueWith(t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted);
+                cancel.ThrowIfCancellationRequested();
                 throw new TimeoutException();
             }
 

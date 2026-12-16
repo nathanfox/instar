@@ -95,7 +95,7 @@ let private run name (outcomes: (int * Status * string) list) (reaching: (int * 
     { Name = name; Result = result }: Results.TestRun
 
 let private build runs notRun =
-    Results.build root Sample.thresholds generation runs notRun
+    Results.build root Sample.thresholds generation Map.empty runs notRun
 
 let private byId (report: Report) =
     mutants report |> List.map (fun (_, m) -> m.Id, m) |> Map.ofList
@@ -322,7 +322,10 @@ let ``a file compiled into two projects gets one entry per mutant, with both pro
             [ 6 ]
 
     let b = run "tests/B" [ 6, Status.Killed, "b6" ] [] []
-    let report = Results.build root Sample.thresholds shared [ a; b ] Map.empty
+
+    let report =
+        Results.build root Sample.thresholds shared Map.empty [ a; b ] Map.empty
+
     let file = report.Files["src/Lib/A.fs"]
     Assert.Equal<string list>([ "1"; "2"; "3" ], file.Mutants |> List.map _.Id)
     let m = byId report
@@ -347,7 +350,7 @@ let ``a shared file's mutant is a compile error only when every copy was rolled 
             NextId = 7
         }
 
-    let m = byId (Results.build root Sample.thresholds mixed [] Map.empty)
+    let m = byId (Results.build root Sample.thresholds mixed Map.empty [] Map.empty)
     Assert.Equal(NoCoverage, m["5"].Status)
 
     let both =
@@ -357,7 +360,7 @@ let ``a shared file's mutant is a compile error only when every copy was rolled 
                 |> List.map (fun s -> if s.Id = 6 then { s with Dropped = true } else s)
         }
 
-    let m2 = byId (Results.build root Sample.thresholds both [] Map.empty)
+    let m2 = byId (Results.build root Sample.thresholds both Map.empty [] Map.empty)
     Assert.Equal(CompileError, m2["5"].Status)
 
 [<Fact>]
@@ -506,6 +509,7 @@ let ``tests completed sum over test projects, and a project's fixed costs are li
                     FreshUnits = 5
                     PeakMemory = 7L <<< 20
                     Restarts = 1
+                    Incomplete = None
                     Mutants = TimeSpan.FromMilliseconds 2125.0
                 }
         ],
@@ -537,6 +541,91 @@ let ``a covered mutant no project ran is Ignored, not NoCoverage, and a survivor
     let mixed = byId (build [ t1; t3 ] Map.empty)
     Assert.Equal(Ignored, mixed["4"].Status)
 
+/// A test project's result, stopped: it reaches `reaching`, and `ran` have verdicts.
+let private stopped name (reaching: int list) (ran: (int * Status) list) =
+    let outcomes =
+        (ran |> List.map (fun (id, s) -> id, s, "ran"))
+        @ [
+            for id in reaching do
+                if not (ran |> List.exists (fun (r, _) -> r = id)) then
+                    id, Status.Pending, "not run: interrupted"
+        ]
+
+    let r = run name outcomes (reaching |> List.map (fun id -> id, [])) []
+
+    { r with
+        Result =
+            ProjectResult(
+                r.Result.TestAssembly,
+                3,
+                r.Result.ColdBaseline,
+                r.Result.Covered,
+                r.Result.OncePerProcess,
+                r.Result.TestsReaching,
+                [
+                    for o in r.Result.Outcomes ->
+                        if o.Status = Status.Pending then
+                            MutantOutcome(o.Id, o.Status, TimeSpan.Zero, RunMode.None, o.Note)
+                        else
+                            o
+                ]
+                |> List,
+                0,
+                Incomplete = "interrupted"
+            )
+    }
+
+[<Fact>]
+let ``a mutant a stopped test project didn't run is Pending, unless another detected it`` () =
+    let t1 =
+        run
+            "T1"
+            [
+                1, Status.Survived, "3 tests"
+                2, Status.Killed, "1 failed"
+                3, Status.NoCoverage, "no test reaches it"
+            ]
+            [ 1, []; 2, [] ]
+            []
+
+    let report =
+        build [ t1; stopped "T2" [ 1; 2; 3; 4 ] [ 4, Status.Survived ] ] Map.empty
+
+    let m = byId report
+    Assert.Equal(Pending, m["1"].Status)
+    Assert.Equal(Some "not run: interrupted; it survived T1", m["1"].StatusReason)
+    Assert.Equal(Killed, m["2"].Status)
+    Assert.Equal(Pending, m["3"].Status)
+    Assert.Equal(None, m["3"].Duration)
+    Assert.Equal(Survived, m["4"].Status)
+    Assert.True(isPartial report)
+    Assert.Equal<string option list>([ None; Some "interrupted" ], report.TestProjects |> List.map _.Incomplete)
+    Assert.Equal(None, (m["3"].Costs |> List.exactlyOne).Run)
+
+[<Fact>]
+let ``a mutant left over is Pending, not outside the per-class sample`` () =
+    let m = byId (build [ stopped "T1" [ 1; 2 ] [] ] Map.empty)
+    Assert.Equal((Pending, Some "not run: interrupted"), (m["1"].Status, m["1"].StatusReason))
+
+[<Fact>]
+let ``a compile error says what the compiler did`` () =
+    let cause: Rollback.CompileError =
+        {
+            File = "A.fs"
+            Line = 1
+            Column = 2
+            Code = "FS0001"
+            Message = "The type 'int' does not match"
+        }
+
+    let m =
+        byId (Results.build root Sample.thresholds generation (Map [ 5, cause ]) [] Map.empty)
+
+    Assert.Equal(
+        Some "rolled back: the instrumented build didn't compile with it (FS0001: The type 'int' does not match)",
+        m["5"].StatusReason
+    )
+
 [<Fact>]
 let ``with --sample, a linked file's copy outside the sample doesn't withhold the other copy's survival`` () =
     // Mutant 1 survived in T1; its copy, 6 in T2 (a file linked into two projects), wasn't in the sample.
@@ -556,6 +645,6 @@ let ``with --sample, a linked file's copy outside the sample doesn't withhold th
     let t2 = run "T2" [] [ 6, [ "b" ] ] []
 
     let m =
-        byId (Results.build root Sample.thresholds linked [ t1; t2 ] (Map [ 6, "not in the sample" ]))
+        byId (Results.build root Sample.thresholds linked Map.empty [ t1; t2 ] (Map [ 6, "not in the sample" ]))
 
     Assert.Equal(Survived, m["1"].Status)

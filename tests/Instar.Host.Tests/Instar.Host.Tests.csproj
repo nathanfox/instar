@@ -8,5 +8,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Instar.Host/Instar.Host.csproj" />
+    <!-- Run as a user's test application, from its own output folder. -->
+    <ProjectReference Include="../Instar.Host.Subject/Instar.Host.Subject.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
 </Project>

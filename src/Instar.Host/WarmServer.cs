@@ -12,7 +12,8 @@ internal sealed class WarmServer(
     string testAssembly,
     ControlFile control,
     HostOptions options,
-    FirstFailure firstFailure) : IAsyncDisposable
+    FirstFailure firstFailure,
+    CancellationToken stop) : IAsyncDisposable
 {
     private MtpSession? _session;
     private TimeSpan _timeout = TimeSpan.FromSeconds(10);
@@ -28,6 +29,13 @@ internal sealed class WarmServer(
 
     /// <summary>How many times the process was restarted.</summary>
     public int Restarts { get; private set; }
+
+    /// <summary>
+    /// True when the baseline of the last restart failed: the tests that were cut off may have left something behind that
+    /// breaks the others, or the process is at fault. The caller finds out which, and calls
+    /// <see cref="RestartAgainAsync" /> before any other run.
+    /// </summary>
+    public bool Suspect { get; private set; }
 
     /// <summary>True once a restart has failed: the caller should finish the run cold.</summary>
     public bool Broken { get; private set; }
@@ -84,7 +92,7 @@ internal sealed class WarmServer(
         {
             baseline = await RunAsync(null, options.BaselineTimeout);
         }
-        catch (Exception e) when (abort.IsCancellationRequested && e is not OperationCanceledException)
+        catch (Exception e) when (abort.IsCancellationRequested && !stop.IsCancellationRequested && e is not OperationCanceledException)
         {
             throw new OperationCanceledException("the warm server was stopped during its baseline", e, abort);
         }
@@ -192,7 +200,7 @@ internal sealed class WarmServer(
                     (finals, elapsed) = await RunAsync([name], _timeout);
                 }
             }
-            catch (Exception e) when (e is not FrameworkFailureException)
+            catch (Exception e) when (e is not FrameworkFailureException && !stop.IsCancellationRequested)
             {
                 // Real-world trial: a test that hangs when run alone in this process (FSharpLint's FunctionalTest);
                 // or one that crashes it. Its mutants run the full suite; restart so the next test starts from a
@@ -201,6 +209,7 @@ internal sealed class WarmServer(
                 var what = e is TimeoutException ? $"timed out alone after {_timeout.TotalSeconds:F0} s"
                     : $"crashed the test process alone ({e.GetType().Name}, {(await DiedAsync($"per-test coverage of '{uid}'")).Exit})";
                 options.Log($"  per-test coverage: '{uid}' {what}; {await RecoverAsync()}; the {reached.Count} mutants it reached run the full suite");
+                if (Suspect) await RestartAgainAsync();
                 control.ClearHits();
                 result[uid] = new SoloRun(uid, reached, null, selector, []);
                 if (Broken)
@@ -246,9 +255,10 @@ internal sealed class WarmServer(
                 (finals, _) = await RunAsync(uids.Select(u => _names.GetValueOrDefault(u, u)).Distinct().ToList(), _timeout);
             }
         }
-        catch (Exception e) when (e is not FrameworkFailureException)
+        catch (Exception e) when (e is not FrameworkFailureException && !stop.IsCancellationRequested)
         {
             options.Log($"  per-test coverage: a group of {uids.Count} tests failed together ({e.GetType().Name}); {await RecoverAsync()}; its tests run alone");
+            if (Suspect) await RestartAgainAsync();
             if (Broken) throw new FrameworkFailureException("per-test coverage: the test process could not be restarted after a group of tests failed together");
             return null;
         }
@@ -275,7 +285,7 @@ internal sealed class WarmServer(
         TimeSpan? longest = null)
     {
         var first = await TryMutantAsync(id, selectors, timeout, expectedCount, longest);
-        if (first.Crash is not { } crash || first.Killed || Broken) return (first.Outcome, first.Executed, first.Killed);
+        if (first.Crash is not { } crash || first.Killed || Suspect) return (first.Outcome, first.Executed, first.Killed);
 
         var again = await TryMutantAsync(id, selectors, timeout, expectedCount, longest);
         // The retry decides, whether its site ran included: the first try is the one in doubt.
@@ -310,7 +320,7 @@ internal sealed class WarmServer(
             return (new MutantOutcome(id, MutantStatus.Timeout, e.After, RunMode.Warm, $"{e.Why}; " + await RecoverAsync())
             { Limit = limit, StallLimit = stall, StalledAt = e.StalledAt }, ran, null, false);
         }
-        catch (Exception e)
+        catch (Exception e) when (!stop.IsCancellationRequested)
         {
             // The process died mid-run (stack overflow, crash) or the connection broke: the mutant changed behaviour,
             // if its site ran.
@@ -351,7 +361,7 @@ internal sealed class WarmServer(
             {
                 (check, _) = await RunAsync(selectors, limit);
             }
-            catch (Exception e)
+            catch (Exception e) when (!stop.IsCancellationRequested)
             {
                 return (new MutantOutcome(id, MutantStatus.Ignored, elapsed, RunMode.Warm,
                     $"a test failed outside any test, and the check with no mutant active failed too ({e.GetType().Name}; {await RecoverAsync()}), so no verdict")
@@ -391,26 +401,45 @@ internal sealed class WarmServer(
         + $"its standard error ends:\n    {error.Replace("\n", "\n    ")}";
 
     /// <summary>
-    /// Restarts the process with no mutant active and runs one baseline in it. Never throws: a failure marks the
-    /// server Broken.
+    /// Restarts the process with no mutant active and runs one baseline in it. Throws only once the run is being
+    /// stopped: a failure makes the server <see cref="Suspect" />.
     /// </summary>
     private async Task<string> RecoverAsync()
     {
+        if (await RestartProblemAsync() is not { } problem) return "restarted";
+        Suspect = true;
+        options.Log($"  {problem}");
+        return "restarted, but the tests then failed with no mutant active";
+    }
+
+    /// <summary>
+    /// Restarts a <see cref="Suspect" /> server once more. A failure now marks it <see cref="Broken" />.
+    /// </summary>
+    public async Task RestartAgainAsync()
+    {
+        var problem = await RestartProblemAsync();
+        Suspect = false;
+        if (problem is null) return;
+        Broken = true;
+        options.Log($"  {problem}, again; the remaining mutants run cold");
+    }
+
+    /// <summary>Restarts the process and runs the baseline in it: what's wrong with that, if anything.</summary>
+    private async Task<string?> RestartProblemAsync()
+    {
+        stop.ThrowIfCancellationRequested();
         control.SetActive(-1);
         try
         {
             await RestartAsync();
-            var (finals, _) = await RunAsync(null, _timeout);
-            var states = finals.Values.ToList();
-            if (states.Any(IsFailure) || states.Count < _expectedTests)
-                throw new InvalidOperationException($"baseline after restart: {states.Count(IsFailure)} failed, {states.Count}/{_expectedTests} results");
-            return "restarted";
+            var states = (await RunAsync(null, _timeout)).Finals.Values.ToList();
+            return states.Any(IsFailure) || states.Count < _expectedTests
+                ? $"baseline after restart: {states.Count(IsFailure)} failed, {states.Count}/{_expectedTests} results"
+                : null;
         }
-        catch (Exception e)
+        catch (Exception e) when (!stop.IsCancellationRequested)
         {
-            Broken = true;
-            options.Log($"  restart failed ({e.GetType().Name}: {e.Message}); the remaining mutants run cold");
-            return "restart failed";
+            return $"restart failed ({(e is RunStoppedException r ? $"the baseline {r.Why}" : $"{e.GetType().Name}: {e.Message}")})";
         }
     }
 
@@ -425,7 +454,7 @@ internal sealed class WarmServer(
     private Task<SessionRun> RunAsync(IReadOnlyCollection<string>? selectors, TimeSpan timeout, TimeSpan? stall = null,
         FirstFailureStop atFailure = FirstFailureStop.None) =>
         (_session ?? throw new InvalidOperationException("the test process isn't running"))
-        .RunAsync(selectors, timeout, _names, stall, options.Stalls == Stalls.Stop, atFailure);
+        .RunAsync(selectors, timeout, _names, stall, options.Stalls == Stalls.Stop, atFailure, stop);
 
     private async Task LaunchAsync()
     {
@@ -434,7 +463,7 @@ internal sealed class WarmServer(
             ["INSTAR_MUTANT_FILE"] = control.Path,
         };
         firstFailure.AddTo(environment);
-        var session = await MtpSession.LaunchAsync(testAssembly, environment);
+        var session = await MtpSession.LaunchAsync(testAssembly, environment, stop);
         lock (_sessionGate) _session = session;
     }
 
@@ -474,7 +503,8 @@ internal sealed class WarmServer(
 
     public async ValueTask DisposeAsync()
     {
-        if (_session is not null) await _session.ExitAsync(TimeSpan.FromSeconds(10));
+        // A clean exit, unless the run is being stopped: its tests can be running still.
+        if (_session is not null && !stop.IsCancellationRequested) await _session.ExitAsync(TimeSpan.FromSeconds(10));
         await StopAsync();
     }
 }

@@ -34,10 +34,27 @@ let private inheritedMsbuild =
 /// How long to wait for a finished process's output to end.
 let private drainLimit = TimeSpan.FromSeconds 5.0
 
+/// What stops the commands run by the current flow of control (`stoppable`): ambient, as a command can be many calls
+/// down, in parallel evaluations too.
+let private stopping = Threading.AsyncLocal<Threading.CancellationToken>()
+
+/// Runs `work` with the commands it runs killed, and no further one started, once `stop` is cancelled: those commands
+/// fail, and starting another throws OperationCanceledException.
+let stoppable (stop: Threading.CancellationToken) (work: unit -> 'a) : 'a =
+    let before = stopping.Value
+    stopping.Value <- stop
+
+    try
+        work ()
+    finally
+        stopping.Value <- before
+
 /// Runs `dotnet` (the first on PATH, as for the user's own builds and for project loading) with the arguments in
 /// `workingDirectory`, and waits for it, at most `timeout`: then the process tree it started is killed. The terminal
 /// logger is off so that MSBuild's errors come one per line, and messages are in English, since rollback reads them.
 let run (workingDirectory: string) (timeout: TimeSpan) (arguments: string list) =
+    let stop = stopping.Value
+    stop.ThrowIfCancellationRequested()
     let info = ProcessStartInfo("dotnet", arguments)
     info.WorkingDirectory <- workingDirectory
     info.RedirectStandardOutput <- true
@@ -80,12 +97,20 @@ let run (workingDirectory: string) (timeout: TimeSpan) (arguments: string list) 
     proc.BeginOutputReadLine()
     proc.BeginErrorReadLine()
 
+    // Only through the handle that started it.
+    let kill () =
+        try
+            proc.Kill(entireProcessTree = true)
+        with _ ->
+            () // it has ended, or part of its tree has
+
+    use _ = stop.Register kill
+
     let timedOut =
         if proc.WaitForExit timeout then
             false
         else
-            // Only through the handle that started it.
-            proc.Kill(entireProcessTree = true)
+            kill ()
             proc.WaitForExit drainLimit |> ignore
             true
 

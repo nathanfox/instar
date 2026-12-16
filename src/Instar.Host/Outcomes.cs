@@ -20,6 +20,12 @@ public enum MutantStatus
 
     /// <summary>Not run: no verdict could be trusted (see the note).</summary>
     Ignored,
+
+    /// <summary>
+    /// Not run yet, as the run was stopped or the test project can't give verdicts (see the note): another run could
+    /// decide it (M2 decision D9).
+    /// </summary>
+    Pending,
 }
 
 /// <summary>How a mutant was run.</summary>

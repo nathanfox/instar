@@ -26,6 +26,7 @@ let private ofHost =
     | Instar.Host.MutantStatus.RuntimeError -> RuntimeError
     | Instar.Host.MutantStatus.NoCoverage -> NoCoverage
     | Instar.Host.MutantStatus.Ignored -> Ignored
+    | Instar.Host.MutantStatus.Pending -> Pending
     | other -> invalidArg "status" $"Unknown mutant status {other}."
 
 let private ofHostClass =
@@ -54,25 +55,27 @@ let private runOf (o: MutantOutcome) =
         Elapsed = o.Elapsed
     }
 
-/// Whether a test project ran the mutant: not when no test of the project reaches it (NoCoverage).
+/// Whether a test project ran the mutant: not when no test of the project reaches it (NoCoverage), or when it was left
+/// over (Pending).
 let private tested (o: MutantOutcome) =
     o.Mode <> RunMode.None && o.Status <> Instar.Host.MutantStatus.NoCoverage
 
 /// How one mutant's outcomes in several test projects combine: the strongest detection wins, the real-world trial's
 /// rule, which the acceptance verdicts were recorded with. RuntimeError ranks as a detection there (the mutant crashed
-/// a test run), as in the acceptance classes, though the score, following the schema's metrics, leaves it out. A
-/// withheld verdict (Ignored) outranks Survived, since a mutant counts as a survivor only when every test project that
-/// reaches it ran it (product plan §6.2).
+/// a test run), as in the acceptance classes, though the score, following the schema's metrics, leaves it out. A test
+/// project that hasn't run it (Pending, M2 decision D9) or withheld its verdict (Ignored) outranks Survived, since a
+/// mutant counts as a survivor only when every test project that reaches it ran it (product plan §6.2); and Pending
+/// outranks Ignored, as only another run can settle it.
 let private rank =
     function
     | Killed -> 0
     | Timeout -> 1
     | RuntimeError -> 2
-    | Ignored -> 3
-    | Survived -> 4
-    | NoCoverage -> 5
-    | CompileError
-    | Pending -> 6
+    | Pending -> 3
+    | Ignored -> 4
+    | Survived -> 5
+    | NoCoverage -> 6
+    | CompileError -> 7
 
 /// "linux", "darwin" or "win32", as Node names them (the schema's examples).
 let private platform () =
@@ -132,12 +135,14 @@ let instar () =
     }
 
 /// The report for a run. `notRun` gives the mutants deliberately left out of it (such as those outside a sample),
-/// with the reason: they are Ignored, so they don't count towards the score. A mutant no test project ran is
-/// NoCoverage; a rolled-back site's mutants are CompileError.
+/// with the reason: they are Ignored, so they don't count towards the score. A mutant no test project reaches is
+/// NoCoverage; a rolled-back site's mutants are CompileError, with the compile error `rolledBack` has for the site. A
+/// mutant that a test project was stopped before running is Pending, unless another detected it (M2 decision D9).
 let build
     (root: string)
     (thresholds: Thresholds)
     (generation: Generation.Generation)
+    (rolledBack: Map<int, Rollback.CompileError>)
     (runs: TestRun list)
     (notRun: Map<int, string>)
     : Report =
@@ -206,14 +211,25 @@ let build
 
         let status, reason, duration =
             match live, ranAll with
-            | [], _ -> CompileError, "rolled back: the instrumented build didn't compile with it", None
+            | [], _ ->
+                let cause =
+                    same
+                    |> List.tryPick (fun (s, _, _) -> rolledBack |> Map.tryFind s.Id)
+                    |> Option.map (fun e -> $" ({e.Code}: {e.Message})")
+                    |> Option.defaultValue ""
+
+                CompileError, $"rolled back: the instrumented build didn't compile with it{cause}", None
             | _, [] ->
                 match live |> List.tryPick (fun id -> Map.tryFind id notRun) with
                 | Some why -> Ignored, why, None
                 | None when not covering.IsEmpty -> Ignored, perClassReason, None
                 | None -> NoCoverage, "no test project ran it", None
             // Only NoCoverage from the projects that don't reach it, while those that do skipped it.
-            | _, ran when not covering.IsEmpty && ran |> List.forall (fun (_, o) -> not (tested o)) ->
+            | _, ran when
+                not covering.IsEmpty
+                && ran
+                   |> List.forall (fun (_, o) -> not (tested o) && o.Status <> Instar.Host.MutantStatus.Pending)
+                ->
                 Ignored, perClassReason, None
             | _, ran ->
                 let combined = ran |> List.map (fun (run, o) -> run, o, ofHost o.Status)
@@ -223,10 +239,26 @@ let build
                     [
                         for run, o, s in combined do
                             if s = best then
-                                if runs.Length = 1 then o.Note else $"{run.Name}: {o.Note}"
+                                // An interrupt stops every project alike: which had the mutant left says nothing.
+                                if runs.Length = 1 || (s = Pending && not run.Result.Failed) then
+                                    o.Note
+                                else
+                                    $"{run.Name}: {o.Note}"
                     ]
 
-                let total = ran |> List.sumBy (fun (_, o) -> o.Duration.Ticks) |> TimeSpan.FromTicks
+                let total =
+                    if ran |> List.exists (snd >> tested) || best = NoCoverage then
+                        Some(ran |> List.sumBy (fun (_, o) -> o.Duration.Ticks) |> TimeSpan.FromTicks)
+                    else
+                        None
+
+                // Not run everywhere, and survived where it was: worth knowing.
+                let survivedIn =
+                    match combined |> List.filter (fun (_, _, s) -> best = Pending && s = Survived) with
+                    | [] -> ""
+                    | some ->
+                        survivedOthers
+                        + (some |> List.map (fun (r, _, _) -> r.Name) |> String.concat ", ")
 
                 // A survivor only when every test project that reaches it ran it (product plan §6.2.7).
                 if best = Survived && not skipped.IsEmpty then
@@ -234,9 +266,9 @@ let build
 
                     Ignored,
                     $"survived the test projects that ran it, but {names} reaches it and didn't run it (outside its per-class sample), so no verdict",
-                    Some total
+                    total
                 else
-                    best, String.concat "; " (List.distinct reasons), Some total
+                    best, String.concat "; " (List.distinct reasons) + survivedIn, total
 
         {
             Id = string (List.min ids)
@@ -363,6 +395,7 @@ let build
                         FreshUnits = run.Result.FreshUnits
                         PeakMemory = run.Result.PeakMemory
                         Restarts = run.Result.Restarts
+                        Incomplete = Option.ofObj run.Result.Incomplete
                         Mutants =
                             run.Result.Outcomes
                             |> Seq.sumBy (fun o -> o.Elapsed.Ticks)

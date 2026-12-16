@@ -340,13 +340,13 @@ public class HostTests
     }
 
     [Fact]
-    public async Task A_project_stopped_by_another_starts_no_test_process()
+    public async Task A_project_of_a_run_already_stopped_starts_no_test_process()
     {
-        // M2 T6: when one test project of a run can't produce verdicts, the others are cancelled.
         using var stop = new CancellationTokenSource();
         await stop.CancelAsync();
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => ProjectRunner.RunAsync(
-            Path.Combine(NewFolder(), "Missing.Tests.dll"), [1], 2, NewFolder(), new HostOptions(), null, stop.Token));
+        var result = await ProjectRunner.RunAsync(
+            Path.Combine(NewFolder(), "Missing.Tests.dll"), [1], 2, NewFolder(), new HostOptions(), null, stop.Token);
+        Assert.Equal(MutantStatus.Pending, Assert.Single(result.Outcomes).Status);
     }
 
     [Fact]

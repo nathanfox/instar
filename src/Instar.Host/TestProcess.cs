@@ -20,11 +20,13 @@ public static class TestProcess
 
     /// <summary>
     /// Runs the test application with the environment, and waits at most <paramref name="timeout" />: then the process
-    /// tree it started is killed, through the handle that started it.
+    /// tree it started is killed, through the handle that started it. <paramref name="cancel" /> kills it too, and throws
+    /// <see cref="OperationCanceledException" />.
     /// </summary>
     public static async Task<Result> RunAsync(string testAssembly, IReadOnlyDictionary<string, string?> environment,
-        TimeSpan timeout)
+        TimeSpan timeout, CancellationToken cancel = default)
     {
+        cancel.ThrowIfCancellationRequested();
         var info = new ProcessStartInfo("dotnet", [testAssembly])
         {
             WorkingDirectory = System.IO.Path.GetDirectoryName(testAssembly)!,
@@ -41,7 +43,8 @@ public static class TestProcess
         var errText = new StringBuilder();
         var output = Pump(process.StandardOutput, outText);
         var error = Pump(process.StandardError, errText);
-        using var cts = new CancellationTokenSource(timeout);
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancel);
+        cts.CancelAfter(timeout);
         using var sampling = new CancellationTokenSource();
         var peak = Sample(process, sampling.Token);
         try
@@ -64,6 +67,7 @@ public static class TestProcess
         {
             await sampling.CancelAsync();
             process.Kill(entireProcessTree: true);
+            cancel.ThrowIfCancellationRequested();
             return new Result(-1, watch.Elapsed, true, Joined(outText, errText), await peak);
         }
     }

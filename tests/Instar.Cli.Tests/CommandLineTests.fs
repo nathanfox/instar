@@ -2,6 +2,7 @@ module Instar.Cli.Tests.CommandLineTests
 
 open System
 open System.IO
+open System.Threading
 open Xunit
 open Instar.Cli
 
@@ -83,6 +84,7 @@ let ``exit codes are distinct`` () =
             ExitCode.UsageError
             ExitCode.NotImplemented
             ExitCode.CannotRun
+            ExitCode.Interrupted
         ]
 
     Assert.Equal(codes.Length, List.distinct codes |> List.length)
@@ -262,3 +264,18 @@ let ``--output naming an existing folder leaves its .gitignore alone, and each r
         Assert.Equal(ExitCode.CannotRun, CommandLine.runIn dir out err [| "run"; "--full"; "--output"; "." |])
         Assert.Equal("bin/\n", File.ReadAllText(Path.Combine(dir, ".gitignore")))
         Assert.Equal(2, Directory.GetDirectories(Path.Combine(dir, "runs")).Length))
+
+[<Fact>]
+let ``a run interrupted before any mutant was tested says there's no report, and exits with 130`` () =
+    withTempDir "instar-cli-" (fun dir ->
+        File.WriteAllText(Path.Combine(dir, "Empty.slnx"), "<Solution />")
+        use interrupt = new CancellationTokenSource()
+        interrupt.Cancel()
+        use out = new StringWriter()
+        use err = new StringWriter()
+
+        let code =
+            CommandLine.runInterruptible interrupt.Token dir out err [| "run"; "--full" |]
+
+        Assert.Equal(ExitCode.Interrupted, code)
+        Assert.Equal("Interrupted before any mutant was tested, so there's no report.", err.ToString().TrimEnd()))

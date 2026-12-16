@@ -158,6 +158,7 @@ let full =
                     FreshUnits = 4
                     PeakMemory = 3L <<< 20
                     Restarts = 1
+                    Incomplete = Some "interrupted"
                     Mutants = TimeSpan.FromMilliseconds 13.0
                 }
             ]

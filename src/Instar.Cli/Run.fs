@@ -5,6 +5,8 @@ open System
 open System.Diagnostics
 open System.IO
 open System.Text.Json.Nodes
+open System.Threading
+open System.Threading.Tasks
 open Instar.Build
 open Instar.Config
 open Instar.Config.Settings
@@ -18,6 +20,8 @@ type private Stop =
     | CannotRun of problems: string list
     /// The run needs an option it wasn't given (exit 2): changed code outside a git repository needs --full.
     | NeedsOption of problem: string
+    /// Ctrl+C before any mutant had a verdict (exit 130): there's nothing to report.
+    | Interrupted
 
 /// Steps that may stop the run, in order: each `let!` and `do!` ends it at the first `Error`. (A computation
 /// expression's builder is an object by the language's design.) Deliberately minimal: no `For`, `While`, `Using`,
@@ -54,41 +58,47 @@ let private traverse (f: 'a -> Result<'b, 'e>) (items: 'a list) : Result<'b list
 
     go [] items
 
-/// The values of results that ran side by side, or every stop among them: a run that needs an option says so first,
-/// and the reasons several test projects can't produce verdicts are reported together.
-let private allOrStops (results: Result<'a, Stop> list) : Result<'a list, Stop> =
-    let stops =
-        results
-        |> List.choose (function
-            | Error stop -> Some stop
-            | Ok _ -> None)
-
-    match stops with
-    | [] ->
-        Ok(
-            results
-            |> List.choose (function
-                | Ok v -> Some v
-                | Error _ -> None)
-        )
-    | _ ->
-        stops
-        |> List.tryPick (function
-            | NeedsOption _ as stop -> Some stop
-            | CannotRun _ -> None)
-        |> Option.defaultWith (fun () ->
-            CannotRun(
-                stops
-                |> List.collect (function
-                    | CannotRun problems -> problems
-                    | NeedsOption problem -> [ problem ])
-            ))
-        |> Error
-
 /// The case rule of the file system, for matching paths: by operating system, as macOS and Windows volumes ignore case
 /// by default. A case-sensitive APFS volume is matched as if it ignored case (known, for M2: two projects differing
 /// only in case are reported as one name).
 let ignoreCase = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()
+
+/// The stack of the thread `interruptible` works on: as large as the main thread's on Unix, since the compiler service
+/// and the generator recurse over the user's code.
+let private workStack = 16 <<< 20
+
+/// How long to wait after a Ctrl+C for what it stopped to end, and for a Ctrl+C after a step that failed: a terminal
+/// sends it to the commands Instar runs too, perhaps before Instar has seen it.
+let private interruptWait = TimeSpan.FromMilliseconds 500.0
+
+/// Does work that can't be stopped halfway in a thread of its own, and gives it up when the run is interrupted: the
+/// commands it runs are stopped, and the rest of it ends with Instar.
+let private interruptible (interrupt: CancellationToken) (work: unit -> Result<'a, Stop>) : Result<'a, Stop> =
+    let finished =
+        TaskCompletionSource<Result<'a, Stop>> TaskCreationOptions.RunContinuationsAsynchronously
+
+    let worker =
+        Thread(
+            (fun () ->
+                try
+                    finished.SetResult(Dotnet.stoppable interrupt work)
+                with e ->
+                    finished.SetException e),
+            workStack,
+            IsBackground = true
+        )
+
+    worker.Start()
+
+    try
+        Task.WaitAny([| finished.Task :> Task |], interrupt) |> ignore
+
+        match finished.Task.GetAwaiter().GetResult() with
+        | Error _ when interrupt.CanBeCanceled && interrupt.WaitHandle.WaitOne interruptWait -> Error Interrupted
+        | result -> result
+    with _ when interrupt.IsCancellationRequested ->
+        worker.Join interruptWait |> ignore
+        Error Interrupted
 
 /// How long one restore, build or test-assembly query may take.
 let private buildTimeout = TimeSpan.FromMinutes 30.0
@@ -166,16 +176,15 @@ let private matching (patterns: PathPattern list) (projects: string list) =
             (Glob.toRegex ignoreCase pattern.Pattern)
                 .IsMatch(Path.GetRelativePath(pattern.Base, p).Replace('\\', '/'))))
 
-/// MSBuild's artifacts folder keys build output by project name, so two projects with one name in a build would
-/// overwrite each other's output: an error for each name that clashes.
-let internal checkNames (facts: Discovery.ProjectFacts list) (tests: Discovery.ProjectFacts list) =
+/// The projects a build of `roots` builds, by lower-case path where the file system ignores case: the roots and those
+/// they reference, directly or not, each with the first spelling met.
+let private built (facts: Discovery.ProjectFacts list) (roots: string list) : Map<string, string> =
     // One project can be spelt in two cases where the file system ignores case.
     let key (path: string) =
         if ignoreCase then path.ToLowerInvariant() else path
 
     let byPath = facts |> List.map (fun f -> key f.Path, f) |> Map.ofList
 
-    // The projects in the build, by key, each with the first spelling met.
     let rec closure (seen: Map<string, string>) (pending: string list) =
         match pending with
         | [] -> seen
@@ -189,10 +198,37 @@ let internal checkNames (facts: Discovery.ProjectFacts list) (tests: Discovery.P
 
             closure (seen.Add(key p, p)) (references @ rest)
 
-    let built = closure Map.empty (tests |> List.map _.Path) |> Map.values
+    closure Map.empty roots
 
+/// The mutants a test project may reach, judging by its project references: those in the projects it builds. For one
+/// whose coverage isn't known, so that it doesn't withhold the verdicts of code it has nothing to do with.
+let internal reachable
+    (facts: Discovery.ProjectFacts list)
+    (sites: Generation.NumberedSite list)
+    (testProject: string)
+    (mutants: int list)
+    : int list =
+    // Project names are unique in a build, ignoring case (`checkNames`).
+    let names =
+        built facts [ testProject ]
+        |> Map.values
+        |> Seq.map (fun p -> Path.GetFileNameWithoutExtension(p).ToLowerInvariant())
+        |> Set.ofSeq
+
+    let ids =
+        sites
+        |> List.filter (fun s -> names.Contains(s.Project.ToLowerInvariant()))
+        |> List.collect (Generation.mutants >> List.map fst)
+        |> Set.ofList
+
+    mutants |> List.filter ids.Contains
+
+/// MSBuild's artifacts folder keys build output by project name, so two projects with one name in a build would
+/// overwrite each other's output: an error for each name that clashes.
+let internal checkNames (facts: Discovery.ProjectFacts list) (tests: Discovery.ProjectFacts list) =
     let clashes =
-        built
+        built facts (tests |> List.map _.Path)
+        |> Map.values
         |> Seq.groupBy (fun p -> Path.GetFileNameWithoutExtension(p).ToLowerInvariant())
         |> Seq.filter (fun (_, ps) -> Seq.length ps > 1)
         |> List.ofSeq
@@ -242,7 +278,7 @@ let testTargets (wanted: string option) (targets: (string * string) list) =
     | _ -> targets
 
 /// The settings a report records as its `config`.
-let private config (settings: Settings) (root: string) (seed: int option) =
+let private config (settings: Settings) (root: string) (changed: Changes.Changed option) (seed: int option) =
     let shown (p: PathPattern) =
         Path.GetRelativePath(root, Path.Combine(p.Base, p.Pattern)).Replace('\\', '/')
 
@@ -257,6 +293,13 @@ let private config (settings: Settings) (root: string) (seed: int option) =
 
     settings.ConfigFile
     |> Option.iter (fun f -> o["configFile"] <- JsonValue.Create(Path.GetRelativePath(root, f).Replace('\\', '/')))
+
+    // The scope: mutants outside it aren't in the report (M2 decision D9).
+    match changed with
+    | Some c ->
+        o["since"] <- JsonValue.Create c.BaseRef
+        o["mergeBase"] <- JsonValue.Create c.MergeBase
+    | None -> o["full"] <- JsonValue.Create true
 
     o["mutate"] <- list settings.Mutate
     o["tests"] <- list settings.Tests
@@ -348,6 +391,8 @@ type private Planned =
         /// The .NET SDK the builds use.
         Sdk: string
         Globals: (string * string) list
+        /// What's known of the solution's projects.
+        Facts: Discovery.ProjectFacts list
         Selection: Discovery.Selection
         /// The instrumented code, with the given sites rolled back.
         Generate: Set<int> -> Generation.Generation
@@ -681,19 +726,29 @@ let private plan (version: string) (settings: Settings) (o: Output) : Result<Pla
                         Build = build
                         Sdk = sdk
                         Globals = globals
+                        Facts = facts
                         Selection = selection
                         Generate = generate
                     }
     }
 
-/// The second phase: the instrumented build with rollback, the tests and the reports. Returns the exit code.
+/// How a run that has written its reports ended.
+type private Finished =
+    {
+        ExitCode: int
+        /// Why some test projects couldn't give verdicts, or not all of theirs.
+        Problems: string list
+    }
+
+/// The second phase: the instrumented build with rollback, the tests and the reports.
 let private test
     (settings: Settings)
     (o: Output)
     (runFolder: string)
     (started: Stopwatch)
+    (interrupt: CancellationToken)
     (planned: Planned)
-    : Result<int, Stop> =
+    : Result<Finished, Stop> =
     result {
         let root = settings.WorkingDirectory
         let shown = relativeTo root
@@ -704,30 +759,32 @@ let private test
                 Build = build
                 Sdk = sdk
                 Globals = globals
+                Facts = facts
                 Selection = selection
                 Generate = generate
             } =
             planned
 
-        let instrumented =
-            InstrumentedBuild.build build ignoreCase maxRollbackRounds generate
+        let! instrumented, generation, built =
+            interruptible interrupt (fun () ->
+                let instrumented =
+                    InstrumentedBuild.build build ignoreCase maxRollbackRounds generate
 
-        instrumented.Rounds
-        |> List.iter (fun round -> o.Log(InstrumentedBuild.output round.Step))
+                instrumented.Rounds
+                |> List.iter (fun round -> o.Log(InstrumentedBuild.output round.Step))
 
-        let! generation, built =
-            match instrumented.Outcome with
-            | InstrumentedBuild.Built(g, s) -> Ok(g, s)
-            | InstrumentedBuild.Failed mapping ->
-                Error(
-                    CannotRun(
-                        "the instrumented build failed, and rolling back mutants didn't fix it:"
-                        :: [
-                            for e in mapping.Unmapped |> List.truncate 20 ->
-                                $"  {e.File}({e.Line},{e.Column}): {e.Code}: {e.Message}"
-                        ]
-                    )
-                )
+                match instrumented.Outcome with
+                | InstrumentedBuild.Built(g, s) -> Ok(instrumented, g, s)
+                | InstrumentedBuild.Failed mapping ->
+                    Error(
+                        CannotRun(
+                            "the instrumented build failed, and rolling back mutants didn't fix it:"
+                            :: [
+                                for e in mapping.Unmapped |> List.truncate 20 ->
+                                    $"  {e.File}({e.Line},{e.Column}): {e.Code}: {e.Message}"
+                            ]
+                        )
+                    ))
 
         let dropped = generation.Sites |> List.filter _.Dropped
 
@@ -773,7 +830,8 @@ let private test
                     ]
             }
 
-        let! assemblies = selection.Tests |> traverse assembliesOf |> Result.map List.concat
+        let! assemblies =
+            interruptible interrupt (fun () -> selection.Tests |> traverse assembliesOf |> Result.map List.concat)
 
         let live =
             [
@@ -840,6 +898,8 @@ let private test
                                     yield! Generation.mutants s |> List.map fst
                         ]
                     ),
+                SourceRoot = root,
+                OutputFolder = settings.Output,
                 Log = Action<string> o.Detail
             )
 
@@ -848,11 +908,6 @@ let private test
                 $"{Path.GetFileNameWithoutExtension a.Project} ({a.Framework})"
             else
                 Path.GetFileNameWithoutExtension a.Project
-
-        // Test projects at once (M2 decision D8), sharing the slots, each awaited as a task rather than on a blocked
-        // thread. The first that can't produce verdicts stops the others, whose results would be thrown away with it.
-        // Not disposed, as the builder has no `use`: a token source without a timer holds nothing to release.
-        let stopProjects = new Threading.CancellationTokenSource()
 
         let summarise (a: TestAssembly) (outcome: ProjectResult) (elapsed: TimeSpan) =
             let shortName = shortNameOf a
@@ -870,7 +925,11 @@ let private test
                        "; ")
                 + $"{count MutantStatus.Killed} killed, {count MutantStatus.Survived} survived, "
                 + $"{count MutantStatus.Timeout} timed out, {count MutantStatus.RuntimeError} crashed, "
-                + $"{count MutantStatus.Ignored} without a verdict; {seconds elapsed}"
+                + $"{count MutantStatus.Ignored} without a verdict"
+                + (match count MutantStatus.Pending with
+                   | 0 -> ""
+                   | n -> $", {n} not run: {outcome.Incomplete}")
+                + $"; {seconds elapsed}"
             )
 
             if outcome.FreshCompared > 0 then
@@ -903,7 +962,10 @@ let private test
                 o.Say
                     $"  {shortName}: stalls checked: {timedOut.Length} of {count MutantStatus.Timeout} timeouts stalled first, {saved:F0} s before their time limits; {wrong}"
 
-        let runProject (i: int, a: TestAssembly) : Threading.Tasks.Task<Result<ProjectResult, Stop>> =
+        // Test projects at once (M2 decision D8), sharing the slots, each awaited as a task rather than on a blocked
+        // thread. One that can't give verdicts doesn't stop the others: their verdicts stand, but for the mutants it may
+        // reach too, which aren't survivors while it hasn't run them (M2 decision D9).
+        let runProject (i: int, a: TestAssembly) : Task<ProjectResult> =
             task {
                 // A folder per test application: two frameworks of one project share its file names.
                 let work =
@@ -911,9 +973,26 @@ let private test
 
                 let watch = Stopwatch.StartNew()
 
+                let withoutVerdicts (inShort: string) (why: string) (failed: bool) (left: string seq) =
+                    ProjectResult.WithoutVerdicts(
+                        a.Path,
+                        reachable facts generation.Sites a.Project toRun,
+                        inShort,
+                        why,
+                        failed,
+                        ResizeArray left
+                    )
+
+                let failed (inShort: string) (why: string) =
+                    if assemblies.Length > 1 then
+                        o.Say
+                            $"  {shortNameOf a}: no verdicts: {why}. The other test projects go on; Ctrl+C stops them and keeps their verdicts."
+
+                    withoutVerdicts inShort why true []
+
                 try
                     // Every live mutant goes in, so a sample's report still classes the ones it leaves out (their cost
-                    // profile). The host's two failures are its own exceptions (C#), turned into stops here.
+                    // profile). The host's two failures are its own exceptions (C#), turned into results here.
                     let! outcome =
                         ProjectRunner.RunAsync(
                             a.Path,
@@ -922,29 +1001,25 @@ let private test
                             work,
                             options a.Project,
                             toRun,
-                            stopProjects.Token
+                            interrupt
                         )
 
-                    summarise a outcome watch.Elapsed
-                    return Ok outcome
+                    if outcome.CoverageKnown then
+                        summarise a outcome watch.Elapsed
+                        return outcome
+                    else
+                        return withoutVerdicts outcome.Incomplete outcome.Incomplete false outcome.LeftInSources
                 with
                 | :? BaselineFailedException as e ->
-                    stopProjects.Cancel()
-
                     return
-                        fail
-                            $"{a.Name}: the tests must pass with no mutant active, or no verdict can be trusted: {e.Message}"
-                | :? FrameworkFailureException as e ->
-                    stopProjects.Cancel()
-                    return fail $"{a.Name}: {e.Message}"
-                | :? OperationCanceledException when stopProjects.IsCancellationRequested ->
-                    // Stopped by another project's stop, which says why.
-                    return Error(CannotRun [])
+                        failed
+                            "its tests don't pass with no mutant active"
+                            $"the tests must pass with no mutant active, or no verdict can be trusted: {e.Message}"
+                | :? FrameworkFailureException as e -> return failed "its test framework can't give verdicts" e.Message
                 | e ->
-                    // A bug: stop the others too, and let run's catch-all report it.
-                    stopProjects.Cancel()
-                    Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(e).Throw()
-                    return Error(CannotRun [])
+                    // A bug: the other test projects' verdicts are still good.
+                    o.Log [ string e ]
+                    return failed "Instar failed unexpectedly" $"Instar failed unexpectedly: {e.Message}"
             }
 
         assemblies
@@ -956,10 +1031,41 @@ let private test
 
         let testingStarted = DateTime.UtcNow
 
-        let! outcomes =
-            (List.indexed assemblies |> List.map runProject |> Threading.Tasks.Task.WhenAll).GetAwaiter().GetResult()
-            |> List.ofArray
-            |> allOrStops
+        // Not a `use`, which the builder doesn't have.
+        let stopping =
+            interrupt.Register(fun () ->
+                o.Say
+                    "Interrupted: stopping the tests and writing the report. Ctrl+C again exits at once, without one.")
+
+        let outcomes =
+            try
+                (List.indexed assemblies |> List.map runProject |> Task.WhenAll).GetAwaiter().GetResult()
+                |> List.ofArray
+            finally
+                stopping.Dispose()
+
+        let problems =
+            List.zip assemblies outcomes
+            |> List.filter (fun (_, r) -> r.Failed)
+            |> List.map (fun (a, r) -> $"{a.Name}: {r.Incomplete}")
+
+        outcomes
+        |> List.collect (fun r -> List.ofSeq r.LeftInSources)
+        |> List.distinct
+        |> function
+            | [] -> ()
+            | left ->
+                let files = String.concat ", " left
+                o.Say $"Files that appeared among the sources meanwhile, which the stopped tests may have left: {files}"
+
+        // Nothing to report: no test project got as far as a verdict, or as knowing what its tests reach. (With no mutant
+        // to run, as when every one was rolled back, the report says so.)
+        if
+            (interrupt.IsCancellationRequested || not problems.IsEmpty)
+            && outcomes
+               |> List.forall (fun r -> r.Outcomes |> Seq.forall (fun x -> x.Status = MutantStatus.Pending))
+        then
+            return! Error(if problems.IsEmpty then Interrupted else CannotRun problems)
 
         let runs =
             List.zip assemblies outcomes
@@ -974,9 +1080,11 @@ let private test
 
         let testing = started.Elapsed - setup
 
+        let rolledBackFor = InstrumentedBuild.rollbackCauses instrumented
+
         let report =
-            { Results.build root settings.Thresholds generation runs notRun with
-                Config = Some(config settings root seed)
+            { Results.build root settings.Thresholds generation rolledBackFor runs notRun with
+                Config = Some(config settings root changed seed)
                 Build =
                     Some
                         {
@@ -1004,26 +1112,54 @@ let private test
         |> Option.iter (fun c ->
             o.Say $"The score covers the code changed since {c.BaseRef}; --full covers all the code.")
 
+        if not settings.Tests.IsEmpty then
+            let names = assemblies |> List.map shortNameOf |> String.concat ", "
+
+            o.Say
+                $"The verdicts are those of the tests chosen (--tests, or \"tests\" in instar.json): {names}. Other tests may detect more."
+
         o.Say ""
         o.Say $"Reports: {shown written.Html}"
         o.Say $"         {shown written.Json}"
         o.Say $"Done in {seconds started.Elapsed}."
 
         return
-            if Metrics.belowBreak settings.Thresholds (Metrics.ofReport report) then
-                ExitCode.BelowThreshold
-            else
-                ExitCode.Success
+            {
+                ExitCode =
+                    // The break threshold applies to the verdicts there are, partial or not (M2 decision D9); what cut
+                    // the run short says more.
+                    if interrupt.IsCancellationRequested then
+                        ExitCode.Interrupted
+                    elif not problems.IsEmpty then
+                        ExitCode.CannotRun
+                    elif Metrics.belowBreak settings.Thresholds (Metrics.ofReport report) then
+                        ExitCode.BelowThreshold
+                    else
+                        ExitCode.Success
+                Problems = problems
+            }
     }
 
-/// The run, phase by phase: its exit code, or why it stopped.
-let private execute (version: string) (settings: Settings) (o: Output) (runFolder: string) (started: Stopwatch) =
-    plan version settings o
+/// The run, phase by phase: how it ended, or why it stopped.
+let private execute
+    (version: string)
+    (settings: Settings)
+    (o: Output)
+    (runFolder: string)
+    (started: Stopwatch)
+    (interrupt: CancellationToken)
+    =
+    interruptible interrupt (fun () -> plan version settings o)
     |> Result.bind (function
         | NothingToMutate message ->
             o.Say message
-            Ok ExitCode.Success
-        | Mutants planned -> test settings o runFolder started planned)
+
+            Ok
+                {
+                    ExitCode = ExitCode.Success
+                    Problems = []
+                }
+        | Mutants planned -> test settings o runFolder started interrupt planned)
 
 /// Prepares Instar's folder and claims a run folder, `<output>/runs/<local time>`, by creating its log: a second run
 /// started in the same second gets the next suffix.
@@ -1047,7 +1183,14 @@ let private claimRunFolder (settings: Settings) =
             None)
 
 /// Runs `instar run` with loaded settings, writing progress to `out` and problems to `err`; returns the exit code.
-let run (version: string) (settings: Settings) (out: TextWriter) (err: TextWriter) : int =
+/// `interrupt` (Ctrl+C) stops it: the tests' processes are stopped, and the report has the verdicts so far.
+let run
+    (version: string)
+    (settings: Settings)
+    (interrupt: CancellationToken)
+    (out: TextWriter)
+    (err: TextWriter)
+    : int =
     let started = Stopwatch.StartNew()
 
     match
@@ -1070,11 +1213,24 @@ let run (version: string) (settings: Settings) (out: TextWriter) (err: TextWrite
         // the log. A stop's own reporting stays outside, so a failure while reporting it isn't taken for a bug.
         match
             (try
-                Ok(execute version settings o folder started)
+                Ok(execute version settings o folder started interrupt)
              with e ->
                  Error e)
         with
-        | Ok(Ok code) -> code
+        | Ok(Ok finished) ->
+            for p in finished.Problems do
+                err.WriteLine $"ERROR: {p}"
+                log.WriteLine $"ERROR: {p}"
+
+            if not finished.Problems.IsEmpty then
+                err.WriteLine
+                    $"The report is partial: mutants those test projects may reach count only if other tests detected them. Details: {shownLog}"
+
+            finished.ExitCode
+        | Ok(Error Interrupted) ->
+            log.WriteLine "Interrupted."
+            err.WriteLine "Interrupted before any mutant was tested, so there's no report."
+            ExitCode.Interrupted
         | Ok(Error(NeedsOption problem)) ->
             log.WriteLine $"Stopped: {problem}"
             err.WriteLine $"ERROR: {problem}"
