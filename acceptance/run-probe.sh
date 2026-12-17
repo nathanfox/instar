@@ -7,9 +7,10 @@
 #
 #   <folder>   a test project's instrumented output: in a first reference's results, instrumented/<test project>/debug
 #              (run.fsx). Ids are those of the run the build comes from.
-#   <probe>    an F# script that references the assemblies by name (#r "FSharpLint.Core.dll": the folder is on fsi's
-#              search path) and prints a line "== <scenario>" before each scenario's output. It must print the same
-#              every time when no mutant is active.
+#   <probe>    an F# script that references the assemblies by name (#r "FSharpLint.Core.dll": the folder is on the
+#              compiler's search path) and prints a line "== <scenario>" before each scenario's output. It must print the
+#              same every time when no mutant is active. It's compiled and run as a program of its own, not in `dotnet
+#              fsi`, whose own FSharp.Compiler.Service would take the place of the one a tool was built with.
 #
 # For each mutant: whether the probe reaches its site at all (one it doesn't reach can't show anything), then the
 # scenarios that differ, with the first lines of the difference. Exit code 0 when every mutant was reached and differs, 1
@@ -30,8 +31,22 @@ for id in "$@"; do case "$id" in '' | *[!0-9]*) usage ;; esac; done
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
-# Runs a command for at most $1 seconds, in a process group of its own: `dotnet fsi` runs the script in a child process,
-# so stopping a probe that hangs (a mutant can do that), or Ctrl+C, has to end the whole group. Exit code 142 for a hang.
+# The probe and links to the instrumented assemblies in one folder, where the program finds them.
+mkdir "$work/app" "$work/compiled"
+find "$assemblies" -mindepth 1 -maxdepth 1 -exec ln -s {} "$work/app/" \;
+# The test project's own: a project it builds against can have one too, for another .NET version.
+runtime="$assemblies/$(basename "$(dirname "$assemblies")").runtimeconfig.json"
+[ -f "$runtime" ] || fail "no $(basename "$runtime") in $assemblies: the folder isn't <test project>/debug"
+sdk="$(dotnet --info | sed -n 's/^ *Base Path: *//p' | head -1)"
+[ -f "$sdk/FSharp/fsc.dll" ] || fail "no F# compiler in the SDK folder '$sdk'"
+dotnet "$sdk/FSharp/fsc.dll" --nologo --targetprofile:netcore "--lib:$assemblies" "-r:$assemblies/FSharp.Core.dll" \
+  --target:exe "--out:$work/compiled/InstarProbe.dll" "$probe" > "$work/compiled.txt" 2>&1 ||
+  { cat "$work/compiled.txt" >&2; fail "the probe doesn't compile"; }
+# Only the probe: the compiler puts its FSharp.Core beside it, and must not write through the links.
+mv "$work/compiled/InstarProbe.dll" "$work/app/"
+
+# Runs a command for at most $1 seconds, in a process group of its own, so stopping a probe that hangs (a mutant can do
+# that), or Ctrl+C, also ends the processes it started. Exit code 142 for a hang.
 # shellcheck disable=SC2016 # the script is Perl's: its variables aren't the shell's
 limited='
   my $limit = shift @ARGV;
@@ -45,12 +60,12 @@ limited='
   exit($? & 127 ? 128 + ($? & 127) : $? >> 8);
 '
 
-# The probe's output from its first scenario on (compiler warnings come before it). A mutant may make the probe crash or
+# The probe's output from its first scenario on. A mutant may make the probe crash or
 # hang, which is a difference too, so the exit code goes into the output.
 run_probe() {
   local out=$1 code=0
   shift
-  env "$@" perl -e "$limited" "${INSTAR_PROBE_SECONDS:-120}" dotnet fsi --quiet "--lib:$assemblies" "$probe" > "$work/raw.txt" 2>&1 || code=$?
+  env "$@" perl -e "$limited" "${INSTAR_PROBE_SECONDS:-120}" dotnet exec --runtimeconfig "$runtime" "$work/app/InstarProbe.dll" > "$work/raw.txt" 2>&1 || code=$?
   [ "$code" != 130 ] || exit 130
   { sed -n '/^== /,$p' "$work/raw.txt"; echo "== exit code"; echo "$code"; } > "$out"
   return 0

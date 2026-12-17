@@ -13,8 +13,8 @@ Nothing here runs in CI yet, and M0 runs none of it. M1 and M2 add the runs (bel
 |---|---|---|---|---|---|---|
 | [`argu/`](argu/) | [fsprojects/Argu](https://github.com/fsprojects/Argu) | `8dcad5b` | xUnit v3 | none | 559 mutants | M1 |
 | [`fstoolkit/`](fstoolkit/) | [demystifyfp/FsToolkit.ErrorHandling](https://github.com/demystifyfp/FsToolkit.ErrorHandling) | `05df7b8` | Expecto | yes | 609 mutants (44 changed since) | M1 |
-| [`fsharpx/`](fsharpx/) | [fsprojects/FSharpx.Collections](https://github.com/fsprojects/FSharpx.Collections) | `679bf64` | Expecto + FsCheck, Paket | yes | none (sampled only) | M2 |
-| [`fsharplint/`](fsharplint/) | [fsprojects/FSharpLint](https://github.com/fsprojects/FSharpLint) | `411401e7` | NUnit | yes | none (sampled only) | M2 |
+| [`fsharpx/`](fsharpx/) | [fsprojects/FSharpx.Collections](https://github.com/fsprojects/FSharpx.Collections) | `679bf64` | Expecto + FsCheck, Paket | yes | 3602 mutants (2 can vary) | M2 |
+| [`fsharplint/`](fsharplint/) | [fsprojects/FSharpLint](https://github.com/fsprojects/FSharpLint) | `411401e7` | NUnit | yes | 2200 mutants | M2 |
 
 Each folder holds:
 
@@ -24,10 +24,11 @@ Each folder holds:
 - **`local.patch`** (if any): the trial's changes, copied unchanged from `poc/real-world-trial/repos/`. They make the
   repository build and test on .NET 10 under Microsoft.Testing.Platform, for example by upgrading NUnit 3.14, which
   can't serve a warm process. Each applies cleanly to its pinned commit (checked 2026-12-10).
-- **`expected-verdicts.tsv`** (Argu and FsToolkit): one line per mutant from the trial's reference run.
-- **`additions.tsv`** (Argu, and FSharpx and FSharpLint with their references): mutants the generator gained on purpose since the trial, with the verdicts of the first
+- **`expected-verdicts.tsv`:** one line per mutant from the reference run: the trial's for Argu and FsToolkit, and
+  Instar's own first complete run, of 2026-12-17, for FSharpx.Collections and FSharpLint.
+- **`additions.tsv`** (Argu, FSharpx.Collections and FSharpLint): mutants the generator gained on purpose since the trial, with the verdicts of the first
   run that had them, in the same format. M1 T11b added 10 to Argu: the code in a class's `let` functions, which PoC 2's
-  typed walk skipped. They are compared like the trial's and listed apart from them.
+  typed walk skipped; the same change gave FSharpx 21 and FSharpLint 6. They are compared like the trial's and listed apart from them.
 - **`changes.tsv`** (FsToolkit): trial verdicts that changed since for a recorded cause, in the same format, each
   replacing the trial's verdict for its key; `run.fsx` marks them in its lists. Each must be a trial mutant. FsToolkit's
   44 changed with the F# compiler (below).
@@ -38,6 +39,8 @@ Each folder holds:
   test reaches them (NoCoverage), and sometimes a test does once and then not again, so the verdict is withheld
   (Ignored). Rarely, perhaps in 2% of runs, a test does both times and there's a real verdict. A comparison then fails
   on purpose: check the verdict by hand, and add its status to those allowed if it's right.
+- **`survivor-audit.md`** and **`probe*.fsx`** (FSharpx.Collections and FSharpLint): 20 random survivors of the reference
+  run, each judged by hand, and the scripts that show the real gaps (below).
 
 **Verdicts can depend on the compiler.** For inline and resumable code, the compiler and the build configuration
 decide which compiled path the tests run. SDK 10.0.405's compiler moved 44 of FsToolkit's verdicts from SDK
@@ -132,9 +135,9 @@ sample, [`tools/compare-reports/compare.fsx`](../tools/compare-reports/compare.f
 against the serial run's, mutant by mutant (M2 T6). The runs are long enough to heat a laptop: one repository at a time, with a pause between.
 
 **M2** (cost control): FSharpx.Collections and FSharpLint's Core.Tests must run end to end on the long-run hardware. The
-trial could only sample them: whole-suite runs per mutant projected to many hours (see each `repo.json`'s notes). They
-have no expected verdicts yet. M2's first complete runs become their reference, after a survivor audit like the trial's:
-[below](#a-first-reference-and-its-audit).
+trial could only sample them: whole-suite runs per mutant projected to many hours (see each `repo.json`'s notes). Their
+reference is M2's first complete run of each, on 2026-12-17 (88 min for FSharpLint, 75 for FSharpx.Collections), after a
+survivor audit like the trial's: [below](#a-first-reference-and-its-audit).
 
 **Where the long runs happen** (product plan §11; [M2 decision
 D1](../docs/milestones/m2-cost-control.md#d1-where-the-long-runs-happen), settled 2026-12-13): on an on-demand Azure VM,

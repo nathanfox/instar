@@ -1,0 +1,7 @@
+file	start	end	mutator	replacement	status
+src/FSharpLint.Console/Output.fs	18:41	18:58	String	""	Killed
+src/FSharpLint.Console/Output.fs	23:40	23:41	Equality	<>	Survived
+src/FSharpLint.Console/Output.fs	23:49	23:52	String	""	NoCoverage
+src/FSharpLint.Console/Output.fs	26:54	26:55	Equality	<>	Survived
+src/FSharpLint.Console/Output.fs	26:79	26:82	String	""	Survived
+src/FSharpLint.Console/Output.fs	26:88	26:91	String	""	Survived
