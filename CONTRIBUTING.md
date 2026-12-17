@@ -66,7 +66,7 @@ scripts/benchmark.sh                # install it, run it on both bench/ suites, 
 | `scripts/` | The install check, the benchmark with the installed tool (M1's exit criteria), and the DCO check |
 | `tools/` | Development checks: `compare/` scores a benchmark run; `poc-parity/` shows the generator's output is exactly PoC 2's; `build-check/` runs the build pipeline on a repository and checks it changed nothing outside `.instar` |
 | `bench/` | Benchmark suites with expected mutation verdicts |
-| `acceptance/` | Real repositories, pinned, with the trial's verdicts, and `run.fsx`, which runs the installed tool on one and compares (see its [README](acceptance/README.md)). The runs are long: one at a time, by hand |
+| `acceptance/` | Real repositories, pinned, with the trial's verdicts, and `run.fsx`, which runs the installed tool on one and compares; also the survivor audit's scripts (see its [README](acceptance/README.md)). The runs are long: one at a time, by hand |
 | `poc/` | The proofs of concept and the real-world trial. **Frozen:** they're the record behind the plan, so they aren't changed. Product code is copied into `src/` and improved there |
 | `spikes/` | Short experiments that settled a question for a milestone. Frozen, like `poc/` |
 | `docs/` | Synthesis, product plan, milestones |

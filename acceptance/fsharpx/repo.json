@@ -27,6 +27,7 @@
       "baselineSeconds": 900
     }
   },
+  "trialReport": "poc/real-world-trial/results/fsharpx/20261208-071241/mutation-report.json",
   "reference": null,
   "expected": null,
   "change": "src/FSharpx.Collections/PersistentHashMap.fs:124",

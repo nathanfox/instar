@@ -25,9 +25,11 @@
 #                   suite), Instar's --stalls mode (argu~check: each stalled run recorded, and left to its time limit
 #                   to see whether it would have finished), and Instar's --parallel (fsharplint/20%1: a serial run, to compare a parallel one with),
 #                   and `instar estimate` (argu^first: before the run, to compare it with; fsharpx^only: without the
-#                   run, which then needs no expected verdicts), and a run with a time budget (fsharplint=10m, run.fsx
+#                   run, which then makes no reference), and a run with a time budget (fsharplint=10m, run.fsx
 #                   --budget, M2 exit criterion 5: checked, not compared);
-#                   without a sample the repository needs expected verdicts. @change runs on changed code
+#                   a complete run of a repository without expected verdicts is its first reference (M2 T11):
+#                   checked against exit criterion 1, not compared, and its instrumented builds come back with it for
+#                   the survivor audit's probes. @change runs on changed code
 #                   instead (run.fsx --change repo: repo.json's "change", M2 exit criterion 3). Each run's report also
 #                   gets a cost profile (tools/cost-profile)
 #   --hours         the runs' expected length, for the cost shown and the auto-shutdown time (default 1)
@@ -159,7 +161,7 @@ fi
 
 case "$sdks" in *[!0-9a-z.\ -]* | "") fail "INSTAR_VM_SDKS: expected SDK versions separated by spaces, got '$sdks'" ;; esac
 
-# Each run: an acceptance repository with expected verdicts, and optionally one of the SDKs the VM gets. Checked
+# Each run: an acceptance repository, and optionally one of the SDKs the VM gets. Checked
 # here, before anything is created; they also go into a remote command line, so only plain characters are allowed.
 for spec in "${specs[@]}"; do
   # @change may only end the spec, =<budget>, ^<estimate> and %<processes> come just before it, and ~<stalls> before them; the rest is checked
@@ -226,8 +228,8 @@ for spec in "${specs[@]}"; do
     case "$per_class" in *[!0-9]* | 0*) fail "$spec: the per-class sample must be a whole number from 1" ;; esac
   elif [ "$estimate" = only ] || [ -n "$budget" ]; then
     :
-  elif grep -Eq '"expected": *null' "$root/acceptance/$name/repo.json"; then
-    fail "$name has no expected verdicts yet: run it with a per-class sample ($name/<n>) for the cost profile"
+  elif [ -n "$fresh$stalls" ] && grep -Eq '"expected": *null' "$root/acceptance/$name/repo.json"; then
+    fail "$spec: $name has no expected verdicts yet, and its first reference is a run without +<fresh-tests> or ~<stalls>"
   fi
   if [ -n "$sdk" ]; then
     case " $sdks " in *" $sdk "*) ;; *) fail "$spec: SDK $sdk isn't one the VM gets ($sdks; see INSTAR_VM_SDKS)" ;; esac
@@ -334,7 +336,8 @@ remote 'pgrep -f vm-session.sh > /dev/null || test -f ~/session.done' || fail "t
 log="$out/session.log"
 : > "$log"
 offset=0
-deadline=$shutdown_epoch
+# Ten minutes before the VM shuts itself down: the results of the runs that have ended are still copied back.
+deadline=$((shutdown_epoch - 600))
 failures=0
 session=""
 # Copies the log's new bytes (up to <size> when given) and prints them.
@@ -368,7 +371,7 @@ while :; do
     [ "$failures" -lt 20 ] || { echo "ERROR: lost the VM for 10 minutes" >&2; break; }
   fi
   if [ "$(date +%s)" -gt "$deadline" ]; then
-    echo "ERROR: the session ran past the auto-shutdown time" >&2
+    echo "ERROR: the session is about to reach the auto-shutdown time: copying the results of the runs that have ended" >&2
     break
   fi
 done
@@ -378,9 +381,13 @@ if remote 'tar -czf - -C ~ results session.log' | tar -xzf - -C "$out"; then
   if [ -f "$out/results/summary.tsv" ]; then
     echo
     column -t -s $'\t' < "$out/results/summary.tsv" 2> /dev/null || cat "$out/results/summary.tsv"
-    for comparison in "$out"/results/*/comparison.md; do
+    for comparison in "$out"/results/*/comparison.md "$out"/results/*/reference.md; do
       [ -f "$comparison" ] || continue
       echo "$(basename "$(dirname "$comparison")"): $(grep -m1 '^- \*\*Result:\*\*' "$comparison" | sed 's/.*\*\* //')"
+    done
+    for estimated in "$out"/results/*/estimate.md; do
+      [ -f "$estimated" ] || continue
+      echo "$(basename "$(dirname "$estimated")"): the estimate was off by $(grep -m1 '^- \*\*Off by:\*\*' "$estimated" | sed 's/.*\*\* //')"
     done
     for profile in "$out"/results/*/profile.md; do
       [ -f "$profile" ] || continue

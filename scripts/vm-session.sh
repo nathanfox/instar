@@ -3,8 +3,9 @@
 # ~/feed and acceptance/, global.json and this script to ~/instar. Installs the SDKs and the tool, then runs
 # acceptance/run.fsx for each run given, one after another, and keeps in ~/results:
 #   - machine.txt: the VM's processor, memory, disk, OS and SDKs;
-#   - <run>/: run.fsx's comparison.md (or run.md for a sampled run) and console.txt, Instar's run folder (report,
-#     HTML, log), and profile.md, the report's cost profile (tools/cost-profile);
+#   - <run>/: run.fsx's comparison.md (reference.md and instrumented/ for a first reference, run.md for a sampled
+#     run) and console.txt, Instar's run folder (report, HTML, log), and profile.md, the report's cost profile
+#     (tools/cost-profile);
 #   - summary.tsv: each run's run.fsx exit code and minutes.
 # Ends by writing its exit code to ~/session.done, which vm-run.sh polls for: 0 when every run passed, 1 when a
 # comparison failed, 2 when a step failed.
@@ -129,9 +130,11 @@ for spec in "$@"; do
   # None when run.fsx stopped before making it (a usage error or a refused repository): that run's row still goes in.
   run="$(ls -dt "$work/$name"-*/ 2> /dev/null | head -1 || true)"
   if [ -n "$run" ]; then
-    for f in console.txt comparison.md run.md estimate.txt estimate.md; do
+    for f in console.txt comparison.md reference.md run.md estimate.txt estimate.md; do
       if [ -f "$run$f" ]; then cp "$run$f" "$out/"; fi
     done
+    # A first reference's instrumented builds, for the survivor audit's probes.
+    if [ -d "${run}instrumented" ]; then cp -R "${run}instrumented" "$out/"; fi
     if [ -d "${run}repo/.instar/runs" ]; then cp -R "${run}repo/.instar/runs" "$out/"; fi
   fi
   # The cost profile of the run's report (one run folder per run.fsx run).

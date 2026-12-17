@@ -26,6 +26,7 @@
       "**/FSharpLint.FunctionalTest.fsproj"
     ]
   },
+  "trialReport": "poc/real-world-trial/results/fsharplint/20261208-123533/mutation-report.json",
   "reference": null,
   "expected": null,
   "change": "src/FSharpLint.Core/Rules/Conventions/CyclomaticComplexity.fs:95",

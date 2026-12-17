@@ -25,12 +25,19 @@ Each folder holds:
   repository build and test on .NET 10 under Microsoft.Testing.Platform, for example by upgrading NUnit 3.14, which
   can't serve a warm process. Each applies cleanly to its pinned commit (checked 2026-12-10).
 - **`expected-verdicts.tsv`** (Argu and FsToolkit): one line per mutant from the trial's reference run.
-- **`additions.tsv`** (Argu): mutants the generator gained on purpose since the trial, with the verdicts of the first
+- **`additions.tsv`** (Argu, and FSharpx and FSharpLint with their references): mutants the generator gained on purpose since the trial, with the verdicts of the first
   run that had them, in the same format. M1 T11b added 10 to Argu: the code in a class's `let` functions, which PoC 2's
   typed walk skipped. They are compared like the trial's and listed apart from them.
 - **`changes.tsv`** (FsToolkit): trial verdicts that changed since for a recorded cause, in the same format, each
   replacing the trial's verdict for its key; `run.fsx` marks them in its lists. Each must be a trial mutant. FsToolkit's
   44 changed with the F# compiler (below).
+- **`variable.tsv`** (FSharpx.Collections): mutants whose verdict can't be the same every time, as the statuses allowed
+  for each, comma-separated in the last column. Each must exist, with one of those. FSharpx's two, in
+  `PersistentHashMap.fs`, sit where iterating a map enters a nested node, which needs two keys whose hash codes share
+  their low 5 bits. .NET gives strings new hash codes in each process, so about 9% of processes get there: usually no
+  test reaches them (NoCoverage), and sometimes a test does once and then not again, so the verdict is withheld
+  (Ignored). Rarely, perhaps in 2% of runs, a test does both times and there's a real verdict. A comparison then fails
+  on purpose: check the verdict by hand, and add its status to those allowed if it's right.
 
 **Verdicts can depend on the compiler.** For inline and resumable code, the compiler and the build configuration
 decide which compiled path the tests run. SDK 10.0.405's compiler moved 44 of FsToolkit's verdicts from SDK
@@ -69,6 +76,8 @@ The files are extracted from the frozen reference reports by [`extract-expected.
 dotnet fsi acceptance/extract-expected.fsx \
   poc/real-world-trial/results/argu/20261208-130939/mutation-report.json acceptance/argu/expected-verdicts.tsv
 ```
+
+FSharpx's and FSharpLint's come from Instar's own first complete runs instead ([below](#a-first-reference-and-its-audit)).
 
 | Repository | Reference run | Killed | Survived | No coverage | Timeout | Runtime error |
 |---|---|---|---|---|---|---|
@@ -117,14 +126,15 @@ fresh process with its selected tests, which give the verdict, and with the whol
 differ (M2 exit criterion 2). `--stalls stop|ignore|check` passes the hidden option of that name: `check` records each
 run that goes silent past its stall limit and lets it go on, so one run compares stall detection with the plain time
 limits (M2 T4). `--estimate first` runs `instar estimate` before the run and writes how far off it was to `estimate.md`
-(M2 exit criterion 4); `--estimate only` stops there, and needs no expected verdicts. `--budget <time>` checks a run with a
+(M2 exit criterion 4); `--estimate only` stops there, and makes no reference. `--change` also goes with `--report`, to compare a changed-code run's report later. `--budget <time>` checks a run with a
 time budget: that it ends in time, and is honest about the mutants it left (M2 exit criterion 5). `--parallel <n>` passes Instar's option of that name; with `--parallel 1` and the same
 sample, [`tools/compare-reports/compare.fsx`](../tools/compare-reports/compare.fsx) checks a parallel run's verdicts
 against the serial run's, mutant by mutant (M2 T6). The runs are long enough to heat a laptop: one repository at a time, with a pause between.
 
 **M2** (cost control): FSharpx.Collections and FSharpLint's Core.Tests must run end to end on the long-run hardware. The
 trial could only sample them: whole-suite runs per mutant projected to many hours (see each `repo.json`'s notes). They
-have no expected verdicts yet. M2's first complete runs become their reference, after a survivor audit like the trial's.
+have no expected verdicts yet. M2's first complete runs become their reference, after a survivor audit like the trial's:
+[below](#a-first-reference-and-its-audit).
 
 **Where the long runs happen** (product plan §11; [M2 decision
 D1](../docs/milestones/m2-cost-control.md#d1-where-the-long-runs-happen), settled 2026-12-13): on an on-demand Azure VM,
@@ -143,13 +153,51 @@ scripts/vm-run.sh --hours 3 argu+both fsharplint/60,fresh+both # /<n>,<class> sa
 scripts/vm-run.sh --hours 1 argu~check fstoolkit~check # ~<mode> passes --stalls
 scripts/vm-run.sh --hours 3 fsharplint/20 fsharplint/20%1 # %<n> passes --parallel n: here a parallel and a serial sample
 scripts/vm-run.sh --hours 1 argu@change            # @change: a changed-code run on repo.json's "change" (criterion 3)
+scripts/vm-run.sh --hours 5 fsharplint^first fsharpx^first # ^first: estimated, then run; without expected verdicts, a first reference
 scripts/vm-run.sh --cleanup                         # deletes a session's resource group left behind
 ```
 
-Results land in `.vm-runs/<time>/` (ignored by git): each run's `comparison.md` (or `run.md`), `profile.md`, console
+Results land in `.vm-runs/<time>/` (ignored by git): each run's `comparison.md` (or `reference.md` or `run.md`), `profile.md`, console
 output and Instar run folder,
 the session's log, and `machine.txt` with the VM's processor, memory and SDKs. The script's header lists its checks,
 options and exit codes. Argu's first VM run (M2 T1) passed status for status in 8.4 min, against 5.0 on the laptop.
+
+## A first reference and its audit
+
+A repository without expected verdicts gets them from its first complete run (M2 T11, exit criterion 1):
+
+1. **Run it**, on the VM: `scripts/vm-run.sh --hours <h> <name>^first`. With nothing to compare, `run.fsx` checks the
+   run itself and writes `reference.md`: a `--full` run that ended by itself, built in Debug, every mutant a test
+   reaches with a final verdict, within 3 hours. `estimate.md` has exit criterion 4's comparison. The test projects'
+   instrumented builds come back in `instrumented/`.
+2. **Check the report** against the trial's mutants, on the laptop: none may be missing.
+
+   ```sh
+   dotnet fsi acceptance/run.fsx fsharpx --report <mutation-report.json>
+   ```
+3. **Audit 20 random survivors.** [`sample-survivors.fsx`](sample-survivors.fsx) picks them, the same ones for the same
+   report and seed, and writes a worksheet with each one's change in its context and the tests that ran it:
+
+   ```sh
+   dotnet fsi acceptance/sample-survivors.fsx <mutation-report.json> --out acceptance/fsharpx/survivor-audit.md
+   ```
+
+   Each is judged by hand: a **real gap**, shown through the public API; an **equivalent**, argued from the code; or a
+   **tool error**, a bug to fix before the run can be a reference. For the first, write a probe, a script that references
+   the instrumented assemblies by name and prints `== <scenario>` before each scenario's output, and run it with each
+   mutant active. [`run-probe.sh`](run-probe.sh) says which scenarios change, and whether the probe reaches the mutant at
+   all:
+
+   ```sh
+   acceptance/run-probe.sh <results>/instrumented/FSharpx.Collections.Tests/debug acceptance/fsharpx/probe.fsx 513 514
+   ```
+4. **Record it:** `--record` writes `expected-verdicts.tsv`, and `additions.tsv` with the mutants gained since the trial,
+   and prints what goes in `repo.json`. From then on the repository's runs are compared.
+
+   ```sh
+   dotnet fsi acceptance/run.fsx fsharpx --report <mutation-report.json> --record acceptance/fsharpx
+   ```
+5. **Check earlier changed-code runs** against it: `run.fsx fsharpx --report <its report> --change repo`.
 
 ## Changing a pin or a reference
 

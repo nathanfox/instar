@@ -1,0 +1,3 @@
+file	start	end	mutator	replacement	statuses
+src/FSharpx.Collections/PersistentHashMap.fs	80:41	80:42	Arithmetic	-	NoCoverage,Ignored
+src/FSharpx.Collections/PersistentHashMap.fs	82:29	82:31	Equality	=	NoCoverage,Ignored

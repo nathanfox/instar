@@ -1,5 +1,5 @@
-// Runs Instar on an acceptance repository and compares its verdicts with expected-verdicts.tsv, the trial's, as amended
-// by changes.tsv if present (verdicts that changed since for a recorded cause, such as a compiler update), and with
+// Runs Instar on an acceptance repository and compares its verdicts with expected-verdicts.tsv, its reference run's (the
+// trial's, or for repositories the trial only sampled, Instar's first complete run), as amended by changes.tsv if present (verdicts that changed since for a recorded cause, such as a compiler update), and with
 // additions.tsv if present, mutants gained since on purpose (M1 exit criterion 3; README "How M1 and M2 will run the
 // suite").
 //
@@ -8,14 +8,27 @@
 //                                        [--fresh-tests auto|selected|all|both] [--stalls stop|ignore|check]
 //                                        [--change repo|<file>:<line>]
 //                                        [--parallel <n>] [--estimate first|only] [--budget <time>]
-//   dotnet fsi acceptance/run.fsx <name> --report <mutation-report.json>
+//   dotnet fsi acceptance/run.fsx <name> --report <mutation-report.json> [--change repo|<file>:<line>]
+//   dotnet fsi acceptance/run.fsx <name> --report <mutation-report.json> --record <folder>
 //
 // The first form clones the repository from `--from` (default: its URL in repo.json) into a new folder under
 // `--work` (default: the system's temporary folder, outside this repository, whose build settings would otherwise
 // reach the clone), checks out the pinned commit, applies local.patch, runs the prepare commands, writes `--sdk`
 // into global.json if given, and runs `instar run` with repo.json's test projects, projects to mutate and target
 // framework, and with the Instar settings in repo.json's "config", if any (written to instar.json beside the clone and
-// passed with --config). The second form only compares an existing report (to check the comparison itself).
+// passed with --config). The second form only compares an existing report, with `--change` as that of a changed-code run
+// (M2 T11 checks T8's against the references made later). The third records one as a first reference (below).
+//
+// A repository without expected verdicts (repo.json's "expected" is null) can have a complete run, its **first
+// reference** (M2 T11). There's nothing to compare it with, so it's checked against M2 exit criterion 1 instead: a
+// --full run that ended by itself, in Debug (decision D13), every mutant a test reaches with a final verdict, within
+// 3 hours (D12). `reference.md` says how it went, and `instrumented/` beside it keeps the test projects' instrumented
+// builds, for the survivor audit's probes (sample-survivors.fsx, run-probe.sh). After the audit, `--record
+// acceptance/<name>` writes the report's verdicts to expected-verdicts.tsv there, and the mutants the trial didn't have
+// (repo.json's "trialReport") to additions.tsv, and prints what to put in repo.json.
+//
+// Verdicts that can't be the same every time are listed in variable.tsv, if present: a verdict file whose last column
+// is the statuses allowed, comma-separated. Such a mutant must exist, with one of them.
 //
 // `--sample-per-class` runs at most that many mutants of each cost class in each test project, for M2's cost profile
 // (`--seed`, default 1, repeats the choice; `--sample-class` keeps only the classes listed, comma-separated). Such a
@@ -46,6 +59,8 @@
 //
 // Never push the clones, and never open issues or pull requests from them: the patches are local test fixtures.
 
+#load "reports.fsx"
+
 open System
 open System.Diagnostics
 open System.IO
@@ -60,7 +75,8 @@ let usage () =
     eprintfn "                                       [--sample-per-class <n> [--seed <seed>] [--sample-class <c,...>]]"
     eprintfn "                                       [--fresh-tests auto|selected|all|both] [--stalls stop|ignore|check] [--change repo|<file>:<line>]"
     eprintfn "                                       [--parallel <n>] [--estimate first|only] [--budget <time>]"
-    eprintfn "       dotnet fsi acceptance/run.fsx <name> --report <mutation-report.json>"
+    eprintfn "       dotnet fsi acceptance/run.fsx <name> --report <mutation-report.json> [--change repo|<file>:<line>]"
+    eprintfn "       dotnet fsi acceptance/run.fsx <name> --report <mutation-report.json> --record <folder>"
     exit 2
 
 let args = fsi.CommandLineArgs |> Array.skip 1 |> List.ofArray
@@ -97,6 +113,7 @@ for key in options.Keys do
                     "--parallel"
                     "--estimate"
                     "--budget"
+                    "--record"
                 ]
         )
     then
@@ -202,21 +219,34 @@ let budget =
 
         text, seconds)
 
-if
+/// A complete run of a repository without expected verdicts: its first reference, checked but not compared.
+let firstReference =
     isNull repo["expected"]
     && perClass.IsNone
     && change.IsNone
     && budget.IsNone
     && estimate <> Some "only"
-then
-    fail $"{name} has no expected verdicts yet (M2 records its first complete run as the reference)"
+
+if firstReference && (freshTests.IsSome || stalls.IsSome) then
+    fail $"{name} has no expected verdicts yet, and its first reference is a run with Instar's own choices: no --fresh-tests or --stalls"
+
+if isNull repo["expected"] && change.IsSome && options.ContainsKey "--report" then
+    fail $"{name} has no expected verdicts yet to compare a changed-code run's with"
+
+match options.TryFind "--record" with
+| None -> ()
+| Some _ when not (options.ContainsKey "--report") || change.IsSome -> usage ()
+| Some _ when not firstReference ->
+    fail $"{name} has expected verdicts: changing a reference is done by hand (README, \"Changing a pin or a reference\")"
+| Some folder when not (Directory.Exists folder) -> fail $"--record: no folder {folder}"
+| Some _ -> ()
 
 if not (isNull repo["trialHostArguments"]) && not (strings repo["trialHostArguments"]).IsEmpty then
     fail $"{name}'s repo.json sets trialHostArguments, which this script doesn't translate into Instar options yet"
 
 if
     options.ContainsKey "--report"
-    && [ "--instar"; "--from"; "--work"; "--sdk"; "--sample-per-class"; "--seed"; "--sample-class"; "--fresh-tests"; "--stalls"; "--change"; "--parallel"; "--estimate"; "--budget" ]
+    && [ "--instar"; "--from"; "--work"; "--sdk"; "--sample-per-class"; "--seed"; "--sample-class"; "--fresh-tests"; "--stalls"; "--parallel"; "--estimate"; "--budget" ]
        |> List.exists options.ContainsKey
 then
     usage ()
@@ -625,94 +655,236 @@ let reportPath, workFolder, minutes, sdk =
 
 // ---------- the comparison ----------
 
-let escape (s: string) =
-    s.Replace("\\", "\\\\").Replace("\t", "\\t").Replace("\n", "\\n").Replace("\r", "\\r")
+let readVerdicts (file: string) =
+    match Reports.readVerdicts (Path.Combine(folder, file)) with
+    | Ok rows -> rows
+    | Error e -> fail e
 
-/// Each mutant by key (file, start, end, mutator, replacement), with its status. As extract-expected.fsx keys them.
-let actual =
-    use doc = JsonDocument.Parse(File.ReadAllText reportPath)
+/// A verdict file the repository may lack.
+let readOptional (file: string) =
+    if File.Exists(Path.Combine(folder, file)) then readVerdicts file else []
 
+let reported = Reports.withReport reportPath Reports.mutants
+
+/// Each mutant by key (file, start, end, mutator, replacement), with its status.
+let actual = reported |> List.map (fun m -> Reports.key m, m.Status)
+
+if not (Reports.duplicates actual).IsEmpty then
+    fail $"the report has two mutants with one key: {(Reports.duplicates actual).Head}"
+
+/// Mutants whose verdict can't be the same every time (variable.tsv), with the statuses allowed.
+let variable =
+    readOptional "variable.tsv"
+    |> List.map (fun (k, allowed) -> k, allowed.Split ',' |> List.ofArray)
+    |> Map.ofList
+
+let allowedHere (key: string) (status: string) =
+    variable |> Map.tryFind key |> Option.exists (List.contains status)
+
+let commit = text repo["commit"]
+
+/// The configuration and SDK the report says the code was built with (reports written before M2 D13 don't say).
+let builtWith =
+    Reports.withReport reportPath (fun report ->
+        match report.TryGetProperty "instar" with
+        | true, own ->
+            match own.TryGetProperty "build" with
+            | true, build -> Some(build.GetProperty("configuration").GetString(), build.GetProperty("sdk").GetString())
+            | _ -> None
+        | _ -> None)
+
+/// A list of mutants under a heading, if there are any.
+let section title (rows: string list) =
     [
-        for file in doc.RootElement.GetProperty("files").EnumerateObject() do
-            for m in file.Value.GetProperty("mutants").EnumerateArray() do
-                let location = m.GetProperty "location"
-
-                let position (p: JsonElement) =
-                    $"""{p.GetProperty("line").GetInt32()}:{p.GetProperty("column").GetInt32()}"""
-
-                let replacement =
-                    match m.TryGetProperty "replacement" with
-                    | true, r when r.ValueKind = JsonValueKind.String -> r.GetString()
-                    | _ -> ""
-
-                let key =
-                    String.concat
-                        "\t"
-                        [
-                            file.Name
-                            position (location.GetProperty "start")
-                            position (location.GetProperty "end")
-                            m.GetProperty("mutatorName").GetString()
-                            escape replacement
-                        ]
-
-                key, m.GetProperty("status").GetString()
+        if not rows.IsEmpty then
+            ""
+            $"## {title}"
+            ""
+            yield! rows |> List.map (fun r -> $"- `{r}`")
     ]
 
-/// A verdict file's rows, (key, status), after its header.
-let readVerdicts (file: string) =
-    File.ReadAllLines(Path.Combine(folder, file))
-    |> Array.skip 1
-    |> Array.filter (fun l -> l <> "")
-    |> Array.map (fun l ->
-        match l.LastIndexOf '\t' with
-        | -1 -> fail $"a line of {file} has no tab: {l}"
-        | cut -> l.Substring(0, cut), l.Substring(cut + 1))
-    |> List.ofArray
+// ---------- a first reference: checked against exit criterion 1, not compared ----------
 
-/// The trial's verdicts.
-let trial = readVerdicts (text repo["expected"])
+if firstReference then
+    /// The run's length: measured, or for a report alone, as Instar recorded it.
+    let length =
+        minutes
+        |> Option.defaultWith (fun () ->
+            Reports.withReport reportPath (fun report ->
+                let performance = report.GetProperty "performance"
 
-/// Trial verdicts that changed since for a recorded cause (changes.tsv, same format, the cause in the README and
-/// repo.json's notes): each replaces the trial's verdict for its key, and is listed apart.
-let changes =
-    if File.Exists(Path.Combine(folder, "changes.tsv")) then
-        readVerdicts "changes.tsv"
-    else
-        []
+                [ "setup"; "initialRun"; "mutation" ]
+                |> List.sumBy (fun phase -> performance.GetProperty(phase).GetDouble() / 60000.0)))
 
-let trialKeys = trial |> List.map fst |> Set.ofList
+    /// What M2 decision D12 allows on the long-run VM.
+    let bound = 180.0
 
-match changes |> List.tryFind (fun (k, _) -> not (trialKeys.Contains k)) with
-| Some(k, _) -> fail $"changes.tsv changes a mutant the trial doesn't have: {k}"
+    let unsettled =
+        actual
+        |> List.filter (fun (k, s) -> (s = "Ignored" || s = "Pending") && not (allowedHere k s))
+
+    /// The trial's mutants: its report isn't copied to the VM, where the additions aren't told apart.
+    let trialKeys =
+        match repo["trialReport"] with
+        | null -> None
+        | path ->
+            let path = Path.GetFullPath(Path.Combine(here, "..", text path))
+
+            if File.Exists path then
+                Some(Reports.withReport path Reports.mutants |> List.map Reports.key |> Set.ofList)
+            else
+                None
+
+    let reportedKeys = actual |> List.map fst |> Set.ofList
+
+    let lost =
+        trialKeys |> Option.map (fun keys -> Set.difference keys reportedKeys |> Set.toList) |> Option.defaultValue []
+
+    let added (key: string) = trialKeys |> Option.exists (fun keys -> not (keys.Contains key))
+    let additions, others = actual |> List.partition (fst >> added)
+
+    // What makes the report unfit to be a reference.
+    let unfit =
+        [
+            yield! Reports.withReport reportPath Reports.incomplete
+            match builtWith with
+            | Some("Debug", _) -> ()
+            | Some(configuration, _) -> $"it was built in {configuration}, not Debug (M2 decision D13)"
+            | None -> "it doesn't say what configuration it was built in"
+            if not unsettled.IsEmpty then
+                $"{unsettled.Length} mutants that tests reach have no final verdict"
+            if not lost.IsEmpty then
+                $"{lost.Length} of the trial's mutants are missing"
+            // With a final verdict that variable.tsv doesn't allow, one is listed below, not refused: its code can run
+            // again by chance, and the verdict is then as good as any other.
+            for k in variable.Keys do
+                let shown = k.Replace("\t", "  ")
+
+                if not (reportedKeys.Contains k) then
+                    $"a mutant in variable.tsv is missing: {shown}"
+        ]
+
+    let late = [ if length > bound then $"it took {length:F0} min, more than the {bound:F0} of M2 decision D12" ]
+    let problems = unfit @ late
+    let result = if problems.IsEmpty then "PASS" else "FAIL: " + String.concat "; " problems
+    let ofStatus status = actual |> List.filter (fun (_, s) -> s = status)
+
+    let table title rows =
+        $"| {title} | {List.length rows} | {Reports.counts (rows |> List.map snd)} |"
+
+    let lines =
+        [
+            $"# First reference: {name}"
+            ""
+            $"- **Commit:** `{commit}`"
+            $"- **Report:** `{reportPath}`"
+            $"- **Run time:** {length:F1} min"
+            match sdk |> Option.orElse (builtWith |> Option.map snd) with
+            | Some v -> $"- **SDK:** {v}"
+            | None -> ()
+            match builtWith with
+            | Some(configuration, _) -> $"- **Configuration:** {configuration}"
+            | None -> ()
+            $"- **Result:** {result}"
+            ""
+            "| | Mutants | Statuses |"
+            "|---|---|---|"
+            if trialKeys.IsSome then
+                table "In the trial" others
+                table "Added since" additions
+            table "All" actual
+            if trialKeys.IsNone then
+                ""
+                "The trial's report isn't here, so its mutants aren't told from those added since."
+            yield! section "No final verdict" (unsettled |> List.map (fun (k, s) -> $"""{k.Replace("\t", "  ")}  ({s})"""))
+            yield! section "Missing from the run" (lost |> List.map _.Replace("\t", "  "))
+            yield! section "CompileError (rolled back)" (ofStatus "CompileError" |> List.map (fun (k, _) -> k.Replace("\t", "  ")))
+            yield!
+                section
+                    "Not the same every time (variable.tsv)"
+                    (actual
+                     |> List.filter (fun (k, _) -> variable.ContainsKey k)
+                     |> List.map (fun (k, s) ->
+                         let expected = if allowedHere k s then "" else $"""; variable.tsv has {String.concat " or " variable[k]}"""
+                         $"""{k.Replace("\t", "  ")}  ({s}{expected})"""))
+        ]
+
+    let summary = String.concat "\n" lines + "\n"
+    printfn "\n%s" summary
+
+    // The instrumented builds as the mutants ran in them, for the audit's probes: ids and compiler are the run's own.
+    workFolder
+    |> Option.iter (fun root ->
+        let path = Path.Combine(root, "reference.md")
+        File.WriteAllText(path, summary)
+        printfn "Written: %s" path
+
+        for project in strings repo["build"] |> List.map Path.GetFileNameWithoutExtension do
+            let built = Path.Combine(root, "repo", ".instar", "build", "bin", project)
+
+            if Directory.Exists built then
+                let target = Path.Combine(root, "instrumented", project)
+
+                for file in Directory.GetFiles(built, "*", SearchOption.AllDirectories) do
+                    let copy = Path.Combine(target, Path.GetRelativePath(built, file))
+                    Directory.CreateDirectory(Path.GetDirectoryName copy) |> ignore
+                    File.Copy(file, copy)
+            else
+                printfn "No instrumented build of %s in %s: the audit's probes need one" project built)
+
+    match options.TryFind "--record" with
+    | None -> ()
+    | Some _ when not unfit.IsEmpty -> fail "not recorded: the report can't be a reference (above)"
+    | Some _ when trialKeys.IsNone ->
+        fail "not recorded: repo.json's \"trialReport\" must name the trial's report, to keep the mutants added since apart"
+    | Some target ->
+        Reports.writeVerdicts (Path.Combine(target, "expected-verdicts.tsv")) others
+
+        if not additions.IsEmpty then
+            Reports.writeVerdicts (Path.Combine(target, "additions.tsv")) additions
+
+        let statuses =
+            others
+            |> List.countBy snd
+            |> List.sortBy fst
+            |> List.map (fun (s, n) -> $", \"{s}\": {n}")
+            |> String.concat ""
+
+        printfn "Recorded in %s: %d verdicts, and %d additions. In repo.json, once the audit is done:" target others.Length additions.Length
+        printfn "  \"reference\": { \"run\": \"<where the run is kept>\", \"mutants\": %d%s }," others.Length statuses
+        printfn "  \"expected\": \"expected-verdicts.tsv\","
+
+    exit (if problems.IsEmpty then 0 else 1)
+
+/// The reference run's verdicts: the trial's, or Instar's first complete run's.
+let reference = readVerdicts (text repo["expected"])
+
+/// Verdicts of the reference that changed since for a recorded cause (changes.tsv, same format, the cause in the README and
+/// repo.json's notes): each replaces the reference's verdict for its key, and is listed apart.
+let changes = readOptional "changes.tsv"
+
+let referenceKeys = reference |> List.map fst |> Set.ofList
+
+match changes |> List.tryFind (fun (k, _) -> not (referenceKeys.Contains k)) with
+| Some(k, _) -> fail $"changes.tsv changes a mutant the reference doesn't have: {k}"
 | None -> ()
 
 let changed = changes |> List.map fst |> Set.ofList
 let changedMap = Map.ofList changes
 
 /// Mutants the generator gained since the trial, on purpose, with the verdicts of the first run that had them
-/// (additions.tsv, same format): compared like the trial's, and listed apart from them.
-let additions =
-    if File.Exists(Path.Combine(folder, "additions.tsv")) then
-        readVerdicts "additions.tsv"
-    else
-        []
+/// (additions.tsv, same format): compared like the reference's, and listed apart from them.
+let additions = readOptional "additions.tsv"
 
 let expected =
-    (trial |> List.map (fun (k, s) -> k, changedMap |> Map.tryFind k |> Option.defaultValue s))
+    (reference |> List.map (fun (k, s) -> k, changedMap |> Map.tryFind k |> Option.defaultValue s))
     @ additions
 
-let duplicates (rows: (string * string) list) =
-    rows |> List.countBy fst |> List.filter (fun (_, n) -> n > 1) |> List.map fst
+if not (Reports.duplicates changes).IsEmpty then
+    fail $"changes.tsv lists one key twice: {(Reports.duplicates changes).Head}"
 
-if not (duplicates actual).IsEmpty then
-    fail $"the report has two mutants with one key: {(duplicates actual).Head}"
-
-if not (duplicates changes).IsEmpty then
-    fail $"changes.tsv lists one key twice: {(duplicates changes).Head}"
-
-if not (duplicates expected).IsEmpty then
-    fail $"the expected verdicts list one key twice: {(duplicates expected).Head}"
+if not (Reports.duplicates expected).IsEmpty then
+    fail $"the expected verdicts list one key twice: {(Reports.duplicates expected).Head}"
 
 let actualMap = Map.ofList actual
 let expectedMap = Map.ofList expected
@@ -736,17 +908,21 @@ let both =
     expected
     |> List.choose (fun (k, e) -> actualMap |> Map.tryFind k |> Option.map (fun a -> k, e, a))
 
-let classChanges = both |> List.filter (fun (_, e, a) -> classOf e <> classOf a)
+// A variable verdict is right when it's one of those allowed, whatever the reference run's was.
+let variableOnes, fixedOnes = both |> List.partition (fun (k, _, _) -> variable.ContainsKey k)
+
+let classChanges =
+    (fixedOnes |> List.filter (fun (_, e, a) -> classOf e <> classOf a))
+    @ (variableOnes |> List.filter (fun (k, _, a) -> not (allowedHere k a)))
 
 let detectedMoves =
-    both |> List.filter (fun (_, e, a) -> e <> a && classOf e = classOf a)
+    fixedOnes |> List.filter (fun (_, e, a) -> e <> a && classOf e = classOf a)
 
-let counts (rows: (string * string) list) =
-    rows
-    |> List.countBy snd
-    |> List.sortBy fst
-    |> List.map (fun (s, n) -> $"{s} {n}")
-    |> String.concat ", "
+match variable.Keys |> Seq.tryFind (fun k -> not (expectedMap.ContainsKey k)) with
+| Some k -> fail $"variable.tsv lists a mutant the expected verdicts don't have: {k}"
+| None -> ()
+
+let counts (rows: (string * string) list) = Reports.counts (rows |> List.map snd)
 
 // A changed-code run reports only the change's mutants: the reference's others aren't missing, but it must report
 // some, all in the changed file.
@@ -763,27 +939,16 @@ let passed =
     && classChanges.IsEmpty
     && outsideChange.IsEmpty
     && (change.IsNone || not actual.IsEmpty)
+
 let added = additions |> List.map fst |> Set.ofList
 
 /// A key as listed: additions and changes are marked, so a difference says where its expected verdict comes from.
 let shown (key: string) =
     key.Replace("\t", "  ")
     + (if added.Contains key then "  [added since the trial]"
-       elif changed.Contains key then "  [changed since the trial]"
+       elif changed.Contains key then "  [changed since the reference]"
+       elif variable.ContainsKey key then $"""  [may be {String.concat " or " variable[key]}]"""
        else "")
-
-let commit = text repo["commit"]
-
-/// The configuration and SDK the report says the code was built with (reports written before M2 D13 don't say).
-let builtWith =
-    use doc = JsonDocument.Parse(File.ReadAllText reportPath)
-
-    match doc.RootElement.TryGetProperty "instar" with
-    | true, own ->
-        match own.TryGetProperty "build" with
-        | true, build -> Some(build.GetProperty("configuration").GetString(), build.GetProperty("sdk").GetString())
-        | _ -> None
-    | _ -> None
 
 let lines =
     [
@@ -815,7 +980,7 @@ let lines =
         ""
         "| | Mutants | Statuses |"
         "|---|---|---|"
-        $"| Expected: the trial's | {trial.Length} | {counts trial} |"
+        $"| Expected: the reference's | {reference.Length} | {counts reference} |"
         if not changes.IsEmpty then
             $"| Expected: changed since (changes.tsv) | {changes.Length} | {counts changes} |"
         if not additions.IsEmpty then
@@ -826,14 +991,9 @@ let lines =
         $"- **Extra** (reported, not expected): {extra.Length}"
         $"- **Class changes:** {classChanges.Length}"
         $"- **Moves inside the detected class** (reported, not failed): {detectedMoves.Length}"
-        let section title (rows: string list) =
-            [
-                if not rows.IsEmpty then
-                    ""
-                    $"## {title}"
-                    ""
-                    yield! rows |> List.map (fun r -> $"- `{r}`")
-            ]
+        if not variableOnes.IsEmpty then
+            let seen = variableOnes |> List.map (fun (_, _, a) -> a) |> Reports.counts
+            $"- **Not the same every time** (variable.tsv): {variableOnes.Length}, here {seen}"
         yield! section "Missing" (missing |> List.map (fun (k, s) -> $"{shown k}  ({s})"))
         yield! section "Extra" (extra |> List.map (fun (k, s) -> $"{shown k}  ({s})"))
         yield! section "Class changes" (classChanges |> List.map (fun (k, e, a) -> $"{shown k}  {e} -> {a}"))
