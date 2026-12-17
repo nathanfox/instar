@@ -69,6 +69,7 @@ let full =
                                                             Silence = Some(TimeSpan.FromMilliseconds 7.0)
                                                             StalledAt = None
                                                             Duration = TimeSpan.FromMilliseconds 12.4
+                                                            Check = Some(TimeSpan.FromMilliseconds 0.6)
                                                             Elapsed = TimeSpan.FromMilliseconds 13.0
                                                         }
                                             }

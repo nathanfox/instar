@@ -75,6 +75,7 @@ let private mutant (w: Utf8JsonWriter) (m: MutantResult) =
                 r.Silence |> Option.iter (fun t -> w.WriteNumber("silence", milliseconds t))
                 r.StalledAt |> Option.iter (fun t -> w.WriteNumber("stalledAt", milliseconds t))
                 w.WriteNumber("duration", milliseconds r.Duration)
+                r.Check |> Option.iter (fun t -> w.WriteNumber("check", milliseconds t))
                 w.WriteNumber("elapsed", milliseconds r.Elapsed)
                 w.WriteEndObject())
 

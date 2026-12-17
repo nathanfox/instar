@@ -21,6 +21,9 @@ internal sealed class Leftovers
     private static readonly EnumerationOptions All = new()
     { IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint };
 
+    /// <summary>A file changed this often with the tests still passing is one they write to each time.</summary>
+    private const int WrittenEachTime = 3;
+
     /// <summary>File systems keep times as coarse as 2 s.</summary>
     private static readonly TimeSpan Slack = TimeSpan.FromSeconds(2);
 
@@ -33,6 +36,7 @@ internal sealed class Leftovers
     private readonly HashSet<string> _folders = [];
     private readonly Dictionary<string, (DateTime Written, long Length)> _before;
     private readonly HashSet<(string Folder, string Extension)> _harmless = [];
+    private readonly Dictionary<string, int> _rewritten = []; // how often the tests passed with a file that had changed
     private int _moves;
 
     /// <summary>Records the files there now.</summary>
@@ -74,14 +78,17 @@ internal sealed class Leftovers
     /// <summary>
     /// Takes the files as they are now for how they should be: the tests pass with them. Files added are then harmless,
     /// and so are later ones like them (the same extension in the same folder, or in new ones below it), so a suite that
-    /// writes a log with a new name each run isn't checked after every mutant that is cut off.
+    /// writes a log with a new name each run isn't checked after every mutant that is cut off; nor, after a
+    /// few times, is one that writes to the same file each run, which is then no longer watched.
     /// </summary>
     public void Accept()
     {
         lock (_gate)
         {
             var now = Files().ToList();
-            foreach (var added in now.Where(f => !_before.ContainsKey(f.FullName))) _harmless.Add(Kind(added));
+            foreach (var file in now)
+                if (!_before.TryGetValue(file.FullName, out var was)) _harmless.Add(Kind(file));
+                else if (was != (file.LastWriteTimeUtc, file.Length)) _rewritten[file.FullName] = _rewritten.GetValueOrDefault(file.FullName) + 1;
             _before.Clear();
             foreach (var file in now) _before[file.FullName] = (file.LastWriteTimeUtc, file.Length);
         }
@@ -139,10 +146,13 @@ internal sealed class Leftovers
         lock (_gate)
         {
             var now = Files().ToDictionary(f => f.FullName, f => (f.LastWriteTimeUtc, f.Length));
-            return _before.Where(b => !now.TryGetValue(b.Key, out var file) || file != b.Value)
+            return _before.Where(b => _rewritten.GetValueOrDefault(b.Key) < WrittenEachTime && (!now.TryGetValue(b.Key, out var file) || file != b.Value))
                 .Select(b => b.Key).Order(StringComparer.Ordinal).ToList();
         }
     }
+
+    /// <summary>Whether one of those <see cref="Changed" /> was written since then (UTC).</summary>
+    public bool ChangedSince(DateTime since) => Changed().Any(f => File.GetLastWriteTimeUtc(f) >= since - Slack);
 
     /// <summary>The first few files' names for a message, with how many more.</summary>
     public static string Names(IReadOnlyCollection<string> files) =>

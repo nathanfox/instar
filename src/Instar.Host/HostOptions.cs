@@ -164,4 +164,11 @@ public sealed record HostOptions
     public TimeSpan StallFor(TimeSpan longest) =>
         TimeSpan.FromMilliseconds(Math.Max(3_000,
             longest.TotalMilliseconds * 5 + ExtraTimeout.TotalMilliseconds / 3));
+
+    /// <summary>
+    /// The most added to the limits of a warm run with a test that hasn't run in its process yet, which also compiles the code it
+    /// uses: a restarted process has run only a few (M2 decision D14). A third of <see cref="ExtraTimeout" />, and at
+    /// least 10 s.
+    /// </summary>
+    public TimeSpan FirstRunExtra => MtpSession.Longer(ExtraTimeout / 3, TimeSpan.FromSeconds(10));
 }

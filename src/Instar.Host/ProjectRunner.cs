@@ -544,44 +544,96 @@ public static class ProjectRunner
         // changed since, or (suspect) the warm process's own baseline failed after it. If they don't without the files
         // added either, nothing later could be trusted (every mutant would look killed), and the project stops there
         // (M2 T7). With every slot of the run, so no other test process is using the files meanwhile. The mutants that
-        // looked detected while the tests failed run again.
+        // looked detected while the tests failed run again, but for the kills that were checked. True when nothing was
+        // wrong.
         string? unsound = null;
         Action<int> runAgain = _ => { };
+        // When the whole suite last began and then passed, and the mutants whose runs were cut off since: only their own
+        // tests have run after them, so what else they left behind can show later (M2 decision D14).
+        var passGate = new object();
+        var lastPass = coverageDone;
+        var cutOff = new List<(int Id, DateTime At)>();
 
-        async Task CheckTests(int id, DateTime since, bool suspect, MutantClock busy)
+        void Passed(DateTime at)
         {
-            if (!suspect && Untouched()) return;
+            lock (passGate)
+            {
+                if (at > lastPass) lastPass = at;
+                cutOff.RemoveAll(c => c.At <= at);
+            }
+        }
+
+        async Task<bool> CheckTests(int id, DateTime since, bool suspect, MutantClock busy)
+        {
+            if (!suspect && Untouched()) return true;
             using var lease = await slots.TakeAllAsync(perProcess, stop.Token);
-            if (!suspect && Untouched()) return; // another mutant's check dealt with them
+            if (!suspect && Untouched()) return true; // another mutant's check dealt with them
             if (await Pass())
             {
+                var files = leftovers.Since(since).Concat(leftovers.Changed()).ToList();
+                if (files.Count > 0)
+                    options.Log($"{name}: the tests pass with what was added or changed since #{id} began: {Leftovers.Names(files)}");
                 leftovers.Accept();
-                return;
+                return true;
             }
 
             var moved = leftovers.MoveAside(since);
             var passes = await Pass();
-            if (passes && moved.Count > 0)
-                options.Log($"{name}: the tests failed with no mutant active after #{id} and pass without {Leftovers.Names(moved)}, left by its tests");
-            else if (passes)
-                options.Log($"{name}: the tests failed once with no mutant active after #{id}, then passed");
-            foreach (var other in progress.Verdicts.Disturbed(id, since, DateTime.UtcNow))
-                if (passes)
-                    runAgain(other);
-            if (passes) return;
+            if (passes)
+            {
+                options.Log(moved.Count > 0
+                    ? $"{name}: the tests failed with no mutant active after #{id} and pass without {Leftovers.Names(moved)}, left by its tests"
+                    : $"{name}: the tests failed once with no mutant active after #{id}, then passed");
+                foreach (var other in progress.Verdicts.Disturbed(id, since, DateTime.UtcNow)) runAgain(other);
+                return false;
+            }
 
+            // Nothing more is moved: older files can be the user's. Unless this mutant's run changed a file, the tests may
+            // have failed since they last passed as a whole, whichever mutant it was, this one's verdict included.
+            DateTime last;
+            List<int> earlier;
+            lock (passGate) (last, earlier) = (lastPass, cutOff.Select(c => c.Id).Where(c => c != id).Distinct().ToList());
+            var own = leftovers.ChangedSince(since);
+            progress.Verdicts.Disturbed(own ? id : null, own || since < last ? since : last, DateTime.UtcNow);
             var changed = leftovers.Changed();
             unsound = $"the tests fail with no mutant active since the run of mutant #{id} was cut off"
-                      + (changed.Count == 0 ? "" : $" (files changed since the start: {Leftovers.Names(changed)})");
+                      + (earlier.Count == 0 ? "" : $", or one before it ({string.Join(", ", earlier.Take(3).Select(e => $"#{e}"))}{(earlier.Count > 3 ? $" and {earlier.Count - 3} more" : "")})")
+                      + (changed.Count == 0 ? "" : $" (files changed since the start: {Leftovers.Names(changed)})")
+                      + (own || leftovers.Since(last) is not { Count: > 0 } added ? "" : $" (files added since they last passed: {Leftovers.Names(added)})");
             options.Log($"{name}: {unsound}; no further mutant is run here{(changed.Count == 0 ? "" : $". Changed: {string.Join(", ", changed)}")}");
             await stop.CancelAsync();
-            return;
+            return false;
 
             bool Untouched() => leftovers.Since(since).Count == 0 && leftovers.Changed().Count == 0;
 
-            async Task<bool> Pass() =>
-                (await Timed(() => TestProcess.RunAsync(testAssembly, options.Environment, options.BaselineTimeout, stop.Token), busy))
-                .ExitCode == 0;
+            async Task<bool> Pass()
+            {
+                var at = DateTime.UtcNow;
+                var passes = (await Timed(WholeSuite, busy)).ExitCode == 0;
+                if (passes) Passed(at);
+                return passes;
+            }
+        }
+
+        Task<TestProcess.Result> WholeSuite() =>
+            TestProcess.RunAsync(testAssembly, options.Environment, options.BaselineTimeout, stop.Token);
+
+        // Once the warm mutants are done, if a run was cut off since the whole suite last passed: whether it still does.
+        // The kills in the warm processes were checked, but not those in fresh ones, nor the hangs and crashes.
+        async Task CheckAtTheEnd()
+        {
+            int last;
+            lock (passGate)
+            {
+                if (cutOff.Count == 0) return;
+                last = cutOff[^1].Id;
+            }
+
+            var (at, busy) = (DateTime.UtcNow, new MutantClock());
+            var run = await InSlot(WholeSuite, busy, perProcess);
+            options.Log($"{name}: the whole suite, after the runs that were cut off: exit {run.ExitCode}, {busy.Time.TotalMilliseconds:F0} ms");
+            if (run.ExitCode == 0) Passed(at);
+            else await CheckTests(last, at, true, busy);
         }
 
         // 2. The warm process, started beside the coverage run. Its memory is granted over the budget if need be, as the
@@ -1006,7 +1058,11 @@ public static class ProjectRunner
                 why += "; the whole suite, as the tests that reach it didn't run it";
             }
 
-            if (r.CutOff) await CheckTests(id, since, false, busy);
+            if (r.CutOff)
+            {
+                lock (passGate) cutOff.Add((id, DateTime.UtcNow));
+                await CheckTests(id, since, false, busy);
+            }
 
             MutantOutcome Outcome(MutantStatus status, string note) =>
                 new(id, status, r.Elapsed, RunMode.Fresh, $"{why}; {note}")
@@ -1050,73 +1106,90 @@ public static class ProjectRunner
         }
 
         // 3. The mutants.
-        // A run whose process crashed or was stopped, and whose restart then failed its baseline: what its tests left
-        // behind is dealt with first, as it would fail every later run, and a crash is then tried again.
+        // A run whose process crashed or was stopped: what its tests left behind is dealt with before any other run, as
+        // it could fail every one. A crash is tried once more, and counts only if that crashes too: the process an
+        // earlier mutant left dying would otherwise blame the next one (M2 T6's VM comparison: a survivor reported
+        // crashed when another server ran the mutant before it). A hang isn't, as hangs are where the time goes (D3).
         // A warm server killed with SIGKILL while others ran (restarted since): the mutant runs again on it with no
-        // other test process running, as the out-of-memory killer most likely sent it.
-        async Task<(MutantOutcome Outcome, bool Executed)> WarmTry(int id, WarmServer server,
-            Func<Task<(MutantOutcome Outcome, bool Executed, bool Killed)>> run, MutantClock busy)
+        // other test process running, as the out-of-memory killer most likely sent it; killed alone, it's the mutant's
+        // doing.
+        async Task<WarmServer.MutantRun> WarmTry(int id, WarmServer server, WarmServer.Tests? tests, MutantClock busy)
         {
-            // Whether the server can be used again.
-            async Task<bool> Settled(DateTime since)
-            {
-                if (!server.Suspect) return !server.Broken;
-                await CheckTests(id, since, true, busy);
-                if (stop.IsCancellationRequested) return false;
-                await InSlot(async () =>
-                {
-                    await server.RestartAgainAsync();
-                    return true;
-                }, busy);
-                return !server.Broken;
-            }
+            Task<WarmServer.MutantRun> Run() => server.RunMutantAsync(id, tests, uid => map?.GetValueOrDefault(uid));
 
-            var since = DateTime.UtcNow;
-            var (r, shared) = await InSlotSharing(run, busy, 0);
-            var suspect = server.Suspect;
-            if (!await Settled(since)) return (r.Outcome, r.Executed);
-            if (r.Killed && shared)
+            // With whether the tests failed afterwards with no mutant active.
+            async Task<(WarmServer.MutantRun Run, bool Disturbed)> Try()
             {
+                var (since, restarts) = (DateTime.UtcNow, server.Restarts);
+                var (r, shared) = await InSlotSharing(Run, busy, 0);
+                var disturbed = await Settle(since, restarts);
+                if (!r.Killed || !shared || server.Broken || stop.IsCancellationRequested) return (r, disturbed);
                 options.Log($"  {name} #{id}: the warm process was killed (SIGKILL) while other test processes ran; running it again alone");
-                since = DateTime.UtcNow;
-                var again = await Alone(run, busy, 0);
-                await Settled(since);
-                return (again.Outcome with { Note = $"{again.Outcome.Note}; run again alone, as the first try's process was killed (SIGKILL) while other test processes ran" },
-                    again.Executed);
+                (since, restarts) = (DateTime.UtcNow, server.Restarts);
+                r = await Alone(Run, busy, 0);
+                disturbed = await Settle(since, restarts);
+                return (r with
+                {
+                    Outcome = r.Outcome with { Note = $"{r.Outcome.Note}; run again alone, as the first try's process was killed (SIGKILL) while other test processes ran" },
+                }, disturbed);
             }
 
-            if (!suspect || r.Outcome.Status != MutantStatus.RuntimeError) return (r.Outcome, r.Executed);
-            since = DateTime.UtcNow;
-            var retry = (await InSlotSharing(run, busy, 0)).Result;
-            await Settled(since);
-            return (retry.Outcome with { Note = $"{retry.Outcome.Note}; the second try, as the first's tests left the others failing ({r.Outcome.Note})" },
-                retry.Executed);
+            async Task<bool> Settle(DateTime since, int restarts)
+            {
+                if (server.Restarts == restarts) return false;
+                lock (passGate) cutOff.Add((id, server.CutOffAt));
+                if (server.PassedAt is { } at) Passed(at);
+                var suspect = server.Suspect;
+                if (await CheckTests(id, since, suspect, busy) && !suspect) return false;
+                // The process may have read what was there when it started.
+                if (!stop.IsCancellationRequested)
+                    await InSlot(async () =>
+                    {
+                        await server.RestartAgainAsync();
+                        if (server.PassedAt is { } passed) Passed(passed);
+                        return true;
+                    }, busy);
+                return true;
+            }
+
+            var (first, disturbed) = await Try();
+            if (first.Crash is not { } crash || first.Killed || server.Broken || stop.IsCancellationRequested) return first;
+            var (second, _) = await Try();
+            var note = second.Outcome.Note;
+            return second with
+            {
+                // The second try decides, whether its site ran included: the first is the one in doubt.
+                Outcome = second.Outcome with
+                {
+                    Note = disturbed ? $"{note}; the second try, as the first's tests left the others failing ({first.Outcome.Note})"
+                        : second.Crash is null ? $"{note}, on a restarted process: the first try crashed it ({crash})"
+                        : $"the test process crashed twice, the second time restarted first ({crash}; then {note})",
+                },
+            };
         }
 
         // The outcome, or why a fresh process must decide it: that run goes to the queue, not to this server's worker,
         // which could wait for memory its own server holds.
         async Task<(MutantOutcome? Outcome, string Fresh)> Warm(int id, WarmServer warm, MutantClock busy)
         {
-            (MutantOutcome Outcome, bool Executed) run;
-            var selected = false;
+            WarmServer.Tests? tests = null;
             if (Selection(id) is { } uids)
-            {
-                // Solo times include request overhead, so their sum can exceed the whole suite's: a subset never
-                // legitimately takes longer than the full baseline.
-                var expected = TimeSpan.FromTicks(Math.Min(uids.Sum(u => map![u].Duration!.Value.Ticks), warm.Baseline.Ticks));
                 // Select by what worked in the solo run (uid, or display name for Expecto); expect every test those
-                // selectors reported then.
-                var selectors = uids.Select(u => map![u].Selector).Distinct().ToList();
-                var expectedCount = uids.SelectMany(u => map![u].Results).Distinct().Count();
-                var longest = uids.Select(u => map![u].Duration!.Value).Append(warm.LongestSilence(uids)).Max();
-                run = await WarmTry(id, warm, () => warm.RunMutantAsync(id, selectors, options.LimitFor(expected), expectedCount, longest), busy);
-                run.Outcome = run.Outcome with { Selected = uids.Count, Expected = expected };
-                selected = true;
-            }
-            else
-            {
-                run = await WarmTry(id, warm, () => warm.RunMutantAsync(id), busy);
-            }
+                // selectors reported then. Solo times include request overhead, so their sum can exceed the whole
+                // suite's: a subset never legitimately takes longer than the full baseline.
+                tests = new WarmServer.Tests(uids.Select(u => map![u].Selector).Distinct().ToList(), uids,
+                    uids.SelectMany(u => map![u].Results).Distinct().Count(), WarmRun(id),
+                    uids.Select(u => map![u].Duration!.Value).Append(warm.LongestSilence(uids)).Max());
+            var run = await WarmTry(id, warm, tests, busy);
+            if (tests is not null)
+                run = run with { Outcome = run.Outcome with { Selected = tests.Uids.Count, Expected = tests.Expected } };
+
+            // The tests failed here for another reason than the mutant, or may have: what ran before it in this process
+            // or on disk doesn't reach a fresh one.
+            async Task<(MutantOutcome?, string)> Doubted(string doubt) =>
+                warm.Broken ? (await Cold(id, $"fresh process: {doubt}", busy), "") : (null, $"fresh process: {doubt}");
+
+            if (run.Doubt is { } why) return await Doubted(why);
 
             // A per-instance lazy: only a kill counts warm. Another object may hold a value computed earlier in this
             // process, unmutated, so anything else is decided in a fresh one.
@@ -1131,9 +1204,10 @@ public static class ProjectRunner
 
             // Its site never ran while it was active, so the verdict says nothing about it (M0's closing review: a bad
             // control file, or tests that don't reach it this time). The full suite gets one more try.
-            if (selected)
+            if (tests is not null)
             {
-                var full = await WarmTry(id, warm, () => warm.RunMutantAsync(id), busy);
+                var full = await WarmTry(id, warm, null, busy);
+                if (full.Doubt is { } doubt) return await Doubted(doubt);
                 // The first try's outcome stays in the note: a hang or crash there restarted the process.
                 if (full.Executed)
                     return (full.Outcome with { Note = $"full suite, as the tests that reach it didn't run it ({FirstTry(run.Outcome)}): {full.Outcome.Note}" }, "");
@@ -1206,7 +1280,6 @@ public static class ProjectRunner
         // Workers: one per warm server, taking warm mutants first; and, while fresh-process mutants wait, more
         // without a server, up to the project's limit.
         // Planned costs, and the order that tells soonest how long the rest takes (M2 decision D6).
-        var restart = warm.StartTime + warm.Baseline;
 
         PlannedMutant PlanOf(int id)
         {
@@ -1222,7 +1295,9 @@ public static class ProjectRunner
             if (once.Contains(id)) return Fresh(MappedFreshTests(id));
             var expected = WarmRun(id);
             var inWarm = new PlannedMutant(id, planned.GetValueOrDefault(id, CostClass.WarmWide), expected,
-                Stopped(expected, warm.LongestSilence(Selection(id))) + restart);
+                // A restarted process runs the mutant's own tests. One that has been restarted gives the next hang more time,
+                // if its tests are new to it.
+                Stopped(expected, warm.LongestSilence(Selection(id))) + warm.FirstRunExtra + warm.StartTime + expected);
             // Most per-instance lazies run again in a fresh process.
             return lazyWarm.Contains(id)
                 ? inWarm with { Expected = expected + MappedFreshTests(id).Expected }
@@ -1365,6 +1440,8 @@ public static class ProjectRunner
             }
         }
 
+        var warmLeft = servers.Count;
+
         async Task Worker(WarmServer? server)
         {
             var stopped = false;
@@ -1379,6 +1456,7 @@ public static class ProjectRunner
                     {
                         stopped = true;
                         if (await Stopped(server)) memoryOf[server]?.Dispose();
+                        if (Interlocked.Decrement(ref warmLeft) == 0) await CheckAtTheEnd();
                     }
 
                     if (server is null && urgent.TryDequeue(out var changed))

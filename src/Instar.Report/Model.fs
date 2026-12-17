@@ -76,7 +76,9 @@ type MutantRun =
         StalledAt: TimeSpan option
         /// The run that gave the verdict.
         Duration: TimeSpan
-        /// Everything the mutant took in this test project: retries and restarts included.
+        /// How long it took to check a kill by running the test again with no mutant active, where it was.
+        Check: TimeSpan option
+        /// Everything the mutant took in this test project: retries, the check and restarts included.
         Elapsed: TimeSpan
     }
 

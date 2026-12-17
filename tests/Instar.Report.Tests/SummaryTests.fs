@@ -23,6 +23,7 @@ let private survivedT1 =
                     Silence = None
                     StalledAt = None
                     Duration = System.TimeSpan.Zero
+                    Check = None
                     Elapsed = System.TimeSpan.Zero
                 }
     }

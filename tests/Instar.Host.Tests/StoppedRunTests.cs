@@ -4,8 +4,10 @@ namespace Instar.Host.Tests;
 
 /// <summary>
 /// M2 T7 (decision D9): a run that stops early keeps its verdicts and reports the rest as not run, and what a test that
-/// was cut off leaves behind doesn't reach later runs. The test application is tests/Instar.Host.Subject.
+/// was cut off leaves behind doesn't reach later runs. The test application is tests/Instar.Host.Subject, which no other
+/// class may run meanwhile.
 /// </summary>
+[Collection("subject")]
 public sealed class StoppedRunTests : IDisposable
 {
     private const int Killed = 1, Survivor = 2, CrashLeavesFile = 3, CrashChangesFile = 4, OnceCrashLeavesFile = 5, Hang = 6,
@@ -337,6 +339,17 @@ public sealed class StoppedRunTests : IDisposable
         Assert.Empty(left.Changed());
         Write("config.json");
         Assert.Equal(["config.json"], left.AmongSources(start));
+        // One they write each time is no longer watched, but not from the first time.
+        foreach (var again in new[] { "second", "third" })
+        {
+            File.WriteAllText(Path.Combine(Sources, "settings.json"), again);
+            Assert.Single(left.Changed());
+            Assert.True(left.ChangedSince(start));
+            left.Accept();
+        }
+
+        File.WriteAllText(Path.Combine(Sources, "settings.json"), "the fourth");
+        Assert.Empty(left.Changed());
     }
 
     private static MutantOutcome Outcome(int id, MutantStatus status) => new(id, status, TimeSpan.Zero, RunMode.Warm, "");
@@ -359,6 +372,11 @@ public sealed class StoppedRunTests : IDisposable
         Assert.False(log.Record(Outcome(5, MutantStatus.Killed), After(19), After(21)));
         Assert.True(log.Record(Outcome(5, MutantStatus.Killed), After(21), After(22)));
         Assert.True(log.Record(Outcome(6, MutantStatus.Survived), After(19), After(21)));
+
+        // A kill that was checked stands, whenever it was.
+        var kill = Outcome(7, MutantStatus.Killed) with { Checked = TimeSpan.FromMilliseconds(3) };
+        Assert.True(log.Record(kill, After(19), After(21)));
+        Assert.Equal([5], log.Disturbed(2, After(19), After(30))); // not 7
     }
 
     [Fact]

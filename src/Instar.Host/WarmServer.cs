@@ -6,8 +6,9 @@ namespace Instar.Host;
 /// <summary>
 /// One warm test process in Microsoft.Testing.Platform's server mode. The active mutant id lives in the control file,
 /// which MutantControl reads on every check, so switching mutants needs no restart. The process is restarted only when
-/// a mutant crashes it (a stack overflow) or hangs past its time limit, and then runs a baseline before the next
-/// mutant, so values computed once per process are computed unmutated.
+/// a mutant crashes it (a stack overflow) or hangs past its time limit, and then runs that mutant's own tests with no
+/// mutant active. Every kill is checked by running the test that failed again with no mutant active, so what a mutant
+/// left in the process, or its tests on disk, doesn't pass for another's doing (M2 decision D14).
 /// </summary>
 internal sealed class WarmServer(
     string testAssembly,
@@ -24,6 +25,8 @@ internal sealed class WarmServer(
     private List<string> _passing = [];
     private HashSet<string> _known = []; // the baseline's test uids
     private readonly Dictionary<string, string> _names = new(); // uid -> display name, from the updates
+    private HashSet<string>? _ran; // the tests that have passed in this process, by uid; null: all, in a baseline
+    private readonly HashSet<string> _notAlone = []; // tests found not to pass alone where no map says so, by uid
 
     /// <summary>How many groups the per-test map ran first (0: each test alone).</summary>
     public int MapGroups { get; private set; }
@@ -40,6 +43,12 @@ internal sealed class WarmServer(
 
     /// <summary>True once a restart has failed: the caller should finish the run cold.</summary>
     public bool Broken { get; private set; }
+
+    /// <summary>When the process was last found to need a restart (UTC): what it left behind was there by then.</summary>
+    public DateTime CutOffAt { get; private set; }
+
+    /// <summary>When the last run of the whole suite that passed after a restart began (UTC).</summary>
+    public DateTime? PassedAt { get; private set; }
 
     /// <summary>The baseline's time, the reference for each mutant's time limit.</summary>
     public TimeSpan Baseline { get; private set; }
@@ -58,6 +67,33 @@ internal sealed class WarmServer(
 
     // Skipped and other non-failing states don't count against a run.
     internal static bool IsFailure(string state) => state is "failed" or "error" or "timed-out" or "cancelled";
+
+    /// <summary>The tests a mutant runs, when they aren't the whole suite.</summary>
+    /// <param name="Selectors">What selects them: their uids, or display names (see <see cref="SoloRun" />).</param>
+    /// <param name="Uids">Their uids.</param>
+    /// <param name="Results">How many results they give.</param>
+    /// <param name="Expected">Their time with no mutant active.</param>
+    /// <param name="Longest">The longest silence to expect from them.</param>
+    public sealed record Tests(IReadOnlyCollection<string> Selectors, IReadOnlyCollection<string> Uids, int Results,
+        TimeSpan Expected, TimeSpan Longest);
+
+    /// <summary>One run of a mutant.</summary>
+    /// <param name="Outcome">What it showed.</param>
+    /// <param name="Executed">Whether the mutant's site ran while it was active.</param>
+    public sealed record MutantRun(MutantOutcome Outcome, bool Executed)
+    {
+        /// <summary>How the process crashed, if it did.</summary>
+        public string? Crash { get; init; }
+
+        /// <summary>That was with SIGKILL, most likely from the out-of-memory killer.</summary>
+        public bool Killed { get; init; }
+
+        /// <summary>
+        /// Why the outcome, a detection, can't be trusted: the tests fail here with no mutant active too, or that couldn't
+        /// be checked. A fresh process decides the mutant.
+        /// </summary>
+        public string? Doubt { get; init; }
+    }
 
     /// <summary>One test run alone: the mutant ids it reached, its time (null: unusable alone), the selector that ran
     /// it (its uid, or its display name when the framework ignores uids) and the uids reported back.</summary>
@@ -209,7 +245,7 @@ internal sealed class WarmServer(
                 var reached = control.ReadHits(); // before the restart, whose baseline writes hits of its own
                 var what = e is TimeoutException ? $"timed out alone after {_timeout.TotalSeconds:F0} s"
                     : $"crashed the test process alone ({e.GetType().Name}, {(await DiedAsync($"per-test coverage of '{uid}'")).Exit})";
-                options.Log($"  per-test coverage: '{uid}' {what}; {await RecoverAsync()}; the {reached.Count} mutants it reached run the full suite");
+                options.Log($"  per-test coverage: '{uid}' {what}; {await RecoverAsync(null)}; the {reached.Count} mutants it reached run the full suite");
                 into[uid] = new SoloRun(uid, reached, null, selector, []);
                 if (Suspect) await RestartAgainAsync();
                 control.ClearHits();
@@ -257,7 +293,7 @@ internal sealed class WarmServer(
         }
         catch (Exception e) when (e is not FrameworkFailureException && !stop.IsCancellationRequested)
         {
-            options.Log($"  per-test coverage: a group of {uids.Count} tests failed together ({e.GetType().Name}); {await RecoverAsync()}; its tests run alone");
+            options.Log($"  per-test coverage: a group of {uids.Count} tests failed together ({e.GetType().Name}); {await RecoverAsync(null)}; its tests run alone");
             if (Suspect) await RestartAgainAsync();
             if (Broken) throw new FrameworkFailureException("per-test coverage: the test process could not be restarted after a group of tests failed together");
             return null;
@@ -270,55 +306,32 @@ internal sealed class WarmServer(
     }
 
     /// <summary>
-    /// Runs the tests (the given selectors, or all) with a mutant active, from a cleared hit map. A timeout or a crash
-    /// restarts the process. <c>Executed</c> tells whether the mutant's site ran while it was active.
+    /// Runs the tests (null: all) with a mutant active, from a cleared hit map. A timeout or a crash restarts the
+    /// process. A kill is checked (<see cref="KillProblemAsync" />), with how each test ran alone, if it's known, from
+    /// <paramref name="solo" />.
     /// </summary>
-    /// <remarks>
-    /// A crash is tried once more on the restarted process, and counts only if that crashes too: the process an earlier
-    /// mutant left dying would otherwise blame the next one (M2 T6's VM comparison: a survivor reported crashed when
-    /// another server ran the mutant before it). A hang isn't retried, as hangs are where the time goes (D3). A process
-    /// killed with SIGKILL isn't retried here: <c>Killed</c> tells the caller, which runs it again with no other test
-    /// process running, as the out-of-memory killer most likely sent it.
-    /// </remarks>
-    public async Task<(MutantOutcome Outcome, bool Executed, bool Killed)> RunMutantAsync(int id,
-        IReadOnlyCollection<string>? selectors = null, TimeSpan? timeout = null, int? expectedCount = null,
-        TimeSpan? longest = null)
-    {
-        var first = await TryMutantAsync(id, selectors, timeout, expectedCount, longest);
-        if (first.Crash is not { } crash || first.Killed || Suspect) return (first.Outcome, first.Executed, first.Killed);
-
-        var again = await TryMutantAsync(id, selectors, timeout, expectedCount, longest);
-        // The retry decides, whether its site ran included: the first try is the one in doubt.
-        return again.Crash is not null
-            ? (again.Outcome with { Note = $"the test process crashed twice, the second time restarted first ({crash}; then {again.Outcome.Note})" }, again.Executed, again.Killed)
-            : (again.Outcome with { Note = $"{again.Outcome.Note}, on a restarted process: the first try crashed it ({crash})" }, again.Executed, false);
-    }
-
-    /// <summary>
-    /// One try of <see cref="RunMutantAsync" />: with the crash's description when the process crashed, and whether it
-    /// was killed with SIGKILL.
-    /// </summary>
-    private async Task<(MutantOutcome Outcome, bool Executed, string? Crash, bool Killed)> TryMutantAsync(int id,
-        IReadOnlyCollection<string>? selectors, TimeSpan? timeout, int? expectedCount, TimeSpan? longest)
+    public async Task<MutantRun> RunMutantAsync(int id, Tests? tests, Func<string, SoloRun?> solo)
     {
         control.ClearHits();
         control.SetActive(id);
-        var expected = expectedCount ?? selectors?.Count ?? _expectedTests;
-        var limit = timeout ?? _timeout;
-        TimeSpan? stall = options.Stalls == Stalls.Ignore ? null : options.StallFor(longest ?? LongestSilence(null));
+        var expected = tests?.Results ?? _expectedTests;
+        var firstRun = FirstRun(tests?.Uids);
+        var limit = LimitFor(tests) + firstRun;
+        TimeSpan? stall = options.Stalls == Stalls.Ignore ? null
+            : options.StallFor(tests?.Longest ?? LongestSilence(null)) + firstRun;
         SessionRun run;
         var watch = Stopwatch.StartNew();
         try
         {
-            run = await RunAsync(selectors, limit, stall, firstFailure.Stop);
+            run = await RunAsync(tests?.Selectors, limit, stall, firstFailure.Stop);
         }
         catch (RunStoppedException e)
         {
-            // Read before recovering, whose baseline writes the hit map: a hang while the site never ran says nothing
+            // Read before recovering, whose tests write the hit map: a hang while the site never ran says nothing
             // about the mutant (M1's closing review), so the caller tries the full suite or withholds the verdict.
             var ran = control.ReadHits().Contains(id);
-            return (new MutantOutcome(id, MutantStatus.Timeout, e.After, RunMode.Warm, $"{e.Why}; " + await RecoverAsync())
-            { Limit = limit, StallLimit = stall, StalledAt = e.StalledAt }, ran, null, false);
+            return new MutantRun(new MutantOutcome(id, MutantStatus.Timeout, e.After, RunMode.Warm, $"{e.Why}; " + await RecoverAsync(tests))
+            { Limit = limit, StallLimit = stall, StalledAt = e.StalledAt }, ran);
         }
         catch (Exception e) when (!stop.IsCancellationRequested)
         {
@@ -329,9 +342,10 @@ internal sealed class WarmServer(
             var stalledAt = _session?.StalledAt;
             var (exit, code) = await DiedAsync($"mutant {id}");
             var crash = $"{e.GetType().Name}, {exit}";
-            return (new MutantOutcome(id, MutantStatus.RuntimeError, crashed, RunMode.Warm,
-                $"the test process crashed ({crash}); " + await RecoverAsync())
-            { Limit = limit, StallLimit = stall, StalledAt = stalledAt }, ran, crash, MtpSession.KilledBySignal(code));
+            return new MutantRun(new MutantOutcome(id, MutantStatus.RuntimeError, crashed, RunMode.Warm,
+                $"the test process crashed ({crash}); " + await RecoverAsync(tests))
+            { Limit = limit, StallLimit = stall, StalledAt = stalledAt }, ran)
+            { Crash = crash, Killed = MtpSession.KilledBySignal(code) };
         }
         finally
         {
@@ -341,47 +355,131 @@ internal sealed class WarmServer(
         // Read before any other run: every run writes the hit map, whichever mutant is active.
         var executed = control.ReadHits().Contains(id);
         var (finals, elapsed) = run;
-        var ended = run.CutShort && finals.Count < expected ? ", stopped at the first failure" : "";
+        var states = finals.Values.ToList();
+        var failed = states.Count(IsFailure);
+        var foreign = Foreign(finals) is not null;
+        var missing = failed == 0 && states.Count < expected;
+        var outcome = new MutantOutcome(id,
+            failed > 0 ? MutantStatus.Killed : missing ? MutantStatus.RuntimeError : MutantStatus.Survived, elapsed, RunMode.Warm,
+            missing ? $"only {states.Count}/{expected} results"
+                : $"{states.Count} tests, {failed} failed{(run.CutShort && finals.Count < expected ? ", stopped at the first failure" : "")}")
+        {
+            KilledBy = foreign ? null : run.FirstFailed,
+            Tests = states.Count,
+            Limit = limit,
+            StallLimit = stall,
+            Silence = run.Silence,
+            StalledAt = run.StalledAt,
+        };
         if (run.Unusable is { } why)
         {
             if (run.Error is { } error) options.Log(DiedLine($"mutant {id}, after its first failure", true, why, error));
             if (run.EndedOnCancel is { } cleanly && firstFailure.Ended(cleanly)) options.Log(FirstFailure.GivenUp);
-            ended += $"; then {why}; {await RecoverAsync()}";
+            return new MutantRun(outcome with { Note = $"{outcome.Note}; then {why}; {await RecoverAsync(tests)}" }, executed)
+            { Doubt = $"a test failed, but the test process didn't go on, so that couldn't be checked with no mutant active ({why})" };
         }
 
+        if (failed == 0 && !missing) return new MutantRun(outcome, executed);
 
-        if (Foreign(finals) is not null)
+        // Is it the mutant's doing? A failure outside the baseline's tests can mean it broke test loading, and missing
+        // results that it ended a fixture early: all its tests then run again, as no one test stands for that.
+        watch.Restart();
+        var problem = foreign || missing || run.FirstFailed is not { } killer
+            ? await ProblemAsync(tests)
+            : await KillProblemAsync(killer, tests, solo(killer));
+        outcome = outcome with { Checked = watch.Elapsed };
+        if (problem is null) return new MutantRun(outcome, executed);
+        options.Log($"  mutant {id}: {outcome.Note}, but {problem.Why}");
+        var restarted = await RecoverAsync(tests);
+        // A framework that fails every request after a process's first (NUnit 3.14 with NUnit3TestAdapter's MTP runner)
+        // would have every mutant look killed: then so does the second run in the new process.
+        if (problem.Foreign && !Suspect && await ProblemAsync(tests) is { } again)
         {
-            // A failure outside the baseline's tests: either this mutant broke test loading (a kill), or the framework
-            // fails every request after the first (NUnit 3.14 with NUnit3TestAdapter's MTP runner) and the verdict
-            // would be a false kill. Rerun with no mutant to tell them apart. That run's own failure says nothing
-            // about the mutant.
-            Dictionary<string, string> check;
+            if (again.Foreign)
+                throw new FrameworkFailureException($"mutant {id}: with no mutant active the run still failed outside any test ({again.Why}). The test framework can't serve repeated requests in one process; warm verdicts would be false kills.");
+            options.Log($"  {again.Why}");
+            restarted = await RecoverAsync(tests);
+        }
+
+        return new MutantRun(outcome with { Checked = null, Note = $"{outcome.Note}, but {problem.Why}; {restarted}" }, executed)
+        { Doubt = $"its tests failed in the warm process, but {problem.Why}" };
+    }
+
+    /// <summary>What was wrong with a run that should have passed, and whether a failure was outside any test.</summary>
+    private sealed record Problem(string Why, bool Foreign = false);
+
+    /// <summary>
+    /// Runs the test that failed under a mutant again with no mutant active: null when it passes, so the kill is the
+    /// mutant's doing. Otherwise something else fails it here: what an earlier mutant left in the process, or the tests
+    /// it cut off on disk. One that isn't known to pass alone is judged with the mutant's other tests.
+    /// </summary>
+    private async Task<Problem?> KillProblemAsync(string uid, Tests? tests, SoloRun? solo)
+    {
+        string name;
+        lock (_names) name = _names.GetValueOrDefault(uid, uid);
+        if (solo is { Duration: not null } || (solo is null && !_notAlone.Contains(uid)))
+        {
+            var limit = options.LimitFor(solo?.Duration ?? _durations.GetValueOrDefault(uid)) + FirstRun([uid]);
+            Dictionary<string, string> finals;
             try
             {
-                (check, _) = await RunAsync(selectors, limit);
+                (finals, _) = await RunAsync([solo?.Selector ?? uid], limit);
+                // As in the per-test map: Expecto's adapter selects by display name only.
+                if (finals.Count == 0 && solo is null) (finals, _) = await RunAsync([name], limit);
             }
             catch (Exception e) when (!stop.IsCancellationRequested)
             {
-                return (new MutantOutcome(id, MutantStatus.Ignored, elapsed, RunMode.Warm,
-                    $"a test failed outside any test, and the check with no mutant active failed too ({e.GetType().Name}; {await RecoverAsync()}), so no verdict")
-                { Limit = limit }, true, null, false);
+                // The process can't be judged any more. The next kill by a test that wasn't known to do this can.
+                _notAlone.Add(uid);
+                return new Problem($"'{name}' {Broke(e)} with no mutant active");
             }
 
-            if (Foreign(check) is { } again)
-                throw new FrameworkFailureException($"mutant {id}: with no mutant active the run still failed outside any test (node '{again}'). The test framework can't serve repeated requests in one process; warm verdicts would be false kills.");
+            // A run without the test's own result shows nothing.
+            var state = finals.GetValueOrDefault(uid);
+            if (state == "passed") return null;
+            if (solo is not null) return new Problem($"'{name}' gave {state ?? "no result"} with no mutant active");
+            _notAlone.Add(uid);
         }
 
-        var states = finals.Values.ToList();
-        var failed = states.Count(IsFailure);
-        if (failed == 0 && states.Count < expected)
-            return (new MutantOutcome(id, MutantStatus.RuntimeError, elapsed, RunMode.Warm,
-                $"only {states.Count}/{expected} results")
-            { Tests = states.Count, Limit = limit, StallLimit = stall, Silence = run.Silence, StalledAt = run.StalledAt }, executed, null, false);
-        return (new MutantOutcome(id, failed > 0 ? MutantStatus.Killed : MutantStatus.Survived, elapsed, RunMode.Warm,
-            $"{states.Count} tests, {failed} failed{ended}")
-        { KilledBy = Foreign(finals) is null ? run.FirstFailed : null, Tests = states.Count, Limit = limit, StallLimit = stall, Silence = run.Silence, StalledAt = run.StalledAt }, executed, null, false);
+        return await ProblemAsync(tests);
     }
+
+    /// <summary>Runs the tests (null: all) with no mutant active: what's wrong with that, if anything.</summary>
+    private async Task<Problem?> ProblemAsync(Tests? tests)
+    {
+        Dictionary<string, string> finals;
+        try
+        {
+            (finals, _) = await RunAsync(tests?.Selectors, LimitFor(tests) + FirstRun(tests?.Uids));
+        }
+        catch (Exception e) when (!stop.IsCancellationRequested)
+        {
+            return new Problem($"{Which(tests)} {Broke(e)} with no mutant active");
+        }
+
+        var (failed, expected) = (finals.Values.Count(IsFailure), tests?.Results ?? _expectedTests);
+        return failed == 0 && finals.Count >= expected ? null
+            : new Problem($"{Which(tests)} gave {failed} failed, {finals.Count}/{expected} results with no mutant active"
+                          + (Foreign(finals) is { } node ? $" (node '{node}')" : ""), Foreign(finals) is not null);
+    }
+
+    private static string Which(Tests? tests) => tests is null ? "the whole suite" : "its tests";
+
+    private static string Broke(Exception e) =>
+        e is RunStoppedException r ? r.Why : $"broke the test process ({e.GetType().Name}: {e.Message})";
+
+    /// <summary>The time limit of a run of these tests (null: all) in a process they have run in.</summary>
+    private TimeSpan LimitFor(Tests? tests) => tests is null ? _timeout : options.LimitFor(tests.Expected);
+
+    /// <summary>
+    /// What a run with tests that are new to the process may take beyond its limits. No more than twice the baseline, which
+    /// ran every test in a new process: on a suite of fast tests each hang would otherwise cost far more than it does.
+    /// </summary>
+    public TimeSpan FirstRunExtra => options.FirstRunExtra < 2 * Baseline ? options.FirstRunExtra : 2 * Baseline;
+
+    /// <summary>What to add to the limits of a run of these tests (null: all): nothing once all have run in this process.</summary>
+    private TimeSpan FirstRun(IEnumerable<string>? uids) =>
+        _ran is null || (uids ?? _known).All(_ran.Contains) ? TimeSpan.Zero : FirstRunExtra;
 
     /// <summary>
     /// The exit code of the process that broke the connection, for the note; its standard error goes to the log,
@@ -401,46 +499,59 @@ internal sealed class WarmServer(
         + $"its standard error ends:\n    {error.Replace("\n", "\n    ")}";
 
     /// <summary>
-    /// Restarts the process with no mutant active and runs one baseline in it. Throws only once the run is being
-    /// stopped: a failure makes the server <see cref="Suspect" />.
+    /// Restarts the process and runs these tests in it (null: all) with no mutant active: those of the mutant that broke
+    /// it, so what they left behind shows, and the process has run them once. If they fail, the whole suite says whether
+    /// the process can be used. Throws only once the run is being stopped: a failure makes the server
+    /// <see cref="Suspect" />.
     /// </summary>
-    private async Task<string> RecoverAsync()
+    private async Task<string> RecoverAsync(Tests? tests)
     {
-        if (await RestartProblemAsync() is not { } problem) return "restarted";
+        CutOffAt = DateTime.UtcNow;
+        if (tests is not null)
+        {
+            if (await RestartProblemAsync(tests) is not { } own) return "restarted";
+            options.Log($"  {own}; trying the whole suite");
+        }
+
+        if (await RestartProblemAsync(null) is not { } problem) return "restarted";
         Suspect = true;
         options.Log($"  {problem}");
         return "restarted, but the tests then failed with no mutant active";
     }
 
     /// <summary>
-    /// Restarts a <see cref="Suspect" /> server once more. A failure now marks it <see cref="Broken" />.
+    /// Restarts a <see cref="Suspect" /> server once more, and runs the whole suite. A failure now marks it
+    /// <see cref="Broken" />.
     /// </summary>
     public async Task RestartAgainAsync()
     {
-        var problem = await RestartProblemAsync();
+        var problem = await RestartProblemAsync(null);
         Suspect = false;
         if (problem is null) return;
         Broken = true;
         options.Log($"  {problem}, again; the remaining mutants run cold");
     }
 
-    /// <summary>Restarts the process and runs the baseline in it: what's wrong with that, if anything.</summary>
-    private async Task<string?> RestartProblemAsync()
+    /// <summary>Restarts the process and runs the tests (null: all) in it: what's wrong with that, if anything.</summary>
+    private async Task<string?> RestartProblemAsync(Tests? tests)
     {
         stop.ThrowIfCancellationRequested();
         control.SetActive(-1);
         try
         {
             await RestartAsync();
-            var states = (await RunAsync(null, _timeout)).Finals.Values.ToList();
-            return states.Any(IsFailure) || states.Count < _expectedTests
-                ? $"baseline after restart: {states.Count(IsFailure)} failed, {states.Count}/{_expectedTests} results"
-                : null;
         }
         catch (Exception e) when (!stop.IsCancellationRequested)
         {
-            return $"restart failed ({(e is RunStoppedException r ? $"the baseline {r.Why}" : $"{e.GetType().Name}: {e.Message}")})";
+            return $"restart failed ({e.GetType().Name}: {e.Message})";
         }
+
+        _ran = [];
+        var (began, watch) = (DateTime.UtcNow, Stopwatch.StartNew());
+        if (await ProblemAsync(tests) is { } problem) return $"after a restart, {problem.Why}";
+        options.Log($"  {Which(tests)} passed after restart #{Restarts} in {watch.ElapsedMilliseconds} ms");
+        if (tests is null) (_ran, PassedAt) = (null, began);
+        return null;
     }
 
     /// <summary>A failed node that is not one of the baseline's tests, if any.</summary>
@@ -451,10 +562,15 @@ internal sealed class WarmServer(
         finals.FirstOrDefault(kv => !known.Contains(kv.Key) && IsFailure(kv.Value)).Key;
 
     /// <summary>Runs the given tests (null: all) and returns each test's final state by uid.</summary>
-    private Task<SessionRun> RunAsync(IReadOnlyCollection<string>? selectors, TimeSpan timeout, TimeSpan? stall = null,
-        FirstFailureStop atFailure = FirstFailureStop.None) =>
-        (_session ?? throw new InvalidOperationException("the test process isn't running"))
-        .RunAsync(selectors, timeout, _names, stall, options.Stalls == Stalls.Stop, atFailure, stop);
+    private async Task<SessionRun> RunAsync(IReadOnlyCollection<string>? selectors, TimeSpan timeout, TimeSpan? stall = null,
+        FirstFailureStop atFailure = FirstFailureStop.None)
+    {
+        var run = await (_session ?? throw new InvalidOperationException("the test process isn't running"))
+            .RunAsync(selectors, timeout, _names, stall, options.Stalls == Stalls.Stop, atFailure, stop);
+        // One that failed may not have got far.
+        _ran?.UnionWith(run.Finals.Where(f => !IsFailure(f.Value)).Select(f => f.Key));
+        return run;
+    }
 
     private async Task LaunchAsync()
     {

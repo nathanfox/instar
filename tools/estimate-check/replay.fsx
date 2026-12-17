@@ -8,7 +8,8 @@
 //
 //   --warm    how many warm servers a test project had, where the guess here is wrong: the run's log says ("5 warm
 //             servers share ..."; a project it doesn't name had one)
-//   --rerun   what if a warm server that restarts ran its tests for this long, not its whole baseline?
+//   --rerun   for reports from before M2 D14: what if a warm server that restarts ran its tests for this long, not its
+//             whole baseline?
 //
 // The report must be of a complete run (no sample), with its memory budget as 80% of the machine's. "Simulated" is what
 // the replay makes of the real run's seed: far from the time it took, the replay isn't to be believed. What it can't
@@ -96,6 +97,20 @@ let isSerial (project: string) =
         |> Seq.exists (fun p -> Path.GetFileName(p.GetString()) = Path.GetFileName project)
     | _ -> false
 
+/// Whether kills were checked, and restarted servers ran the stopped mutant's own tests (M2 D14), not the whole baseline.
+let sinceD14 =
+    (get root "files").EnumerateObject()
+    |> Seq.collect (fun f -> (get f.Value "mutants").EnumerateArray())
+    |> Seq.choose (fun m ->
+        match m.TryGetProperty "instar" with
+        | true, own -> Some(get own "costs")
+        | _ -> None)
+    |> Seq.collect _.EnumerateArray()
+    |> Seq.exists (fun c ->
+        match c.TryGetProperty "run" with
+        | true, run -> fst (run.TryGetProperty "check")
+        | _ -> false)
+
 type Replayed =
     {
         Name: string
@@ -143,7 +158,12 @@ let projects =
                                             | 0.0 -> infinity
                                             | s -> s
 
-                                        let restart = seconds t "warmStart" + (if fresh then 0.0 else rerun)
+                                        let again =
+                                            if fresh then 0.0
+                                            elif sinceD14 then expected
+                                            else rerun
+
+                                        let restart = seconds t "warmStart" + again
                                         let elapsed = seconds run "elapsed"
 
                                         // Beyond the mutant's own run it's restarts, each with a run of the

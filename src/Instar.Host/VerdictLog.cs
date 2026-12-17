@@ -15,7 +15,7 @@ internal sealed class VerdictLog
 
     private readonly object _gate = new();
     private readonly Dictionary<int, (MutantOutcome Outcome, DateTime Started, DateTime Ended)> _verdicts = [];
-    private readonly List<(int By, DateTime From, DateTime To)> _disturbed = [];
+    private readonly List<(int? By, DateTime From, DateTime To)> _disturbed = [];
 
     /// <summary>When the run was stopped (UTC), if it was.</summary>
     public DateTime? Interrupted { get; set; }
@@ -28,7 +28,7 @@ internal sealed class VerdictLog
     {
         lock (_gate)
         {
-            if (Detected(outcome) && _disturbed.Any(d => d.By != outcome.Id && started < d.To && ended > d.From)) return false;
+            if (InDoubt(outcome) && _disturbed.Any(d => d.By != outcome.Id && started < d.To && ended > d.From)) return false;
             _verdicts[outcome.Id] = (outcome, started, ended);
             return true;
         }
@@ -36,16 +36,16 @@ internal sealed class VerdictLog
 
     /// <summary>
     /// The tests failed with no mutant active at some time between <paramref name="from" />, when the run of the mutant
-    /// that caused it (<paramref name="by" />) began, and <paramref name="to" />. Withdraws the other mutants detected
+    /// that caused it (<paramref name="by" />; null: nobody knows which) began, and <paramref name="to" />. Withdraws the other mutants detected
     /// meanwhile, and returns them.
     /// </summary>
-    public IReadOnlyList<int> Disturbed(int by, DateTime from, DateTime to)
+    public IReadOnlyList<int> Disturbed(int? by, DateTime from, DateTime to)
     {
         lock (_gate)
         {
             _disturbed.Add((by, from, to));
             var doubtful = _verdicts
-                .Where(v => v.Key != by && Detected(v.Value.Outcome) && v.Value.Started < to && v.Value.Ended > from)
+                .Where(v => v.Key != by && InDoubt(v.Value.Outcome) && v.Value.Started < to && v.Value.Ended > from)
                 .Select(v => v.Key).ToList();
             foreach (var id in doubtful) _verdicts.Remove(id);
             return doubtful;
@@ -64,6 +64,9 @@ internal sealed class VerdictLog
             }
         }
     }
+
+    /// <summary>A kill that was checked stands: its test passed beside it with no mutant active (M2 decision D14).</summary>
+    private static bool InDoubt(MutantOutcome o) => Detected(o) && o.Checked is null;
 
     private static bool Detected(MutantOutcome o) => ProjectRunner.VerdictClass(o.Status) == "detected";
 }

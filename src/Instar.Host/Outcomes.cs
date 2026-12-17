@@ -99,7 +99,13 @@ public sealed record MutantOutcome(int Id, MutantStatus Status, TimeSpan Duratio
     /// </summary>
     public TimeSpan? StalledAt { get; init; }
 
-    /// <summary>All the time this mutant took in this test project: every attempt, and the restarts after a
+    /// <summary>
+    /// How long it took to check that the tests pass with no mutant active where they failed with this one (M2 decision
+    /// D14), part of <see cref="Elapsed" />; null when that wasn't checked.
+    /// </summary>
+    public TimeSpan? Checked { get; init; }
+
+    /// <summary>All the time this mutant took in this test project: every attempt, the checks, and the restarts after a
     /// timeout or a crash. Zero for a mutant that wasn't run.</summary>
     public TimeSpan Elapsed { get; init; }
 }

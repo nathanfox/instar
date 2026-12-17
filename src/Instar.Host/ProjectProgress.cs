@@ -9,8 +9,8 @@ namespace Instar.Host;
 /// <param name="Id">The mutant id.</param>
 /// <param name="Class">Its cost class.</param>
 /// <param name="Expected">Its tests' time with no mutant active: a kill ends a run earlier.</param>
-/// <param name="Incident">What it costs if it hangs: the limit that stops it, and for a warm process the restart with its
-/// baseline. A crash of a warm process costs about as much.</param>
+/// <param name="Incident">What it costs if it hangs: the limit that stops it, and for a warm process the restart and its own
+/// tests again (M2 decision D14). A crash of a warm process costs about as much.</param>
 public sealed record PlannedMutant(int Id, CostClass Class, TimeSpan Expected, TimeSpan Incident);
 
 /// <summary>How far a test project has got.</summary>
