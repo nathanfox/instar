@@ -78,8 +78,8 @@ public sealed class StoppedRunTests : IDisposable
                 Parallel = 3,
                 TestMap = TestMap.PerTest,
                 MapServers = servers,
-                // So the map outlasts the helpers' baselines.
-                Environment = new Dictionary<string, string?> { ["INSTAR_SUBJECT_SLOW_MS"] = "700" },
+                // So no server has mapped every test before the others begin.
+                Environment = new Dictionary<string, string?> { ["INSTAR_SUBJECT_SLOW_MS"] = "300" },
                 Log = line =>
                 {
                     lock (_log) _log.Add(line);

@@ -118,7 +118,10 @@ public sealed record HostOptions
     /// <summary>With <see cref="OutOfTime" />, the mutants to run before the others: those of the changed code.</summary>
     public IReadOnlySet<int> First { get; init; } = new HashSet<int>();
 
-    /// <summary>How many warm servers build the per-test map, for checks; null: as many as pay.</summary>
+    /// <summary>
+    /// How many warm servers build the per-test map, for checks: the map then waits until they're ready, so they all
+    /// take part however slow the machine is. Null: as many as pay, and the map doesn't wait for them.
+    /// </summary>
     public int? MapServers { get; init; }
 
     /// <summary>

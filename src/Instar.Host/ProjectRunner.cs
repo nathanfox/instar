@@ -704,14 +704,28 @@ public static class ProjectRunner
                 });
             }
 
+            var starts = new List<Task<WarmServer?>>();
+
+            void StartHelpers(int count) => StartMore(count, server =>
+            {
+                starts.Add(server);
+                helping.Add(Help(server));
+            });
+
+            // A check of the shared map: every server takes part (a helper that isn't ready when the map ends doesn't).
+            if (options.MapServers is { } asked)
+            {
+                StartHelpers(asked - 1);
+                await Task.WhenAll(starts);
+            }
+
             // The first server asks for its slot before the helpers do: it's ready, and they'd fill them with baselines.
             var first = InSlot(async () =>
             {
                 await warm.MapTestsAsync(queue, into, helper: false);
                 return true;
             }, testMapBusy);
-            StartMore((options.MapServers ?? MapServers(options.Parallel, warm.Baseline, tests.Count)) - 1,
-                server => helping.Add(Help(server)));
+            if (options.MapServers is null) StartHelpers(MapServers(options.Parallel, warm.Baseline, tests.Count) - 1);
             await first;
             List<Task> last;
             lock (mapping) (over, last) = (true, [.. mapping]);
