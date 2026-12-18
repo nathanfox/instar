@@ -60,6 +60,7 @@ record them in `changes.tsv` with the cause, in a commit that says why.
 git clone https://github.com/fsprojects/FSharpLint.git && cd FSharpLint
 git checkout --detach 411401e76cf8a2be345161ea4d395f26e2e67dd2
 git apply /path/to/instar/acceptance/fsharplint/local.patch
+# to build with another SDK (step 5), write it into global.json now: the prepare commands must run with it too
 # then the "prepare" commands from repo.json, if any
 ```
 
@@ -119,8 +120,10 @@ dotnet fsi acceptance/run.fsx argu --report <mutation-report.json>   # compare a
 ```
 
 `--from` clones from a local clone instead of the URL in `repo.json`; `--sdk` writes an SDK version into the clone's
-`global.json` for step 5. A `config` object in `repo.json` (FSharpx's longer baseline limit) is written beside the clone
-as `instar.json` and passed with `--config`. `--sample-per-class <n>` (with `--seed`, default 1) runs at most n mutants
+`global.json` for step 5, before the prepare commands, so that they run with it too: a local tool restored by SDK 10
+isn't found by SDK 11 (FSharpx's `dotnet paket`, M2 T12). A `config` object in `repo.json` (FSharpx's longer baseline
+limit) is written beside the clone as `instar.json` and passed with `--config`.
+`--sample-per-class <n>` (with `--seed`, default 1) runs at most n mutants
 of each cost class in each test project, for M2's cost profile: such a run isn't compared, works without expected
 verdicts, and writes `run.md`; [`tools/cost-profile/profile.fsx`](../tools/cost-profile/profile.fsx) turns its report
 into time per class. `--sample-class <class,...>` keeps only the cost classes listed (`warm`, `warmWide`, `fresh`).

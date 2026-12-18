@@ -11,13 +11,13 @@
 //   dotnet fsi acceptance/run.fsx <name> --report <mutation-report.json> [--change repo|<file>:<line>]
 //   dotnet fsi acceptance/run.fsx <name> --report <mutation-report.json> --record <folder>
 //
-// The first form clones the repository from `--from` (default: its URL in repo.json) into a new folder under
-// `--work` (default: the system's temporary folder, outside this repository, whose build settings would otherwise
-// reach the clone), checks out the pinned commit, applies local.patch, runs the prepare commands, writes `--sdk`
-// into global.json if given, and runs `instar run` with repo.json's test projects, projects to mutate and target
+// The first form clones the repository from `--from` (default: its URL in repo.json) into a new folder under `--work`
+// (default: the system's temporary folder, outside this repository, whose build settings would otherwise reach the
+// clone), checks out the pinned commit, applies local.patch, writes `--sdk` into global.json if given, runs the prepare
+// commands (with that SDK), and runs `instar run` with repo.json's test projects, projects to mutate and target
 // framework, and with the Instar settings in repo.json's "config", if any (written to instar.json beside the clone and
-// passed with --config). The second form only compares an existing report, with `--change` as that of a changed-code run
-// (M2 T11 checks T8's against the references made later). The third records one as a first reference (below).
+// passed with --config). The second form only compares an existing report, with `--change` as that of a changed-code
+// run (M2 T11 checks T8's against the references made later). The third records one as a first reference (below).
 //
 // A repository without expected verdicts (repo.json's "expected" is null) can have a complete run, its **first
 // reference** (M2 T11). There's nothing to compare it with, so it's checked against M2 exit criterion 1 instead: a
@@ -330,10 +330,8 @@ let reportPath, workFolder, minutes, sdk =
             printfn "== applying %s" (text patch)
             mustRun clone "git" [ "apply"; Path.Combine(folder, text patch) ]
 
-        for command in strings repo["prepare"] do
-            printfn "== prepare: %s" command
-            mustRun clone "bash" [ "-c"; command ]
-
+        // Before the prepare commands, which then run with the run's SDK: a local tool that one SDK restored isn't
+        // there for another (`dotnet tool restore` under SDK 10, then `dotnet paket` under SDK 11, fails; M2 T12).
         options.TryFind "--sdk"
         |> Option.iter (fun sdk ->
             let path = Path.Combine(clone, "global.json")
@@ -348,8 +346,13 @@ let reportPath, workFolder, minutes, sdk =
             File.WriteAllText(path, json.ToJsonString(JsonSerializerOptions(WriteIndented = true))))
 
         // Recorded with the results: verdicts in inline and resumable code can change with the compiler (README).
+        // Before the prepare commands, so that an SDK that isn't installed fails as such.
         let sdk = sdkIn clone
         printfn "== SDK: %s" sdk
+
+        for command in strings repo["prepare"] do
+            printfn "== prepare: %s" command
+            mustRun clone "bash" [ "-c"; command ]
 
         // Instar settings the repository needs (FSharpx's baseline takes longer than the default limit), beside the
         // clone so the clone stays as pinned.
