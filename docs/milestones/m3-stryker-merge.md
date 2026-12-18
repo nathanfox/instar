@@ -1,0 +1,247 @@
+# M3: Stryker.NET merge
+
+- **Date:** 2026-12-18
+- **Status:** proposed. Decisions D1–D8 are proposals, none settled; the owner settles them before any task starts
+- **Parent:** [product plan §5](../product-plan.md#5-milestones), milestone M3 (size M), and
+  [§8](../product-plan.md#8-strykernet-merge)
+- **Goal:** a mixed F#/C# solution gets one mutation report. Instar reads Stryker.NET's JSON reports for the C# code
+  and merges them with its own F# report: one JSON report in the same schema, one HTML view, one score, and one survivor
+  list for M4 to rank. No mutant is lost or counted twice, and no verdict changes in the merge.
+- **Inputs:** [product plan §8](../product-plan.md#8-strykernet-merge) and the mixed-solution workflow in
+  [§3](../product-plan.md#3-users-and-workflows), M2's [To M3 list](m2-cost-control.md#to-m3-and-later), the
+  [C# benchmark](../../bench/EdgeCasesCSharp/README.md) and its Stryker.NET 5.2.0 baseline, and Stryker.NET's source
+  (a local clone at `dotnet-stryker@5.2.0`, read for the report format).
+
+## The two reports side by side
+
+Both tools write the mutation-testing report schema, version 2, but they fill it differently (checked on 2026-12-18,
+[below](#facts-checked-on-2026-12-18)):
+
+| | Instar | Stryker.NET 5.2.0 |
+|---|---|---|
+| Files keyed by | Path relative to `projectRoot`, the solution folder | Absolute path; `projectRoot` is the mutated project's folder |
+| One report covers | Every project the run mutates, every test project combined (M2 D9) | One run: per test project by default, or every project in solution mode (`--solution`) |
+| Mutants of the same file in several reports | Only when the user splits runs | Yes, when it runs per test project: each report has every mutant of the library, NoCoverage where that test project doesn't reach it |
+| Mutant ids | Numbers from `"1"`, in Instar's log and console | Numbers from `"0"`, per report |
+| Test ids | Numbers from `"1"`; `testFiles` keyed by test project | SHA-256 hashes; `testFiles` keyed by test source file |
+| Language | `fsharp` | `cs` |
+| Other top-level fields | `framework`, `system`, `performance`, `config`, and Instar's own `instar` | None beyond `thresholds` and `testFiles` |
+| Statuses Instar doesn't write | | None: both use the schema's names |
+
+The C# benchmark shows why the second and third rows matter. Its baseline is seven Stryker.NET reports, one per (test
+project, library) pair. EdgeCases.Core's 258 mutants are in five of them. 177 are Killed in one report and NoCoverage
+in the others, and 2 are Killed in one and Survived in another. A plain union would count EdgeCases.Core five times and
+call its mutants both killed and not covered. Combined by mutant (D2), the seven reports hold 267 mutants: 211 detected,
+21 survived, 1 without coverage, 21 ignored and 13 compile errors.
+
+## Exit criteria
+
+From the product plan's M3 row ("a Stryker.NET report for the C# benchmark merges with an Instar F# report: one HTML
+report, one score, no lost mutants; round-trips through the schema validator"), made checkable. The fixture is D8's.
+
+1. **No mutant lost or doubled.** `instar report` over Instar's report of `bench/EdgeCases` (`--full`) and the seven
+   Stryker.NET reports of `bench/EdgeCasesCSharp` writes one JSON report and one HTML view. Every input mutant is in it
+   once: Instar's 231 and Stryker.NET's 267 distinct mutants (as many as the reports hold; 267 in the 2026-12-07
+   baseline), the reports of the same file combined by D2.
+2. **No verdict changed.** `tools/compare/compare.fsx` scores the merged report's C# files as it scores the seven
+   reports (232 correct, 10 equivalent surviving as expected, 0 wrong) and its F# files as Instar's own report (215
+   correct, 0 wrong).
+3. **The schema, both ways.** The merged report validates against the mutation-testing report schema (the vendored
+   3.9.0), and `instar report` over the merged report alone gives the same report back.
+4. **One score.** The console lists each input with its own score and scope, then the combined score, which equals
+   the score computed from the merged statuses; `break` applies to the combined score (exit 1, tested). The HTML view
+   opens offline and shows both languages' files.
+5. **Refusals that say why.** A report with an unknown `schemaVersion`, and a file whose source differs between two
+   reports, are refused with a message naming the report and the file. A CI job runs the current Stryker.NET release
+   on the C# benchmark and merges its reports (D7).
+6. **Nothing lost elsewhere.** The benchmark still meets M1's criteria 1, 2 and 5 (`scripts/benchmark.sh`). M3 doesn't
+   touch the engine, so no acceptance runs or VM sessions are planned.
+
+## Decisions
+
+All proposed on 2026-12-18; none settled.
+
+### D1. How a merge is asked for
+
+The product plan's mixed-solution workflow (§3) is `dotnet stryker` for the C# code, then
+`instar run --stryker-report <path>`. In CI the two tools often run in separate jobs, and the merge then happens after
+both. `instar report` already exists as a command, described as "write or merge reports", which prints "not implemented
+yet (planned for M3)" and exits with 3.
+
+| Option | For | Against |
+|---|---|---|
+| **A. Both: `instar report <report>...` merges reports already written, Instar's and Stryker.NET's, into one JSON report, HTML view and console summary; `instar run --stryker-report <path>` (repeatable) does the same at the end of a run** (recommended) | The plan's local workflow and the CI one; `instar report` on a single Instar report rewrites its HTML and summary for free | Two ways in to test, though `run` only calls the same merge |
+| B. Only `run --stryker-report` | One way in | CI jobs that run Stryker.NET and Instar apart need a full Instar run to merge |
+| C. Only `instar report` | One way in | The plan's local workflow takes two commands |
+
+With A, `instar report` writes to `.instar/runs/<time>/` like a run, takes `--root` (D3), `--output`, `--config`
+(thresholds) and the console options, and exits 0, 1 below `break`, 2 for a usage error (a missing file), and 4 when
+the reports can't be merged (D2, D7), which keeps 4's meaning: no verdicts can be given.
+
+### D2. Several reports of the same files
+
+Stryker.NET runs per test project unless it's run in solution mode, and its documentation starts from the test
+project's folder. So reports of the same library are the usual case, not a corner case. Instar's own reports can
+overlap too, when a CI pipeline splits runs by `--project` or `--tests`.
+
+| Option | For | Against |
+|---|---|---|
+| **A. Combine by mutant: one mutant per key (file, start, end, mutator, replacement), its status from all the reports that have it, by M2 D9's rule** (recommended) | One mutant once, with the verdict the test projects give together: the same rule Instar applies to its own test projects | The reports must be of the same code (below) |
+| B. A union, each report's mutants kept apart | Nothing to decide | The benchmark's EdgeCases.Core counted five times; a mutant both Killed and NoCoverage; the score meaningless |
+| C. Require one report per library (Stryker.NET's solution mode) | No combining | Refuses how Stryker.NET is most often run, and how the benchmark's own baseline was made (solution mode for one library of three) |
+
+The rule in A, for a mutant in several reports:
+
+| The reports say | The merged status |
+|---|---|
+| One or more detect it (Killed, Timeout, RuntimeError) | Detected, with the first detecting report's status and `killedBy`; `coveredBy` the union |
+| None detects it, and one or more let it survive | Survived |
+| None has a final verdict for it, and one or more have it `Pending` (an Instar report that was partial) | Pending: not run, as M2 D9 has it |
+| All say NoCoverage | NoCoverage |
+| All say CompileError, or all say Ignored | That status |
+| Some CompileError or Ignored and some not | Refused: the reports weren't made from the same build or settings |
+
+**The same code:** a file is the same in two reports only if its `source` text is identical. A file whose source
+differs, or a key one report has for a file and another lacks, is refused, naming both reports: one of them is stale,
+or the tools' versions or settings differ.
+
+### D3. Paths: one root for the merged report
+
+The merged report needs one root, and the viewer shows its files as a tree under it. Stryker.NET's paths are absolute;
+Instar's are relative to the solution folder. A report written in another CI job, on another machine or system, has
+absolute paths that don't exist here.
+
+| Option | For | Against |
+|---|---|---|
+| **A. One root: `--root`, by default the folder the command runs in; every path made relative to it, with `/`. A path that doesn't exist under the root is found by its longest suffix that names a file there with the same source text; none: refused, naming the file** (recommended) | Works for reports from other jobs and from Windows; the source check makes the suffix match safe | A suffix search, though only for paths that aren't under the root |
+| B. Paths must be under the root as written | Simple | Every report from another machine or job is refused |
+| C. Keep absolute paths | Nothing to map | The viewer's tree starts at `/home/runner/...`; machine paths in a shared report; reports from two machines don't line up |
+
+`projectRoot` in the merged report is the root, as for Instar's own.
+
+### D4. Ids in the merged report
+
+The schema needs each mutant id to be unique across the report, and each test id across `testFiles`.
+
+| Option | For | Against |
+|---|---|---|
+| **A. The first Instar report's mutant and test ids unchanged; every other report's ids prefixed with its place in the command line: `r2-17` is mutant 17 of the second report, and its tests are `r2-<id>`. A combined mutant (D2) keeps the first report's id** (recommended) | Instar's ids stay those of its log and console (`#17`); every other id is traceable to its report | Ids in the merged report depend on the order the reports are given |
+| B. Renumber every mutant and test from 1 | Tidy | Breaks every reference to Instar's log, console and `instar` fields |
+| C. A prefix per tool (`fs-`, `cs-`) | Says the tool | Changes Instar's ids too, and two reports of one tool still clash |
+
+### D5. The score, scopes and thresholds
+
+The plan (§8) has the console show each tool's score and the combined one, with thresholds from Instar's
+configuration.
+
+| Option | For | Against |
+|---|---|---|
+| **A. One combined score from the merged statuses, by the formula Instar already uses (detected over detected, survived and no coverage); the console lists each input first: its tool, files, mutants, own score and scope (complete, changed code, partial or sampled); `break` applies to the combined score; the merged report is partial if any input is** (recommended) | One number for CI to judge, as the plan says; each input's part visible; a partial input can't pass for complete (M2's To M3 item) | A changed-code F# run merged with a complete C# report gives a score over mixed scopes: the console says so rather than refusing |
+| B. Thresholds per tool | Each team's own bar | Two configurations to keep; not in the plan |
+| C. The combined score only | Short | Hides which half is weak |
+
+Stryker.NET marks mutants outside its `--since` scope Ignored, so they're out of the score with no special handling.
+
+### D6. What the merged report keeps
+
+| Option | For | Against |
+|---|---|---|
+| **A. Every field the schema defines, as each input wrote it (`statusReason`, `static`, `coveredBy`, `killedBy`, `testsCompleted`, `duration`, `description`, `testFiles`), with paths and ids mapped (D3, D4); top-level `framework`, `system`, `performance` and `config` from Instar's run when there is one; `thresholds` from Instar's configuration; and a new `instar.sources`: each input's path, tool, schema version, scope and mutant count** (recommended) | Nothing M4 needs is lost (`killedBy`, the source); the report says what it was made from | Merged reports of large suites are as large as their inputs together |
+| B. Only what the score needs (status, location, mutator, replacement) | Small | Drops `killedBy` and test names, which the HTML view and M4's ranking use |
+
+Instar's own fields in `instar` (`build`, `estimate`, `hotspots`, the costs) stay with its mutants and files. They
+aren't made up for Stryker.NET's.
+
+### D7. Version policy and CI
+
+Stryker.NET's report holds `schemaVersion` and nothing that names the tool or its version. The schema allows versions
+1 and 2. `dotnet-stryker` 5.2.0 is pinned in `dotnet-tools.json` and is NuGet's latest.
+
+| Option | For | Against |
+|---|---|---|
+| **A. Read schema versions 1 and 2 and refuse any other, naming the report (exit 4). Unit tests use the C# benchmark's seven reports from the pinned 5.2.0, committed as fixtures and regenerated by a script when the pin moves. The nightly CI job installs the latest Stryker.NET release, runs it on the C# benchmark (about a minute on the laptop) and merges its reports with the F# benchmark's run** (recommended) | The plan's "test against the current Stryker.NET release in CI"; a new release that changes the report shows up the next night; pushes stay fast | The nightly gets a job, a few minutes of Linux time |
+| B. The same job on every push | Found within the push | Minutes on every push, while the repository is private (M0 D1) |
+| C. Fixtures only | No CI cost | A new Stryker.NET release is only tried when someone moves the pin |
+
+### D8. The fixture for the exit criteria
+
+| Option | For | Against |
+|---|---|---|
+| **A. The two benchmarks as they are, merged with `--root bench`: Instar's run of `bench/EdgeCases` and Stryker.NET's seven reports of `bench/EdgeCasesCSharp`** (recommended) | Both have expected-verdict markers and known scorecards (Instar 215 correct, Stryker.NET 232 and 10 equivalent), so every merged verdict can be checked; nothing new to write | Two solutions under one root, not one mixed solution |
+| B. A new mixed solution (`bench/Mixed`: an F# and a C# library with tests in both languages) | The plan's workflow in one solution, `run --stryker-report` included | New markers to write and check before they can judge anything |
+| C. Instar's own solution: Instar on its F# projects, Stryker.NET on its C# host and `MutantControl` (the plan's dogfooding, §4) | The most real | Stryker.NET on `Instar.Host.Tests` takes a long time; a moving target; no expected verdicts |
+
+With A, `run --stryker-report` is tested on the benchmark: `instar run` in `bench/EdgeCases` with the C# reports, and
+`--root bench`. C stays a good check for M5.
+
+## Tasks
+
+Each task gets a `/code-review` of its diff before it's committed, and `scripts/benchmark.sh` locally on macOS at its
+end; M3 ends with a review of the whole milestone. Proposed review levels: **medium** for most tasks and the closing
+review, **high for T3**, where a wrong combining rule gives a false survivor or a false kill silently.
+
+| # | Task | Needs | Done when |
+|---|---|---|---|
+| T1 | **Reading reports** (D7): read schema version 1 and 2 reports, Instar's and Stryker.NET's, into Instar's report model, adding the schema fields the model lacks; refuse other versions; the C# benchmark's seven reports from the pinned Stryker.NET committed as fixtures, with the script that regenerates them | D7 | Each fixture and an Instar report read and written back validate against the schema with every field kept |
+| T2 | **Paths and ids** (D3, D4): the root, relative paths, the suffix-and-source search for paths from elsewhere, id prefixes | T1, D3, D4 | Unit tests for each rule, including a report from another machine with Windows paths, and a path that can't be found |
+| T3 | **Combining** (D2): one mutant per key, D2's rule table, the source check and the refusals | T2, D2 | Unit tests for each row of D2's table and each refusal; the seven fixtures combine to 267 mutants with the scorecard's verdicts |
+| T4 | **The merged report** (D5, D6): the JSON with `instar.sources`, the HTML view, the console's inputs and combined score, the partial label, `break` | T3, D5, D6 | Exit criteria 3 and 4 on the fixtures |
+| T5 | **The commands** (D1): `instar report`, `instar run --stryker-report`, their options and exit codes; the README's section on mixed solutions | T4, D1 | Exit criteria 1 and 2 on the benchmark; the same merged report from `run --stryker-report` as from `report` over its output |
+| T6 | **CI** (D7, D8): the nightly job with the latest Stryker.NET release | T5, D7 | Exit criterion 5 in a nightly run; the benchmark unchanged (criterion 6) |
+| T7 | **Close M3:** whole-milestone review; this document's results and what M6 inherits; README and CONTRIBUTING; product plan §5 | T1–T6 | Exit criteria 1–6 checked and recorded |
+
+## What M3 inherits from M2
+
+| M2's To M3 item | Where it goes |
+|---|---|
+| Instar's report as M2 left it (`Pending` and the partial label, `killedBy`, rollback causes in `statusReason`, the `instar` fields); a merged report must keep a partial run partial | D2 (Pending), D5 (partial), D6 (fields kept) |
+| The closing review's fixes not yet run on the VM | Not M3's: the next VM session, whichever milestone has it |
+| References for M6, unexplained kill checks, M5's hardening items, warnings as errors, estimates, before going public | Not M3's: M6, M5 and the open list, as M2 placed them |
+
+## Not in M3
+
+- Running Stryker.NET for the user (a `--with-stryker` convenience) and reconciling the two tools' configurations
+  (product plan §2 and §8).
+- A C# engine (option A of the C# decision, synthesis §4).
+- Ranking the merged survivors with AI: M4, which reads M3's merged report.
+- A PR-comment format (v0.3) and uploading to the Stryker dashboard.
+- F# highlighting in the HTML view: the viewer has no F# highlighter (facts, below); that's upstream's.
+
+## Risks
+
+| Risk | Mitigation |
+|---|---|
+| A Stryker.NET release changes its report | D7: the schema version check, the nightly job with the latest release |
+| A stale report merged with a fresh one | D2: identical source text per file, the same keys, or a refusal |
+| The combining rule gives a wrong verdict | D2's table tested row by row; T3's high review; exit criterion 2's scorecards |
+| A path from another machine matched to the wrong file | D3: a suffix match counts only with identical source text; otherwise a refusal |
+| A combined score over mixed scopes (changed F# code, complete C#) misread | D5: each input's scope on the console and in `instar.sources` |
+| Large merged reports (an Instar report of FSharpx with every `coveredBy` list) | D6 keeps fields as they are; the merge reads each report once; measure on FSharpx's T11 report in T4 |
+
+## Facts checked on 2026-12-18
+
+- **Stryker.NET:** `dotnet-stryker` 5.2.0 is NuGet's latest (5.0.0, 5.1.0 and 5.2.0 since 4.16.0) and the version
+  pinned in `dotnet-tools.json`. Its JSON report (`JsonReport.cs`, `JsonMutant.cs` in the local clone at
+  `dotnet-stryker@5.2.0`): `schemaVersion` `"2"`, `thresholds`, `projectRoot`, `files`, `testFiles`. Each mutant has
+  `id`, `mutatorName`, `description`, `replacement`, `location`, `status`, `statusReason`, `static`, `coveredBy`,
+  `killedBy`, `testsCompleted` and `duration`. No `framework`, `system` or `performance` fields.
+- **Stryker.NET's solution mode** builds one root over every mutated project and writes one report for the run
+  (`StrykerRunner.cs`, `AddRootFolderIfMultiProject`); a run per test project writes its own, with every mutant of the
+  library and NoCoverage for those it doesn't reach (the benchmark's CsCheck run: 195 of 258).
+- **The C# benchmark's baseline** (`bench/results/stryker-20261207-175423`): 7 reports, 267 distinct mutants by
+  (file, start, end, mutator, replacement), none repeated within a report, 258 in more than one. Combined as in D2:
+  211 detected, 21 survived, 21 ignored, 13 compile errors, 1 no coverage.
+- **Instar's report:** schema version 2, files relative to `projectRoot`, language `fsharp`, test ids from `"1"`,
+  `testFiles` keyed by test project, Instar's own fields under `instar`; validated in `Instar.Report.Tests` against the
+  vendored schema 3.9.0. The schema accepts `schemaVersion` 1 and 2 (`^([1-2])...`), requires `schemaVersion`,
+  `thresholds` and `files`, and allows other top-level fields. Instar has no report reader yet: `acceptance/reports.fsx`
+  reads reports for the acceptance scripts only.
+- **The HTML view** (`mutation-testing-elements` 3.9.0, vendored): it picks a highlighter by file extension, with C#
+  (`.cs`) among them and no F#, so F# files show as plain text, as they do today.
+
+## Progress
+
+| Task | Status | Notes |
+|---|---|---|
+| Decisions | Proposed 2026-12-18 | D1–D8, for the owner to settle |
+| T1–T7 | Not started | |
