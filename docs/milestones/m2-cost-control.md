@@ -513,7 +513,11 @@ none of the acceptance runs hit them.
   process detected both mutants.
 - **For M5 (hardening):** Instar's quiet restore shows only MSB3073 when a restore target's command fails, not that
   command's own message (FSharpx's Paket under SDK 11, T12); case sensitivity and the `--target-framework` default (from
-  M1); a run stopped early skips D14's last whole-suite run (documented).
+  M1); a run stopped early skips D14's last whole-suite run (documented); an end-to-end test of T13's shared record of
+  files moved aside, which has only a unit test: two test projects sharing one source folder, ordered by signal files in
+  `Instar.Host.Subject`, one project's check moving what the other's cut-off run left while a fresh mutant of the other
+  is falsely killed by it. The case needs two cut-offs to overlap in a suite that writes into its own sources, and can't
+  arise on the four acceptance repositories (FSharpLint's only such tests run serially).
 - **Not decided:** building with warnings not treated as errors, so that mutants causing a warning get verdicts (would
   move the references).
 - **Estimates:** about one FSharpx run in 17 can still miss ±30% (D14's replay over 300 seeds).
