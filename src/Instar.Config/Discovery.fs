@@ -92,7 +92,7 @@ let select (ignoreCase: bool) (settings: Settings) (projects: ProjectFacts list)
                 if p.IsTestApplication then
                     problems.Add $"mutate: {shown p} is a test project"
                 elif not p.IsFSharp then
-                    problems.Add $"mutate: {shown p} isn't an F# project (for C#, merge a Stryker.NET report)"
+                    problems.Add $"mutate: {shown p} isn't an F# project (for C#, use Stryker.NET)"
 
             chosen |> List.filter (fun p -> p.IsFSharp && not p.IsTestApplication)
 

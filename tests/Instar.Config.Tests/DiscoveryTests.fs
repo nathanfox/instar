@@ -126,7 +126,7 @@ let ``patterns that match nothing, or the wrong kind of project, are reported to
             [
                 "tests: tests/Legacy/Legacy.fsproj isn't a Microsoft.Testing.Platform test application"
                 "mutate: \"src/Nope.fsproj\" matches no project in the solution"
-                "mutate: src/Helper/Helper.csproj isn't an F# project (for C#, merge a Stryker.NET report)"
+                "mutate: src/Helper/Helper.csproj isn't an F# project (for C#, use Stryker.NET)"
                 "mutate: tests/Unit/Unit.fsproj is a test project"
             ],
             problems

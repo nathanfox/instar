@@ -27,7 +27,7 @@ let private instar (args: string) =
     let code = CommandLine.run out err argv
     code, out.ToString(), err.ToString()
 
-let private commands = [ "run"; "estimate"; "rank"; "report"; "doctor" ]
+let private commands = [ "run"; "estimate"; "rank"; "doctor" ]
 
 [<Theory>]
 [<InlineData("--help")>]
@@ -53,7 +53,6 @@ let ``--version prints the tool's version`` () =
 
 [<Theory>]
 [<InlineData("rank", "M4")>]
-[<InlineData("report", "M3")>]
 [<InlineData("doctor", "M5")>]
 let ``each command is a stub that says when it arrives`` (command: string, milestone: string) =
     let code, out, err = instar command

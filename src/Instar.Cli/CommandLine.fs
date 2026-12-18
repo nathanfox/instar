@@ -99,17 +99,15 @@ type Arguments =
     | [<SubCommand; CliPrefix(CliPrefix.None)>] Run of ParseResults<RunArguments>
     | [<SubCommand; CliPrefix(CliPrefix.None)>] Estimate of ParseResults<EstimateArguments>
     | [<SubCommand; CliPrefix(CliPrefix.None)>] Rank
-    | [<SubCommand; CliPrefix(CliPrefix.None)>] Report
     | [<SubCommand; CliPrefix(CliPrefix.None)>] Doctor
     | Version
 
     interface IArgParserTemplate with
         member this.Usage =
             match this with
-            | Run _ -> "mutation-test the F# projects, and merge Stryker.NET's C# reports."
+            | Run _ -> "mutation-test the F# projects."
             | Estimate _ -> "estimate how long a run would take: all the code, the changed code and each project."
-            | Rank -> "rank surviving mutants with AI, as advice (opt-in)."
-            | Report -> "write or merge reports: Stryker schema JSON and HTML."
+            | Rank -> "rank surviving mutants, Instar's and Stryker.NET's, with AI, as advice (opt-in)."
             | Doctor -> "check the environment: .NET SDK, test frameworks, Stryker.NET."
             | Version -> "print the version and exit."
 
@@ -117,7 +115,6 @@ type Command =
     | Run of CommandLineSettings
     | Estimate of CommandLineSettings
     | Rank
-    | Report
     | Doctor
 
 module Command =
@@ -126,7 +123,6 @@ module Command =
         | Run _ -> "run"
         | Estimate _ -> "estimate"
         | Rank -> "rank"
-        | Report -> "report"
         | Doctor -> "doctor"
 
     /// The milestone in the product plan that delivers the command.
@@ -134,7 +130,6 @@ module Command =
         function
         | Run _ -> "M1"
         | Estimate _ -> "M2"
-        | Report -> "M3"
         | Rank -> "M4"
         | Doctor -> "M5"
 
@@ -192,7 +187,6 @@ let parse (argv: string array) : ParseOutcome =
         | [ Arguments.Run r ] -> Execute(Run(runSettings r))
         | [ Arguments.Estimate r ] -> Execute(Estimate(estimateSettings r))
         | [ Arguments.Rank ] -> Execute Rank
-        | [ Arguments.Report ] -> Execute Report
         | [ Arguments.Doctor ] -> Execute Doctor
         // Argu rejects a second subcommand itself ("cannot run multiple subcommands"), so nothing else gets here.
         | other -> invalidOp $"Unexpected arguments from Argu: %A{other}"

@@ -10,7 +10,7 @@
 | Decision | Choice | Source |
 |---|---|---|
 | C# strategy | **Decided:** option B. Instar reads Stryker.NET's reports for C# and adds its own layers on top; no C# engine | Owner, 2026-12-09, after [synthesis §4 and §8](synthesis.md) |
-| v0.1 scope | **Decided:** the F# engine, Stryker.NET report merging, and AI survivor ranking | Owner, 2026-12-09 |
+| v0.1 scope | **Decided:** the F# engine, Stryker.NET report merging, and AI survivor ranking. *Revised 2026-12-18:* no report merging; AI ranking reads Instar's reports and Stryker.NET's (§8) | Owner, 2026-12-09; revised 2026-12-18 ([M3](milestones/m3-stryker-merge.md), dropped) |
 | AI access | **Decided:** pluggable providers, starting with the user's own agent CLI (`claude -p`); always opt-in | Owner, 2026-12-09 |
 | Licence | **Decided:** MIT for the whole repository, including the injected runtime; contributions under a DCO (`Signed-off-by`), no CLA; copyright stays with the owner. MIT is the F# ecosystem's norm, and Stryker.NET's Apache-2.0 doesn't constrain Instar, which only reads its report files | Owner, 2026-12-09 |
 | Visibility | **Decided:** private development until v0.1; public later | Owner, 2026-12-10 ([M0 D1](milestones/m0-foundations.md#d1-visibility-and-ci-budget)) |
@@ -19,7 +19,7 @@
 | Config format | **Decided:** `instar.json` | Owner, 2026-12-10 |
 | Telemetry | **Decided:** none | Owner, 2026-12-10 |
 | Long-run hardware | **Decided:** an on-demand Azure VM (Linux x64, `Standard_D16as_v6`), created by a script for each session and deleted at its end (§11) | Owner, 2026-12-13 ([M2 D1](milestones/m2-cost-control.md#d1-where-the-long-runs-happen)) |
-| Milestone order | **Decided:** M2, M3, M6, then M4 and M5 (§5) | Owner, 2026-12-13 ([M2 D11](milestones/m2-cost-control.md#d11-where-m3-and-m6-sit)) |
+| Milestone order | **Decided:** M2, M3, M6, then M4 and M5 (§5). *Revised 2026-12-18:* M3 dropped, so M6, M4, M5 | Owner, 2026-12-13 ([M2 D11](milestones/m2-cost-control.md#d11-where-m3-and-m6-sit)); 2026-12-18 |
 
 ## 2. What v0.1 is
 
@@ -27,8 +27,8 @@ One command-line tool, `instar`, installed with `dotnet tool install`, that:
 
 1. **Mutation-tests F# projects:** generates typed mutant schemata, builds once, runs the user's MTP test projects
    warm with per-test selection, and writes a Stryker-schema report plus its HTML view.
-2. **Takes in C# results from Stryker.NET:** reads Stryker.NET's JSON reports and merges them with the F# results
-   into one report, score and survivor list.
+2. **Takes in C# results from Stryker.NET, for ranking:** reads Stryker.NET's JSON reports, so their survivors are
+   ranked with Instar's (item 3). It doesn't merge them into one report or score (§8).
 3. **Ranks survivors with AI, as advice:** for each survivor, F# or C#, a model judges "likely real gap" or "likely
    equivalent" with a reason and a distinguishing input. The list is ordered by that judgement; nothing is ever
    hidden.
@@ -56,7 +56,7 @@ list for mixed F#/C# solutions.**
 | **Cost check** | Anyone, before a big run | `instar estimate` (also the first line of every run) | Expected run time for the full run and for narrower scopes (`--since`, `--project`, `--budget`) |
 | **Pull request** | CI on every PR | `instar run --since main` | Only changed code mutated (bindings that overlap a changed line); survivors on the diff; non-zero exit if a threshold is broken |
 | **Scheduled full run** | CI, nightly or weekly | `instar run --full` | Trend data; the cost hotspot report; from v0.2, the baseline that PR runs reuse (§6.3) |
-| **Mixed solution** | A team with F# and C# | `dotnet stryker` for C#, then `instar run --stryker-report <path>` | One combined report and survivor list |
+| **Mixed solution** | A team with F# and C# | `dotnet stryker` for C# and `instar run` for F#, each with its own report; then `instar rank` over both reports | One ranked survivor list across both languages |
 | **Survivor review** | A developer or reviewer | `instar rank` (or `--ai` on `run`) | Ranked survivors with reasons, distinguishing inputs, and the prompt and model used |
 
 The pull-request workflow is where mutation testing earns its keep in practice; Google's published experience with
@@ -77,20 +77,20 @@ scaffolding.
 | L2 Apply | Injected MSBuild target, rollback | PoC 2 | Robust error mapping (incl. inference ripples, `[<TailCall>]`); a build log users can read |
 | L3 Run | Warm MTP host, per-test selection, once-per-process detection, restart baselines, framework guards | PoC 1 + trial | Cost control (§6.2); scope, estimates and budgets (§6.3); framework compatibility list (§6.4); parallel test projects; cold fallback per mutant |
 | L4 Evaluate | AI survivor ranking | PoC 4 | Provider (a record of functions), consent, caching, isolation, output format (§7) |
-| L5 Report | Stryker schema v2 JSON + `mutation-testing-elements` HTML | All PoCs | Merge with Stryker.NET reports (§8); thresholds; a console summary; a PR-comment format |
+| L5 Report | Stryker schema v2 JSON + `mutation-testing-elements` HTML | All PoCs | Reading Stryker.NET's reports for ranking (§8); thresholds; a console summary; a PR-comment format |
 | — | `MutantControl` runtime | PoC 1 | Stays tiny, netstandard2.0, permissively licensed (it is compiled into users' test builds) |
 
 ### Code layout
 
 ```
 src/
-  Instar.Cli/                  dotnet tool entry: run, estimate, rank, report, doctor
+  Instar.Cli/                  dotnet tool entry: run, estimate, rank, doctor
   Instar.Config/               instar.json + CLI options
   Instar.FSharp.Generator/     FCS discovery, typed filter, schemata rendering, rollback mapping (F#)
   Instar.Build/                MSBuild target injection, build orchestration
   Instar.Host/                 warm MTP host, selection, once-per-process, framework guards (C#)
   Instar.MutantControl/        runtime switch (C#, netstandard2.0)
-  Instar.Report/               schema v2 model, Stryker import and merge, HTML, console and PR summaries
+  Instar.Report/               schema v2 model, reading Stryker.NET's reports, HTML, console and PR summaries
   Instar.Ai/                   providers, prompts, consent, cache, ranking
 tests/
   unit and integration tests per project
@@ -99,7 +99,7 @@ acceptance/                    the four trial repositories, pinned commits and p
 ```
 
 Instar is itself a mixed F#/C# solution, so it can **dogfood both halves of v0.1**: Instar on its F# projects,
-Stryker.NET on its C# ones, merged and ranked by Instar.
+Stryker.NET on its C# ones, and the survivors of both ranked by Instar.
 
 ## 5. Milestones
 
@@ -111,13 +111,13 @@ side project, and the trial showed that real-code surprises dominate estimates.
 | M0 | **Foundations:** repo layout above, CI on Linux, Windows and macOS, packaging as a dotnet tool, `CONTRIBUTING.md` with the DCO | S | `dotnet tool install` works from a local feed on all three OSes; CI runs unit tests |
 | M1 | **F# engine as a product:** generator and host as libraries behind `instar run`; `instar.json`; HTML report | L | Benchmark: ≥ 92% of sites, 0 wrong verdicts (as PoC 2). Argu and FsToolkit: verdicts identical to the trial runs |
 | M2 | **Cost control** (§6.2, §6.3) | L | FSharpLint Core.Tests and FSharpx.Collections run end to end on the long-run hardware (§11); once-per-process mutants run selected tests; `--since` runs in minutes; `instar estimate` within ±30% of the actual run time on the acceptance repositories; `--budget` stops on time and lists what it didn't run |
-| M3 | **Stryker.NET merge** (§8) | M | A Stryker.NET report for the C# benchmark merges with an Instar F# report: one HTML report, one score, no lost mutants; round-trips through the schema validator |
-| M4 | **AI ranking** (§7) | M | On the F# benchmark's survivor sites, ranking quality at least PoC 4's (AUC ≈ 1.0 with Sonnet); runs over Stryker.NET survivors too; consent and isolation tested |
+| ~~M3~~ | ~~**Stryker.NET merge** (§8)~~ **Dropped** (owner, 2026-12-18): one merged report and score add little over each tool's own; reading Stryker.NET's reports moves to M4 | | |
+| M4 | **AI ranking** (§7), reading Instar's and Stryker.NET's reports (§8) | M | On the F# benchmark's survivor sites, ranking quality at least PoC 4's (AUC ≈ 1.0 with Sonnet); runs over Stryker.NET survivors too, several reports of one library combined so a mutant one test project kills isn't ranked; consent and isolation tested |
 | M5 | **Hardening and release** | M | Acceptance suite green on all three OSes; docs; `instar doctor`; v0.1 published |
 | M6 | **Mutators** (§6.1), after M1 and before M5's release | M | Each new mutator has benchmark markers and scores them correctly; the benchmark's 13 missed sites are covered; acceptance verdicts change only where a new mutator adds mutants |
 
-**Order** (owner, 2026-12-13, [M2 decision D11](milestones/m2-cost-control.md#d11-where-m3-and-m6-sit)): **M2, then
-M3, then M6, then M4 and M5.** M3 and M4 depend only on M1's report model and M6 only on M1's generator, but for one
+**Order** (owner, 2026-12-13, [M2 decision D11](milestones/m2-cost-control.md#d11-where-m3-and-m6-sit); M3 dropped on
+2026-12-18): **M2, then M6, then M4 and M5.** The reasoning below is 2026-12-13's, when M3 was still planned: M3 and M4 depend only on M1's report model and M6 only on M1's generator, but for one
 developer "in parallel" means one after another. M2 takes the main risk (§10: run time on large suites) first; M6's
 exit criterion needs the complete acceptance references that M2 makes, and its new mutants add run time that M2's
 work pays for; M3 is small and needs no hardware; M4 then ranks the survivors of the final mutator set. M6 was split
@@ -125,7 +125,7 @@ out of M1 (M1 decision D1) so that M1 stays a port: any verdict change against t
 then a bug, not a new mutator's effect.
 
 Each milestone gets its own document in [`milestones/`](milestones/) with its decisions, tasks and progress:
-[M0](milestones/m0-foundations.md) (done 2026-12-10), [M1](milestones/m1-fsharp-engine.md) (done 2026-12-12), [M2](milestones/m2-cost-control.md) (done 2026-12-18), [M3](milestones/m3-stryker-merge.md) (proposed 2026-12-18).
+[M0](milestones/m0-foundations.md) (done 2026-12-10), [M1](milestones/m1-fsharp-engine.md) (done 2026-12-12), [M2](milestones/m2-cost-control.md) (done 2026-12-18), [M3](milestones/m3-stryker-merge.md) (proposed and dropped 2026-12-18; its facts serve M4).
 
 ## 6. Engine work
 
@@ -228,16 +228,26 @@ Common migration traps to document: MTP's generated entry point and `RootNamespa
 - **Cost guard:** a configurable cap on calls per run; ranking runs after mutation, so it never slows the engine.
 - **For C# survivors:** the same prompt, built from the Stryker.NET report's source and covering tests.
 
-## 8. Stryker.NET merge
+## 8. Stryker.NET reports
 
-- **Input:** Stryker.NET's JSON report (schema version 2, `--reporter json`). It carries source files, mutants with
-  status, mutator, replacement, location, a `static` flag, and the covering and killing tests.
-- **Merge:** files are keyed by path relative to a common root; mutant ids are made unique per engine; statuses keep
-  their meaning; thresholds come from Instar's config.
-- **Output:** one schema v2 report and one HTML view; the console summary shows per-engine and combined scores.
-- **Version policy:** test against the current Stryker.NET release in CI; reject unknown schema versions with a
-  clear message.
-- **Not in v0.1:** launching Stryker.NET, or reconciling configuration between the two tools.
+*Revised 2026-12-18:* this section planned a merge of Stryker.NET's reports with Instar's into one report, HTML view
+and score (M3). The owner dropped it: each tool's own report and score serve a developer as well, and what a mixed
+solution gains is one ranked survivor list (§7), which needs Stryker.NET's reports read, not merged. Reading them moves
+to M4. The [M3 document](milestones/m3-stryker-merge.md) keeps the facts and the options considered.
+
+- **Input:** Stryker.NET's JSON report (`--reporter json`), schema version 1 or 2, which covers every Stryker.NET
+  release so far. It carries each file's source, and mutants with status, mutator, replacement, location, a `static`
+  flag, and the covering and killing tests.
+- **Several reports of one library:** Stryker.NET run per test project puts every mutant of the library in each report,
+  NoCoverage where that project doesn't reach it. They're combined by mutant before ranking (as M2 D9 combines test
+  projects), so a mutant one test project kills isn't ranked as a survivor; a file whose source differs between them is
+  refused.
+- **Version policy:** Instar depends on the report schema, not on a Stryker.NET release: users run whichever they like.
+  Test against a hand-written schema 1 report, the oldest release that writes schema 2, the pinned one, and the current
+  one in CI; reject unknown schema versions with a clear message; allow every optional field to be absent; keep fields
+  Instar doesn't know.
+- **Not in v0.1:** one merged report, HTML view or score; launching Stryker.NET; reconciling configuration between the
+  two tools.
 - **Third-party notice:** the HTML view bundles `mutation-testing-elements` (Apache-2.0); its licence and notice
   ship alongside it, which an MIT project can do.
 

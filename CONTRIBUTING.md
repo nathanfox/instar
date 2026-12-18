@@ -1,7 +1,7 @@
 # Contributing to Instar
 
-Thanks for your interest. Instar is a mutation testing tool for F#, which also merges Stryker.NET's reports for C#
-and ranks surviving mutants with AI. The [product plan](docs/product-plan.md) describes where it's going. Each
+Thanks for your interest. Instar is a mutation testing tool for F#. It will also rank surviving mutants with AI: its
+own, and those in Stryker.NET's reports for C#. The [product plan](docs/product-plan.md) describes where it's going. Each
 milestone's document in [docs/milestones/](docs/milestones/) holds its decisions and progress.
 
 ## Sign your commits (DCO)

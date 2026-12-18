@@ -1,16 +1,36 @@
 # M3: Stryker.NET merge
 
 - **Date:** 2026-12-18
-- **Status:** proposed. Decisions D1–D8 are proposals, none settled; the owner settles them before any task starts
+- **Status:** dropped by the owner on 2026-12-18, before any decision was settled or task started. Reading Stryker.NET's
+  reports moves to M4 ([below](#dropped-what-moves-to-m4)); the rest of this document is kept as the record of what was
+  considered
 - **Parent:** [product plan §5](../product-plan.md#5-milestones), milestone M3 (size M), and
-  [§8](../product-plan.md#8-strykernet-merge)
+  [§8](../product-plan.md#8-strykernet-reports)
 - **Goal:** a mixed F#/C# solution gets one mutation report. Instar reads Stryker.NET's JSON reports for the C# code
   and merges them with its own F# report: one JSON report in the same schema, one HTML view, one score, and one survivor
   list for M4 to rank. No mutant is lost or counted twice, and no verdict changes in the merge.
-- **Inputs:** [product plan §8](../product-plan.md#8-strykernet-merge) and the mixed-solution workflow in
+- **Inputs:** [product plan §8](../product-plan.md#8-strykernet-reports) and the mixed-solution workflow in
   [§3](../product-plan.md#3-users-and-workflows), M2's [To M3 list](m2-cost-control.md#to-m3-and-later), the
   [C# benchmark](../../bench/EdgeCasesCSharp/README.md) and its Stryker.NET 5.2.0 baseline, and Stryker.NET's source
   (a local clone at `dotnet-stryker@5.2.0`, read for the report format).
+
+## Dropped: what moves to M4
+
+Asked whether M3 was worth doing, the reasons against it were these. A merged HTML view and a combined score add
+little over each tool's own: Stryker.NET's report uses the same viewer, and each tool has its own `break` threshold, so
+a pipeline can gate on both. What a mixed solution gains is one ranked survivor list, and that's M4's, which needs
+Stryker.NET's reports read, not merged. Meanwhile M3 would have added commands and rules to keep once v0.1 is public,
+and put off M6, which improves what no other tool does. So the owner dropped M3, and v0.1 is the F# engine, cost
+control, new mutators and AI ranking of Instar's and Stryker.NET's survivors (product plan §1, §5, §8).
+
+| From this document | Where it goes |
+|---|---|
+| Reading reports of schema version 1 and 2, Instar's and Stryker.NET's; fields that may be absent, unknown fields kept; fixtures at both ends of the version range (T1, D6, D7) | M4 |
+| Combining several reports of one library by mutant, with the source check and the refusals (D2, T3): otherwise a mutant one test project kills is ranked as a survivor | M4 |
+| The nightly job with the latest Stryker.NET release (D7) | M4 |
+| Naming a survivor's file and mutant in M4's output (parts of D3 and D4) | M4, as its output needs |
+| One merged report, HTML view and score; `instar report`; `run --stryker-report`; a common root (D1, D3–D6, D8) | Not planned. `instar report`, a stub until now, was removed from the command line |
+| The facts below (the two report formats, the version history, the benchmark's baseline) | M4's starting point |
 
 ## The two reports side by side
 
@@ -272,5 +292,5 @@ review, **high for T3**, where a wrong combining rule gives a false survivor or 
 
 | Task | Status | Notes |
 |---|---|---|
-| Decisions | Proposed 2026-12-18 | D1–D8, for the owner to settle |
-| T1–T7 | Not started | |
+| Decisions | Proposed and dropped 2026-12-18 | D1–D8 proposed; the owner dropped M3 the same day, before settling them ([above](#dropped-what-moves-to-m4)) |
+| T1–T7 | Not done | Reading and combining move to M4 |

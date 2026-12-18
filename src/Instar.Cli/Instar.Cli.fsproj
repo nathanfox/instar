@@ -9,7 +9,7 @@
     <PackAsTool>true</PackAsTool>
     <ToolCommandName>instar</ToolCommandName>
     <PackageId>Instar</PackageId>
-    <Description>Mutation testing for F#, with Stryker.NET report merging for C# and AI survivor ranking.</Description>
+    <Description>Mutation testing for F#, with AI ranking of its survivors and those in Stryker.NET's reports for C#.</Description>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="ExitCode.fs" />

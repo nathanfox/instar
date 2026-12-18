@@ -498,7 +498,8 @@ none of the acceptance runs hit them.
 
 ### To M3 and later
 
-- **M3 (Stryker.NET merge)** reads Instar's report as M2 left it: `Pending` mutants and the partial label (D9), `killedBy`,
+- *M3 was dropped on 2026-12-18; reading reports moved to M4, which inherits this item.* **M3 (Stryker.NET merge)**
+  reads Instar's report as M2 left it: `Pending` mutants and the partial label (D9), `killedBy`,
   rollback causes in `statusReason`, and Instar's own fields (`instar.costs`, `instar.build`, `instar.estimate`). A
   merged report must keep a partial run partial.
 - **M6 (mutators)** has the references its exit criterion needs on all four repositories, made in Debug with SDK 10.0.405.
