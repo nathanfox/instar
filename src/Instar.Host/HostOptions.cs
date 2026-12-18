@@ -93,6 +93,12 @@ public sealed record HostOptions
     /// </summary>
     public RunSlots? Slots { get; init; }
 
+    /// <summary>
+    /// Shared by every test project of a run, like <see cref="Slots" />: when each one's leftovers check moved files aside
+    /// (M2 T7). Null: the project's own.
+    /// </summary>
+    public MovedAside? MovedAside { get; init; }
+
     /// <summary>Which tests a mutant that needs a fresh process runs.</summary>
     public FreshTests FreshTests { get; init; } = FreshTests.Auto;
 

@@ -63,10 +63,10 @@ scripts/benchmark.sh                # install it, run it on both bench/ suites, 
 |---|---|
 | `src/` | The product: the CLI and its libraries (one project per layer, see the [plan](docs/product-plan.md#4-architecture)) |
 | `tests/` | One test project per `src/` project, in the same language; `Instar.Benchmark.Tests`, the pipeline on the benchmark suites; and `Instar.MutantControl.Probe`, a child process for `MutantControl`'s tests |
-| `scripts/` | The install check, the benchmark with the installed tool (M1's exit criteria), and the DCO check |
-| `tools/` | Development checks: `compare/` scores a benchmark run; `poc-parity/` shows the generator's output is exactly PoC 2's; `build-check/` runs the build pipeline on a repository and checks it changed nothing outside `.instar` |
+| `scripts/` | The install check, the benchmark with the installed tool (M1's exit criteria), the DCO check, and the long runs on a VM (`vm-run.sh` on your machine, `vm-session.sh` on the VM) |
+| `tools/` | Development checks: `compare/` scores a benchmark run; `poc-parity/` shows the generator's output is exactly PoC 2's; `build-check/` runs the build pipeline on a repository and checks it changed nothing outside `.instar`; `compare-reports/` compares two reports mutant by mutant; `cost-profile/` gives a report's time per cost class; `estimate-check/` replays a report to see how often `instar estimate` would be within 30% |
 | `bench/` | Benchmark suites with expected mutation verdicts |
-| `acceptance/` | Real repositories, pinned, with the trial's verdicts, and `run.fsx`, which runs the installed tool on one and compares; also the survivor audit's scripts (see its [README](acceptance/README.md)). The runs are long: one at a time, by hand |
+| `acceptance/` | Real repositories, pinned, with their expected verdicts, and `run.fsx`, which runs the installed tool on one and compares; also the survivor audit's scripts (see its [README](acceptance/README.md)). The runs are long: on a VM (below), or one at a time on your machine |
 | `poc/` | The proofs of concept and the real-world trial. **Frozen:** they're the record behind the plan, so they aren't changed. Product code is copied into `src/` and improved there |
 | `spikes/` | Short experiments that settled a question for a milestone. Frozen, like `poc/` |
 | `docs/` | Synthesis, product plan, milestones |
@@ -77,6 +77,17 @@ stop the root build settings from reaching those projects, so they build exactly
 Third-party files kept in the repository sit in a `vendor/` folder (the HTML report's viewer, in
 `src/Instar.Report/vendor/`) or, for tests only, beside their tests. Each comes with its licence and a README giving its
 source and how to update it, and stays byte-for-byte as published.
+
+## Long runs on a VM
+
+The acceptance repositories take from 2 minutes (Argu) to over an hour (FSharpLint, FSharpx.Collections) on 16 vCPUs.
+[`scripts/vm-run.sh`](scripts/vm-run.sh) runs them on an Azure VM it creates for the session and deletes afterwards:
+`scripts/vm-run.sh --hours 1 argu fstoolkit:11.0.101`. It needs the Azure CLI, signed in, and 16 vCPUs of quota in the
+region. Before creating anything it checks those, shows what it will create and the expected cost (about $0.73 an hour
+for the default `Standard_D16as_v6` in East US 2), and asks. The VM's auto-shutdown, an hour after the expected end, is a
+backstop; `--cleanup` deletes a session's resource group left behind. Results land in `.vm-runs/<time>/`. Run it from a
+terminal that stays open, or detached, as it copies the results back and deletes the VM only when the runs are done. The
+[acceptance README](acceptance/README.md#how-m1-and-m2-will-run-the-suite) lists the run specs.
 
 ## Conventions
 

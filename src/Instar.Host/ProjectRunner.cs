@@ -431,7 +431,7 @@ public static class ProjectRunner
         var firstFailure = new FirstFailure(testAssembly, options);
         // What's there before any test runs, to tell what tests cut off leave behind.
         var leftovers = new Leftovers(Path.GetDirectoryName(Path.GetFullPath(testAssembly))!, options.SourceRoot,
-            options.OutputFolder, Path.Combine(workDirectory, "left-by-tests"), options.Log);
+            options.OutputFolder, Path.Combine(workDirectory, "left-by-tests"), options.Log, options.MovedAside);
         progress.Leftovers = leftovers;
         await using var warm = new WarmServer(testAssembly, control, options, firstFailure, stop.Token);
 
@@ -531,7 +531,11 @@ public static class ProjectRunner
                 why += "; run again alone, as the first run was killed (SIGKILL) while other test processes ran";
             }
 
-            if (r.TimedOut || TestProcess.StatusOf(r) == MutantStatus.RuntimeError) await CheckTests(id, since, false, busy);
+            if (r.TimedOut || TestProcess.StatusOf(r) == MutantStatus.RuntimeError)
+            {
+                NoteCutOff(id, DateTime.UtcNow);
+                await CheckTests(id, since, false, busy);
+            }
 
             return new MutantOutcome(id, TestProcess.StatusOf(r), r.Duration, RunMode.Cold,
                 r.TimedOut ? $"{why}; stopped at the time limit"
@@ -554,6 +558,11 @@ public static class ProjectRunner
         var lastPass = coverageDone;
         var cutOff = new List<(int Id, DateTime At)>();
 
+        void NoteCutOff(int id, DateTime at)
+        {
+            lock (passGate) cutOff.Add((id, at));
+        }
+
         void Passed(DateTime at)
         {
             lock (passGate)
@@ -570,6 +579,15 @@ public static class ProjectRunner
             if (!suspect && Untouched()) return true; // another mutant's check dealt with them
             if (await Pass())
             {
+                // Another test project's check moved files aside meanwhile, which may have been this one's: its tests may
+                // have failed because of them since this run began.
+                if (leftovers.MovedByOthersSince(since))
+                {
+                    options.Log($"{name}: the tests pass after #{id}, but another test project moved files aside since it began; the mutants detected meanwhile run again");
+                    foreach (var other in progress.Verdicts.Disturbed(id, since, DateTime.UtcNow)) runAgain(other);
+                    return false;
+                }
+
                 var files = leftovers.Since(since).Concat(leftovers.Changed()).ToList();
                 if (files.Count > 0)
                     options.Log($"{name}: the tests pass with what was added or changed since #{id} began: {Leftovers.Names(files)}");
@@ -604,7 +622,7 @@ public static class ProjectRunner
             await stop.CancelAsync();
             return false;
 
-            bool Untouched() => leftovers.Since(since).Count == 0 && leftovers.Changed().Count == 0;
+            bool Untouched() => leftovers.Since(since).Count == 0 && leftovers.Changed().Count == 0 && !leftovers.MovedByOthersSince(since);
 
             async Task<bool> Pass()
             {
@@ -618,8 +636,9 @@ public static class ProjectRunner
         Task<TestProcess.Result> WholeSuite() =>
             TestProcess.RunAsync(testAssembly, options.Environment, options.BaselineTimeout, stop.Token);
 
-        // Once the warm mutants are done, if a run was cut off since the whole suite last passed: whether it still does.
-        // The kills in the warm processes were checked, but not those in fresh ones, nor the hangs and crashes.
+        // Once the warm mutants are done, and again once every mutant is, if a run was cut off since the whole suite last
+        // passed: whether it still does. The kills in the warm processes were checked, but not those in fresh ones, nor
+        // the hangs and crashes.
         async Task CheckAtTheEnd()
         {
             int last;
@@ -633,6 +652,8 @@ public static class ProjectRunner
             var run = await InSlot(WholeSuite, busy, perProcess);
             options.Log($"{name}: the whole suite, after the runs that were cut off: exit {run.ExitCode}, {busy.Time.TotalMilliseconds:F0} ms");
             if (run.ExitCode == 0) Passed(at);
+            // Nothing older than this check is moved aside: each cut-off run's own check dealt with what it left among the
+            // watched folders, so what makes the suite fail now is elsewhere, or older files the tests passed with.
             else await CheckTests(last, at, true, busy);
         }
 
@@ -1060,7 +1081,7 @@ public static class ProjectRunner
 
             if (r.CutOff)
             {
-                lock (passGate) cutOff.Add((id, DateTime.UtcNow));
+                NoteCutOff(id, DateTime.UtcNow);
                 await CheckTests(id, since, false, busy);
             }
 
@@ -1137,7 +1158,7 @@ public static class ProjectRunner
             async Task<bool> Settle(DateTime since, int restarts)
             {
                 if (server.Restarts == restarts) return false;
-                lock (passGate) cutOff.Add((id, server.CutOffAt));
+                NoteCutOff(id, server.CutOffAt);
                 if (server.PassedAt is { } at) Passed(at);
                 var suspect = server.Suspect;
                 if (await CheckTests(id, since, suspect, busy) && !suspect) return false;
@@ -1363,7 +1384,8 @@ public static class ProjectRunner
             {
                 // Stopped before its leftovers could be dealt with, if they're that: the mutants detected since it began
                 // aren't known to be, and count as not run.
-                if (leftovers.Since(started).Count > 0 || leftovers.Changed().Count > 0)
+                // Files changed before it began aren't its doing; when one went isn't known, so a deletion counts.
+                if (leftovers.Since(started).Count > 0 || leftovers.ChangedSince(started) || leftovers.Changed().Any(f => !File.Exists(f)))
                     progress.Verdicts.Disturbed(id, started, DateTime.UtcNow);
                 throw;
             }
@@ -1513,6 +1535,29 @@ public static class ProjectRunner
         }
 
         await Task.WhenAll(servers.Select(Worker).Concat(Enumerable.Range(0, serverless).Select(_ => Worker(null))));
+        // The runs cut off after the warm mutants were done, or with no warm server: fresh processes go on after them. The
+        // mutants the check sends back run again in fresh processes, and are checked in turn.
+        while (fault is null && !stop.IsCancellationRequested)
+        {
+            try
+            {
+                await CheckAtTheEnd();
+            }
+            catch (Exception e) when (stop.IsCancellationRequested)
+            {
+                if (e is not OperationCanceledException) options.Log($"{name}: stopped ({e.GetType().Name}: {e.Message})");
+                break;
+            }
+            catch (Exception e)
+            {
+                Interlocked.CompareExchange(ref fault, e, null);
+                await stop.CancelAsync();
+                break;
+            }
+
+            if (stop.IsCancellationRequested || (urgent.IsEmpty && freshQueue.IsEmpty)) break;
+            await Task.WhenAll(Enumerable.Range(0, Math.Max(1, options.Parallel)).Select(_ => Worker(null)));
+        }
         // Recorded before anything was stopped, so it isn't the budget's doing, whenever that ended.
         progress.Fault = fault;
         if (fault is not null && !cancel.IsCancellationRequested) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(fault).Throw();

@@ -5,8 +5,8 @@ An *instar* is each stage between an insect's moults: the same creature in a cha
 A side project exploring mechanisms for a mutation testing framework: F# first, ideally
 "universal" across .NET languages and possibly beyond.
 
-Status: building v0.1. M0, the foundations, and M1, the F# engine as a product, are done; M2, cost control, is next
-([milestones](docs/milestones/)). The proofs of concept are in `poc/<name>/`, their synthesis in
+Status: building v0.1. M0, the foundations, M1, the F# engine as a product, and M2, cost control, are done; M3, merging
+Stryker.NET's reports for C#, is next ([milestones](docs/milestones/)). The proofs of concept are in `poc/<name>/`, their synthesis in
 [docs/synthesis.md](docs/synthesis.md), and the product plan in [docs/product-plan.md](docs/product-plan.md). The
 original ideas are in [docs/brainstorm.md](docs/brainstorm.md).
 
@@ -147,8 +147,9 @@ reason and the log's path; 130 interrupted.
 Microsoft.Testing.Platform. NUnit 3 is refused (its runner can't serve a warm process); VSTest-only projects aren't
 supported yet.
 
-**Not yet:** a full run on a large project can take hours (`--budget` and Ctrl+C keep the verdicts so far); no Stryker.NET
-merging for C# (M3) or AI survivor ranking (M4).
+**Not yet:** a full run of a large suite still takes about an hour on a 16-vCPU machine (FSharpLint's 2,206 mutants 88
+min, FSharpx.Collections' 3,623 63 min): `instar estimate` says beforehand, and `--budget` and Ctrl+C keep the verdicts
+so far. No Stryker.NET merging for C# (M3) or AI survivor ranking (M4) yet.
 
 ## Licence
 

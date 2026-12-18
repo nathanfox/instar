@@ -179,6 +179,10 @@ let find (folder: string) (since: string option) : Result<Changed, Problem> =
                                 "--others"
                                 "--exclude-standard"
                                 "--full-name"
+                                // The whole repository, not only the folder Instar runs in: its projects can reach
+                                // sources outside it.
+                                "--"
+                                ":/"
                             ]
                     with
                     | code, _, error when code <> 0 -> Error(GitFailed("git ls-files", error))

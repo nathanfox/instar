@@ -1043,6 +1043,7 @@ let private test
         // One cap for the whole run: every test project's runs of tests share these slots (M2 decision D8), and the
         // memory available now, which each test process holds its project's expected share of (M2 T6).
         let slots = RunSlots(settings.Parallel, RunSlots.AvailableMemory())
+        let movedAside = MovedAside()
 
         let isSerial (project: string) =
             settings.SerialTests
@@ -1087,6 +1088,7 @@ let private test
                 Progress = progress,
                 Parallel = (if isSerial project then 1 else settings.Parallel),
                 Slots = slots,
+                MovedAside = movedAside,
                 BaselineTimeout = TimeSpan.FromSeconds(float settings.Timeouts.BaselineSeconds),
                 ExtraTimeout = TimeSpan.FromSeconds(float settings.Timeouts.ExtraSeconds),
                 SamplePerClass = Option.toNullable settings.SamplePerClass,

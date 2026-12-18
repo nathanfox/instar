@@ -317,6 +317,29 @@ public sealed class StoppedRunTests : IDisposable
         Assert.True(File.Exists(Path.Combine(_folder, "aside", "1", "tests", "log.txt")));
         Assert.Empty(left.MoveAside(start));
     }
+
+    [Fact]
+    public void A_test_project_learns_that_another_moved_files_aside_since_its_run_began()
+    {
+        // Two test projects watching the same sources (M2's closing review): one's check can move what the other's run left.
+        var moved = new MovedAside();
+        Leftovers Project(string name) => new(Directory.CreateDirectory(Path.Combine(_folder, name)).FullName, Sources, null,
+            Path.Combine(_folder, $"aside-{name}"), _log.Add, moved);
+        var (first, second) = (Project("first"), Project("second"));
+        var start = DateTime.UtcNow;
+        File.WriteAllText(Path.Combine(Sources, "settings.json"), "changed before");
+        File.WriteAllText(Path.Combine(Sources, "left.json"), "left by the first project's tests");
+        Assert.False(first.MovedByOthersSince(start));
+
+        Assert.Single(second.MoveAside(start));
+        Assert.True(first.MovedByOthersSince(start));
+        Assert.False(second.MovedByOthersSince(start));
+        Assert.False(first.MovedByOthersSince(DateTime.UtcNow.AddSeconds(1)));
+        // And a file changed before a mutant's run began isn't that run's doing.
+        Assert.Single(first.Changed());
+        Assert.False(first.ChangedSince(DateTime.UtcNow.AddSeconds(5)));
+    }
+
     [Fact]
     public void Files_the_tests_pass_with_are_left_be_and_so_are_later_ones_like_them()
     {

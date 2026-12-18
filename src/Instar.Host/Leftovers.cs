@@ -1,6 +1,28 @@
 namespace Instar.Host;
 
 /// <summary>
+/// When each test project's leftovers check moved files aside, shared by the projects of a run. They watch the same
+/// sources, so one project's check can move what another project's cut-off run left there, and that project's own check
+/// then finds nothing, though its tests may have failed because of the file meanwhile.
+/// </summary>
+public sealed class MovedAside
+{
+    private readonly object _gate = new();
+    private readonly List<(object By, DateTime At)> _moves = [];
+
+    internal void Add(object by)
+    {
+        lock (_gate) _moves.Add((by, DateTime.UtcNow));
+    }
+
+    /// <summary>Whether a project other than <paramref name="by" /> moved files aside since <paramref name="since" /> (UTC).</summary>
+    internal bool ByOthersSince(object by, DateTime since)
+    {
+        lock (_gate) return _moves.Exists(m => !ReferenceEquals(m.By, by) && m.At >= since);
+    }
+}
+
+/// <summary>
 /// Files that tests leave behind when their process is stopped in the middle (a crash, a time limit), which a later run
 /// would find: FSharpLint's InvalidConfig writes a broken configuration file among the sources and deletes it at its end,
 /// so a run cut off in between would fail every run after it, and kill every mutant falsely (M2 T7).
@@ -33,6 +55,7 @@ internal sealed class Leftovers
     private readonly string? _outputFolder;
     private readonly string _aside;
     private readonly Action<string> _log;
+    private readonly MovedAside _moved;
     private readonly HashSet<string> _folders = [];
     private readonly Dictionary<string, (DateTime Written, long Length)> _before;
     private readonly HashSet<(string Folder, string Extension)> _harmless = [];
@@ -45,8 +68,11 @@ internal sealed class Leftovers
     /// <param name="outputFolder">Instar's folder, left out of the sources.</param>
     /// <param name="aside">Where files are moved to.</param>
     /// <param name="log">Receives files that can't be moved.</param>
-    public Leftovers(string testFolder, string? sourceRoot, string? outputFolder, string aside, Action<string> log)
+    /// <param name="moved">Where the run's test projects record what they move aside (null: this project alone).</param>
+    public Leftovers(string testFolder, string? sourceRoot, string? outputFolder, string aside, Action<string> log,
+        MovedAside? moved = null)
     {
+        _moved = moved ?? new MovedAside();
         _testFolder = Path.GetFullPath(testFolder);
         _sourceRoot = sourceRoot is null ? null : Path.GetFullPath(sourceRoot);
         _outputFolder = outputFolder is null ? null : Path.TrimEndingDirectorySeparator(Path.GetFullPath(outputFolder));
@@ -132,7 +158,12 @@ internal sealed class Leftovers
                 }
             }
 
-            if (moved.Count > 0) _log($"  moved to {to}: {string.Join(", ", moved)}");
+            if (moved.Count > 0)
+            {
+                _log($"  moved to {to}: {string.Join(", ", moved)}");
+                _moved.Add(this);
+            }
+
             return moved;
         }
     }
@@ -150,6 +181,12 @@ internal sealed class Leftovers
                 .Select(b => b.Key).Order(StringComparer.Ordinal).ToList();
         }
     }
+
+    /// <summary>
+    /// Whether another test project of the run moved files aside since <paramref name="since" /> (UTC): they may have been
+    /// left by this project's tests.
+    /// </summary>
+    public bool MovedByOthersSince(DateTime since) => _moved.ByOthersSince(this, since);
 
     /// <summary>Whether one of those <see cref="Changed" /> was written since then (UTC).</summary>
     public bool ChangedSince(DateTime since) => Changed().Any(f => File.GetLastWriteTimeUtc(f) >= since - Slack);

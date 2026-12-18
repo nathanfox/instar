@@ -198,6 +198,20 @@ let ``from a subfolder, with a space in a path and the user's own diff prefixes,
         Assert.Equal<int list>([ -1 ], lines changed (path dir "app/New.fs")))
 
 [<Fact>]
+let ``from a subfolder, a new file outside it is still found`` () =
+    withRepository (fun dir git ->
+        // The solution in build/, its projects reaching ../src (found in M2's closing review).
+        Directory.CreateDirectory(path dir "build") |> ignore
+        Directory.CreateDirectory(path dir "src") |> ignore
+        File.WriteAllText(path dir "build/App.sln", "")
+        git "add ." |> ignore
+        git "commit --quiet -m build" |> ignore
+        File.WriteAllText(path dir "src/Parser.fs", "let x = 1\n")
+
+        let changed = Changes.find (path dir "build") None |> ok
+        Assert.Equal<int list>([ -1 ], lines changed (path dir "src/Parser.fs")))
+
+[<Fact>]
 let ``an added line that reads like a file header stays inside its hunk`` () =
     let diff =
         String.concat

@@ -107,7 +107,9 @@ FSharpx's and FSharpLint's come from Instar's own first complete runs instead ([
      code, and either outcome detects them.
 5. Run on SDK 10 and SDK 11 (M0 decision D3): generated code must compile with the user's compiler. *M1 ran SDK 10 only
    (owner's choice, 2026-12-12): SDK 11 is checked on the benchmark in CI (M1 exit criterion 2), and the acceptance
-   runs on SDK 11 move to M2, with the long-run hardware.*
+   runs on SDK 11 move to M2, with the long-run hardware. M2 T12 ran them on 2026-12-18: Argu and FsToolkit pass on
+   SDK 11.0.101 with no verdict changed by the compiler, and FSharpx.Collections and FSharpLint build instrumented with
+   nothing rolled back.*
 
 [`run.fsx`](run.fsx) does steps 1 to 4 with an installed tool (from `scripts/test-install.sh` with `INSTAR_TOOLS` set),
 in a fresh clone under the system's temporary folder (outside this repository, whose build settings would otherwise
