@@ -1,0 +1,226 @@
+# M6: Mutators
+
+- **Date:** 2026-12-18
+- **Status:** proposed. Decisions D1–D6 are proposals, none settled; the owner settles them before any task starts
+- **Parent:** [product plan §5](../product-plan.md#5-milestones), milestone M6 (size M), and
+  [§6.1](../product-plan.md#61-mutators)
+- **Goal:** Instar mutates what the benchmark says it misses. New mutators cover the benchmark's 13 sites that get no
+  mutant today, each with expected-verdict markers before it ships. The four acceptance repositories' existing verdicts
+  stay as they are, and the mutants the new mutators add get verdicts, an audit and a place in the references, so M4
+  ranks the survivors of the final mutator set.
+- **Inputs:** product plan §6.1, [M1 decision D1](m1-fsharp-engine.md#d1-new-mutators-in-m1-or-after) (which split the
+  mutators out of M1), M2's [To M3 and later list](m2-cost-control.md#to-m3-and-later) (the references, the VM, the
+  open warnings question), the benchmark's scorecard, and Stryker.NET 5.2.0's mutators (a local clone, for names and
+  what a C# user already knows).
+
+## The 13 missed sites
+
+From the scorecard of `scripts/benchmark.sh` on 2026-12-18 (EdgeCases: 149 of 162 sites, every verdict right). Each
+needs a mutator Instar doesn't have, in the six groups of product plan §6.1:
+
+| Group (§6.1) | Site | Code | Marker |
+|---|---|---|---|
+| 1. Numeric literals | `Expressions.fs:49` | `\| None -> return -1` | `*=killed` |
+| | `Patterns.fs:59` | `\| _ -> 0` | `*=killed` |
+| 2. `string` results and empty collections | `Loops.fs:37` | `result <- result + string chars.[i]` | `arith=dropped\|killed; *=killed` |
+| | `Patterns.fs:39` | `\| _ -> string n` | `*=killed` |
+| | `Properties.fs:15` | `\| [] -> acc` | `*=killed` |
+| 3. List operators | `Properties.fs:8` | `smaller @ [ x ] @ larger` | `*=killed` |
+| | `Properties.fs:16` | `\| h :: t -> go (h :: acc) t` | `*=killed` |
+| 4. Format strings | `Patterns.fs:50` | `\| [ x ] -> sprintf "one: %d" x` | `string=dropped\|killed; *=killed` |
+| | `Patterns.fs:52` | `\| [ x; y ] -> sprintf "two: %d,%d" x y` | `string=dropped\|killed; *=killed` |
+| 5. Operators as values | `Operators.fs:20` | `List.fold (+) Money.Zero xs` | `arith=dropped\|killed; *=killed` |
+| 6. Method calls | `Objects.fs:59` | `String.Equals(..., StringComparison.OrdinalIgnoreCase)` | `*=killed` |
+| | `Objects.fs:63` | `this.Value.ToUpperInvariant().GetHashCode()` | `modulefn=equiv-given; *=killed` |
+| | `EdgeCases.Sig/Text.fs:6` | `s.Split(' ', StringSplitOptions.RemoveEmptyEntries)` | `*=killed` |
+
+## What they would add elsewhere
+
+A rough count of candidate places in the code the acceptance repositories mutate (lexical, on 2026-12-18: comments and
+strings removed, nothing typed). It's an upper bound for each group, as the scope rules (D2) and the typed tree remove
+many. Beside it, the mutants each repository has today:
+
+| | Mutants now | Numeric literals | `string x` | `@` | `::` | Operators as values | String methods and enum arguments | `sprintf` family | Interpolated strings |
+|---|---|---|---|---|---|---|---|---|---|
+| Argu | 569 | 137 | 62 | 0 | 13 | 1 | 8 | 32 | 6 |
+| FsToolkit | 609 | 30 | 0 | 33 | 17 | 0 | 0 | 35 | 8 |
+| FSharpx.Collections | 3,623 | 1,452 | 5 | 5 | 352 | 6 | 0 | 9 | 0 |
+| FSharpLint | 2,206 | 466 | 48 | 42 | 243 | 7 | 80 | 12 | 72 |
+| EdgeCases (benchmark) | 231 | 88 | 11 | 3 | 5 | 2 | 5 | 4 | 2 |
+
+Numeric literals are the one group that could change a run's cost. FSharpx's 1,452 are mostly `0` (612) and `1`
+(637): counters, `n - 1`, `i < 0`, where Arithmetic and Comparison already put a mutant. D2 is about that.
+
+## Exit criteria
+
+From the product plan's M6 row ("each new mutator has benchmark markers and scores them correctly; the benchmark's 13
+missed sites are covered; acceptance verdicts change only where a new mutator adds mutants"), made checkable:
+
+1. **The benchmark, complete.** `scripts/benchmark.sh`: EdgeCases gets a mutant at all 162 sites that should get one
+   (149 today) and EdgeCasesPaket at its 3, with no false kills or survivors and every marker rule met; no mutant
+   where a `none` marker says there must be none.
+2. **Each new mutator marked.** Each has markers for its kind at 3 or more sites, at least one of them a place it must
+   leave alone (a pattern, an attribute, a `[<Literal>]`, a `none`), and every mutant it adds to the benchmark is on a
+   marked line, judged by a marker written for it.
+3. **Acceptance verdicts move only by addition.** On the long-run VM, `--full` on all four repositories: every mutant
+   of the references (trial verdicts, `changes.tsv`, `additions.tsv`, `variable.tsv`) in the same class; every mutant
+   beyond them from a new mutator, with a final verdict; each run within D12's 3 hours.
+4. **The new survivors audited.** 10 random survivors of the new mutators per repository (fewer if there are fewer),
+   each proved a real gap through the public API or argued equivalent, with no tool errors; each mutator's share of
+   equivalent survivors recorded (D3 uses it). The new mutants are then recorded in each repository's `additions.tsv`.
+5. **The cost recorded.** For each repository: the mutants added per mutator, the run time before and after, and
+   `instar estimate` against the run, still within ±30% (M2's criterion 4).
+6. **Nothing lost elsewhere.** The benchmark still meets M1's criteria 2 and 5 (both SDKs in CI; the tree left alone);
+   `tools/poc-parity` still matches PoC 2 with the new mutators off.
+
+## Decisions
+
+All proposed on 2026-12-18; none settled.
+
+### D1. The new mutators and their names
+
+`instar.json`'s `mutators` object switches mutators by name, and the name is the report's `mutatorName`. The existing
+eleven are PoC 2's: Arithmetic, Bitwise, Boolean, Comparison, Conditional, Equality, Logical, ModuleFunction, Option,
+Result and String.
+
+| Option | For | Against |
+|---|---|---|
+| **A. Five new names, and operators used as values under the existing operator mutators** (recommended): **Numeric** (a numeric literal, D2), **Empty** (`string x` to `""`; a list, array or sequence returned from a branch or match arm to empty, as `acc` to `[]`), **List** (`a @ b` to `a` and to `b`; `h :: t` to `t`), **Format** (a format string's literal text removed with its placeholders kept in order, `"one: %d"` to `"%d"`; interpolated strings likewise), **StringMethod** (Stryker.NET's string method swaps, as `ToUpper` and `ToLower`, `TrimStart` and `TrimEnd`, `StartsWith` and `EndsWith`; case and trim calls removed, as `s.ToUpperInvariant()` to `s`; and a short table of enum arguments: `StringComparison`'s ignore-case values and their case-sensitive ones, `StringSplitOptions.RemoveEmptyEntries` and `None`). `(+)` passed as a value is mutated by Arithmetic with its table, `(<)` by Comparison, and so on | One switch per kind of change; switching off Arithmetic switches off `(+)` too, as a user would expect; StringMethod is the name a C# user knows from Stryker.NET | Enum arguments sit under StringMethod, though they're arguments, not methods |
+| B. A name per §6.1 group, `OperatorValue` among them | Mirrors the plan | Arithmetic off would leave `(+)` mutated |
+| C. Finer names (EnumArgument apart from StringMethod, StringConversion apart from EmptyCollection) | More control | More switches for little gain; the benchmark has one or two sites each |
+
+### D2. Numeric literals: where and how
+
+The plan has `0` to `1` and `n` to `n + 1`, with units of measure kept. The question is where.
+
+| Option | For | Against |
+|---|---|---|
+| **A. Literals in value positions only:** a binding's value, a branch or match arm's result, a function or method argument, a record or union field, a collection element. Not an operand of an operator that Arithmetic, Comparison or Bitwise already mutates (`n - 1`, `i < 0`), and never where a literal must stay a constant (patterns, attributes, `[<Literal>]` values and what uses them, enum case values, type arguments, measure annotations). One mutant per literal: `0` to `1`, any other `n` to `n + 1` (`1.5` to `2.5`, `1<m>` to `2<m>`), the literal's type kept (recommended) | Covers the benchmark's two sites; skips the counters and offsets where an operator mutant already tests the same thing; one mutant a literal keeps the count down | Misses a literal whose operator mutant survives for another reason |
+| B. Every literal that can change | Most thorough | FSharpx's 1,452 candidates are mostly `0` and `1` beside an operator that's already mutated: a large rise in run time for mutants that mostly repeat what Arithmetic tests |
+| C. Two mutants a literal (`n` to `0` and to `n + 1`) | Catches more | Doubles the volume; `0` to `0` isn't a mutant, so the rule needs exceptions |
+
+T1 counts what A gives on the four repositories with the typed tree before T2 builds it.
+
+### D3. On by default, or opt-in
+
+Stryker.NET puts its mutators in levels (Basic, Standard, Advanced, Complete), with string methods at Advanced, off by
+default. Instar has no levels: every mutator is on unless `instar.json` switches it off.
+
+| Option | For | Against |
+|---|---|---|
+| **A. Every new mutator on by default, with its off switch, unless the audit (criterion 4) finds more than half of its sampled survivors equivalent: such a mutator ships off, named in the README** (recommended) | What the benchmark measures is what users get; the default changed-code runs keep the extra cost small; a mutator that mostly produces equivalent mutants doesn't waste users' time | The defaults depend on 10 survivors a repository, a small sample |
+| B. New mutators opt-in, as a level | Existing users' runs don't change | Few users ever change defaults, so the benchmark's gains wouldn't reach them; a levels setting to design |
+| C. All on, whatever the audit says | Simplest | An equivalent-heavy mutator costs every user's time and trust |
+
+### D4. How the references move
+
+The references are complete runs (M2 T11, Debug, SDK 10.0.405). New mutators add mutants to them, and these need
+verdicts, an audit and a place in `additions.tsv`. Each session is approved by the owner with its hours and cost.
+
+| Option | For | Against |
+|---|---|---|
+| **A. Two VM sessions. After T3 (Numeric and Empty, the largest groups): `^only` on all four (the mutant counts and estimates, no runs; about 1 hour, about $0.75), to check D2's volume before the rest. After T7: `--full` with `^first` on all four (about 4 hours, about $3), checked against criterion 3, then the audit and the new additions** (recommended) | Volume problems show early and cheaply; the references move once, with the final mutator set; the run also gives M2's closing fixes their first VM run | A problem in a late mutator shows only at the end |
+| B. A session per mutator | Each mutator's effect alone | Six long sessions; the references move six times |
+| C. Argu and FsToolkit only, the large two sampled | Cheaper | FSharpx's and FSharpLint's references fall behind the mutator set M4 ranks |
+
+`acceptance/run.fsx` gets an option naming the new mutators: their mutants beyond the reference are listed apart, not
+failed, and `--record` adds them to `additions.tsv` after the audit.
+
+### D5. Warnings from new mutants
+
+A mutant can make the compiler warn (an unused value, an incomplete match). Where a project treats warnings as errors,
+the instrumented build rolls that mutant back as a CompileError, out of the score, with the cause in `statusReason`
+(M2 T7). M2 left open building with warnings not treated as errors. The references have no CompileError today
+(FSharpLint's 2,206 and FSharpx's 3,623 mutants all have verdicts).
+
+| Option | For | Against |
+|---|---|---|
+| **A. Keep the projects' own warning settings; count each new mutator's rollbacks in the reference session; revisit if a mutator loses more than 10% of its mutants to warnings** (recommended) | The build that's tested is the one the user has; decided on data | A mutator could lose some mutants to warnings |
+| B. Build instrumented with warnings not treated as errors | More mutants tested | Ignores the user's setting in the build that's tested; moves the references for every mutator, not only the new ones |
+
+### D6. The benchmark's markers
+
+The benchmark has a marker on most lines. Its `*=` rules were written for the eleven mutators, and the new ones will add
+mutants on lines whose rule never thought of them: about 88 numeric literals alone.
+
+| Option | For | Against |
+|---|---|---|
+| **A. Every line where a new mutator adds a mutant gets a marker for that kind, checked by hand against the code and its tests (as PoC 3 and the C# benchmark's markers were); new `none` sites for the places each mutator must leave alone; `tools/compare/compare.fsx` learns the new kinds** (recommended) | Every new verdict judged by a rule written for it; a wrong marker is found, not counted as Instar's error | Hand work proportional to the new mutants: perhaps 100 to 150 lines |
+| B. Markers only at the 13 missed sites; the existing `*=` rules judge the rest | Little work | Rules written before the mutator existed judge it: wrong expectations show up as false kills or survivors, and would need the same review anyway |
+
+## Tasks
+
+Each task gets a `/code-review` of its diff before it's committed, and `scripts/benchmark.sh` locally on macOS at its
+end; M6 ends with a review of the whole milestone. Every VM session needs the owner's go-ahead first, with its hours
+and cost.
+
+Proposed review levels: **medium** for most tasks and the closing review; **high for T6** (operators as values), where
+generated code can change behaviour with no mutant active: PoC 2 found that an operator spliced under `open Checked`
+drops overflow checking, and an inline operator resolved differently changes what the code does.
+
+| # | Task | Needs | Done when |
+|---|---|---|---|
+| T1 | **Spikes and counts:** operators as values in inline and generic code; a switched format literal (checked in fsi on 2026-12-18: `sprintf (if on 1 then "%d" else "one: %d") x` type-checks, as does a switched `(+)` at a concrete type); empty results by type; string methods with overloads; D2's count with the typed tree on the four repositories | D1, D2 | Each question answered in a spike under `spikes/`; the count recorded here, with D2 revisited if it's far from the estimate |
+| T2 | **Numeric** (D2) | T1 | Unit tests for each rule, each place left alone included; markers (D6); the two sites covered; the benchmark with no wrong verdicts |
+| T3 | **Empty** | T1 | As T2, three sites |
+| — | **VM session: volume** (D4 A) | T3 | Mutant counts and estimates on all four recorded here; D2 kept or narrowed |
+| T4 | **List** | T1 | As T2, two sites |
+| T5 | **Format** | T1 | As T2, two sites; interpolated strings included |
+| T6 | **Operators as values** | T1 | As T2, one site; behaviour with no mutant active unchanged, tested under `open Checked` and in inline functions |
+| T7 | **StringMethod** | T1 | As T2, three sites; Stryker.NET's swaps where F# has the methods |
+| T8 | **The references** (D4, D5): `run.fsx`'s option for new mutators, the VM session, the audits, the additions | T2–T7 | Exit criteria 3, 4 and 5 |
+| T9 | **Close M6:** whole-milestone review; this document's results and what M4 inherits; README (the mutators, their switches); product plan §5 and §6.1 | T1–T8 | Exit criteria 1–6 checked and recorded |
+
+## What M6 inherits from M2
+
+| M2's item ([To M3 and later](m2-cost-control.md#to-m3-and-later)) | Where it goes |
+|---|---|
+| The references (Debug, SDK 10.0.405, FsToolkit's `changes.tsv`, FSharpx's `variable.tsv`, two mutants near their time limits) | Criterion 3 compares against all of them; the class rule absorbs the two near the limits |
+| The closing review's fixes, not yet run on the VM, and their effect on run times and criterion 4's margins | D4's sessions; criterion 5 records it |
+| Building with warnings not treated as errors | D5 |
+| About one FSharpx estimate in 17 missing ±30% | Criterion 5 records the estimates; a miss is explained, as in M2 |
+| 2 of FSharpLint's kill checks failing with no mutant active (#762, #1193), not explained | Looked at if they recur in the reference session |
+| M5's items, before going public | Not M6's |
+
+## Not in M6
+
+- Statement removal (v0.2, product plan §6.1) and changes to the eleven existing mutators' tables.
+- Mutation levels, unless D3 B is chosen.
+- AI-proposed mutants (v0.2) and AI ranking (M4, which follows).
+- Regex mutators (Stryker.NET has them for C#; F# code with regexes is rare in the references).
+
+## Risks
+
+| Risk | Mitigation |
+|---|---|
+| Numeric literals multiply run time (FSharpx: up to 1,452 candidates against 3,623 mutants) | D2's scope; T1's typed count; the volume session (D4) before the rest |
+| A new mutator mostly makes equivalent mutants | The audit (criterion 4); D3 ships such a mutator off |
+| Generated code changes behaviour with no mutant active (operators under `open Checked`, inline resolution) | T6's high review and its tests; the benchmark's baseline and the acceptance runs, where any such change fails tests with no mutant active |
+| New mutants roll back on warnings | D5: counted, revisited past 10% |
+| Benchmark markers wrong for the new kinds | D6: each new line checked by hand, as before |
+| FCS's typed tree treats format strings and operators as values specially | T1's spikes; rollback catches what doesn't compile |
+| The references move for a reason other than a new mutator (an SDK update, as in M2) | Criterion 3 compares the existing mutants first; any other change is explained before it counts |
+
+## Facts checked on 2026-12-18
+
+- **The benchmark:** `scripts/benchmark.sh` at e9897d5: EdgeCases 149 of 162 sites, 231 mutants, 215 correct, 10
+  equivalent, no wrong verdicts; the 13 missed sites and their markers as listed above.
+- **Instar's mutators:** the eleven in `src/Instar.FSharp.Generator/Mutators.fs`, switched by name in `instar.json`'s
+  `mutators`.
+- **Stryker.NET 5.2.0's C# mutators** (the local clone): string method swaps (`StringMethodMutator.cs`: EndsWith and
+  StartsWith, TrimStart and TrimEnd, ToUpper and ToLower, their Invariant forms, PadLeft and PadRight, IndexOf and
+  LastIndexOf) and string methods to constants (`Trim`, `Substring` to `""`), both at level Advanced; no numeric
+  literal mutator. Its levels: Basic, Standard, Advanced, Complete, with Standard the default
+  (`MutationLevelInput.cs`), so its Advanced mutators run only when asked for.
+- **F# checks in fsi** (SDK 10.0.405): a format string literal switched by a condition in the format position
+  type-checks and prints the chosen text; so do the whole call duplicated, an interpolated string switched, and
+  `if c then (-) else (+)` passed to `List.fold` at `int`.
+- **The references** (M2 T11 and D14): no CompileError among FSharpLint's 2,206 or FSharpx's 3,623 mutants.
+- **The counts above** are lexical, from the local clones of the four repositories at their pins and the benchmark.
+
+## Progress
+
+| Task | Status | Notes |
+|---|---|---|
+| Decisions | Proposed 2026-12-18 | D1–D6, for the owner to settle |
+| T1–T9 | Not started | |
