@@ -80,9 +80,12 @@ the reports can't be merged (D2, D7), which keeps 4's meaning: no verdicts can b
 
 ### D2. Several reports of the same files
 
+An Instar report and a Stryker.NET report never share a file: Instar mutates `.fs` files and Stryker.NET `.cs` files,
+so merging one of each is a union with nothing to combine. This decision is about several reports from the same tool.
+
 Stryker.NET runs per test project unless it's run in solution mode, and its documentation starts from the test
 project's folder. So reports of the same library are the usual case, not a corner case. Instar's own reports can
-overlap too, when a CI pipeline splits runs by `--project` or `--tests`.
+overlap too, when a CI pipeline splits a run by `--tests`, each job mutating the same projects with some of the tests.
 
 | Option | For | Against |
 |---|---|---|
