@@ -156,9 +156,9 @@ Each task gets a `/code-review` of its diff before it's committed, and `scripts/
 end; M6 ends with a review of the whole milestone. Every VM session needs the owner's go-ahead first, with its hours
 and cost.
 
-Review levels (settled 2026-12-19): **medium** for most tasks and the closing review; **high for T6** (operators as values), where
-generated code can change behaviour with no mutant active: PoC 2 found that an operator spliced under `open Checked`
-drops overflow checking, and an inline operator resolved differently changes what the code does.
+Review levels (settled 2026-12-19): **medium** for most tasks and the closing review; **high for T6** (operators as
+values), where generated code can change behaviour with no mutant active: PoC 2 found that an operator spliced under
+`open Checked` drops overflow checking, and an inline operator resolved differently changes what the code does.
 
 | # | Task | Needs | Done when |
 |---|---|---|---|
