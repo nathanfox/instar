@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- M6 T1 spike: code instrumented by hand as the generator would render M6's new mutants. Debug, as Instar builds
+       by default (M2 D13); warnings are errors, as in many users' projects. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Operators.fs" />
+    <Compile Include="Code.fs" />
+  </ItemGroup>
+</Project>
