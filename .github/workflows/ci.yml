@@ -12,8 +12,10 @@ on:
   pull_request:
     branches: [main]
     paths-ignore: ["**.md", "docs/**"]
-  schedule:
-    - cron: "23 5 * * *" # nightly, full matrix
+  # Nightly paused on 2026-12-19: December's 2,000 included minutes were 90% used (the nightly, with Windows at twice
+  # the rate, was about 75 minutes a run). Restore it when the minutes reset on 2027-01-01.
+  # schedule:
+  #   - cron: "23 5 * * *" # nightly, full matrix
   workflow_dispatch:
     inputs:
       full_matrix:
