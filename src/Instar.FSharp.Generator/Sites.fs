@@ -44,6 +44,8 @@ type SiteKind =
     | StringLiteral
     /// A boolean literal, wrapped in a switch.
     | BooleanLiteral
+    /// A numeric literal, wrapped in a switch (M6 D2).
+    | NumericLiteral
     /// A condition, negated by a switch.
     | Condition
 
@@ -132,6 +134,7 @@ let kindName kind =
     | SeqFunction _ -> "modulefn"
     | StringLiteral -> "string"
     | BooleanLiteral -> "bool"
+    | NumericLiteral -> "numeric"
     | Condition -> "cond"
 
 let private positionOf (r: range) =
@@ -152,6 +155,57 @@ let private mutant (file: SourceFile) (r: range) mutator replacement =
             }
         Original = slice file r
     }
+
+/// A numeric constant, with or without a unit of measure.
+let isNumericConstant (c: SynConst) =
+    match c with
+    | SynConst.Int32 _
+    | SynConst.Int64 _
+    | SynConst.UInt32 _
+    | SynConst.UInt64 _
+    | SynConst.Int16 _
+    | SynConst.UInt16 _
+    | SynConst.Byte _
+    | SynConst.SByte _
+    | SynConst.IntPtr _
+    | SynConst.UIntPtr _
+    | SynConst.Double _
+    | SynConst.Single _
+    | SynConst.Decimal _
+    | SynConst.UserNum _
+    | SynConst.Measure _ -> true
+    | _ -> false
+
+let private invariant = Globalization.CultureInfo.InvariantCulture
+
+/// A floating-point value as F# source: `2.0`, not `2`, which would be an integer.
+let private floatText (text: string) =
+    if text.Contains '.' || text.Contains 'E' then
+        text
+    else
+        text + ".0"
+
+/// The Numeric mutant's text for a constant without its unit of measure: the value increased by one, as a literal of
+/// the same type. None where that can't be written as such: the type's largest value, a float too large to change,
+/// and the literals of other numeric types (`1I`, `1N`).
+let numericReplacement (c: SynConst) =
+    match c with
+    | SynConst.Int32 v when v < Int32.MaxValue -> Some(string (v + 1))
+    | SynConst.Int64 v when v < Int64.MaxValue -> Some $"{v + 1L}L"
+    | SynConst.UInt32 v when v < UInt32.MaxValue -> Some $"{v + 1u}u"
+    | SynConst.UInt64 v when v < UInt64.MaxValue -> Some $"{v + 1UL}UL"
+    | SynConst.Int16 v when v < Int16.MaxValue -> Some $"{v + 1s}s"
+    | SynConst.UInt16 v when v < UInt16.MaxValue -> Some $"{v + 1us}us"
+    | SynConst.Byte v when v < Byte.MaxValue -> Some $"{v + 1uy}uy"
+    | SynConst.SByte v when v < SByte.MaxValue -> Some $"{v + 1y}y"
+    | SynConst.IntPtr v when v < Int64.MaxValue -> Some $"{v + 1L}n"
+    | SynConst.UIntPtr v when v < UInt64.MaxValue -> Some $"{v + 1UL}un"
+    | SynConst.Double v when Double.IsFinite(v + 1.0) && v + 1.0 <> v ->
+        Some(floatText ((v + 1.0).ToString("R", invariant)))
+    | SynConst.Single v when Single.IsFinite(v + 1.0f) && v + 1.0f <> v ->
+        Some(floatText ((v + 1.0f).ToString("R", invariant)) + "f")
+    | SynConst.Decimal v when v < Decimal.MaxValue -> Some((v + 1m).ToString(invariant) + "m")
+    | _ -> None
 
 /// The operators a site may call: FSharp.Core's default and checked ones, or a statically resolved trait call ("").
 let private knownOperatorModule (declaring: string) =
@@ -235,48 +289,53 @@ let analyze
         then
             addSite path Condition c.Range [ mutant file c.Range "Conditional" $"not ({slice file c.Range})" ] false
 
+    /// What an operator of `operatorReplacements` gets, decided without recording anything: its typed fact, the
+    /// replacements kept, and why the others aren't. No replacement kept means no site.
+    let operatorDecision (opText: string) (appRange: range) =
+        let fact =
+            factsAt index appRange
+            |> List.tryPick (function
+                | OperatorCall(_, types, declaring) -> Some(types, declaring)
+                | _ -> None)
+
+        // The generated operator must call exactly what the site resolved to.
+        match fact with
+        | None -> fact, [], [ NoOperatorCall ]
+        | Some(_, declaring) when not (knownOperatorModule declaring) -> fact, [], [ ForeignOperator declaring ]
+        | Some(operandTypes, _) ->
+            let kept, refused =
+                Mutators.operatorReplacements[opText]
+                |> List.partition (fun repl ->
+                    not (Mutators.arithmeticOperators.Contains opText)
+                    || TypeFilters.arithmeticAllowed opText repl operandTypes)
+
+            fact, kept, refused |> List.map (fun repl -> OperandType(opText, repl))
+
     let infix path (operator: Ident) (appRange: range) =
         let opText = slice file operator.idRange
 
         match Mutators.operatorReplacements.TryFind opText with
-        | Some replacements when enabled (Mutators.operatorMutator opText) ->
-            let fact =
-                factsAt index appRange
-                |> List.tryPick (function
-                    | OperatorCall(_, types, declaring) -> Some(types, declaring)
-                    | _ -> None)
+        | Some _ when enabled (Mutators.operatorMutator opText) ->
+            let fact, kept, refusals = operatorDecision opText appRange
 
-            // The generated operator must call exactly what the site resolved to.
+            for reason in refusals do
+                refuse reason operator.idRange
+
             match fact with
-            | None -> refuse NoOperatorCall operator.idRange
-            | Some(_, declaring) when not (knownOperatorModule declaring) ->
-                refuse (ForeignOperator declaring) operator.idRange
-            | Some(operandTypes, declaring) ->
-                let kept =
-                    replacements
-                    |> List.filter (fun repl ->
-                        let ok =
-                            not (Mutators.arithmeticOperators.Contains opText)
-                            || TypeFilters.arithmeticAllowed opText repl operandTypes
+            | Some(operandTypes, declaring) when not kept.IsEmpty ->
+                let isChecked =
+                    declaring = "Microsoft.FSharp.Core.Operators.Checked"
+                    || checkedInScope path operator.idRange
 
-                        if not ok then
-                            refuse (OperandType(opText, repl)) operator.idRange
+                let mutator = Mutators.operatorMutator opText
 
-                        ok)
-
-                if not kept.IsEmpty then
-                    let isChecked =
-                        declaring = "Microsoft.FSharp.Core.Operators.Checked"
-                        || checkedInScope path operator.idRange
-
-                    let mutator = Mutators.operatorMutator opText
-
-                    addSite
-                        path
-                        (Operator(opText, isChecked))
-                        operator.idRange
-                        (kept |> List.map (mutant file operator.idRange mutator))
-                        (operandTypes |> List.exists TypeFilters.isGenericParameter)
+                addSite
+                    path
+                    (Operator(opText, isChecked))
+                    operator.idRange
+                    (kept |> List.map (mutant file operator.idRange mutator))
+                    (operandTypes |> List.exists TypeFilters.isGenericParameter)
+            | _ -> ()
         | Some _ -> ()
         | None ->
             match Mutators.logicalReplacements.TryFind opText with
@@ -290,6 +349,56 @@ let analyze
                     [ mutant file operator.idRange "Logical" replacement ]
                     false
             | _ -> ()
+
+    // M6 D2: a literal that's an operand of an operator another mutator changes (`n - 1`, `i < 0`) is left to that
+    // operator's mutants, which test the same boundary. Equality isn't among them: `n = 0` to `n <> 0` tests another
+    // thing than `n = 1`.
+    let operandOfChangedOperator (path: SyntaxVisitorPath) (expr: SynExpr) =
+        // Changed only if the operator gets a site: a refused one (`*` on a unit of measure, a user's operator, no
+        // typed call) leaves its operands to Numeric.
+        let changedBy (op: SynExpr) (appRange: range) =
+            match operatorIdent op with
+            | Some id ->
+                let text = slice file id.idRange
+                let mutator = Mutators.operatorMutator text
+
+                Mutators.operatorReplacements.ContainsKey text
+                && mutator <> "Equality"
+                && enabled mutator
+                && (let _, kept, _ = operatorDecision text appRange in not kept.IsEmpty)
+            | None -> false
+
+        match path with
+        // The right operand: App(App(op, left, isInfix = true), right), the application `infix` is given.
+        | SyntaxNode.SynExpr(SynExpr.App(
+            isInfix = false; funcExpr = SynExpr.App(isInfix = true; funcExpr = op); argExpr = a; range = appRange)) :: _ when
+            obj.ReferenceEquals(a, expr)
+            ->
+            changedBy op appRange
+        // The left operand: App(op, left, isInfix = true), inside that application.
+        | SyntaxNode.SynExpr(SynExpr.App(isInfix = true; funcExpr = op; argExpr = a)) :: SyntaxNode.SynExpr(SynExpr.App(
+            isInfix = false; range = appRange)) :: _ when obj.ReferenceEquals(a, expr) -> changedBy op appRange
+        | _ -> false
+
+    let numeric path (expr: SynExpr) (c: SynConst) (r: range) =
+        if not (operandOfChangedOperator path expr) then
+            if
+                factsAt index r
+                |> List.exists (function
+                    | Constant _ -> true
+                    | _ -> false)
+            then
+                let text =
+                    match c with
+                    // `1.0<m>` to `2.0<m>`: the unit as written.
+                    | SynConst.Measure(constant = inner; constantRange = cr) ->
+                        numericReplacement inner
+                        |> Option.map (fun t -> t + slice file (Range.mkRange r.FileName cr.End r.End))
+                    | _ -> numericReplacement c
+
+                text |> Option.iter (wrap path NumericLiteral r "Numeric")
+            else
+                refuse NoTypedConstant r
 
     let unionCase path (r: range) (case: string) (unionName: string) mutator replacement =
         if enabled mutator then
@@ -374,6 +483,10 @@ let analyze
                 wrap path BooleanLiteral r "Boolean" (if b then "false" else "true")
             else
                 refuse NoTypedConstant r
+
+        // ---- numeric literals (M6 D2)
+        | SynExpr.Const(c, r) when isNumericConstant c && r.StartLine = r.EndLine && enabled "Numeric" ->
+            numeric path expr c r
 
         | _ -> ()
 

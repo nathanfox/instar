@@ -4,9 +4,10 @@ open Xunit
 open Instar.FSharp.Generator
 
 [<Fact>]
-let ``the registry names PoC 2's eleven mutators, each described`` () =
-    Assert.Equal(11, Mutators.names.Count)
-    Assert.Contains("ModuleFunction", Mutators.names)
+let ``the registry names PoC 2's eleven mutators and M6's, each described`` () =
+    Assert.Equal(11, Mutators.classic.Count)
+    Assert.True(Mutators.classic.IsSubsetOf Mutators.names)
+    Assert.Equal<Set<string>>(set [ "Numeric" ], Mutators.names - Mutators.classic)
     Assert.All(Mutators.all, fun m -> Assert.False(System.String.IsNullOrWhiteSpace m.Description))
 
 [<Fact>]

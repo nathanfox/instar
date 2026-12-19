@@ -1,6 +1,6 @@
-/// The mutator registry. M1 ports PoC 2's mutators unchanged (decision D1): the names, what each replaces, and the
-/// replacement tables. `instar.json`'s `mutators` object switches them by these names, which are also the reports'
-/// `mutatorName`.
+/// The mutator registry: PoC 2's eleven mutators, ported unchanged in M1 (decision D1), and M6's. The names, what each
+/// replaces, and the replacement tables. `instar.json`'s `mutators` object switches them by these names, which are also
+/// the reports' `mutatorName`.
 module Instar.FSharp.Generator.Mutators
 
 /// One mutator: its name and a one-line description of what it changes.
@@ -42,6 +42,11 @@ let all =
             Description = "List, Seq and Array functions swapped (min and max, head and last, filter removed, ...)"
         }
         {
+            Name = "Numeric"
+            Description =
+                "a numeric literal where a value goes increased by one (0 to 1, -1 to 0, 1.5 to 2.5, 1<m> to 2<m>), not an operand of an operator Arithmetic, Comparison or Bitwise changes"
+        }
+        {
             Name = "Option"
             Description = "Some x to None, and None to Some"
         }
@@ -55,8 +60,25 @@ let all =
         }
     ]
 
-/// Every mutator's name, as PoC 2 and the trial's reports use them.
+/// Every mutator's name, as reports use them.
 let names = all |> List.map _.Name |> set
+
+/// PoC 2's eleven mutators, which M1 ported: `tools/poc-parity` compares the generator with PoC 2 on these alone.
+let classic =
+    set
+        [
+            "Arithmetic"
+            "Bitwise"
+            "Boolean"
+            "Comparison"
+            "Conditional"
+            "Equality"
+            "Logical"
+            "ModuleFunction"
+            "Option"
+            "Result"
+            "String"
+        ]
 
 /// Infix operator -> its replacements, in the order their mutants are numbered. A comparison gets a boundary
 /// mutant and a negation mutant.

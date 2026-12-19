@@ -13,7 +13,7 @@ let parsePositive (s: string) : Result<int, string> =
     | None -> Error "not a number" //@ *=killed
 
 let nextAge (age: int option) =
-    age |> Option.map (fun a -> a + 1) |> Option.defaultValue 0 //@ *=killed
+    age |> Option.map (fun a -> a + 1) |> Option.defaultValue 0 //@ numlit=killed; *=killed
 
 let nameOrDefault (name: string option) = defaultArg name "anonymous" //@ *=killed
 

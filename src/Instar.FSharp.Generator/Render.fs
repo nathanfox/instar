@@ -1,7 +1,7 @@
 /// Rendering sites into the instrumented source: mutant schemata by text splicing. Splicing never moves operand text:
 ///   - operators:  a + b      ->  a +.!% b          (+.!% is a generated inline operator; the leading character keeps
 ///                                                    F#'s precedence and associativity)
-///   - wraps:      "zero"     ->  (if instarOn 12 then "" else "zero")
+///   - wraps:      "zero"     ->  (if instarOn 12 then "" else "zero"); 0  ->  (if instarOn 13 then 1 else 0)
 ///   - conditions: if c then  ->  if (instarOn 12 <> (c)) then
 /// A site's mutants are numbered from the site's id, which is its first mutant's id.
 module Instar.FSharp.Generator.Render
@@ -86,7 +86,8 @@ let private build (text: string) (site: Site) (id: int) (render: int * int -> st
     | UnionCase
     | ModuleFunction
     | StringLiteral
-    | BooleanLiteral -> switchChain id (site.Mutants |> List.map _.Replacement) (render (site.Start, site.End))
+    | BooleanLiteral
+    | NumericLiteral -> switchChain id (site.Mutants |> List.map _.Replacement) (render (site.Start, site.End))
 
 /// Renders a file's text with its sites, each with its id. Sites nest by span; the analysis has already removed
 /// partial overlaps.

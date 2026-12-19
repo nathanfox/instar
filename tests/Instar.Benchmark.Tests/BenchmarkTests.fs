@@ -39,7 +39,8 @@ let private assertReport (mutants: int) (run: Run) =
     Assert.Equal(mutants, Metrics.total (Metrics.ofReport run.Report))
     Assert.Contains($"app.report = {Json.script run.Report};", File.ReadAllText run.Written.Html)
 
-/// PoC 2's scorecard (poc/typed-schemata/results/20261207-151627), and zero for the rows compare.fsx added since.
+/// The expected scorecard, and zero for the rows compare.fsx added since PoC 2's: PoC 2's
+/// (poc/typed-schemata/results/20261207-151627), with M6's mutators and their markers added.
 let private assertScores (expected: (string * int) list) (run: Run) =
     let expected =
         expected
@@ -83,19 +84,20 @@ let private paketScores =
     ]
 
 [<Fact>]
-let ``EdgeCases: all five frameworks' verdicts are PoC 2's`` () =
+let ``EdgeCases: all five frameworks' verdicts are PoC 2's, with M6's mutators added`` () =
     skipWhenAsked ()
     let run = run edgeCases.Value
     save "EdgeCases" run
 
     assertScores
         [
-            "Marked sites", 170
-            "Sites that should get a mutant", 162
-            "...of which got none (missed sites)", 13
-            "Mutants reported", 231
-            "Correct verdicts", 215
-            "Equivalent mutants (survived, as expected)", 10
+            // M6 T2 (Numeric): 13 marked lines more, 12 of them sites, 34 mutants, 2 missed sites covered.
+            "Marked sites", 183
+            "Sites that should get a mutant", 174
+            "...of which got none (missed sites)", 11
+            "Mutants reported", 265
+            "Correct verdicts", 248
+            "Equivalent mutants (survived, as expected)", 11
             "False kills", 0
             "False survivors", 0
             "Reported no-coverage, but tests run it", 0
@@ -107,7 +109,7 @@ let ``EdgeCases: all five frameworks' verdicts are PoC 2's`` () =
         ]
         run
 
-    assertReport 231 run
+    assertReport 265 run
 
     // Five test applications (xUnit v3, NUnit, MSTest, Expecto, FsCheck through xUnit v3), all run warm, with per-test
     // selection (Expecto's by display name).

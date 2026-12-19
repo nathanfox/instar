@@ -3,7 +3,7 @@ module EdgeCases.Core.Layout
 
 let pipeline (xs: int list) =
     xs
-    |> List.filter (fun x -> x % 2 = 1) //@ *=killed
+    |> List.filter (fun x -> x % 2 = 1) //@ numlit=killed; *=killed
     |> List.map (fun x ->
         let doubled = x * 2 //@ *=killed
         doubled + 1) //@ *=killed

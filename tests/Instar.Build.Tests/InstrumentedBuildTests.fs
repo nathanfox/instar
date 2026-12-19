@@ -32,7 +32,10 @@ let ``the instrumented build rolls back FS3569 and a broken inline function, the
                 ignoreCase
                 root
                 (InstrumentedBuild.globalProperties settings)
-                Sites.defaultOptions
+                // PoC 2's mutators: the test is about which of these sites roll back.
+                { Sites.defaultOptions with
+                    Mutators = Mutators.classic
+                }
                 (Projects.isUserSource ignoreCase root [ settings.Output ])
                 [
                     {

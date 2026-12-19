@@ -249,6 +249,142 @@ let ``format strings are refused`` () =
     assertMutants [ "String: \"{0}\" -> \"\"" ] analysis
     Assert.Equal<RefusalReason list>([ InFormatString ], refusals analysis)
 
+// ---------------------------------------------------------------- Numeric (M6 D2)
+
+/// The Numeric mutants of `lines`, analysed with every mutator on, as Numeric works beside the others.
+let private numericOf lines =
+    analyzeAll (source lines)
+    |> mutants
+    |> List.filter (fun m -> m.StartsWith("Numeric:", System.StringComparison.Ordinal))
+
+[<Fact>]
+let ``numeric literals where a value goes are increased by one`` () =
+    numericOf
+        [
+            "type R = { Size: int }"
+            "let binding = 0"
+            "let arm (n: int) = match n with | 0 -> 10 | _ -> 20"
+            "let branch (ok: bool) = if ok then 30 else 40"
+            "let argument () = max 50 (List.length [])"
+            "let named () = System.String('x', count = 60)"
+            "let element () = [ 70; 80 ]"
+            "let field () = { Size = 90 }"
+            "let index (xs: int[]) = xs.[100]"
+            "let range () = [ 110 .. 120 ]"
+            "let piped () = 130 |> string"
+            "let consed (xs: int list) = 140 :: xs"
+        ]
+    |> fun actual ->
+        Assert.Equal<string list>(
+            [
+                "Numeric: 0 -> 1"
+                "Numeric: 10 -> 11"
+                "Numeric: 20 -> 21"
+                "Numeric: 30 -> 31"
+                "Numeric: 40 -> 41"
+                "Numeric: 50 -> 51"
+                "Numeric: 60 -> 61"
+                "Numeric: 70 -> 71"
+                "Numeric: 80 -> 81"
+                "Numeric: 90 -> 91"
+                "Numeric: 100 -> 101"
+                "Numeric: 110 -> 111"
+                "Numeric: 120 -> 121"
+                "Numeric: 130 -> 131"
+                "Numeric: 140 -> 141"
+            ],
+            actual
+        )
+
+[<Fact>]
+let ``each numeric type keeps its suffix, and a unit of measure stays as written`` () =
+    numericOf
+        [
+            "[<Measure>] type m"
+            "let all () = (-1, 1L, 2uy, 3y, 4s, 5us, 6u, 7UL, 8n, 9un, 1.5, 2.5f, 1.5m, 0x1F, 1.0<m>, 2<m>, 2.0e3)"
+        ]
+    |> fun actual ->
+        Assert.Equal<string list>(
+            [
+                "Numeric: -1 -> 0"
+                "Numeric: 1L -> 2L"
+                "Numeric: 2uy -> 3uy"
+                "Numeric: 3y -> 4y"
+                "Numeric: 4s -> 5s"
+                "Numeric: 5us -> 6us"
+                "Numeric: 6u -> 7u"
+                "Numeric: 7UL -> 8UL"
+                "Numeric: 8n -> 9n"
+                "Numeric: 9un -> 10un"
+                "Numeric: 1.5 -> 2.5"
+                "Numeric: 2.5f -> 3.5f"
+                "Numeric: 1.5m -> 2.5m"
+                "Numeric: 0x1F -> 32"
+                "Numeric: 1.0<m> -> 2.0<m>"
+                "Numeric: 2<m> -> 3<m>"
+                "Numeric: 2.0e3 -> 2001.0"
+            ],
+            actual
+        )
+
+[<Fact>]
+let ``a literal that can't grow by one in its type gets no mutant`` () =
+    numericOf [ "let all () = (255uy, 2147483647, 1e300, 1I)" ]
+    |> fun actual -> Assert.Empty actual
+
+[<Fact>]
+let ``an operand of an operator Arithmetic, Comparison or Bitwise changes is left to it`` () =
+    let lines =
+        [
+            "let arithmetic (n: int) = n - 1"
+            "let comparison (i: int) = i < 0"
+            "let bitwise (x: int) = x &&& 1"
+            "let left (n: int) = 2 * n"
+            "let equality (n: int) = n = 3"
+            "[<Measure>] type m"
+            "let scaled (d: float<m>) = d * 2.0"
+        ]
+
+    // Equality's mutant (= to <>) tests another thing than 3 to 4: that operand is mutated. So is one of an operator
+    // that gets no site: `*` to `/` would change the unit.
+    Assert.Equal<string list>([ "Numeric: 3 -> 4"; "Numeric: 2.0 -> 3.0" ], numericOf lines)
+
+    // With Arithmetic off, its operands are values like any other.
+    let withoutArithmetic =
+        analyzeWith
+            { Sites.defaultOptions with
+                Mutators = Mutators.names |> Set.remove "Arithmetic"
+            }
+            (source lines)
+        |> mutants
+        |> List.filter (fun m -> m.StartsWith("Numeric:", System.StringComparison.Ordinal))
+
+    Assert.Equal<string list>(
+        [
+            "Numeric: 1 -> 2"
+            "Numeric: 2 -> 3"
+            "Numeric: 3 -> 4"
+            "Numeric: 2.0 -> 3.0"
+        ],
+        withoutArithmetic
+    )
+
+[<Fact>]
+let ``literals that must stay constants are left alone`` () =
+    numericOf
+        [
+            "[<Literal>]"
+            "let Size = 5"
+            "[<System.Obsolete(\"old\", true)>]"
+            "type E ="
+            "    | A = 1"
+            "    | B = 2"
+            "let pattern (n: int) = match n with | 0 -> \"zero\" | 1 -> \"one\" | _ -> \"many\""
+            "let quoted = <@ 1 + 41 @>"
+            "let inArray : int[] = Array.zeroCreate Size"
+        ]
+    |> fun actual -> Assert.Empty actual
+
 [<Fact>]
 let ``attribute arguments and enum values are never visited`` () =
     let analysis =
@@ -492,7 +628,7 @@ let ``a #line directive doesn't move ranges: sites keep their real positions`` (
 let ``a disabled mutator places no sites and reports no refusals`` () =
     let options =
         { defaultOptions with
-            Mutators = Mutators.names |> Set.remove "String" |> Set.remove "Arithmetic"
+            Mutators = Mutators.classic |> Set.remove "String" |> Set.remove "Arithmetic"
         }
 
     let analysis =

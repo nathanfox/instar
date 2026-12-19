@@ -100,3 +100,11 @@ let ``markers name each site where it appears in the instrumented text`` () =
 
     let text = generation.Files.Head.Text
     Assert.All(generation.Sites, fun s -> Assert.Contains(s.Marker, text))
+
+[<Fact>]
+let ``a numeric literal is wrapped in a switch`` () =
+    let generation = generate (analyzeAll (header + "let notFound () = -1\n"))
+
+    let text = generation.Files.Head.Text.Substring(header.Length).TrimEnd '\n'
+
+    Assert.Equal("let notFound () = (if instarOn 1 then 0 else -1)", text)

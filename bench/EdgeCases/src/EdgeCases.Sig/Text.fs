@@ -10,4 +10,4 @@ let normalize (s: string) =
 let isVowel (c: char) = "aeiou".Contains(Char.ToLowerInvariant c) //@ *=killed
 
 let score (word: string) =
-    word |> Seq.sumBy (fun c -> if isVowel c then 3 else 1) //@ *=killed
+    word |> Seq.sumBy (fun c -> if isVowel c then 3 else 1) //@ numlit=killed; *=killed

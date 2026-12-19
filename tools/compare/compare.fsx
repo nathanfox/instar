@@ -240,6 +240,7 @@ let classifyByName (name: string) =
     elif n = "truetofalse" || n = "falsetotrue" then "cond"
     elif n.Contains "orequal" && (n.StartsWith "lesstoless" || n.StartsWith "greatertogreater" || n.StartsWith "lessorequaltoless" || n.StartsWith "greaterorequaltogreater") then "boundary"
     elif n.Contains "equality" || (n.Contains "less" && n.Contains "greater") then "negate"
+    elif n = "numeric" then "numlit" // Instar's Numeric (M6)
     elif n.Contains "arith" || n.Contains "plus" || n.Contains "minus" || n.Contains "times" || n.Contains "divide" || n.Contains "modulo" then "arith"
     elif n.Contains "ortoand" || n.Contains "andtoor" || n = "logical" then "logic"
     elif n.Contains "condition" || n.Contains "guard" || n.Contains "boolean" || n.Contains "logicaloperand" then "cond"

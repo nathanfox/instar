@@ -6,13 +6,13 @@ open System.Threading.Tasks
 
 let evens (limit: int) =
     seq {
-        for i in 0..limit do
-            if i % 2 = 0 then //@ *=killed
+        for i in 0..limit do //@ numlit=killed
+            if i % 2 = 0 then //@ numlit=killed; *=killed
                 yield i
     }
     |> List.ofSeq
 
-let squares (n: int) = [ for i in 1..n -> i * i ] //@ *=killed
+let squares (n: int) = [ for i in 1..n -> i * i ] //@ numlit=killed; *=killed
 
 /// Planted gap: x = 10 is never tested.
 let bigOnly (xs: int list) =
@@ -32,13 +32,13 @@ let combineAsync (a: int) (b: int) =
 /// The boundary mutant is equivalent: adding 0 changes nothing.
 let sumPositiveTask (xs: int list) =
     task {
-        let mutable total = 0
+        let mutable total = 0 //@ numlit=killed
 
         for x in xs do
             if x > 0 then //@ boundary=equiv; *=killed
                 total <- total + x //@ *=killed
 
-        do! Task.Delay 1
+        do! Task.Delay 1 //@ numlit=equiv
         return total
     }
 
@@ -46,7 +46,7 @@ let firstPositiveDoubled (xs: int list) =
     task {
         match! Task.FromResult(List.tryFind (fun x -> x > 0) xs) with //@ *=killed
         | Some v -> return v * 2 //@ *=killed
-        | None -> return -1 //@ *=killed
+        | None -> return -1 //@ numlit=killed; *=killed
     }
 
 /// A minimal applicative builder, so `and!` can be tested.

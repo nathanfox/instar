@@ -14,13 +14,13 @@ let buildLabel () =
 
 /// A quotation is data (a syntax tree), not executed code. Inserting a runtime switch here
 /// changes the tree. Tools should leave it alone; if they do mutate it, the evaluation test kills it.
-let doubleExpr = <@ fun (x: int) -> x * 2 @> //@ *=none|killed
+let doubleExpr = <@ fun (x: int) -> x * 2 @> //@ numlit=none; *=none|killed
 
 let evalDouble (n: int) =
     let f = LeafExpressionConverter.EvaluateQuotation doubleExpr :?> (int -> int)
     f n
 
-let private secretFactor = 3
+let private secretFactor = 3 //@ numlit=killed
 
 /// Tested directly through InternalsVisibleTo (NUnit project only).
 let internal scaleInternal (x: int) = x * secretFactor //@ *=killed

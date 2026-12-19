@@ -5,7 +5,7 @@
 /// verdict is still `killed`.
 module EdgeCases.Core.Init
 
-let private squaresTable = lazy [| for i in 0..10 -> i * i |] //@ *=killed
+let private squaresTable = lazy [| for i in 0..10 -> i * i |] //@ numlit(11)=survived; numlit=killed; *=killed
 
 let squareOf (n: int) = squaresTable.Force().[n]
 
@@ -14,10 +14,10 @@ let defaultLimit = 10 * 5 //@ *=killed
 
 let withinLimit (n: int) = n <= defaultLimit //@ *=killed
 
-let mutable private counter = 0
+let mutable private counter = 0 //@ numlit=survived
 
 let nextId () =
     counter <- counter + 1 //@ *=killed
     counter
 
-let resetIds () = counter <- 0
+let resetIds () = counter <- 0 //@ numlit=killed

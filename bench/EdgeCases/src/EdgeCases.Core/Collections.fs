@@ -5,7 +5,7 @@ module EdgeCases.Core.Collections
 let bigOnes (xs: int list) = xs |> List.filter (fun x -> x > 100) //@ boundary=survived; *=killed
 
 let anyNegative (xs: int list) = List.exists (fun x -> x < 0) xs //@ *=killed
-let allEven (xs: int list) = List.forall (fun x -> x % 2 = 0) xs //@ *=killed
+let allEven (xs: int list) = List.forall (fun x -> x % 2 = 0) xs //@ numlit=killed; *=killed
 let smallest (xs: int list) = List.min xs //@ *=killed
 let largest (xs: int list) = List.max xs //@ *=killed
 let firstItem (xs: string list) = List.head xs //@ *=killed

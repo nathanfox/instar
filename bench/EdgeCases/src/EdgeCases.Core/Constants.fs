@@ -4,18 +4,18 @@
 module EdgeCases.Core.Constants
 
 [<Literal>]
-let MaxRetries = 3 //@ *=none|killed
+let MaxRetries = 3 //@ numlit=none; *=none|killed
 
 [<Literal>]
 let Greeting = "hello" //@ *=none|killed
 
 type Level =
-    | Low = 1
-    | High = 2 //@ *=none|equiv
+    | Low = 1 //@ numlit=none
+    | High = 2 //@ numlit=none; *=none|equiv
 
 /// Attribute arguments must be constants, and changing this one has no observable effect.
 [<System.Obsolete("use something else")>] //@ *=none|equiv
-let oldApi () = 1
+let oldApi () = 1 //@ numlit=nocover
 
 let retryAllowed (attempt: int) = attempt < MaxRetries //@ *=killed
 

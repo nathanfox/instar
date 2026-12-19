@@ -123,7 +123,8 @@ let ``writing lays out the instrumented files, signatures and operator modules, 
 
 [<Fact>]
 let ``the instrumented code of every mutator compiles`` () =
-    withProject
+    withProjectUsing
+        Sites.defaultOptions
         [
             "All.fs",
             String.concat
@@ -137,6 +138,7 @@ let ``the instrumented code of every mutator compiles`` () =
                     "let comparison (a: int) = (a < 1, a <= 1, a > 1, a >= 1, a = 1, a <> 1)"
                     "let logic (a: bool) (b: bool) = a && b || not a"
                     "let literals () = (\"s\", \"\", true, false)"
+                    "let numbers () = (0, -1, 1L, 2uy, 3y, 4s, 5us, 6u, 7UL, 8n, 9un, 1.5, 2.5f, 1.5m, 1e10, 0x1F, 1.0<m>)"
                     "let unions () : int option * int option * Result<int, string> * Result<int, string> ="
                     "    (Some 1, None, Ok 1, Error \"e\")"
                     "let modules (xs: int list) (arr: int[]) ="

@@ -19,14 +19,14 @@ let classify (n: int) =
     match n with
     | 0 -> "zero" //@ *=killed
     | n when n < 0 -> "negative" //@ boundary=equiv; *=killed
-    | n when n % 2 = 0 -> "even" //@ *=killed
+    | n when n % 2 = 0 -> "even" //@ numlit=killed; *=killed
     | _ -> "odd" //@ *=killed
 
-let (|Even|_|) (n: int) = if n % 2 = 0 then Some n else None //@ *=killed
+let (|Even|_|) (n: int) = if n % 2 = 0 then Some n else None //@ numlit=killed; *=killed
 
 /// Planted gap: `fizz` ignores the value this pattern returns, so mutating `n / d` survives.
 let (|DivisibleBy|_|) (d: int) (n: int) =
-    if n % d = 0 then //@ *=killed
+    if n % d = 0 then //@ numlit=killed; *=killed
         Some(n / d) //@ arith=survived; *=killed
     else
         None //@ *=killed
@@ -54,6 +54,6 @@ let describeList (xs: int list) =
 
 let sign =
     function
-    | n when n > 0 -> 1 //@ *=killed
-    | n when n < 0 -> -1 //@ *=killed
-    | _ -> 0 //@ *=killed
+    | n when n > 0 -> 1 //@ numlit=killed; *=killed
+    | n when n < 0 -> -1 //@ numlit=killed; *=killed
+    | _ -> 0 //@ numlit=killed; *=killed

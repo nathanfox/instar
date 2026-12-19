@@ -5,15 +5,15 @@ module EdgeCases.Core.Loops
 
 /// `n - 1` -> `n + 1` recurses forever. The boundary mutant (`n < 1`) is equivalent, because 1 * fact 0 = 1.
 let rec factorial (n: int) =
-    if n <= 1 then 1 else n * factorial (n - 1) //@ boundary=equiv; *=killed
+    if n <= 1 then 1 else n * factorial (n - 1) //@ numlit=killed; boundary=equiv; *=killed
 
-let rec isEven (n: int) = if n = 0 then true else isOdd (n - 1) //@ *=killed
-and isOdd (n: int) = if n = 0 then false else isEven (n - 1) //@ *=killed
+let rec isEven (n: int) = if n = 0 then true else isOdd (n - 1) //@ numlit=killed; *=killed
+and isOdd (n: int) = if n = 0 then false else isEven (n - 1) //@ numlit=killed; *=killed
 
 /// `rest > 0` -> `rest >= 0` loops forever once rest reaches 0.
 let digitSum (n: int) =
     let mutable rest = abs n
-    let mutable sum = 0
+    let mutable sum = 0 //@ numlit=killed
 
     while rest > 0 do //@ *=killed
         sum <- sum + rest % 10 //@ *=killed
@@ -22,9 +22,9 @@ let digitSum (n: int) =
     sum
 
 let sumTo (n: int) =
-    let mutable s = 0
+    let mutable s = 0 //@ numlit=killed
 
-    for i in 1..n do
+    for i in 1..n do //@ numlit=killed
         s <- s + i //@ *=killed
 
     s
@@ -33,7 +33,7 @@ let reverseString (s: string) =
     let chars = s.ToCharArray()
     let mutable result = ""
 
-    for i = chars.Length - 1 downto 0 do //@ *=killed
+    for i = chars.Length - 1 downto 0 do //@ numlit=killed; *=killed
         result <- result + string chars.[i] //@ arith=dropped|killed; *=killed
 
     result

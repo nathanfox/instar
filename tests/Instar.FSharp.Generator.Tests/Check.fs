@@ -58,8 +58,18 @@ let analyzeWith (options: Sites.Options) (source: string) =
         Sites.analyze options (Source.ofText path source) parsed.ParseTree declarations
     | FSharpCheckFileAnswer.Aborted -> failwith "type-checking aborted"
 
+/// PoC 2's eleven mutators: what most tests are about. M6's mutators each have their own tests, which turn on every
+/// mutator (`analyzeAll`, `withProjectUsing Sites.defaultOptions`).
+let classic =
+    { Sites.defaultOptions with
+        Mutators = Mutators.classic
+    }
+
+/// Analyses `source` with PoC 2's mutators on.
+let analyze source = analyzeWith classic source
+
 /// Analyses `source` with every mutator on.
-let analyze source = analyzeWith Sites.defaultOptions source
+let analyzeAll source = analyzeWith Sites.defaultOptions source
 
 /// Each mutant as `mutator: original -> replacement`, in site order.
 let mutants (analysis: Sites.FileAnalysis) =
@@ -113,9 +123,9 @@ let private errorsOf (results: FSharpCheckProjectResults) =
         $"{d.FileName}({d.StartLine},{d.StartColumn + 1}): error {d.ErrorNumberText}: {d.Message.Replace('\n', ' ')}")
     |> List.ofArray
 
-/// Writes the files to a new folder, analyses them as one project and runs `f` on the sample; the folder is deleted
-/// afterwards, though cleaning up never fails a test. Fails if the files don't compile.
-let withProject (files: (string * string) list) (f: Sample -> 'a) =
+/// Writes the files to a new folder, analyses them as one project with `mutators` and runs `f` on the sample; the folder
+/// is deleted afterwards, though cleaning up never fails a test. Fails if the files don't compile.
+let withProjectUsing (mutators: Sites.Options) (files: (string * string) list) (f: Sample -> 'a) =
     let root = Directory.CreateTempSubdirectory("instar-tests-").FullName
 
     try
@@ -132,7 +142,7 @@ let withProject (files: (string * string) list) (f: Sample -> 'a) =
         let analysis =
             Projects.analyze
                 checker.Value
-                Sites.defaultOptions
+                mutators
                 (fun p -> p.EndsWith ".fs")
                 options.ProjectFileName
                 "net10.0"
@@ -152,6 +162,9 @@ let withProject (files: (string * string) list) (f: Sample -> 'a) =
             Directory.Delete(root, true)
         with _ ->
             ()
+
+/// As `withProjectUsing`, with PoC 2's mutators.
+let withProject files f = withProjectUsing classic files f
 
 /// The output folder of a sample's generations.
 let outDir (sample: Sample) = Path.Combine(sample.Root, ".instar")

@@ -15,7 +15,7 @@ type Money =
     { Cents: int64 }
 
     static member (+)(a: Money, b: Money) = { Cents = a.Cents + b.Cents } //@ *=killed
-    static member Zero = { Cents = 0L }
+    static member Zero = { Cents = 0L } //@ numlit=killed
 
 let sumMoney (xs: Money list) = List.fold (+) Money.Zero xs //@ arith=dropped|killed; *=killed
 
@@ -27,7 +27,7 @@ type cm
 let area (w: float<cm>) (h: float<cm>) : float<cm^2> = w * h //@ *=dropped
 
 /// `2.0 * ...` -> `2.0 / ...` has the wrong unit and doesn't compile; `+` -> `-` does.
-let perimeter (w: float<cm>) (h: float<cm>) : float<cm> = 2.0 * (w + h) //@ arith=dropped|killed; *=killed
+let perimeter (w: float<cm>) (h: float<cm>) : float<cm> = 2.0 * (w + h) //@ numlit=killed; arith=dropped|killed; *=killed
 
 let hasFlag (flags: int) (flag: int) = flags &&& flag = flag //@ *=killed
 let combineFlags (a: int) (b: int) = a ||| b //@ *=killed
