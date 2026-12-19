@@ -169,6 +169,7 @@ internal sealed class MtpSession
                 ? Task.Run(() => _client.RunTestsAsync())
                 : Task.Run(() => _client.RunTestsAsync(selectors));
             var ending = false; // a test failed, and the run is being stopped for it
+            var cancelSent = false;
             string? unusable = null;
             bool? endedOnCancel = null;
             string? error = null;
@@ -185,7 +186,8 @@ internal sealed class MtpSession
                     ending = true;
                     // Not the client's own cancellation, which gives up on the reply: that says when the tests already
                     // running have finished, so none runs on under the next mutant.
-                    if (atFailure == FirstFailureStop.Cancel) await CancelAsync(request);
+                    if (atFailure == FirstFailureStop.Cancel) cancelSent = await CancelAsync(request);
+
                     // The wait for them starts here.
                     lock (final) last = watch.Elapsed;
                     continue;
@@ -224,12 +226,16 @@ internal sealed class MtpSession
                     : Task.WhenAny(run, failed.Task, pause));
             }
 
+            // The process can end right after its first failure, before the loop sees it (Windows nightly, 2026-12-19): the
+            // client reads in order, so the failure was signalled before the connection closed, and it still stands.
+            if (!ending && atFailure != FirstFailureStop.None && failed.Task.IsCompleted) ending = true;
+
             if (unusable is null)
                 try
                 {
                     await run;
                 }
-                catch (MtpServerErrorException) when (ending && atFailure == FirstFailureStop.Cancel)
+                catch (MtpServerErrorException) when (cancelSent)
                 {
                     // The reply to a cancelled request.
                 }
@@ -237,7 +243,9 @@ internal sealed class MtpSession
                 {
                     (var code, var exit, error) = await DiedAsync(TimeSpan.FromSeconds(2));
                     unusable = $"the test process ended ({exit})";
-                    if (atFailure == FirstFailureStop.Cancel) endedOnCancel = code == 0;
+                    // Only after a cancel does the ending say whether the framework honours it: otherwise it's no
+                    // evidence either way, and isn't counted (FirstFailure.Ended).
+                    if (cancelSent) endedOnCancel = code == 0;
                 }
 
             lock (final)
@@ -271,16 +279,19 @@ internal sealed class MtpSession
         return Longer(left, TimeSpan.Zero) + TimeSpan.FromMilliseconds(1);
     }
 
-    private async Task CancelAsync(int request)
+    /// <summary>Asks the server to cancel the request. False when it couldn't be sent: the connection broke.</summary>
+    private async Task<bool> CancelAsync(int request)
     {
         try
         {
             await _process.Connection.SendNotificationAsync(JsonRpcMethods.CancelRequest, new CancelRequestArgs(request),
                 CancellationToken.None);
+            return true;
         }
         catch (Exception)
         {
             // The connection broke: the run's own wait says so.
+            return false;
         }
     }
 

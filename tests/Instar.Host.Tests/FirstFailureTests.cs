@@ -108,7 +108,8 @@ public sealed class FirstFailureTests : IDisposable
         await File.WriteAllTextAsync(_switch, "fail and crash", TestContext.Current.CancellationToken);
         var run = await session.RunAsync(uids, Limit, [], atFailure: FirstFailureStop.Cancel);
         Assert.NotNull(run.FirstFailed);
-        Assert.False(run.EndedOnCancel);
+        // False when the cancel was sent before the crash; null when the process crashed first, as it can on Windows.
+        Assert.NotEqual(true, run.EndedOnCancel);
         Assert.Contains("exit code", run.Unusable);
     });
 
