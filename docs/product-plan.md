@@ -125,7 +125,7 @@ out of M1 (M1 decision D1) so that M1 stays a port: any verdict change against t
 then a bug, not a new mutator's effect.
 
 Each milestone gets its own document in [`milestones/`](milestones/) with its decisions, tasks and progress:
-[M0](milestones/m0-foundations.md) (done 2026-12-10), [M1](milestones/m1-fsharp-engine.md) (done 2026-12-12), [M2](milestones/m2-cost-control.md) (done 2026-12-18), [M3](milestones/m3-stryker-merge.md) (proposed and dropped 2026-12-18; its facts serve M4), [M6](milestones/m6-mutators.md) (proposed 2026-12-18).
+[M0](milestones/m0-foundations.md) (done 2026-12-10), [M1](milestones/m1-fsharp-engine.md) (done 2026-12-12), [M2](milestones/m2-cost-control.md) (done 2026-12-18), [M3](milestones/m3-stryker-merge.md) (proposed and dropped 2026-12-18; its facts serve M4), [M6](milestones/m6-mutators.md) (decisions settled 2026-12-19).
 
 ## 6. Engine work
 
@@ -142,6 +142,11 @@ cost:
 6. Method calls: enum-argument and overload swaps (`OrdinalIgnoreCase` → `Ordinal`, `ToUpperInvariant` removal).
 
 Statement removal follows in v0.2. Each new mutator gets benchmark markers before it ships.
+
+*Settled for M6 on 2026-12-19* ([M6 D1–D3](milestones/m6-mutators.md#decisions)): five new mutators, Numeric, Empty,
+List, Format and StringMethod, with operators used as values mutated by the existing operator mutators; numeric
+literals only in value positions, not as operands of operators already mutated; every new mutator on by default with
+its off switch, unless its audit finds most of its survivors equivalent.
 
 ### 6.2 Cost control
 

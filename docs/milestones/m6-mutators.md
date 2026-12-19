@@ -1,7 +1,8 @@
 # M6: Mutators
 
 - **Date:** 2026-12-18
-- **Status:** proposed. Decisions D1–D6 are proposals, none settled; the owner settles them before any task starts
+- **Status:** decisions D1–D6 settled 2026-12-19 (every recommendation accepted, with the exit criteria and the review
+  levels); T1 next
 - **Parent:** [product plan §5](../product-plan.md#5-milestones), milestone M6 (size M), and
   [§6.1](../product-plan.md#61-mutators)
 - **Goal:** Instar mutates what the benchmark says it misses. New mutators cover the benchmark's 13 sites that get no
@@ -75,7 +76,8 @@ missed sites are covered; acceptance verdicts change only where a new mutator ad
 
 ## Decisions
 
-All proposed on 2026-12-18; none settled.
+**Settled by the owner on 2026-12-19: every decision takes the recommended option,** along with the exit criteria and
+the review levels under [Tasks](#tasks). The options considered are kept below as the record.
 
 ### D1. The new mutators and their names
 
@@ -154,7 +156,7 @@ Each task gets a `/code-review` of its diff before it's committed, and `scripts/
 end; M6 ends with a review of the whole milestone. Every VM session needs the owner's go-ahead first, with its hours
 and cost.
 
-Proposed review levels: **medium** for most tasks and the closing review; **high for T6** (operators as values), where
+Review levels (settled 2026-12-19): **medium** for most tasks and the closing review; **high for T6** (operators as values), where
 generated code can change behaviour with no mutant active: PoC 2 found that an operator spliced under `open Checked`
 drops overflow checking, and an inline operator resolved differently changes what the code does.
 
@@ -185,7 +187,7 @@ drops overflow checking, and an inline operator resolved differently changes wha
 ## Not in M6
 
 - Statement removal (v0.2, product plan §6.1) and changes to the eleven existing mutators' tables.
-- Mutation levels, unless D3 B is chosen.
+- Mutation levels (D3 chose every new mutator on by default, with its off switch).
 - AI-proposed mutants (v0.2) and AI ranking (M4, which follows).
 - Regex mutators (Stryker.NET has them for C#; F# code with regexes is rare in the references).
 
@@ -222,5 +224,5 @@ drops overflow checking, and an inline operator resolved differently changes wha
 
 | Task | Status | Notes |
 |---|---|---|
-| Decisions | Proposed 2026-12-18 | D1–D6, for the owner to settle |
+| Decisions | Settled 2026-12-19 | Proposed 2026-12-18; the owner accepted every recommendation, the exit criteria and the review levels |
 | T1–T9 | Not started | |
