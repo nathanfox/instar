@@ -3,6 +3,10 @@
 // place for the verdict and its evidence.
 //
 //   dotnet fsi acceptance/sample-survivors.fsx <mutation-report.json> --out <worksheet.md> [--count <n>] [--seed <seed>]
+//                                              [--only <verdict file>]
+//
+// `--only` samples only the survivors a verdict file lists, such as run.fsx's new-mutants.tsv (M6 exit criterion 4:
+// the survivors of the new mutators).
 //
 // The choice is repeatable: survivors are ordered by a hash of the seed and their key (file, position, mutator and
 // replacement), and the first n taken. So the same report and seed always give the same sample, whatever the mutants'
@@ -20,7 +24,7 @@ open System.Text.Json
 open Reports
 
 let usage () =
-    eprintfn "usage: dotnet fsi acceptance/sample-survivors.fsx <mutation-report.json> --out <worksheet.md> [--count <n>] [--seed <seed>]"
+    eprintfn "usage: dotnet fsi acceptance/sample-survivors.fsx <mutation-report.json> --out <worksheet.md> [--count <n>] [--seed <seed>] [--only <verdict file>]"
     exit 2
 
 let fail (message: string) =
@@ -32,7 +36,7 @@ let reportPath, options =
     | path :: rest when not (path.StartsWith "--") ->
         let rec pairs acc =
             function
-            | (key: string) :: value :: rest when List.contains key [ "--out"; "--count"; "--seed" ] -> pairs (Map.add key value acc) rest
+            | (key: string) :: value :: rest when List.contains key [ "--out"; "--count"; "--seed"; "--only" ] -> pairs (Map.add key value acc) rest
             | [] -> acc
             | _ -> usage ()
 
@@ -75,7 +79,20 @@ let problems, all, sources, tests =
 if not problems.IsEmpty then
     fail $"""these survivors aren't a complete run's: {String.concat "; " problems}"""
 
-let survivors = all |> List.filter (fun m -> m.Status = "Survived")
+/// The keys `--only` keeps, if given.
+let only =
+    options.TryFind "--only"
+    |> Option.map (fun path ->
+        if not (File.Exists path) then
+            fail $"no file {path}"
+
+        match readVerdicts path with
+        | Ok rows -> rows |> List.map fst |> Set.ofList
+        | Error e -> fail e)
+
+let survivors =
+    all
+    |> List.filter (fun m -> m.Status = "Survived" && only |> Option.forall (fun keys -> keys.Contains(key m)))
 
 let rank (m: Mutant) =
     SHA256.HashData(Encoding.UTF8.GetBytes $"{seed}\t{key m}") |> Convert.ToHexString

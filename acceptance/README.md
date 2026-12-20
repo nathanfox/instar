@@ -207,6 +207,40 @@ A repository without expected verdicts gets them from its first complete run (M2
    ```
 5. **Check earlier changed-code runs** against it: `run.fsx fsharpx --report <its report> --change repo`.
 
+## New mutators
+
+Mutators added since the references (M6) add mutants to every repository. Their mutants get verdicts, an audit and a
+place in `additions.tsv` (M6 decision D4, exit criteria 3 and 4):
+
+1. **Run it**, on the VM, with the new mutators named:
+
+   ```sh
+   scripts/vm-run.sh --hours 4 --new-mutators Numeric,Empty,List,Format,StringMethod,OperatorValue \
+     argu^first fstoolkit^first fsharpx^first fsharplint^first
+   ```
+
+   `run.fsx --new-mutators` compares the references' mutants as always. A reported mutant they don't have is a new one
+   if it's of a mutator named, or, for `OperatorValue`, an operator passed as a value (`(+)`, `((<) 0)`): the existing
+   operator mutators mutate those since M6, and only the source tells them from infix operators. New mutants are
+   listed apart in `comparison.md`, by mutator, with their CompileErrors (M6 D5 revisits a mutator that loses more
+   than 10% to them), and written to `new-mutants.tsv`. Each needs a final verdict, but none fails the comparison; any
+   other extra mutant still does, and so does a reference's mutant that's missing, even one a new rule removed on
+   purpose (since M6, Conditional leaves `if (=) x 0` to Equality): it's explained before the run counts. The four
+   references had none on 2026-12-20.
+2. **Audit 10 random survivors** of the new mutators, judged as above (real gap, equivalent or tool error):
+
+   ```sh
+   dotnet fsi acceptance/sample-survivors.fsx <mutation-report.json> --count 10 --only <results>/new-mutants.tsv \
+     --out acceptance/argu/new-mutators-audit.md
+   ```
+3. **Record them:** with the same names, `--record` appends them to `additions.tsv`, if the comparison passed. Say in
+   `repo.json`'s notes which mutators they come from.
+
+   ```sh
+   dotnet fsi acceptance/run.fsx argu --report <mutation-report.json> \
+     --new-mutators Numeric,Empty,List,Format,StringMethod,OperatorValue --record acceptance/argu
+   ```
+
 ## Changing a pin or a reference
 
 Move a pin, change a patch, or re-baseline expected verdicts only on purpose, in a commit that says why. Re-baselining

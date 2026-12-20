@@ -15,7 +15,7 @@
 #   - deletes the resource group, and with it everything the session created, whether the session passed, failed or
 #     was interrupted, and checks that it's gone.
 #
-# Usage: scripts/vm-run.sh [--hours <h>] [--out <folder>] [--yes]
+# Usage: scripts/vm-run.sh [--hours <h>] [--out <folder>] [--yes] [--new-mutators <name,...>]
 #                          <name>[:<sdk>][/<n>[,<class>...]][+<fresh-tests>][~<stalls>][%<processes>][^<estimate>][=<budget>][@change]...
 #        scripts/vm-run.sh --cleanup [--yes]
 #   <name>[:<sdk>][/<n>[,<class>...]][+<fresh-tests>]  an acceptance repository, optionally with the SDK run.fsx
@@ -35,6 +35,8 @@
 #   --hours         the runs' expected length, for the cost shown and the auto-shutdown time (default 1)
 #   --out           where the results go (default .vm-runs/<time>/ in this repository, which git ignores)
 #   --yes           don't ask before creating (or, with --cleanup, before deleting)
+#   --new-mutators  passed to every run's run.fsx --new-mutators (M6 D4): the mutants of these mutators beyond a
+#                   reference are listed apart, not failed (Numeric,Empty,List,Format,StringMethod,OperatorValue)
 #   --cleanup       delete resource groups that earlier sessions left behind (only groups this script tags)
 # Exit codes: 0 every run passed and the VM is gone; 1 a comparison failed; 2 a usage error, a failed check or a
 # failed step; 3 the resource group couldn't be deleted (the message says how to delete it by hand).
@@ -55,7 +57,7 @@ vm="instar-longrun"
 user="instar"
 
 usage() {
-  echo "usage: scripts/vm-run.sh [--hours <h>] [--out <folder>] [--yes] <name>[:<sdk>][/<n>[,<class>...]][+<fresh-tests>][~<stalls>][%<processes>][^<estimate>][=<budget>][@change]..." >&2
+  echo "usage: scripts/vm-run.sh [--hours <h>] [--out <folder>] [--yes] [--new-mutators <name,...>] <name>[:<sdk>][/<n>[,<class>...]][+<fresh-tests>][~<stalls>][%<processes>][^<estimate>][=<budget>][@change]..." >&2
   echo "       scripts/vm-run.sh --cleanup [--yes]" >&2
   exit 2
 }
@@ -64,12 +66,18 @@ hours=1
 out=""
 yes=0
 cleanup=0
+new_mutators=""
 specs=()
 while [ $# -gt 0 ]; do
   case "$1" in
     --hours | --out)
       [ $# -ge 2 ] || usage
       if [ "$1" = --hours ]; then hours="$2"; else out="$2"; fi
+      shift 2
+      ;;
+    --new-mutators)
+      [ $# -ge 2 ] || usage
+      new_mutators="$2"
       shift 2
       ;;
     --yes) yes=1; shift ;;
@@ -81,8 +89,10 @@ done
 case "$hours" in '' | *[!0-9]*) echo "--hours takes a whole number of hours" >&2; usage ;; esac
 hours=$((10#$hours))
 [ "$hours" -ge 1 ] && [ "$hours" -le 12 ] || { echo "--hours must be between 1 and 12" >&2; usage; }
+# Names only: the list goes into the VM's command line.
+case "$new_mutators" in *[!A-Za-z,]*) echo "--new-mutators takes mutator names, comma-separated" >&2; usage ;; esac
 if [ "$cleanup" = 1 ]; then
-  [ ${#specs[@]} -eq 0 ] && [ -z "$out" ] || usage
+  [ ${#specs[@]} -eq 0 ] && [ -z "$out" ] && [ -z "$new_mutators" ] || usage
 else
   [ ${#specs[@]} -gt 0 ] || usage
 fi
@@ -263,7 +273,8 @@ cat << EOF
 About to create, in subscription '$subscription':
   resource group  $new_group ($location), deleted at the end of this session
   VM              $vm: $size ($vcpus vCPUs), Ubuntu 24.04 x64, 64 GiB OS disk
-  runs            ${specs[*]} (SDKs installed: $sdks)
+  runs            ${specs[*]} (SDKs installed: $sdks)${new_mutators:+
+  new mutators    $new_mutators (their mutants beyond the references listed apart)}
   expected        about $hours h: about \$$(cost "$hours") at \$$price an hour, plus about \$0.02 an hour for the disk and IP
   backstop        Azure auto-shutdown $backstop h after the VM is created (at most \$$(cost "$backstop"))
 
@@ -328,7 +339,7 @@ tar -C "$root" -czf - acceptance global.json tools/cost-profile scripts/vm-sessi
 
 say "starting the session on the VM"
 # Detached, so a dropped connection doesn't end a long run; its log is followed below.
-remote "INSTAR_SDKS='$sdks' setsid nohup bash ~/instar/scripts/vm-session.sh ${specs[*]} > ~/session.log 2>&1 < /dev/null &"
+remote "INSTAR_SDKS='$sdks' INSTAR_NEW_MUTATORS='$new_mutators' setsid nohup bash ~/instar/scripts/vm-session.sh ${specs[*]} > ~/session.log 2>&1 < /dev/null &"
 sleep 5
 remote 'pgrep -f vm-session.sh > /dev/null || test -f ~/session.done' || fail "the session didn't start on the VM"
 

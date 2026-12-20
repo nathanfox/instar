@@ -8,8 +8,11 @@
 //                                        [--fresh-tests auto|selected|all|both] [--stalls stop|ignore|check]
 //                                        [--change repo|<file>:<line>]
 //                                        [--parallel <n>] [--estimate first|only] [--budget <time>]
+//                                        [--new-mutators <name,...>]
 //   dotnet fsi acceptance/run.fsx <name> --report <mutation-report.json> [--change repo|<file>:<line>]
+//                                        [--new-mutators <name,...>]
 //   dotnet fsi acceptance/run.fsx <name> --report <mutation-report.json> --record <folder>
+//   dotnet fsi acceptance/run.fsx <name> --report <mutation-report.json> --new-mutators <name,...> --record <folder>
 //
 // The first form clones the repository from `--from` (default: its URL in repo.json) into a new folder under `--work`
 // (default: the system's temporary folder, outside this repository, whose build settings would otherwise reach the
@@ -52,6 +55,18 @@
 // mark its report partial if it left mutants, and call none of those a survivor. It isn't compared, and works without
 // expected verdicts.
 //
+// `--new-mutators` names mutators added since the references (M6 decision D4), comma-separated: Instar's mutator names,
+// and `OperatorValue` for an operator passed as a value (`(+)`, `((<) 0)`), which the existing operator mutators
+// mutate since M6 and the report can't tell from an infix operator by its mutator. It's told by the file's source in
+// the report: the operator alone between `(` and `)`, spaces aside. A reported mutant the expected verdicts don't have
+// is then one of theirs if it's of a named mutator, or an operator value: such mutants are listed apart, by mutator,
+// with their CompileErrors (M6 D5), and written to new-mutants.tsv beside comparison.md (beside the report with
+// `--report`), not failed. Each must have a final verdict. The expected mutants are compared as always: one that a new
+// rule removed on purpose (since M6 T6, Conditional no longer negates `if (=) x 0`) is missing, and fails the comparison
+// until it's explained (M6 exit criterion 3); the four references had none on 2026-12-20. With `--report`,
+// `--record <folder>` then appends them to additions.tsv there, if the comparison passed: done after the audit of their
+// survivors (M6 exit criterion 4).
+//
 // The comparison passes only if the same mutants exist (keyed by file, start, end, mutator and replacement) and each
 // is in the same class: detected (Killed, Timeout, RuntimeError), undetected (Survived) or not covered (NoCoverage).
 // Status changes inside the detected class are listed, not failed. Exit code 0 when it passes, 1 when it doesn't, 2
@@ -74,9 +89,10 @@ let usage () =
     eprintfn "usage: dotnet fsi acceptance/run.fsx <name> --instar <path> [--from <clone or URL>] [--work <folder>] [--sdk <version>]"
     eprintfn "                                       [--sample-per-class <n> [--seed <seed>] [--sample-class <c,...>]]"
     eprintfn "                                       [--fresh-tests auto|selected|all|both] [--stalls stop|ignore|check] [--change repo|<file>:<line>]"
-    eprintfn "                                       [--parallel <n>] [--estimate first|only] [--budget <time>]"
-    eprintfn "       dotnet fsi acceptance/run.fsx <name> --report <mutation-report.json> [--change repo|<file>:<line>]"
+    eprintfn "                                       [--parallel <n>] [--estimate first|only] [--budget <time>] [--new-mutators <name,...>]"
+    eprintfn "       dotnet fsi acceptance/run.fsx <name> --report <mutation-report.json> [--change repo|<file>:<line>] [--new-mutators <name,...>]"
     eprintfn "       dotnet fsi acceptance/run.fsx <name> --report <mutation-report.json> --record <folder>"
+    eprintfn "       dotnet fsi acceptance/run.fsx <name> --report <mutation-report.json> --new-mutators <name,...> --record <folder>"
     exit 2
 
 let args = fsi.CommandLineArgs |> Array.skip 1 |> List.ofArray
@@ -114,6 +130,7 @@ for key in options.Keys do
                     "--estimate"
                     "--budget"
                     "--record"
+                    "--new-mutators"
                 ]
         )
     then
@@ -219,6 +236,17 @@ let budget =
 
         text, seconds)
 
+/// Mutators added since the references (M6 D4), whose mutants beyond the expected verdicts are listed apart, not failed.
+let newMutators =
+    options.TryFind "--new-mutators"
+    |> Option.map (fun names ->
+        let names = names.Split(',', StringSplitOptions.RemoveEmptyEntries ||| StringSplitOptions.TrimEntries) |> Set.ofArray
+
+        if names.IsEmpty then
+            fail "--new-mutators: no mutator named"
+
+        names)
+
 /// A complete run of a repository without expected verdicts: its first reference, checked but not compared.
 let firstReference =
     isNull repo["expected"]
@@ -236,8 +264,10 @@ if isNull repo["expected"] && change.IsSome && options.ContainsKey "--report" th
 match options.TryFind "--record" with
 | None -> ()
 | Some _ when not (options.ContainsKey "--report") || change.IsSome -> usage ()
-| Some _ when not firstReference ->
-    fail $"{name} has expected verdicts: changing a reference is done by hand (README, \"Changing a pin or a reference\")"
+| Some _ when not firstReference && newMutators.IsNone ->
+    fail $"{name} has expected verdicts: changing a reference is done by hand (README, \"Changing a pin or a reference\"), or with --new-mutators for the mutants of new mutators"
+| Some _ when firstReference && newMutators.IsSome ->
+    fail $"{name} has no expected verdicts yet: its first reference records every mutant, without --new-mutators"
 | Some folder when not (Directory.Exists folder) -> fail $"--record: no folder {folder}"
 | Some _ -> ()
 
@@ -904,8 +934,55 @@ let classOf =
 let notReported =
     expected |> List.filter (fun (k, _) -> not (actualMap.ContainsKey k))
 
-let extra =
-    actual |> List.filter (fun (k, _) -> not (expectedMap.ContainsKey k))
+/// The operator mutators, which mutate an operator passed as a value too (M6 D1).
+let operatorMutators = set [ "Arithmetic"; "Bitwise"; "Comparison"; "Equality" ]
+
+/// Each file's source, as the report has it, split into lines.
+let sources =
+    Reports.withReport reportPath (fun report ->
+        [
+            for file in report.GetProperty("files").EnumerateObject() ->
+                match file.Value.TryGetProperty "source" with
+                | true, source -> file.Name, source.GetString().Split('\n')
+                | _ -> file.Name, [||]
+        ]
+        |> Map.ofList)
+
+/// An operator mutant whose span is an operator written in parentheses as a value: only spaces between it and `(`
+/// before and `)` after, as in `(+)`, `( * )` and `((<) 0)`. An infix operator always has an operand on each side.
+let isOperatorValue (m: Reports.Mutant) =
+    let (startLine, startColumn), (endLine, endColumn) = m.Start, m.End
+    let lines = sources |> Map.tryFind m.File |> Option.defaultValue [||]
+
+    operatorMutators.Contains m.Mutator
+    && startLine = endLine
+    && startLine <= lines.Length
+    && (let line = lines[startLine - 1].TrimEnd '\r'
+
+        endColumn - 1 <= line.Length
+        && line.Substring(0, startColumn - 1).TrimEnd().EndsWith "("
+        && line.Substring(endColumn - 1).TrimStart().StartsWith ")")
+
+/// What a reported mutant beyond the expected verdicts is added by, if `--new-mutators` names it: its mutator, or
+/// `OperatorValue (<mutator>)` for an operator passed as a value.
+let addedBy (m: Reports.Mutant) =
+    newMutators
+    |> Option.bind (fun names ->
+        if names.Contains m.Mutator then Some m.Mutator
+        elif names.Contains "OperatorValue" && isOperatorValue m then Some $"OperatorValue ({m.Mutator})"
+        else None)
+
+let addedByKey =
+    reported |> List.choose (fun m -> addedBy m |> Option.map (fun by -> Reports.key m, by)) |> Map.ofList
+
+/// Reported, not expected: those of the new mutators (listed apart) and the others (failed).
+let newOnes, extra =
+    actual
+    |> List.filter (fun (k, _) -> not (expectedMap.ContainsKey k))
+    |> List.partition (fun (k, _) -> addedByKey.ContainsKey k)
+
+/// New mutants without a final verdict.
+let unsettledNew = newOnes |> List.filter (fun (_, s) -> s = "Ignored" || s = "Pending")
 
 let both =
     expected
@@ -940,6 +1017,7 @@ let passed =
     missing.IsEmpty
     && extra.IsEmpty
     && classChanges.IsEmpty
+    && unsettledNew.IsEmpty
     && outsideChange.IsEmpty
     && (change.IsNone || not actual.IsEmpty)
 
@@ -994,6 +1072,10 @@ let lines =
         $"- **Extra** (reported, not expected): {extra.Length}"
         $"- **Class changes:** {classChanges.Length}"
         $"- **Moves inside the detected class** (reported, not failed): {detectedMoves.Length}"
+        match newMutators with
+        | Some names ->
+            $"""- **Added by new mutators** ({String.concat ", " names}; listed apart, not failed): {newOnes.Length}, {unsettledNew.Length} of them without a final verdict"""
+        | None -> ()
         if not variableOnes.IsEmpty then
             let seen = variableOnes |> List.map (fun (_, _, a) -> a) |> Reports.counts
             $"- **Not the same every time** (variable.tsv): {variableOnes.Length}, here {seen}"
@@ -1001,6 +1083,18 @@ let lines =
         yield! section "Extra" (extra |> List.map (fun (k, s) -> $"{shown k}  ({s})"))
         yield! section "Class changes" (classChanges |> List.map (fun (k, e, a) -> $"{shown k}  {e} -> {a}"))
         yield! section "Moves inside the detected class" (detectedMoves |> List.map (fun (k, e, a) -> $"{shown k}  {e} -> {a}"))
+        // Each new mutator's mutants, and its rollbacks: M6 D5 revisits a mutator that loses more than 10% to them.
+        if not newOnes.IsEmpty then
+            ""
+            "## Added by new mutators"
+            ""
+            "| Added by | Mutants | Statuses | CompileError |"
+            "|---|---|---|---|"
+            for by, rows in newOnes |> List.groupBy (fun (k, _) -> addedByKey[k]) |> List.sortBy fst do
+                let rolledBack = rows |> List.filter (fun (_, s) -> s = "CompileError") |> List.length
+                let share = 100.0 * float rolledBack / float rows.Length
+                $"| {by} | {rows.Length} | {counts rows} | {rolledBack} ({share:F0}%%) |"
+        yield! section "Added by new mutators, without a final verdict" (unsettledNew |> List.map (fun (k, s) -> $"{shown k}  ({s})"))
     ]
 
 let summary = String.concat "\n" lines + "\n"
@@ -1011,5 +1105,21 @@ workFolder
     let path = Path.Combine(root, "comparison.md")
     File.WriteAllText(path, summary)
     printfn "Written: %s" path)
+
+// The new mutants' verdicts, for the audit and `--record`.
+if newMutators.IsSome then
+    let folder = workFolder |> Option.defaultWith (fun () -> Path.GetDirectoryName reportPath)
+    let path = Path.Combine(folder, "new-mutants.tsv")
+    Reports.writeVerdicts path newOnes
+    printfn "Written: %s (%d mutants)" path newOnes.Length
+
+match options.TryFind "--record" with
+| None -> ()
+| Some _ when not passed -> fail "not recorded: the comparison didn't pass (above)"
+| Some target ->
+    let path = Path.Combine(target, "additions.tsv")
+    let before = if File.Exists path then Reports.readVerdicts path |> Result.defaultWith fail else []
+    Reports.writeVerdicts path (before @ newOnes)
+    printfn "Recorded in %s: %d additions appended to the %d there. In repo.json's notes, say which mutators they're from." path newOnes.Length before.Length
 
 exit (if passed then 0 else 1)

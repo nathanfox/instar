@@ -3,7 +3,7 @@
 # ~/feed and acceptance/, global.json and this script to ~/instar. Installs the SDKs and the tool, then runs
 # acceptance/run.fsx for each run given, one after another, and keeps in ~/results:
 #   - machine.txt: the VM's processor, memory, disk, OS and SDKs;
-#   - <run>/: run.fsx's comparison.md (reference.md and instrumented/ for a first reference, run.md for a sampled
+#   - <run>/: run.fsx's comparison.md (with new-mutants.tsv, given INSTAR_NEW_MUTATORS; reference.md and instrumented/ for a first reference, run.md for a sampled
 #     run) and console.txt, Instar's run folder (report, HTML, log), and profile.md, the report's cost profile
 #     (tools/cost-profile);
 #   - summary.tsv: each run's run.fsx exit code and minutes.
@@ -22,6 +22,7 @@
 #   <estimate>  passed to run.fsx --estimate (first: `instar estimate` before the run; only: without it)
 #   <budget>  passed to run.fsx --budget: a run with a time budget, such as 10m
 #   @change   passed as run.fsx --change repo: a changed-code run on repo.json's "change" (M2 exit criterion 3)
+# INSTAR_NEW_MUTATORS, if set, is passed to every run's run.fsx --new-mutators (M6 D4).
 set -euo pipefail
 
 results="$HOME/results"
@@ -115,6 +116,7 @@ for spec in "$@"; do
   if [ -n "$processes" ]; then args+=(--parallel "$processes"); fi
   if [ -n "$budget" ]; then args+=(--budget "$budget"); fi
   if [ -n "$estimate" ]; then args+=(--estimate "$estimate"); fi
+  if [ -n "${INSTAR_NEW_MUTATORS:-}" ]; then args+=(--new-mutators "$INSTAR_NEW_MUTATORS"); fi
 
   echo "== run $label: dotnet fsi ${args[*]}"
   start=$(date +%s)
@@ -130,7 +132,7 @@ for spec in "$@"; do
   # None when run.fsx stopped before making it (a usage error or a refused repository): that run's row still goes in.
   run="$(ls -dt "$work/$name"-*/ 2> /dev/null | head -1 || true)"
   if [ -n "$run" ]; then
-    for f in console.txt comparison.md reference.md run.md estimate.txt estimate.md; do
+    for f in console.txt comparison.md new-mutants.tsv reference.md run.md estimate.txt estimate.md; do
       if [ -f "$run$f" ]; then cp "$run$f" "$out/"; fi
     done
     # A first reference's instrumented builds, for the survivor audit's probes.
