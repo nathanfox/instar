@@ -132,6 +132,10 @@ Changes to Markdown files and `docs/` alone skip the build (the DCO check still 
 `scripts/ci-minutes.sh` estimates this month's billed Actions minutes from the jobs' durations (Windows counts twice,
 macOS ten times), against the 2,000 a private repository on GitHub Free includes.
 
+From 2026-12-20 until the minutes reset on 2027-01-01, the CI workflow is disabled (`gh workflow disable ci.yml`;
+`gh workflow enable ci.yml` turns it back on): pushes run nothing. Each piece of work ends with the format checks, the
+full `dotnet test` and `scripts/benchmark.sh` on the Mac; a Linux build, when one is needed, runs in a local container.
+
 ## Pull requests
 
 Keep each pull request to one purpose, with tests for behaviour changes. Explain the why in the commit message: the

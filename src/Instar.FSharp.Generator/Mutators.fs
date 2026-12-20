@@ -43,6 +43,10 @@ let all =
             Description = "&& and || swapped"
         }
         {
+            Name = "List"
+            Description = "a @ b to a and to b, and h :: t to t"
+        }
+        {
             Name = "ModuleFunction"
             Description = "List, Seq and Array functions swapped (min and max, head and last, filter removed, ...)"
         }

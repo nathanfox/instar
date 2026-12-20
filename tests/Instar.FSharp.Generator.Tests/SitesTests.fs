@@ -544,6 +544,80 @@ let ``with Empty off, its sites aren't placed`` () =
     Assert.DoesNotContain(mutants analysis, fun m -> m.StartsWith("Empty:", System.StringComparison.Ordinal))
     Assert.Empty(refusals analysis)
 
+// ---------------------------------------------------------------- List (M6 D1)
+
+/// The List mutants of `lines`, analysed with every mutator on.
+let private listOf lines =
+    analyzeAll (source lines)
+    |> mutants
+    |> List.filter (fun m -> m.StartsWith("List:", System.StringComparison.Ordinal))
+
+[<Fact>]
+let ``an append becomes either operand, and h :: t becomes t`` () =
+    listOf
+        [
+            "let joined (a: int list) (b: int list) = a @ b"
+            "let chained (s: int list) (x: int) (l: int list) = s @ [ x ] @ l"
+            "let consed (h: string) (t: string list) = h :: t"
+            "let rec go acc rest = match rest with | [] -> acc | h :: t -> go (h :: acc) t"
+            "let both (t: int list) = 1 :: 2 :: t"
+            "let generic (a: 'a list) (b: 'a list) = a @ b"
+        ]
+    |> fun actual ->
+        Assert.Equal<string list>(
+            [
+                "List: a @ b -> a"
+                "List: a @ b -> b"
+                "List: s @ [ x ] @ l -> s"
+                "List: s @ [ x ] @ l -> [ x ] @ l"
+                "List: [ x ] @ l -> [ x ]"
+                "List: [ x ] @ l -> l"
+                "List: h :: t -> t"
+                "List: h :: acc -> acc"
+                "List: 1 :: 2 :: t -> 2 :: t"
+                "List: 2 :: t -> t"
+                "List: a @ b -> a"
+                "List: a @ b -> b"
+            ],
+            actual
+        )
+
+[<Fact>]
+let ``List leaves patterns, a user's own append operator, a multi-line cons and list literals alone`` () =
+    let analysis =
+        analyzeAll (
+            source
+                [
+                    "let first (xs: int list) = match xs with | h :: _ -> h | [] -> 0"
+                    "module Mine ="
+                    "    let (@) (a: int) (b: int) = a + b"
+                    "    let mine () = 1 @ 2"
+                    "let multi (h: int) (t: int list) ="
+                    "    h"
+                    "    :: t"
+                    "let literal () = [ 1; 2 ] |> List.length"
+                ]
+        )
+
+    Assert.DoesNotContain(mutants analysis, fun m -> m.StartsWith("List:", System.StringComparison.Ordinal))
+    Assert.Contains(ForeignOperator "Sample.Mine", refusals analysis)
+
+[<Fact>]
+let ``with List off, its sites aren't placed`` () =
+    let analysis =
+        analyzeWith
+            { Sites.defaultOptions with
+                Mutators = Mutators.names |> Set.remove "List"
+            }
+            (source
+                [
+                    "let f (a: int list) (b: int list) = a @ b"
+                    "let g (h: int) (t: int list) = h :: t"
+                ])
+
+    Assert.DoesNotContain(mutants analysis, fun m -> m.StartsWith("List:", System.StringComparison.Ordinal))
+    Assert.Empty(refusals analysis)
+
 // ---------------------------------------------------------------- raise
 
 [<Fact>]

@@ -93,11 +93,12 @@ let ``EdgeCases: all five frameworks' verdicts are PoC 2's, with M6's mutators a
         [
             // M6 T2 (Numeric): 13 marked lines more, 12 of them sites, 34 mutants, 2 missed sites covered.
             // M6 T3 (Empty): 3 mutants on marked lines, the 3 missed sites they cover.
+            // M6 T4 (List): 8 mutants on 4 marked lines, 2 of them missed sites.
             "Marked sites", 183
             "Sites that should get a mutant", 174
-            "...of which got none (missed sites)", 8
-            "Mutants reported", 268
-            "Correct verdicts", 251
+            "...of which got none (missed sites)", 6
+            "Mutants reported", 276
+            "Correct verdicts", 259
             "Equivalent mutants (survived, as expected)", 11
             "False kills", 0
             "False survivors", 0
@@ -110,7 +111,7 @@ let ``EdgeCases: all five frameworks' verdicts are PoC 2's, with M6's mutators a
         ]
         run
 
-    assertReport 268 run
+    assertReport 276 run
 
     // Five test applications (xUnit v3, NUnit, MSTest, Expecto, FsCheck through xUnit v3), all run warm, with per-test
     // selection (Expecto's by display name).

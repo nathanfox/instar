@@ -49,6 +49,10 @@ type SiteKind =
     /// `string x`, or a name returned from a match arm or branch, wrapped in a switch whose mutant is the empty value
     /// of its type (M6's Empty).
     | EmptyValue
+    /// `a @ b`'s operator replaced by a generated operator whose two mutants return `a` and `b` (M6's List).
+    | Append
+    /// `h :: t`, wrapped in a switch whose mutant is `t` (M6's List).
+    | Cons
     /// A condition, negated by a switch.
     | Condition
 
@@ -144,6 +148,8 @@ let kindName kind =
     | BooleanLiteral -> "bool"
     | NumericLiteral -> "numeric"
     | EmptyValue -> "empty"
+    | Append -> "append"
+    | Cons -> "cons"
     | Condition -> "cond"
 
 let private positionOf (r: range) =
@@ -359,6 +365,52 @@ let analyze
                     false
             | _ -> ()
 
+    /// M6's List: `a @ b` to `a` and to `b`, `h :: t` to `t`, each confirmed by the typed tree (FSharp.Core's `@`,
+    /// the list's cons case). Each mutant spans the whole expression. True when the operator is one of these.
+    let listOperator path (operator: Ident) (left: SynExpr) (right: SynExpr) (appRange: range) =
+        match slice file operator.idRange with
+        | "@" ->
+            if enabled "List" then
+                let declaring =
+                    factsAt index appRange
+                    |> List.tryPick (function
+                        | OperatorCall("op_Append", _, declaring) -> Some declaring
+                        | _ -> None)
+
+                match declaring with
+                | None -> refuse NoOperatorCall operator.idRange
+                | Some d when not (knownOperatorModule d) -> refuse (ForeignOperator d) operator.idRange
+                | Some _ ->
+                    addSite
+                        path
+                        Append
+                        operator.idRange
+                        [
+                            mutant file appRange "List" (slice file left.Range)
+                            mutant file appRange "List" (slice file right.Range)
+                        ]
+                        false
+
+            true
+        | "::" ->
+            // The tail goes into the switch as written, so it must fit on the line.
+            if enabled "List" && appRange.StartLine = appRange.EndLine then
+                let confirmed =
+                    factsAt index appRange
+                    |> List.exists (function
+                        | TypedFact.UnionCase(t, c) ->
+                            t = "Microsoft.FSharp.Collections.FSharpList`1"
+                            && (c = "op_ColonColon" || c = "Cons")
+                        | _ -> false)
+
+                if confirmed then
+                    wrap path Cons appRange "List" (slice file right.Range)
+                else
+                    refuse UnconfirmedUnionCase appRange
+
+            true
+        | _ -> false
+
     // M6 D2: a literal that's an operand of an operator another mutator changes (`n - 1`, `i < 0`) is left to that
     // operator's mutants, which test the same boundary. Equality isn't among them: `n = 0` to `n <> 0` tests another
     // thing than `n = 1`.
@@ -436,8 +488,22 @@ let analyze
     let expression path (expr: SynExpr) =
         match expr with
         // ---- infix operators: a op b
-        | SynExpr.App(isInfix = false; funcExpr = SynExpr.App(isInfix = true; funcExpr = f); range = appRange) ->
-            operatorIdent f |> Option.iter (fun id -> infix path id appRange)
+        // ---- h :: t, which parses as one infix application to a tuple: App(op_ColonColon, (h, t))
+        | SynExpr.App(isInfix = true; funcExpr = f; argExpr = SynExpr.Tuple(exprs = [ head; tail ]); range = r) when
+            operatorIdent f |> Option.exists (fun id -> slice file id.idRange = "::")
+            ->
+            operatorIdent f
+            |> Option.iter (fun id -> listOperator path id head tail r |> ignore)
+
+        | SynExpr.App(
+            isInfix = false
+            funcExpr = SynExpr.App(isInfix = true; funcExpr = f; argExpr = left)
+            argExpr = right
+            range = appRange) ->
+            operatorIdent f
+            |> Option.iter (fun id ->
+                if not (listOperator path id left right appRange) then
+                    infix path id appRange)
 
         // ---- Some x / Ok x / Error x
         | SynExpr.App(isInfix = false; funcExpr = SynExpr.Ident id; range = r) when

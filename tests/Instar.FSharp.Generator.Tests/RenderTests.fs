@@ -110,6 +110,41 @@ let ``a numeric literal is wrapped in a switch`` () =
     Assert.Equal("let notFound () = (if instarOn 1 then 0 else -1)", text)
 
 [<Fact>]
+let ``List splices a generated operator for append and wraps a cons, a chain's inner cons inside its outer one`` () =
+    let generation =
+        generate (
+            analyzeAll (
+                header
+                + "let joined (a: int list) (b: int list) = a @ b\n"
+                + "let consed (h: int) (t: int list) = h :: t\n"
+                + "let chained (t: int list) = 1 :: 2 :: t\n"
+            )
+        )
+
+    let text = generation.Files.Head.Text.Substring(header.Length).TrimEnd '\n'
+
+    let definitions =
+        generation.OperatorModules.Head.Text.Split '\n'
+        |> Array.filter (fun l -> l.Contains "let inline ( @")
+        |> Array.map _.Trim()
+        |> List.ofArray
+
+    Assert.Equal(
+        "let joined (a: int list) (b: int list) = a @.% b\n"
+        + "let consed (h: int) (t: int list) = (if instarOn 3 then (t) else h :: t)\n"
+        + "let chained (t: int list) = (if instarOn 4 then (2 :: t) else (if instarOn 5 then 2 else 1) :: "
+        + "(if instarOn 6 then (t) else (if instarOn 7 then 3 else 2) :: t))",
+        text
+    )
+
+    Assert.Equal<string list>(
+        [
+            "let inline ( @.% ) a b = if instarOn 1 then a elif instarOn 2 then b else a @ b"
+        ],
+        definitions
+    )
+
+[<Fact>]
 let ``Empty wraps string x and a name returned from a match arm in a switch`` () =
     let generation =
         generate (
@@ -124,6 +159,7 @@ let ``Empty wraps string x and a name returned from a match arm in a switch`` ()
 
     Assert.Equal(
         "let text (n: int) = (if instarOn 1 then \"\" else string n)\n"
-        + "let rec rev acc xs = match xs with | [] -> (if instarOn 2 then [] else acc) | h :: t -> rev (h :: acc) t",
+        + "let rec rev acc xs = match xs with | [] -> (if instarOn 2 then [] else acc) | h :: t -> "
+        + "rev ((if instarOn 3 then (acc) else h :: acc)) t",
         text
     )

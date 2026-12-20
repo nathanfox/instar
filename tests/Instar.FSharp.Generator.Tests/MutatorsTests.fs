@@ -7,7 +7,7 @@ open Instar.FSharp.Generator
 let ``the registry names PoC 2's eleven mutators and M6's, each described`` () =
     Assert.Equal(11, Mutators.classic.Count)
     Assert.True(Mutators.classic.IsSubsetOf Mutators.names)
-    Assert.Equal<Set<string>>(set [ "Empty"; "Numeric" ], Mutators.names - Mutators.classic)
+    Assert.Equal<Set<string>>(set [ "Empty"; "List"; "Numeric" ], Mutators.names - Mutators.classic)
     Assert.All(Mutators.all, fun m -> Assert.False(System.String.IsNullOrWhiteSpace m.Description))
 
 [<Fact>]

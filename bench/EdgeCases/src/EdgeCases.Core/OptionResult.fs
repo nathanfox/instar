@@ -25,7 +25,7 @@ let validateAll (xs: int list) : Result<int list, int> =
     |> List.fold
         (fun acc r ->
             match acc, r with
-            | Ok ys, Ok y -> Ok(y :: ys) //@ result=dropped|killed; *=killed
+            | Ok ys, Ok y -> Ok(y :: ys) //@ list=killed; result=dropped|killed; *=killed
             | Error e, _ -> Error e //@ result=dropped|killed; *=killed
             | _, Error e -> Error e) //@ result=dropped|killed; *=killed
         (Ok [])

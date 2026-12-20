@@ -1,7 +1,9 @@
 /// Rendering sites into the instrumented source: mutant schemata by text splicing. Splicing never moves operand text:
 ///   - operators:  a + b      ->  a +.!% b          (+.!% is a generated inline operator; the leading character keeps
 ///                                                    F#'s precedence and associativity)
-///   - wraps:      "zero"     ->  (if instarOn 12 then "" else "zero"); 0  ->  (if instarOn 13 then 1 else 0)
+///   - wraps:      "zero"     ->  (if instarOn 12 then "" else "zero"); 0  ->  (if instarOn 13 then 1 else 0);
+///                 h :: t     ->  (if instarOn 14 then (t) else h :: t)
+///   - `@`:        a @ b      ->  a @.! b       (@.! returns a, b or a @ b)
 ///   - conditions: if c then  ->  if (instarOn 12 <> (c)) then
 /// A site's mutants are numbered from the site's id, which is its first mutant's id.
 module Instar.FSharp.Generator.Render
@@ -30,6 +32,7 @@ let operatorName (operator: string) (id: int) = operator + operatorSuffix id
 let marker (site: Site) (id: int) =
     match site.Kind with
     | Operator(op, _) -> operatorName op id
+    | Append -> operatorName "@" id
     | SeqFunction helper -> $"{helper} {id} "
     | _ -> $"instarOn {id} "
 
@@ -53,6 +56,9 @@ let operatorDefinition (site: Site) (id: int) =
             |> String.concat " "
 
         Some $"    let inline ( {operatorName op id} ) a b = {chain} else {qualify isChecked op} a b"
+    | Append ->
+        let name = operatorName "@" id
+        Some $"    let inline ( {name} ) a b = if instarOn {id} then a elif instarOn {id + 1} then b else a @ b"
     | _ -> None
 
 /// `(if instarOn a then r1 elif instarOn b then r2 else original)`
@@ -69,7 +75,13 @@ let private switchChain (id: int) (replacements: string list) (original: string)
 /// One site's instrumented text. `render (a, b)` renders a sub-range of the source with the sites nested in it.
 let private build (text: string) (site: Site) (id: int) (render: int * int -> string) =
     match site.Kind with
-    | Operator(op, _) ->
+    | Operator _
+    | Append ->
+        let op =
+            match site.Kind with
+            | Operator(op, _) -> op
+            | _ -> "@"
+
         let before = site.Start > 0 && not (System.Char.IsWhiteSpace text[site.Start - 1])
 
         let after = site.End < text.Length && not (System.Char.IsWhiteSpace text[site.End])
@@ -83,6 +95,8 @@ let private build (text: string) (site: Site) (id: int) (render: int * int -> st
         $"(if instarOn {id} then ({a} {replacement} {b}) else ({a} {op} {b}))"
     | SeqFunction helper -> $"({helper} {id} {site.Mutants.Head.Replacement} {render (site.Start, site.End)})"
     | Condition -> $"(instarOn {id} <> ({render (site.Start, site.End)}))"
+    // The tail in parentheses: a tail that's a `match` or a `let` would take the `else` in.
+    | Cons -> switchChain id (site.Mutants |> List.map (fun m -> $"({m.Replacement})")) (render (site.Start, site.End))
     | UnionCase
     | ModuleFunction
     | StringLiteral

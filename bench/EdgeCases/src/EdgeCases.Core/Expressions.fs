@@ -57,7 +57,7 @@ type ValidationBuilder() =
     member _.MergeSources(a: Result<'a, string list>, b: Result<'b, string list>) =
         match a, b with
         | Ok x, Ok y -> Ok(x, y) //@ *=killed
-        | Error e1, Error e2 -> Error(e1 @ e2) //@ *=killed
+        | Error e1, Error e2 -> Error(e1 @ e2) //@ list=killed; *=killed
         | Error e, _
         | _, Error e -> Error e //@ *=killed
 

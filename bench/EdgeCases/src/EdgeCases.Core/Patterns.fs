@@ -48,7 +48,7 @@ let describeList (xs: int list) =
     match xs with
     | [] -> "empty" //@ *=killed
     | [ x ] -> sprintf "one: %d" x //@ string=dropped|killed; *=killed
-    | x :: _ :: _ as all when List.length all > 2 -> sprintf "many from %d" x //@ string=dropped|killed; *=killed
+    | x :: _ :: _ as all when List.length all > 2 -> sprintf "many from %d" x //@ list=none; string=dropped|killed; *=killed
     | [ x; y ] -> sprintf "two: %d,%d" x y //@ string=dropped|killed; *=killed
     | _ -> "unreachable" //@ *=nocover
 
