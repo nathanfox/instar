@@ -173,6 +173,12 @@ let ``the instrumented code of every mutator compiles`` () =
                     "    open Microsoft.FSharp.Core.Operators.Checked"
                     "    let f (a: int) = a * 2 + 1"
                     "    let g (xs: int list) = (List.fold (+) 0 xs, List.reduce (/) xs, List.map (( * ) 2) xs)"
+                    "let strings (s: string) ="
+                    "    (s.Trim().ToUpper(), s.IndexOf(\"a\", System.StringComparison.Ordinal), s.StartsWith \"a\", s.PadLeft 3)"
+                    "let comparisons (a: string) (b: string) ="
+                    "    (System.String.Equals(a, b, System.StringComparison.OrdinalIgnoreCase), $\"{a.ToLowerInvariant()}\")"
+                    "let splits (s: string) ="
+                    "    s.Split(',', System.StringSplitOptions.RemoveEmptyEntries ||| System.StringSplitOptions.TrimEntries)"
                 ]
             + "\n"
         ]
@@ -307,6 +313,92 @@ let ``operators passed as values run as written with no mutant active, and as th
 
             let generation, results =
                 runInstrumented sample optimize valuesCaller (fun g -> 0 :: (idsOf g |> List.map fst))
+
+            let ids = idsOf generation
+            Assert.Equal<Set<int * string>>(set expected.Keys, ids |> List.map snd |> set)
+            let results = Map results
+            Assert.Equal<string list>(baseline, results[0])
+
+            for id, key in ids do
+                Assert.True((expected[key] = results[id]), $"mutant {id} {key}: {results[id]}"))
+
+/// `runInstrumented`'s sample for StringMethod: a chain, an overload picked by an enum argument, a static call, one
+/// flag of `|||`, a call without parentheses.
+let private stringMethods =
+    String.concat
+        "\n"
+        [
+            "module Strings"
+            ""
+            "open System"
+            "let shout (s: string) = s.Trim().ToUpper()"
+            "let find (s: string) = s.IndexOf(\"ab\", StringComparison.OrdinalIgnoreCase)"
+            "let same (a: string) (b: string) = String.Equals(a, b, StringComparison.OrdinalIgnoreCase)"
+            "let words (s: string) = s.Split(',', StringSplitOptions.RemoveEmptyEntries ||| StringSplitOptions.TrimEntries)"
+            "let startsA (s: string) = s.StartsWith \"a\""
+            "let padded (s: string) = s.PadLeft(4, '.')"
+            ""
+        ]
+
+let private stringsCaller =
+    String.concat
+        "\n"
+        [
+            "module Caller"
+            ""
+            "let run () : string array ="
+            "    [|"
+            "        Strings.shout \" aB \""
+            "        string (Strings.find \"xABabAB\")"
+            "        string (Strings.same \"a\" \"A\")"
+            "        Strings.words \"a,, b\" |> String.concat \"|\""
+            "        string (Strings.startsA \"ab\")"
+            "        Strings.padded \"x\""
+            "    |]"
+            ""
+        ]
+
+[<Theory>]
+[<InlineData(false)>]
+[<InlineData(true)>]
+let ``string methods run as written with no mutant active, and as their mutant with it`` (optimize: bool) =
+    withProjectUsing
+        { Sites.defaultOptions with
+            Mutators = set [ "StringMethod" ]
+        }
+        [ "Strings.fs", stringMethods ]
+        (fun sample ->
+            let baseline = [ "AB"; "1"; "True"; "a|b"; "True"; "...x" ]
+
+            let changed i v =
+                baseline |> List.mapi (fun j b -> if j = i then v else b)
+
+            // Each mutant, by its line and replacement, and what it changes. The chain's outer mutants keep the inner
+            // `Trim()`, which has its own; the enum arguments still pick their overloads.
+            let expected =
+                Map
+                    [
+                        (4, "s.Trim().ToLower()"), changed 0 "ab"
+                        (4, "s.Trim()"), changed 0 "aB"
+                        (4, "s"), changed 0 " AB "
+                        (5, "s.LastIndexOf(\"ab\", StringComparison.OrdinalIgnoreCase)"), changed 1 "5"
+                        (5, "StringComparison.Ordinal"), changed 1 "3"
+                        (6, "StringComparison.Ordinal"), changed 2 "False"
+                        (7, "StringSplitOptions.None"), changed 3 "a||b"
+                        (8, "s.EndsWith \"a\""), changed 4 "False"
+                        (9, "s.PadRight(4, '.')"), changed 5 "x..."
+                    ]
+
+            let idsOf (generation: Generation.Generation) =
+                [
+                    for site in generation.Sites do
+                        yield!
+                            Generation.mutants site
+                            |> List.map (fun (id, m) -> id, (m.Start.Line, m.Replacement))
+                ]
+
+            let generation, results =
+                runInstrumented sample optimize stringsCaller (fun g -> 0 :: (idsOf g |> List.map fst))
 
             let ids = idsOf generation
             Assert.Equal<Set<int * string>>(set expected.Keys, ids |> List.map snd |> set)

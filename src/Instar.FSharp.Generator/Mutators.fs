@@ -73,6 +73,11 @@ let all =
             Name = "String"
             Description = "a string literal emptied, or an empty one filled"
         }
+        {
+            Name = "StringMethod"
+            Description =
+                "System.String methods swapped (ToUpper and ToLower, TrimStart and TrimEnd, StartsWith and EndsWith, PadLeft and PadRight, IndexOf and LastIndexOf), case and trim calls removed (s.Trim() to s), and a String method's StringComparison and StringSplitOptions arguments swapped (OrdinalIgnoreCase and Ordinal, RemoveEmptyEntries and None)"
+        }
     ]
 
 /// Every mutator's name, as reports use them.
@@ -181,6 +186,58 @@ let moduleFunctionReplacements: Map<string, string> =
                 yield $"{m}.filter", "(fun _ xs -> xs)"
             yield "Option.isSome", "Option.isNone"
             yield "Option.isNone", "Option.isSome"
+        ]
+
+/// M6's StringMethod: a `System.String` method -> the method it's swapped for, as Stryker.NET's StringMethodMutator
+/// swaps them. The swap is kept only where the replacement has an overload with the same parameter types.
+let stringMethodSwaps: Map<string, string> =
+    let pairs =
+        [
+            "ToUpper", "ToLower"
+            "ToUpperInvariant", "ToLowerInvariant"
+            "TrimStart", "TrimEnd"
+            "StartsWith", "EndsWith"
+            "PadLeft", "PadRight"
+            "IndexOf", "LastIndexOf"
+        ]
+
+    Map
+        [
+            for a, b in pairs do
+                yield a, b
+                yield b, a
+        ]
+
+/// The case and trim methods, whose call StringMethod also removes: `s.ToUpperInvariant()` to `s`, `s.Trim()` to `s`.
+let stringMethodRemovals =
+    set
+        [
+            "ToUpper"
+            "ToLower"
+            "ToUpperInvariant"
+            "ToLowerInvariant"
+            "Trim"
+            "TrimStart"
+            "TrimEnd"
+        ]
+
+/// M6's StringMethod: an enum value passed to a `System.String` method -> (its enum's full name, the value it's swapped
+/// for). `StringComparison`'s ignore-case values and their case-sensitive ones, and `StringSplitOptions`'
+/// `RemoveEmptyEntries` and `None`, each to the other.
+let enumArgumentSwaps: Map<string, string * string> =
+    let pairs =
+        [
+            "System.StringComparison", "OrdinalIgnoreCase", "Ordinal"
+            "System.StringComparison", "CurrentCultureIgnoreCase", "CurrentCulture"
+            "System.StringComparison", "InvariantCultureIgnoreCase", "InvariantCulture"
+            "System.StringSplitOptions", "RemoveEmptyEntries", "None"
+        ]
+
+    Map
+        [
+            for enum, a, b in pairs do
+                yield a, (enum, b)
+                yield b, (enum, a)
         ]
 
 /// The `Seq` functions that take only the sequence (the others take one argument before it). They're rendered

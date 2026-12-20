@@ -56,6 +56,8 @@ type SiteKind =
     /// A format string or an interpolated string, wrapped in a switch whose mutant keeps only its placeholders (M6's
     /// Format).
     | FormatText
+    /// A `System.String` method call, or an enum value passed to one, wrapped in a switch (M6's StringMethod).
+    | StringMethod
     /// A condition, negated by a switch.
     | Condition
 
@@ -106,6 +108,9 @@ type RefusalReason =
     /// `TypedIndex.build`), or a declaration the node budget truncated. (Attribute arguments and enum values never get
     /// here: the syntax walk doesn't visit them.)
     | NoTypedConstant
+    /// A string method swap whose replacement has no overload with the called one's parameter types
+    /// (`IndexOf(char, StringComparison)` has no `LastIndexOf` counterpart).
+    | NoMatchingOverload of method: string * replacement: string
     /// A site whose span partly overlaps an earlier one, or repeats one of the same kind.
     | OverlapsAnotherSite
 
@@ -158,6 +163,7 @@ let kindName kind =
     | Append -> "append"
     | Cons -> "cons"
     | FormatText -> "format"
+    | StringMethod -> "stringmethod"
     | Condition -> "cond"
 
 let private positionOf (r: range) =
@@ -576,6 +582,109 @@ let analyze
             isInfix = false; range = appRange)) :: _ when obj.ReferenceEquals(a, expr) -> changedBy op appRange
         | _ -> false
 
+    /// M6's StringMethod: a call of a `System.String` instance method of the swap or removal tables, at the
+    /// application `r` of `funcExpr` (`s.ToUpperInvariant`, `String.Join(" ", xs).Trim`), whose last name is the
+    /// method. Confirmed by the typed tree's call there. The swap keeps the call as written with the method renamed,
+    /// when the replacement has an overload with the same parameter types; a case or trim call's removal leaves the
+    /// receiver. Each mutant spans the whole call, which must be on one line, as it's written into the switch.
+    let stringMethod path (funcExpr: SynExpr) (method: Ident) (r: range) =
+        let name = method.idText
+        let swap = Mutators.stringMethodSwaps.TryFind name
+        let removes = Mutators.stringMethodRemovals.Contains name
+
+        if (swap.IsSome || removes) && r.StartLine = r.EndLine then
+            let called =
+                factsAt index r
+                |> List.tryPick (function
+                    | StringMethodCall m when m.CompiledName = name && m.IsInstanceMember -> Some m
+                    | _ -> None)
+
+            match called with
+            | Some m ->
+                let before =
+                    slice file (Range.mkRange r.FileName funcExpr.Range.Start method.idRange.Start)
+
+                let after = slice file (Range.mkRange r.FileName method.idRange.End r.End)
+
+                let swapped =
+                    match swap with
+                    | Some replacement when TypeFilters.hasMatchingOverload m replacement ->
+                        Some(before + replacement + after)
+                    | Some replacement ->
+                        refuse (NoMatchingOverload(name, replacement)) method.idRange
+                        None
+                    | None -> None
+
+                let removed =
+                    if removes then
+                        Some(before.TrimEnd().TrimEnd('.').TrimEnd())
+                    else
+                        None
+
+                match List.choose id [ swapped; removed ] with
+                | [] -> ()
+                | replacements ->
+                    addSite path StringMethod r (replacements |> List.map (mutant file r "StringMethod")) false
+            | None -> ()
+
+    /// The call `expr` is an argument of: `M(expr)`, `M(a, expr)`, `M expr`, or as one flag of `|||` there
+    /// (`M(a, x ||| expr)`). `path` is `expr`'s ancestors, its parent first. None when it isn't an argument.
+    let argumentOf (path: SyntaxVisitorPath) (expr: SynExpr) =
+        let isOr (f: SynExpr) =
+            operatorIdent f |> Option.exists (fun id -> slice file id.idRange = "|||")
+
+        let rec up (e: SynExpr) (path: SyntaxVisitorPath) =
+            let is (x: SynExpr) = obj.ReferenceEquals(x, e)
+
+            match path with
+            // The left flag: App(App(|||, left, isInfix = true), right).
+            | SyntaxNode.SynExpr(SynExpr.App(isInfix = true; funcExpr = f; argExpr = a) as inner) :: SyntaxNode.SynExpr(SynExpr.App(
+                isInfix = false; funcExpr = outerFunc) as outer) :: rest when
+                is a && isOr f && obj.ReferenceEquals(outerFunc, inner)
+                ->
+                up outer rest
+            // The right flag.
+            | SyntaxNode.SynExpr(SynExpr.App(
+                isInfix = false; funcExpr = SynExpr.App(isInfix = true; funcExpr = f); argExpr = a) as outer) :: rest when
+                is a && isOr f
+                ->
+                up outer rest
+            | SyntaxNode.SynExpr(SynExpr.Tuple(exprs = es) as tuple) :: (SyntaxNode.SynExpr(SynExpr.Paren(expr = inner)) :: _ as rest) when
+                List.exists is es && obj.ReferenceEquals(inner, tuple)
+                ->
+                up tuple rest
+            | SyntaxNode.SynExpr(SynExpr.Paren(expr = inner) as paren) :: rest when is inner -> up paren rest
+            | SyntaxNode.SynExpr(SynExpr.App(isInfix = false; argExpr = a; range = r)) :: _ when is a -> Some r
+            | _ -> None
+
+        up expr path
+
+    /// M6's StringMethod: an enum value of its table passed to a `System.String` method, instance or static
+    /// (`String.Equals(a, b, StringComparison.OrdinalIgnoreCase)`, `s.Split(' ', StringSplitOptions.RemoveEmptyEntries)`),
+    /// confirmed by the typed tree's constant of that enum and its call of the method. The value is switched in place,
+    /// so the call still picks its overload.
+    let enumArgument path (expr: SynExpr) (ids: Ident list) (r: range) =
+        let last = List.last ids
+        let enumName, replacement = Mutators.enumArgumentSwaps[last.idText]
+
+        let isEnumConstant =
+            factsAt index r
+            |> List.exists (function
+                | Constant t -> fullName t = enumName
+                | _ -> false)
+
+        let toStringMethod () =
+            argumentOf path expr
+            |> Option.exists (fun call ->
+                factsAt index call
+                |> List.exists (function
+                    | StringMethodCall _ -> true
+                    | _ -> false))
+
+        if isEnumConstant && toStringMethod () then
+            let prefix = slice file (Range.mkRange r.FileName r.Start last.idRange.Start)
+            wrap path StringMethod r "StringMethod" (prefix + replacement)
+
     let numeric path (expr: SynExpr) (c: SynConst) (r: range) =
         if not (operandOfChangedOperator path expr) then
             if
@@ -643,6 +752,13 @@ let analyze
         // ---- an operator passed as a value: (+), ((<) 0), (+) a b (M6 D1)
         | OperatorValue id -> operatorValue path expr id
 
+        // ---- System.String methods (M6's StringMethod): s.Trim(), s.StartsWith "a", String.Join(" ", xs).ToUpper()
+        | SynExpr.App(
+            isInfix = false
+            funcExpr = (SynExpr.LongIdent(longDotId = SynLongIdent(id = _ :: _ :: _ as ids)) | SynExpr.DotGet(
+                longDotId = SynLongIdent(id = ids))) as f
+            range = r) when enabled "StringMethod" && not ids.IsEmpty -> stringMethod path f (List.last ids) r
+
         // ---- Some x / Ok x / Error x
         | SynExpr.App(isInfix = false; funcExpr = SynExpr.Ident id; range = r) when
             (id.idText = "Some" || id.idText = "Ok" || id.idText = "Error")
@@ -675,6 +791,14 @@ let analyze
                 | _ -> None)
             |> Option.map (fun v -> if v = "\"\"" then emptyString path else v)
             |> Option.iter (wrap path EmptyValue id.idRange "Empty")
+
+        // ---- an enum value passed to a System.String method (M6's StringMethod): StringComparison.Ordinal
+        | SynExpr.LongIdent(longDotId = SynLongIdent(id = _ :: _ :: _ as ids); range = r) when
+            enabled "StringMethod"
+            && r.StartLine = r.EndLine
+            && Mutators.enumArgumentSwaps.ContainsKey (List.last ids).idText
+            ->
+            enumArgument path expr ids r
 
         // ---- module functions
         | SynExpr.LongIdent(longDotId = lid; range = r) when r.StartLine = r.EndLine && enabled "ModuleFunction" ->

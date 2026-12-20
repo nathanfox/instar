@@ -56,8 +56,8 @@ type CaseInsensitive =
 
     override this.Equals(other) =
         match other with
-        | :? CaseInsensitive as o -> System.String.Equals(this.Value, o.Value, System.StringComparison.OrdinalIgnoreCase) //@ *=killed
+        | :? CaseInsensitive as o -> System.String.Equals(this.Value, o.Value, System.StringComparison.OrdinalIgnoreCase) //@ stringmethod=killed; *=killed
         | _ -> false //@ *=killed
 
     override this.GetHashCode() =
-        this.Value.ToUpperInvariant().GetHashCode() //@ modulefn=equiv-given; *=killed
+        this.Value.ToUpperInvariant().GetHashCode() //@ stringmethod(ToLowerInvariant)=equiv-given; stringmethod=killed; modulefn=equiv-given; *=killed

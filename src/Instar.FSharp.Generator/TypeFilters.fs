@@ -1,4 +1,5 @@
-/// Type filters: which arithmetic swaps still type-check, and which values have an empty value of their type.
+/// Type filters: which arithmetic swaps still type-check, which values have an empty value of their type, and which
+/// string method swaps have an overload to call.
 module Instar.FSharp.Generator.TypeFilters
 
 open FSharp.Compiler.Symbols
@@ -85,3 +86,31 @@ let emptyValue (t: FSharpType) =
             | _ -> None
     with _ ->
         None
+
+/// Whether `replacement`, a method of the same type as the overload `called` (M6's StringMethod), has an overload with
+/// the same parameter types, a `params` array where `called` has one, and the same static or instance kind:
+/// `IndexOf(string, StringComparison)` has `LastIndexOf(string, StringComparison)`.
+let hasMatchingOverload (called: FSharpMemberOrFunctionOrValue) (replacement: string) =
+    let parameters (m: FSharpMemberOrFunctionOrValue) =
+        [
+            for group in m.CurriedParameterGroups do
+                for p in group do
+                    p.Type.StripAbbreviations(), p.IsParamArrayArg
+        ]
+
+    try
+        match called.DeclaringEntity with
+        | Some ent ->
+            let wanted = parameters called
+
+            ent.MembersFunctionsAndValues
+            |> Seq.exists (fun m ->
+                m.CompiledName = replacement
+                && m.IsInstanceMember = called.IsInstanceMember
+                && (let ps = parameters m
+
+                    ps.Length = wanted.Length
+                    && List.forall2 (fun (a: FSharpType, pa) (b: FSharpType, pb) -> pa = pb && a = b) ps wanted))
+        | None -> false
+    with _ ->
+        false

@@ -103,7 +103,8 @@ let private build (text: string) (site: Site) (id: int) (render: int * int -> st
     | BooleanLiteral
     | NumericLiteral
     | EmptyValue
-    | FormatText -> switchChain id (site.Mutants |> List.map _.Replacement) (render (site.Start, site.End))
+    | FormatText
+    | StringMethod -> switchChain id (site.Mutants |> List.map _.Replacement) (render (site.Start, site.End))
 
 /// Renders a file's text with its sites, each with its id. Sites nest by span; the analysis has already removed
 /// partial overlaps.

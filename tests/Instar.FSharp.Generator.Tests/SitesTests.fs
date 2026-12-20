@@ -1002,6 +1002,174 @@ let ``a literal operand of an operator passed as a value is left to the operator
             }
     )
 
+// ---------------------------------------------------------------- StringMethod (M6 D1)
+
+/// The StringMethod mutants of `lines`, analysed with every mutator on.
+let private stringMethodsOf lines =
+    analyzeAll (source ("open System" :: lines))
+    |> mutants
+    |> List.filter (fun m -> m.StartsWith("StringMethod:", System.StringComparison.Ordinal))
+
+[<Fact>]
+let ``a String method is swapped as Stryker.NET swaps it, and a case or trim call is removed`` () =
+    stringMethodsOf
+        [
+            "let upper (s: string) = s.ToUpperInvariant()"
+            "let lower (s: string) = s.ToLower(Globalization.CultureInfo.InvariantCulture)"
+            "let trimmed (s: string) = s.Trim()"
+            "let start (s: string) = s.TrimStart('x', 'y')"
+            "let ending (s: string) = s.TrimEnd()"
+            "let prefix (s: string) = s.StartsWith \"a\""
+            "let suffix (s: string) = s.EndsWith(\"a\", StringComparison.Ordinal)"
+            "let padded (s: string) = s.PadLeft(3, 'x')"
+            "let right (s: string) = s.PadRight 3"
+            "let first (s: string) = s.IndexOf(\"ab\")"
+            "let last (s: string) = s.LastIndexOf('a')"
+        ]
+    |> fun actual ->
+        Assert.Equal<string list>(
+            [
+                "StringMethod: s.ToUpperInvariant() -> s.ToLowerInvariant()"
+                "StringMethod: s.ToUpperInvariant() -> s"
+                "StringMethod: s.ToLower(Globalization.CultureInfo.InvariantCulture) -> s.ToUpper(Globalization.CultureInfo.InvariantCulture)"
+                "StringMethod: s.ToLower(Globalization.CultureInfo.InvariantCulture) -> s"
+                "StringMethod: s.Trim() -> s"
+                "StringMethod: s.TrimStart('x', 'y') -> s.TrimEnd('x', 'y')"
+                "StringMethod: s.TrimStart('x', 'y') -> s"
+                "StringMethod: s.TrimEnd() -> s.TrimStart()"
+                "StringMethod: s.TrimEnd() -> s"
+                "StringMethod: s.StartsWith \"a\" -> s.EndsWith \"a\""
+                "StringMethod: s.EndsWith(\"a\", StringComparison.Ordinal) -> s.StartsWith(\"a\", StringComparison.Ordinal)"
+                "StringMethod: StringComparison.Ordinal -> StringComparison.OrdinalIgnoreCase"
+                "StringMethod: s.PadLeft(3, 'x') -> s.PadRight(3, 'x')"
+                "StringMethod: s.PadRight 3 -> s.PadLeft 3"
+                "StringMethod: s.IndexOf(\"ab\") -> s.LastIndexOf(\"ab\")"
+                "StringMethod: s.LastIndexOf('a') -> s.IndexOf('a')"
+            ],
+            actual
+        )
+
+[<Fact>]
+let ``each call of a chain gets its own mutants, with the receiver as written`` () =
+    stringMethodsOf
+        [
+            "let shout (s: string) = s.Trim().ToUpper()"
+            "let joined (xs: string list) = String.Join(\" \", xs).ToLowerInvariant()"
+            "let both (a: string) (b: string) = (a + b).Trim()"
+            "type Name = { Value: string }"
+            "let key (n: Name) = n.Value.ToUpperInvariant().GetHashCode()"
+        ]
+    |> fun actual ->
+        Assert.Equal<string list>(
+            [
+                "StringMethod: s.Trim().ToUpper() -> s.Trim().ToLower()"
+                "StringMethod: s.Trim().ToUpper() -> s.Trim()"
+                "StringMethod: s.Trim() -> s"
+                "StringMethod: String.Join(\" \", xs).ToLowerInvariant() -> String.Join(\" \", xs).ToUpperInvariant()"
+                "StringMethod: String.Join(\" \", xs).ToLowerInvariant() -> String.Join(\" \", xs)"
+                "StringMethod: (a + b).Trim() -> (a + b)"
+                "StringMethod: n.Value.ToUpperInvariant() -> n.Value.ToLowerInvariant()"
+                "StringMethod: n.Value.ToUpperInvariant() -> n.Value"
+            ],
+            actual
+        )
+
+[<Fact>]
+let ``an enum value passed to a String method is swapped in place, static or instance, one flag of ||| too`` () =
+    stringMethodsOf
+        [
+            "let same (a: string) (b: string) = String.Equals(a, b, System.StringComparison.OrdinalIgnoreCase)"
+            "let exact (a: string) = a.Equals(\"x\", StringComparison.Ordinal)"
+            "let culture (a: string) (b: string) = String.Compare(a, b, StringComparison.CurrentCultureIgnoreCase)"
+            "let current (a: string) = a.Contains(\"x\", StringComparison.CurrentCulture)"
+            "let invariant (a: string) = a.Replace(\"x\", \"y\", StringComparison.InvariantCultureIgnoreCase)"
+            "let cased (a: string) = a.Contains(\"x\", StringComparison.InvariantCulture)"
+            "let words (s: string) = s.Split(' ', StringSplitOptions.RemoveEmptyEntries)"
+            "let all (s: string) = s.Split([| ',' |], StringSplitOptions.None)"
+            "let flags (s: string) = s.Split(',', StringSplitOptions.TrimEntries ||| StringSplitOptions.RemoveEmptyEntries)"
+        ]
+    |> fun actual ->
+        Assert.Equal<string list>(
+            [
+                "StringMethod: System.StringComparison.OrdinalIgnoreCase -> System.StringComparison.Ordinal"
+                "StringMethod: StringComparison.Ordinal -> StringComparison.OrdinalIgnoreCase"
+                "StringMethod: StringComparison.CurrentCultureIgnoreCase -> StringComparison.CurrentCulture"
+                "StringMethod: StringComparison.CurrentCulture -> StringComparison.CurrentCultureIgnoreCase"
+                "StringMethod: StringComparison.InvariantCultureIgnoreCase -> StringComparison.InvariantCulture"
+                "StringMethod: StringComparison.InvariantCulture -> StringComparison.InvariantCultureIgnoreCase"
+                "StringMethod: StringSplitOptions.RemoveEmptyEntries -> StringSplitOptions.None"
+                "StringMethod: StringSplitOptions.None -> StringSplitOptions.RemoveEmptyEntries"
+                "StringMethod: StringSplitOptions.RemoveEmptyEntries -> StringSplitOptions.None"
+            ],
+            actual
+        )
+
+[<Fact>]
+let ``StringMethod leaves other types' methods, other methods, methods as values and other enum uses alone`` () =
+    let analysis =
+        analyzeAll (
+            source
+                [
+                    "open System"
+                    "type Shouter() ="
+                    "    member _.ToUpper() = \"A\""
+                    "    member _.Trim(s: string) = s"
+                    "let own (x: Shouter) = (x.ToUpper(), x.Trim \"a\")"
+                    "let builder (b: Text.StringBuilder) = b.Insert(0, 'x')"
+                    "let others (s: string) = (s.Contains \"a\", s.Substring 1, s.Replace(\"a\", \"b\"), s.Length)"
+                    "let static' (s: string) = String.IsNullOrEmpty s"
+                    "let unapplied (s: string) = List.map (s.StartsWith: string -> bool) [ \"a\" ]"
+                    "let lambda (xs: string list) = xs |> List.map _.Trim()"
+                    "let multiLine (s: string) ="
+                    "    s"
+                    "        .Trim()"
+                    "let comparison = StringComparison.Ordinal"
+                    "let notString (s: string) = StringComparer.FromComparison(StringComparison.OrdinalIgnoreCase).Equals(s, \"a\")"
+                    "let viaValue (s: string) = s.Contains(\"a\", comparison)"
+                    "let otherOption (s: string) = s.Split(',', StringSplitOptions.TrimEntries)"
+                    "let quoted = <@ fun (s: string) -> s.ToUpper() @>"
+                ]
+        )
+
+    Assert.DoesNotContain(mutants analysis, fun m -> m.StartsWith("StringMethod:", System.StringComparison.Ordinal))
+
+[<Fact>]
+let ``a swap is refused where the replacement has no overload with the same parameter types`` () =
+    let analysis =
+        analyzeAll (
+            source
+                [
+                    "open System"
+                    "let first (s: string) = s.IndexOf('a', StringComparison.Ordinal)"
+                ]
+        )
+
+    // `LastIndexOf(char, StringComparison)` doesn't exist; the enum argument keeps its own mutant.
+    assertRefused (NoMatchingOverload("IndexOf", "LastIndexOf")) analysis
+
+    Assert.Equal<string list>(
+        [
+            "StringMethod: StringComparison.Ordinal -> StringComparison.OrdinalIgnoreCase"
+        ],
+        mutants analysis
+        |> List.filter (fun m -> m.StartsWith("StringMethod:", System.StringComparison.Ordinal))
+    )
+
+[<Fact>]
+let ``with StringMethod off, String's methods and enum arguments get no site`` () =
+    let analysis =
+        analyzeWith
+            { Sites.defaultOptions with
+                Mutators = Mutators.names |> Set.remove "StringMethod"
+            }
+            (source
+                [
+                    "open System"
+                    "let f (s: string) = s.Trim().StartsWith(s, StringComparison.OrdinalIgnoreCase)"
+                ])
+
+    Assert.Empty(mutants analysis)
+
 // ---------------------------------------------------------------- raise
 
 [<Fact>]

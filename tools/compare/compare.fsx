@@ -7,7 +7,7 @@
 //   dotnet fsi tools/compare/compare.fsx --source samples/EdgeCases --sabota console.txt [--out scorecard.md]
 //
 // Marker syntax, at the end of a source line:  //@ kind=status|status; *=status
-//   kinds:    boundary negate arith logic cond string numlit empty list format modulefn option result other *
+//   kinds:    boundary negate arith logic cond string numlit empty list format stringmethod modulefn option result other *
 //   statuses: killed survived equiv equiv-given nocover dropped none any
 //     equiv   = an equivalent mutant (correct verdict is "survived"; it can never be killed)
 //     equiv-given = equivalent only under a precondition the tests respect (stated in a comment): scored as equiv
@@ -330,9 +330,10 @@ let readStryker (path: string) =
               let name = m.GetProperty("mutatorName").GetString()
 
               // An empty replacement (an IL-level mutant has no source text of its own) is classified by name alone.
-              // Instar's Empty, List and Format by their names: the text rules would read Empty's replacement as a
-              // module function (`Seq.empty`) or a string literal (`""`), List's (an operand) as anything, and Format's
-              // as a string.
+              // Instar's Empty, List, Format and StringMethod by their names: the text rules would read Empty's
+              // replacement as a module function (`Seq.empty`) or a string literal (`""`), List's (an operand) as
+              // anything, Format's as a string, and StringMethod's (`this.Value`, `StringComparison.Ordinal`) as a
+              // module function.
               let kind =
                   if name = "Empty" then
                       "empty"
@@ -340,6 +341,8 @@ let readStryker (path: string) =
                       "list"
                   elif name = "Format" then
                       "format"
+                  elif name = "StringMethod" then
+                      "stringmethod"
                   else
                       (if String.IsNullOrWhiteSpace replacement then None else classifyByText original replacement)
                       |> Option.defaultWith (fun () -> classifyByName name)

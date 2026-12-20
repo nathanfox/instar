@@ -7,7 +7,12 @@ open Instar.FSharp.Generator
 let ``the registry names PoC 2's eleven mutators and M6's, each described`` () =
     Assert.Equal(11, Mutators.classic.Count)
     Assert.True(Mutators.classic.IsSubsetOf Mutators.names)
-    Assert.Equal<Set<string>>(set [ "Empty"; "Format"; "List"; "Numeric" ], Mutators.names - Mutators.classic)
+
+    Assert.Equal<Set<string>>(
+        set [ "Empty"; "Format"; "List"; "Numeric"; "StringMethod" ],
+        Mutators.names - Mutators.classic
+    )
+
     Assert.All(Mutators.all, fun m -> Assert.False(System.String.IsNullOrWhiteSpace m.Description))
 
 [<Fact>]
@@ -31,3 +36,11 @@ let ``module function swaps go both ways for each pair`` () =
             && not (name.EndsWith ".truncate" || name.EndsWith ".sum")
         then
             Assert.Equal(Some name, Mutators.moduleFunctionReplacements.TryFind replacement)
+
+[<Fact>]
+let ``string method and enum argument swaps go both ways for each pair`` () =
+    for KeyValue(name, replacement) in Mutators.stringMethodSwaps do
+        Assert.Equal(Some name, Mutators.stringMethodSwaps.TryFind replacement)
+
+    for KeyValue(name, (enum, replacement)) in Mutators.enumArgumentSwaps do
+        Assert.Equal(Some(enum, name), Mutators.enumArgumentSwaps.TryFind replacement)

@@ -1,6 +1,6 @@
 /// Facts from the typed tree, keyed by source range, that decide which syntax sites are real: what an operator
 /// resolved to and its operand types, the type of a constant or a name, which union case a name built, where
-/// FSharp.Core's `string` is called, and where format strings are. Sites are picked from the untyped tree, whose ranges are exact; these facts filter them.
+/// FSharp.Core's `string` is called, where format strings are, and which calls are `System.String`'s methods. Sites are picked from the untyped tree, whose ranges are exact; these facts filter them.
 module Instar.FSharp.Generator.TypedIndex
 
 open System
@@ -24,6 +24,9 @@ type TypedFact =
     | Name of FSharpType
     /// A call of FSharp.Core's `string` function.
     | StringFunction
+    /// A call of a method `System.String` declares, instance or static (`s.Trim()`, `String.Equals(a, b, c)`): the
+    /// overload called.
+    | StringMethodCall of FSharpMemberOrFunctionOrValue
 
 /// A range as a dictionary key.
 type Key = int * int * int * int
@@ -115,6 +118,14 @@ let build (nodeBudget: int) (declarations: FSharpImplementationFileDeclaration l
                         false)
                 ->
                 add e.Range StringFunction
+            | FSharpExprPatterns.Call(_, mfv, _, _, _) when
+                (try
+                    mfv.DeclaringEntity
+                    |> Option.exists (fun ent -> ent.TryFullName = Some "System.String")
+                 with _ ->
+                     false)
+                ->
+                add e.Range (StringMethodCall mfv)
             | FSharpExprPatterns.TraitCall(_, name, _, _, _, args) when name.StartsWith("op_", StringComparison.Ordinal) ->
                 add e.Range (OperatorCall(name, args |> List.map _.Type, ""))
             // Not a compiler-generated value: `xs |> if c then List.cons b else id` has one, a list, at `id`'s range.
