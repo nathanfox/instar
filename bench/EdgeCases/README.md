@@ -48,6 +48,7 @@ by `;`, with `*` as the fallback kind.
 | `cond` | condition forced to `true`/`false`, or `not` added or removed |
 | `string`, `numlit` | literal changed |
 | `list` | `a @ b` to `a` or `b`, `h :: t` to `t` |
+| `format` | a format string's or interpolated string's text removed, its placeholders kept |
 | `empty` | `string x` or a collection or string returned from a branch replaced by its empty value (`""`, `[]`, `[\|\|]`, `Seq.empty`) |
 | `modulefn` | module or method function swapped (`List.min` to `List.max`) |
 | `option`, `result` | `Some`/`None` or `Ok`/`Error` changed |

@@ -43,6 +43,11 @@ let all =
             Description = "&& and || swapped"
         }
         {
+            Name = "Format"
+            Description =
+                "a format string's or an interpolated string's text removed, its placeholders kept in order (\"one: %d\" to \"%d\", $\"n: {x}\" to $\"{x}\")"
+        }
+        {
             Name = "List"
             Description = "a @ b to a and to b, and h :: t to t"
         }

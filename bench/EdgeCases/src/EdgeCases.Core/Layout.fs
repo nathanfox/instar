@@ -11,9 +11,9 @@ let pipeline (xs: int list) =
 
 let backPipe (n: int) = string <| n * 3 //@ empty=none; *=killed
 
-let interpolated (name: string) (count: int) = $"{name} has {count + 1} items" //@ *=killed
+let interpolated (name: string) (count: int) = $"{name} has {count + 1} items" //@ format=killed; *=killed
 
-let tripleQuoted (x: int) = $"""value: "{x * 2}" """ //@ *=killed
+let tripleQuoted (x: int) = $"""value: "{x * 2}" """ //@ format=killed; *=killed
 
 let verbatimPath = @"C:\data\file.txt" //@ *=killed
 

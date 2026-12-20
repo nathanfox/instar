@@ -43,13 +43,13 @@ let halfIfEven (n: int) =
     | Even h -> Some(h / 2) //@ *=killed
     | _ -> None //@ *=killed
 
-/// Mutating the format strings gives a type error (the format no longer takes an int).
+/// Emptying these format strings (String) is a type error, as the format then takes no int; Format's mutants compile.
 let describeList (xs: int list) =
     match xs with
     | [] -> "empty" //@ *=killed
-    | [ x ] -> sprintf "one: %d" x //@ string=dropped|killed; *=killed
-    | x :: _ :: _ as all when List.length all > 2 -> sprintf "many from %d" x //@ list=none; string=dropped|killed; *=killed
-    | [ x; y ] -> sprintf "two: %d,%d" x y //@ string=dropped|killed; *=killed
+    | [ x ] -> sprintf "one: %d" x //@ format=killed; string=dropped|killed; *=killed
+    | x :: _ :: _ as all when List.length all > 2 -> sprintf "many from %d" x //@ format=killed; list=none; string=dropped|killed; *=killed
+    | [ x; y ] -> sprintf "two: %d,%d" x y //@ format=killed; string=dropped|killed; *=killed
     | _ -> "unreachable" //@ *=nocover
 
 let sign =

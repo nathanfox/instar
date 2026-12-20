@@ -618,6 +618,130 @@ let ``with List off, its sites aren't placed`` () =
     Assert.DoesNotContain(mutants analysis, fun m -> m.StartsWith("List:", System.StringComparison.Ordinal))
     Assert.Empty(refusals analysis)
 
+// ---------------------------------------------------------------- Format (M6 D1)
+
+/// The Format mutants of `lines`, analysed with every mutator on.
+let private formatOf lines =
+    analyzeAll (source lines)
+    |> mutants
+    |> List.filter (fun m -> m.StartsWith("Format:", System.StringComparison.Ordinal))
+
+[<Fact>]
+let ``a format string keeps its placeholders in order and loses its text`` () =
+    formatOf
+        [
+            "let one (x: int) = sprintf \"one: %d\" x"
+            "let two (x: int) (y: int) = sprintf \"two: %d,%d\" x y"
+            "let failing (s: string) : int = failwithf \"bad: %s\" s"
+            "let printed () = printfn \"done\""
+            "let flagged (f: float) = sprintf \"[%-8.2f] %%\" f"
+            "let star (w: int) (x: int) = sprintf \"<%*d>\" w x"
+            "let verbatim (x: int) = sprintf @\"v %d\" x"
+            "let triple (x: int) = sprintf \"\"\"t %A\"\"\" x"
+        ]
+    |> fun actual ->
+        Assert.Equal<string list>(
+            [
+                "Format: \"one: %d\" -> \"%d\""
+                "Format: \"two: %d,%d\" -> \"%d%d\""
+                "Format: \"bad: %s\" -> \"%s\""
+                "Format: \"done\" -> \"\""
+                "Format: \"[%-8.2f] %%\" -> \"%-8.2f\""
+                "Format: \"<%*d>\" -> \"%*d\""
+                "Format: @\"v %d\" -> \"%d\""
+                "Format: \"\"\"t %A\"\"\" -> \"%A\""
+            ],
+            actual
+        )
+
+[<Fact>]
+let ``an interpolated string keeps its holes as written and loses its text`` () =
+    formatOf
+        [
+            "let x = 1"
+            "let y = 2.0"
+            "let f (s: string) = s"
+            "let a = $\"one: {x}!\""
+            "let b = $\"%d{x} items\""
+            "let c = $\"\"\"a {f \"b\"} c\"\"\""
+            "let d = $$\"\"\"x {{y}} z\"\"\""
+            "let e = $\"{x,5} and {y:N2}\""
+            "let g = $\"hello\""
+        ]
+    |> fun actual ->
+        Assert.Equal<string list>(
+            [
+                "Format: $\"one: {x}!\" -> $\"{x}\""
+                "Format: $\"%d{x} items\" -> $\"%d{x}\""
+                "Format: $\"\"\"a {f \"b\"} c\"\"\" -> $\"\"\"{f \"b\"}\"\"\""
+                "Format: $$\"\"\"x {{y}} z\"\"\" -> $$\"\"\"{{y}}\"\"\""
+                "Format: $\"{x,5} and {y:N2}\" -> $\"{x,5}{y:N2}\""
+                "Format: $\"hello\" -> $\"\""
+            ],
+            actual
+        )
+
+[<Fact>]
+let ``an interpolated string's delimiters, escaped quotes and escaped percents stay text`` () =
+    formatOf
+        [
+            "let x = 1"
+            "let quoted = $\"\\\"{x}\\\"\""
+            "let verbatim = $@\"a \"\"{x}\"\" b\""
+            "let percent = $\"100%%d{x}\""
+            "let typed = $\"%%%d{x}\""
+            "let extended = $$\"\"\"%%d{{x}} z\"\"\""
+            "let blank = ($\"\", $\"\"\"\"\"\", $@\"\")"
+        ]
+    |> fun actual ->
+        Assert.Equal<string list>(
+            [
+                "Format: $\"\\\"{x}\\\"\" -> $\"{x}\""
+                "Format: $@\"a \"\"{x}\"\" b\" -> $@\"{x}\""
+                "Format: $\"100%%d{x}\" -> $\"{x}\""
+                "Format: $\"%%%d{x}\" -> $\"%d{x}\""
+                "Format: $$\"\"\"%%d{{x}} z\"\"\" -> $$\"\"\"{{x}}\"\"\""
+            ],
+            actual
+        )
+
+[<Fact>]
+let ``Format leaves placeholders alone, other strings to String, and quotations, literals and multi-line strings alone``
+    ()
+    =
+    let analysis =
+        analyzeAll (
+            source
+                [
+                    "let only (x: int) = (sprintf \"%d\" x, $\"{x}\", sprintf \"\")"
+                    "let dotnet (x: int) = System.String.Format(\"a {0}\", x)"
+                    "let quoted = <@ sprintf \"q %d\" 1 @>"
+                    "[<Literal>]"
+                    "let Text = \"lit %d\""
+                    "let multi (x: int) = $\"\"\"a {x}"
+                    "b\"\"\""
+                ]
+        )
+
+    Assert.DoesNotContain(mutants analysis, fun m -> m.StartsWith("Format:", System.StringComparison.Ordinal))
+    Assert.Contains("String: \"a {0}\" -> \"\"", mutants analysis)
+
+[<Fact>]
+let ``with Format off, a format string gets no site, and String still refuses it`` () =
+    let analysis =
+        analyzeWith
+            { Sites.defaultOptions with
+                Mutators = Mutators.names |> Set.remove "Format"
+            }
+            (source
+                [
+                    "let one (x: int) = sprintf \"one: %d\" x"
+                    "let two (x: int) = $\"two: {x}\""
+                ])
+
+    Assert.Empty(mutants analysis)
+    Assert.Equal<RefusalReason list>([ InFormatString ], refusals analysis)
+
 // ---------------------------------------------------------------- raise
 
 [<Fact>]

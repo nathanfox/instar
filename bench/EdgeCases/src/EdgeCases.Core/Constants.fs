@@ -7,7 +7,7 @@ module EdgeCases.Core.Constants
 let MaxRetries = 3 //@ numlit=none; *=none|killed
 
 [<Literal>]
-let Greeting = "hello" //@ *=none|killed
+let Greeting = "hello" //@ format=none; *=none|killed
 
 type Level =
     | Low = 1 //@ numlit=none

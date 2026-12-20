@@ -9,13 +9,13 @@ let tryParseInt (s: string) =
 let parsePositive (s: string) : Result<int, string> =
     match tryParseInt s with
     | Some v when v > 0 -> Ok v //@ *=killed
-    | Some v -> Error(sprintf "not positive: %d" v) //@ string=dropped|killed; *=killed
+    | Some v -> Error(sprintf "not positive: %d" v) //@ format=killed; string=dropped|killed; *=killed
     | None -> Error "not a number" //@ *=killed
 
 let nextAge (age: int option) =
     age |> Option.map (fun a -> a + 1) |> Option.defaultValue 0 //@ numlit=killed; *=killed
 
-let nameOrDefault (name: string option) = defaultArg name "anonymous" //@ *=killed
+let nameOrDefault (name: string option) = defaultArg name "anonymous" //@ format=none; *=killed
 
 /// Planted gap: no test uses x = 0, so the boundary mutant survives.
 /// Swapping Ok and Error inside the fold doesn't type-check, because the two sides have different types.

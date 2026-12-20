@@ -240,8 +240,8 @@ estimated() {
   cd "$root"
 }
 
-# EdgeCases' counts with M6's Numeric, Empty and List mutators and the markers written for them (M6 T2 to T4).
-bench EdgeCases EdgeCases.slnx 183 174 276 6
+# EdgeCases' counts with M6's Numeric, Empty, List and Format mutators and the markers written for them (M6 T2 to T5).
+bench EdgeCases EdgeCases.slnx 183 174 282 6
 bench EdgeCasesPaket Inventory.slnx 3 3 5 1
 estimated EdgeCases
 case "$(uname -s)" in Linux | Darwin) interrupted EdgeCases ;; esac

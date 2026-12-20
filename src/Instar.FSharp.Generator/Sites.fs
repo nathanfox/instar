@@ -53,6 +53,9 @@ type SiteKind =
     | Append
     /// `h :: t`, wrapped in a switch whose mutant is `t` (M6's List).
     | Cons
+    /// A format string or an interpolated string, wrapped in a switch whose mutant keeps only its placeholders (M6's
+    /// Format).
+    | FormatText
     /// A condition, negated by a switch.
     | Condition
 
@@ -150,6 +153,7 @@ let kindName kind =
     | EmptyValue -> "empty"
     | Append -> "append"
     | Cons -> "cons"
+    | FormatText -> "format"
     | Condition -> "cond"
 
 let private positionOf (r: range) =
@@ -221,6 +225,76 @@ let numericReplacement (c: SynConst) =
         Some(floatText ((v + 1.0f).ToString("R", invariant)) + "f")
     | SynConst.Decimal v when v < Decimal.MaxValue -> Some((v + 1m).ToString(invariant) + "m")
     | _ -> None
+
+/// A printf format's placeholders (`%d`, `%-5.2f`, `%*s`, `%A`), and `%%`, which is literal text.
+let private formatPlaceholder =
+    Text.RegularExpressions.Regex(@"%(?:%|[-+0 #]*(?:\*|\d+)?(?:\.(?:\*|\d+))?[a-zA-Z])")
+
+/// The Format mutant of a format string's value: its placeholders in order, its text removed (`"one: %d"` to
+/// `"%d"`, `"two: %d,%d"` to `"%d%d"`, `"done"` to `""`). None when nothing would change.
+let formatReplacement (value: string) =
+    let placeholders =
+        formatPlaceholder.Matches value
+        |> Seq.map _.Value
+        |> Seq.filter (fun p -> p <> "%%")
+        |> String.concat ""
+
+    if placeholders = value then
+        None
+    else
+        Some $"\"{placeholders}\""
+
+/// The pieces of an interpolated string's parts that stay when its text goes: the opening delimiter (`$"`, `$@"`,
+/// `$$"""`), each hole's braces with a typed placeholder before it (`%d{`), and the closing quotes, as many as opened
+/// (a final `\"` is text). A placeholder counts only when its `%` isn't escaped (`%%d{` is the text `%d`).
+let private openingDelimiter =
+    Text.RegularExpressions.Regex("^(?<dollars>\\$+)@?(?<quotes>\"\"\"|\")|^@(?<dollars>\\$+)(?<quotes>\")")
+
+let private holeStart =
+    Text.RegularExpressions.Regex(@"(?<!%)(?:%%)*(?<placeholder>%[-+0 #]*\d*(?:\.\d+)?[a-zA-Z])?(?<braces>\{+)$")
+
+let private holeEnd = Text.RegularExpressions.Regex(@"^\}+")
+
+/// The Format mutant of a one-line interpolated string, from its source: the delimiters and the holes as written,
+/// the text between them removed (`$"one: {x}!"` to `$"{x}"`, `$"%d{n} items"` to `$"%d{n}"`). `parts` are the parts'
+/// source texts, which include the delimiters and braces, and `holes` the source between consecutive parts. None
+/// when nothing would change.
+let interpolatedReplacement (parts: string list) (holes: string list) =
+    let last = parts.Length - 1
+    let opening = openingDelimiter.Match(List.head parts)
+    let quotes = opening.Groups["quotes"].Value
+    // With `$$`, a placeholder needs `%%`: none is kept there, as an untyped hole takes any type.
+    let singleDollar = opening.Groups["dollars"].Value.Length = 1
+
+    let kept =
+        parts
+        |> List.mapi (fun i text ->
+            let start = if i = 0 then opening.Value else ""
+            let closing = if i > 0 then holeEnd.Match(text).Value else ""
+
+            let nextHole =
+                if i < last then
+                    let m = holeStart.Match text
+
+                    (if singleDollar then m.Groups["placeholder"].Value else "")
+                    + m.Groups["braces"].Value
+                else
+                    ""
+
+            let ending = if i = last then quotes else ""
+            start + closing + nextHole + ending)
+
+    let rebuilt =
+        List.zip kept (holes @ [ "" ])
+        |> List.map (fun (part, hole) -> part + hole)
+        |> String.concat ""
+
+    let original =
+        List.zip parts (holes @ [ "" ])
+        |> List.map (fun (part, hole) -> part + hole)
+        |> String.concat ""
+
+    if rebuilt = original then None else Some rebuilt
 
 /// The operators a site may call: FSharp.Core's default and checked ones, or a statically resolved trait call ("").
 let private knownOperatorModule (declaring: string) =
@@ -559,12 +633,20 @@ let analyze
             | Some replacement -> wrap path ModuleFunction r "ModuleFunction" replacement
             | None -> ()
 
-        // ---- string and boolean literals
-        | SynExpr.Const(SynConst.String(text, _, _), r) when r.StartLine = r.EndLine && enabled "String" ->
+        // ---- string and boolean literals; a format string is Format's (M6), never String's
+        | SynExpr.Const(SynConst.String(text, _, _), r) when
+            r.StartLine = r.EndLine && (enabled "String" || enabled "Format")
+            ->
             let facts = factsAt index r
 
             if facts |> List.contains FormatString then
-                refuse InFormatString r
+                if enabled "String" then
+                    refuse InFormatString r
+
+                if enabled "Format" then
+                    formatReplacement text |> Option.iter (wrap path FormatText r "Format")
+            elif not (enabled "String") then
+                ()
             elif
                 facts
                 |> List.exists (function
@@ -585,6 +667,24 @@ let analyze
                 wrap path BooleanLiteral r "Boolean" (if b then "false" else "true")
             else
                 refuse NoTypedConstant r
+
+        // ---- interpolated strings (M6's Format): the text between the holes removed
+        | SynExpr.InterpolatedString(parts, _, r) when r.StartLine = r.EndLine && enabled "Format" ->
+            let ranges =
+                parts
+                |> List.choose (function
+                    | SynInterpolatedStringPart.String(_, pr) -> Some pr
+                    | SynInterpolatedStringPart.FillExpr _ -> None)
+
+            let texts = ranges |> List.map (slice file)
+
+            let holes =
+                ranges
+                |> List.pairwise
+                |> List.map (fun (a, b) -> slice file (Range.mkRange r.FileName a.End b.Start))
+
+            interpolatedReplacement texts holes
+            |> Option.iter (wrap path FormatText r "Format")
 
         // ---- numeric literals (M6 D2)
         | SynExpr.Const(c, r) when isNumericConstant c && r.StartLine = r.EndLine && enabled "Numeric" ->

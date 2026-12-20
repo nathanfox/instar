@@ -145,6 +145,25 @@ let ``List splices a generated operator for append and wraps a cons, a chain's i
     )
 
 [<Fact>]
+let ``Format wraps a format string and an interpolated string in a switch`` () =
+    let generation =
+        generate (
+            analyzeAll (
+                header
+                + "let one (x: int) = sprintf \"one: %d\" x\n"
+                + "let two (x: int) = $\"two: {x}\"\n"
+            )
+        )
+
+    let text = generation.Files.Head.Text.Substring(header.Length).TrimEnd '\n'
+
+    Assert.Equal(
+        "let one (x: int) = sprintf (if instarOn 1 then \"%d\" else \"one: %d\") x\n"
+        + "let two (x: int) = (if instarOn 2 then $\"{x}\" else $\"two: {x}\")",
+        text
+    )
+
+[<Fact>]
 let ``Empty wraps string x and a name returned from a match arm in a switch`` () =
     let generation =
         generate (

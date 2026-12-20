@@ -7,7 +7,7 @@
 //   dotnet fsi tools/compare/compare.fsx --source samples/EdgeCases --sabota console.txt [--out scorecard.md]
 //
 // Marker syntax, at the end of a source line:  //@ kind=status|status; *=status
-//   kinds:    boundary negate arith logic cond string numlit empty list modulefn option result other *
+//   kinds:    boundary negate arith logic cond string numlit empty list format modulefn option result other *
 //   statuses: killed survived equiv equiv-given nocover dropped none any
 //     equiv   = an equivalent mutant (correct verdict is "survived"; it can never be killed)
 //     equiv-given = equivalent only under a precondition the tests respect (stated in a comment): scored as equiv
@@ -57,7 +57,7 @@ type Site =
 let markerRx = Regex(@"//@\s*(.+?)\s*$")
 
 let knownKinds =
-    set [ "boundary"; "negate"; "arith"; "logic"; "cond"; "string"; "numlit"; "empty"; "list"; "modulefn"; "option"; "result"; "other"
+    set [ "boundary"; "negate"; "arith"; "logic"; "cond"; "string"; "numlit"; "empty"; "list"; "format"; "modulefn"; "option"; "result"; "other"
           "statement"; "block"; "checked"; "update"; "assign"; "init"; "nullcoal"; "regex"; "stringmethod" ]
 
 let knownStatuses = set [ "killed"; "survived"; "equiv"; "equiv-given"; "nocover"; "dropped"; "none"; "any" ]
@@ -243,6 +243,7 @@ let classifyByName (name: string) =
     elif n = "numeric" then "numlit" // Instar's Numeric (M6)
     elif n = "empty" then "empty" // Instar's Empty (M6)
     elif n = "list" then "list" // Instar's List (M6)
+    elif n = "format" then "format" // Instar's Format (M6)
     elif n.Contains "arith" || n.Contains "plus" || n.Contains "minus" || n.Contains "times" || n.Contains "divide" || n.Contains "modulo" then "arith"
     elif n.Contains "ortoand" || n.Contains "andtoor" || n = "logical" then "logic"
     elif n.Contains "condition" || n.Contains "guard" || n.Contains "boolean" || n.Contains "logicaloperand" then "cond"
@@ -329,13 +330,16 @@ let readStryker (path: string) =
               let name = m.GetProperty("mutatorName").GetString()
 
               // An empty replacement (an IL-level mutant has no source text of its own) is classified by name alone.
-              // Instar's Empty and List by their names: the text rules would read Empty's replacement as a module
-              // function (`Seq.empty`) or a string literal (`""`), and List's (an operand) as anything.
+              // Instar's Empty, List and Format by their names: the text rules would read Empty's replacement as a
+              // module function (`Seq.empty`) or a string literal (`""`), List's (an operand) as anything, and Format's
+              // as a string.
               let kind =
                   if name = "Empty" then
                       "empty"
                   elif name = "List" then
                       "list"
+                  elif name = "Format" then
+                      "format"
                   else
                       (if String.IsNullOrWhiteSpace replacement then None else classifyByText original replacement)
                       |> Option.defaultWith (fun () -> classifyByName name)
