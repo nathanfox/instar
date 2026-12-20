@@ -385,6 +385,138 @@ let ``literals that must stay constants are left alone`` () =
         ]
     |> fun actual -> Assert.Empty actual
 
+// ---------------------------------------------------------------- Empty (M6 D1)
+
+/// The Empty mutants of `lines`, analysed with every mutator on, as Empty works beside the others.
+let private emptyOf lines =
+    analyzeAll (source lines)
+    |> mutants
+    |> List.filter (fun m -> m.StartsWith("Empty:", System.StringComparison.Ordinal))
+
+[<Fact>]
+let ``string x becomes the empty string`` () =
+    emptyOf
+        [
+            "let plain (n: int) = string n"
+            "let operand (c: char) = \"c\" + string c"
+            "let parenthesised (n: int) = string (n + 1)"
+            "let ofRecord (r: {| A: int |}) = string r"
+        ]
+    |> fun actual ->
+        Assert.Equal<string list>(
+            [
+                "Empty: string n -> \"\""
+                "Empty: string c -> \"\""
+                "Empty: string (n + 1) -> \"\""
+                "Empty: string r -> \"\""
+            ],
+            actual
+        )
+
+[<Fact>]
+let ``string passed as a value, or a user's own string, is left alone`` () =
+    Assert.Empty(
+        emptyOf
+            [
+                "let piped (n: int) = n |> string"
+                "let mapped (xs: int list) = List.map string xs"
+            ]
+    )
+
+    let analysis =
+        analyzeAll (source [ "let string (x: int) = \"s\""; "let mine (n: int) = string n" ])
+
+    Assert.DoesNotContain(mutants analysis, fun m -> m.StartsWith("Empty:", System.StringComparison.Ordinal))
+    Assert.Contains(UnconfirmedStringFunction, refusals analysis)
+
+[<Fact>]
+let ``a name returned from a match arm or branch becomes the empty value of its type`` () =
+    emptyOf
+        [
+            "let rec list acc xs = match xs with | [] -> acc | h :: t -> list (h :: acc) t"
+            "let array (xs: int[]) (ys: int[]) = if xs.Length > ys.Length then xs else ys"
+            "let sequence (xs: seq<int>) = match Seq.isEmpty xs with | true -> xs | false -> Seq.tail xs"
+            "let text (s: string) = function | 0 -> s | _ -> \"\""
+            "let strings (s: string) = match s with | \"\" -> [||] | _ -> let words = s.Split ' ' in words"
+            "let generic (xs: 'a list) = if List.isEmpty xs then [] else xs"
+            "let handler (xs: int list) = try List.head xs |> ignore; [] with _ -> xs"
+            "let parenthesised (xs: int list) = if xs.IsEmpty then [] else (xs)"
+            "let sequential (xs: int list) = if xs.IsEmpty then [] else printfn \"x\"; xs"
+            "let nested (n: int) (xs: int list) = if n > 0 then (if n > 1 then xs else []) elif n = 0 then xs else []"
+            "type Alias = int list"
+            "let abbreviated (xs: Alias) = if xs.IsEmpty then [] else xs"
+            "let shared = [ 1 ]"
+            "let mutable counter : int list = []"
+            "let moduleLevel (b: bool) = if b then shared elif b then counter else []"
+            "type C(xs: int list) ="
+            "    let items = List.rev xs"
+            "    member _.A(b: bool) = if b then items else []"
+            "    member _.B(b: bool) = if b then xs else []"
+        ]
+    |> fun actual ->
+        Assert.Equal<string list>(
+            [
+                "Empty: acc -> []"
+                "Empty: xs -> [||]"
+                "Empty: ys -> [||]"
+                "Empty: xs -> Seq.empty"
+                "Empty: s -> \"\""
+                "Empty: words -> [||]"
+                "Empty: xs -> []"
+                "Empty: xs -> []"
+                "Empty: xs -> []"
+                "Empty: xs -> []"
+                "Empty: xs -> []"
+                "Empty: xs -> []"
+                "Empty: xs -> []"
+                "Empty: shared -> []"
+                "Empty: counter -> []"
+                "Empty: items -> []"
+                "Empty: xs -> []"
+            ],
+            actual
+        )
+
+[<Fact>]
+let ``Empty leaves other names, positions and values alone`` () =
+    emptyOf
+        [
+            // Other types: numbers, options, other collections, a two-dimensional array, functions, generic values.
+            "let number (n: int) (m: int) = if n > m then n else m"
+            "let option (o: int option) = match o with | Some _ -> o | None -> None"
+            "let other (r: ResizeArray<int>) (s: Set<int>) (m: Map<int, int>) (a: int[,]) ="
+            "    if r.Count > 0 then (r, s, m, a) else (r, s, m, a)"
+            "let fn (f: int -> int list) = if true then f else f"
+            "let anything (x: 'a) (y: 'a) = if true then x else y"
+            // Not a branch's result: a body, an if without else, a guard, an argument, a tuple, a pipeline.
+            "let body (xs: int list) = xs"
+            "let noElse (xs: int list) = if xs.IsEmpty then printfn \"%A\" xs"
+            "let guard (xs: int list) (ok: bool) = match xs with | _ when ok -> 1 | _ -> 0"
+            "let argument (xs: int list) = if xs.IsEmpty then 0 else List.length xs"
+            "let piped (xs: int list) = if xs.IsEmpty then [] else xs |> List.rev"
+            // Already empty, or a literal: no Empty mutant.
+            "let empties () = if true then [] else [||] |> List.ofArray"
+            "let literal (n: int) = match n with | 0 -> \"zero\" | _ -> \"\""
+            "let quoted = <@ fun (xs: int list) -> if xs.IsEmpty then [] else xs @>"
+        ]
+    |> fun actual -> Assert.Empty actual
+
+[<Fact>]
+let ``with Empty off, its sites aren't placed`` () =
+    let analysis =
+        analyzeWith
+            { Sites.defaultOptions with
+                Mutators = Mutators.names |> Set.remove "Empty"
+            }
+            (source
+                [
+                    "let text (n: int) = string n"
+                    "let pick (a: string) (b: string) = if a < b then a else b"
+                ])
+
+    Assert.DoesNotContain(mutants analysis, fun m -> m.StartsWith("Empty:", System.StringComparison.Ordinal))
+    Assert.Empty(refusals analysis)
+
 [<Fact>]
 let ``attribute arguments and enum values are never visited`` () =
     let analysis =

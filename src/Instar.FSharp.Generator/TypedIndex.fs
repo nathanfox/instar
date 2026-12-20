@@ -1,6 +1,6 @@
 /// Facts from the typed tree, keyed by source range, that decide which syntax sites are real: what an operator
-/// resolved to and its operand types, the type of a constant, which union case a name built, and where format
-/// strings are. Sites are picked from the untyped tree, whose ranges are exact; these facts filter them.
+/// resolved to and its operand types, the type of a constant or a name, which union case a name built, where
+/// FSharp.Core's `string` is called, and where format strings are. Sites are picked from the untyped tree, whose ranges are exact; these facts filter them.
 module Instar.FSharp.Generator.TypedIndex
 
 open System
@@ -19,6 +19,11 @@ type TypedFact =
     | UnionCase of unionName: string * caseName: string
     /// An expression of a `PrintfFormat` type: a format string, which must stay a literal.
     | FormatString
+    /// A name's use (`acc`), and the type it has there: a local value, a module-level value (which the typed tree
+    /// shows as a call of its getter), or a field (a class's `let` value or constructor parameter, read from `this`).
+    | Name of FSharpType
+    /// A call of FSharp.Core's `string` function.
+    | StringFunction
 
 /// A range as a dictionary key.
 type Key = int * int * int * int
@@ -101,8 +106,20 @@ let build (nodeBudget: int) (declarations: FSharpImplementationFileDeclaration l
                         ""
 
                 add e.Range (OperatorCall(mfv.CompiledName, args |> List.map _.Type, declaring))
+            | FSharpExprPatterns.Call(_, mfv, _, _, _) when
+                mfv.LogicalName = "string"
+                && (try
+                        mfv.DeclaringEntity
+                        |> Option.exists (fun ent -> ent.FullName = "Microsoft.FSharp.Core.Operators")
+                    with _ ->
+                        false)
+                ->
+                add e.Range StringFunction
             | FSharpExprPatterns.TraitCall(_, name, _, _, _, args) when name.StartsWith("op_", StringComparison.Ordinal) ->
                 add e.Range (OperatorCall(name, args |> List.map _.Type, ""))
+            | FSharpExprPatterns.Value _
+            | FSharpExprPatterns.FSharpFieldGet _ -> add e.Range (Name e.Type)
+            | FSharpExprPatterns.Call(None, mfv, _, _, []) when mfv.IsValue -> add e.Range (Name e.Type)
             | FSharpExprPatterns.Const(_, t) -> add e.Range (Constant t)
             | FSharpExprPatterns.NewUnionCase(t, case, _) -> add e.Range (UnionCase(fullName t, case.Name))
             | _ -> ()

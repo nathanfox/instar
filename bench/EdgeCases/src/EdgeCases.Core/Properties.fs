@@ -12,7 +12,7 @@ let dedupe (xs: int list) = xs |> List.distinct //@ *=killed
 let reverse (xs: 'a list) =
     let rec go acc rest =
         match rest with
-        | [] -> acc //@ *=killed
+        | [] -> acc //@ empty=killed; *=killed
         | h :: t -> go (h :: acc) t //@ *=killed
 
     go [] xs

@@ -34,6 +34,6 @@ let reverseString (s: string) =
     let mutable result = ""
 
     for i = chars.Length - 1 downto 0 do //@ numlit=killed; *=killed
-        result <- result + string chars.[i] //@ arith=dropped|killed; *=killed
+        result <- result + string chars.[i] //@ empty=killed; arith=dropped|killed; *=killed
 
     result

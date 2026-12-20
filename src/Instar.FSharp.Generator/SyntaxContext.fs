@@ -151,6 +151,21 @@ let operatorIdent (e: SynExpr) =
     | SynExpr.LongIdent(longDotId = SynLongIdent(id = [ id ])) -> Some id
     | _ -> None
 
+/// The result of a match arm, or of an `if` branch that has an `else` (M6's Empty): the arm's or branch's expression
+/// itself, in parentheses, or the last expression of a sequence or a `let` body there. `path` is the expression's
+/// ancestors, its parent first.
+let rec isBranchResult (path: SyntaxVisitorPath) (expr: SynExpr) =
+    let is (e: SynExpr) = obj.ReferenceEquals(e, expr)
+
+    match path with
+    | SyntaxNode.SynMatchClause(SynMatchClause(resultExpr = r)) :: _ -> is r
+    | SyntaxNode.SynExpr(SynExpr.IfThenElse(thenExpr = t; elseExpr = Some e)) :: _ -> is t || is e
+    | SyntaxNode.SynExpr(SynExpr.Paren(expr = inner) as parent) :: rest when is inner -> isBranchResult rest parent
+    | SyntaxNode.SynExpr(SynExpr.Sequential(expr2 = last) as parent) :: rest when is last -> isBranchResult rest parent
+    | SyntaxNode.SynExpr(SynExpr.LetOrUse letOrUse as parent) :: rest when is letOrUse.Body ->
+        isBranchResult rest parent
+    | _ -> false
+
 /// A condition that another mutator already covers (a comparison, `&&` or `||`, a boolean literal, `not`), so
 /// Conditional doesn't negate it as a whole.
 let rec isComparisonOrLogic (file: SourceFile) (e: SynExpr) =

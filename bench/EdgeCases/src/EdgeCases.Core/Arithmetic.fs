@@ -11,6 +11,6 @@ let isPositive (n: int) = n > 0 //@ *=killed
 
 /// Boundary mutants: `n <= lo` is equivalent given lo <= hi (clamp 5 3 5 tells it apart); `n >= hi` for any input.
 let clamp (lo: int) (hi: int) (n: int) =
-    if n < lo then lo //@ boundary=equiv-given; *=killed
+    if n < lo then lo //@ empty=none; boundary=equiv-given; *=killed
     elif n > hi then hi //@ boundary=equiv; *=killed
     else n

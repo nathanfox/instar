@@ -30,6 +30,11 @@ let all =
             Description = "an if, elif, while or when condition negated, unless it's already a comparison or logic"
         }
         {
+            Name = "Empty"
+            Description =
+                "string x to \"\", and a list, array, sequence or string name returned from a match arm or branch to the empty value of its type ([], [||], Seq.empty, \"\")"
+        }
+        {
             Name = "Equality"
             Description = "= and <> swapped"
         }

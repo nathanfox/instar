@@ -9,7 +9,7 @@ let pipeline (xs: int list) =
         doubled + 1) //@ *=killed
     |> List.sum
 
-let backPipe (n: int) = string <| n * 3 //@ *=killed
+let backPipe (n: int) = string <| n * 3 //@ empty=none; *=killed
 
 let interpolated (name: string) (count: int) = $"{name} has {count + 1} items" //@ *=killed
 

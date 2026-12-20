@@ -1,4 +1,4 @@
-/// Operand-type filters: which arithmetic swaps still type-check.
+/// Type filters: which arithmetic swaps still type-check, and which values have an empty value of their type.
 module Instar.FSharp.Generator.TypeFilters
 
 open FSharp.Compiler.Symbols
@@ -65,3 +65,23 @@ let arithmeticAllowed (op: string) (replacement: string) (operandTypes: FSharpTy
     else
         operandTypes
         |> List.exists (fun t -> definesOperator t Mutators.compiledName[replacement])
+
+/// The empty value of a list, a one-dimensional array, a sequence or a string, as F# source (M6's Empty): `[]`, `[||]`,
+/// `Seq.empty` or `""`. None for any other type, a sequence's subtypes (`ResizeArray`) and abbreviations of them
+/// included.
+let emptyValue (t: FSharpType) =
+    try
+        let t = t.StripAbbreviations()
+
+        if not t.HasTypeDefinition then
+            None
+        elif t.TypeDefinition.IsArrayType then
+            if t.TypeDefinition.ArrayRank = 1 then Some "[||]" else None
+        else
+            match fullName t with
+            | "Microsoft.FSharp.Collections.FSharpList`1" -> Some "[]"
+            | "System.Collections.Generic.IEnumerable`1" -> Some "Seq.empty"
+            | "System.String" -> Some "\"\""
+            | _ -> None
+    with _ ->
+        None

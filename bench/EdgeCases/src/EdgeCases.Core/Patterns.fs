@@ -36,7 +36,7 @@ let fizz (n: int) =
     | DivisibleBy 15 _ -> "FizzBuzz" //@ *=killed
     | DivisibleBy 3 _ -> "Fizz" //@ *=killed
     | DivisibleBy 5 _ -> "Buzz" //@ *=killed
-    | _ -> string n //@ *=killed
+    | _ -> string n //@ empty=killed; *=killed
 
 let halfIfEven (n: int) =
     match n with

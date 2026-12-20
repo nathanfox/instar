@@ -46,6 +46,9 @@ type SiteKind =
     | BooleanLiteral
     /// A numeric literal, wrapped in a switch (M6 D2).
     | NumericLiteral
+    /// `string x`, or a name returned from a match arm or branch, wrapped in a switch whose mutant is the empty value
+    /// of its type (M6's Empty).
+    | EmptyValue
     /// A condition, negated by a switch.
     | Condition
 
@@ -87,6 +90,8 @@ type RefusalReason =
     | UnconfirmedUnionCase
     /// A format string, which must stay a literal.
     | InFormatString
+    /// `string x` not shown as a call of FSharp.Core's `string` (a user's own function of that name).
+    | UnconfirmedStringFunction
     /// A literal with no typed constant at its range: code the typed walk skips (the compiler-generated members of
     /// `TypedIndex.build`), or a declaration the node budget truncated. (Attribute arguments and enum values never get
     /// here: the syntax walk doesn't visit them.)
@@ -135,6 +140,7 @@ let kindName kind =
     | StringLiteral -> "string"
     | BooleanLiteral -> "bool"
     | NumericLiteral -> "numeric"
+    | EmptyValue -> "empty"
     | Condition -> "cond"
 
 let private positionOf (r: range) =
@@ -435,6 +441,24 @@ let analyze
         // ---- None
         | SynExpr.Ident id when id.idText = "None" ->
             unionCase path id.idRange "None" option "Option" "Some(Unchecked.defaultof<_>)"
+
+        // ---- string x (M6's Empty)
+        | SynExpr.App(isInfix = false; funcExpr = SynExpr.Ident id; range = r) when
+            id.idText = "string" && r.StartLine = r.EndLine && enabled "Empty"
+            ->
+            if factsAt index r |> List.contains StringFunction then
+                wrap path EmptyValue r "Empty" "\"\""
+            else
+                refuse UnconfirmedStringFunction r
+
+        // ---- a name returned from a match arm or branch (M6's Empty): the empty value of its type, if it has one.
+        // Names only: a call's result, `x :: xs` and literals are other mutators' (or no one's).
+        | SynExpr.Ident id when enabled "Empty" && isBranchResult path expr ->
+            factsAt index id.idRange
+            |> List.tryPick (function
+                | Name t -> TypeFilters.emptyValue t
+                | _ -> None)
+            |> Option.iter (wrap path EmptyValue id.idRange "Empty")
 
         // ---- module functions
         | SynExpr.LongIdent(longDotId = lid; range = r) when r.StartLine = r.EndLine && enabled "ModuleFunction" ->

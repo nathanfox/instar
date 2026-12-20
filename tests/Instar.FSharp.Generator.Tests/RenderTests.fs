@@ -108,3 +108,22 @@ let ``a numeric literal is wrapped in a switch`` () =
     let text = generation.Files.Head.Text.Substring(header.Length).TrimEnd '\n'
 
     Assert.Equal("let notFound () = (if instarOn 1 then 0 else -1)", text)
+
+[<Fact>]
+let ``Empty wraps string x and a name returned from a match arm in a switch`` () =
+    let generation =
+        generate (
+            analyzeAll (
+                header
+                + "let text (n: int) = string n\n"
+                + "let rec rev acc xs = match xs with | [] -> acc | h :: t -> rev (h :: acc) t\n"
+            )
+        )
+
+    let text = generation.Files.Head.Text.Substring(header.Length).TrimEnd '\n'
+
+    Assert.Equal(
+        "let text (n: int) = (if instarOn 1 then \"\" else string n)\n"
+        + "let rec rev acc xs = match xs with | [] -> (if instarOn 2 then [] else acc) | h :: t -> rev (h :: acc) t",
+        text
+    )
