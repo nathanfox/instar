@@ -28,6 +28,95 @@ let inLiteral (path: SyntaxVisitorPath) =
                     (List.last a.TypeName.LongIdent).idText.StartsWith("Literal", StringComparison.Ordinal)))
         | _ -> false)
 
+/// Inside an interpolated string's hole, where a single-quoted string's holes can't hold a `""` literal (FS3373).
+let inInterpolatedString (path: SyntaxVisitorPath) =
+    path
+    |> List.exists (function
+        | SyntaxNode.SynExpr(SynExpr.InterpolatedString _) -> true
+        | _ -> false)
+
+/// `raise`, `Operators.raise` or `raise<_>`. (FSharp.Core's `failwith`, `invalidArg` and the like don't hit the
+/// compiler's bug: checked in a sample on 2026-12-19.)
+let rec private isRaiseFunction (e: SynExpr) =
+    match e with
+    | SynExpr.Ident id -> id.idText = "raise"
+    | SynExpr.LongIdent(longDotId = SynLongIdent(id = ids)) -> (List.last ids).idText = "raise"
+    | SynExpr.TypeApp(expr = inner) -> isRaiseFunction inner
+    | _ -> false
+
+let private pipeOperator (e: SynExpr) =
+    match e with
+    | SynExpr.Ident id
+    | SynExpr.LongIdent(longDotId = SynLongIdent(id = [ id ])) -> id.idText
+    | _ -> ""
+
+/// `raise x`, `raise <| x` or `x |> raise`.
+let private isRaise (e: SynExpr) =
+    match e with
+    | SynExpr.App(isInfix = false; funcExpr = f) when isRaiseFunction f -> true
+    | SynExpr.App(isInfix = false; funcExpr = SynExpr.App(isInfix = true; funcExpr = op; argExpr = f)) when
+        pipeOperator op = "op_PipeLeft" && isRaiseFunction f
+        ->
+        true
+    | SynExpr.App(isInfix = false; funcExpr = SynExpr.App(isInfix = true; funcExpr = op); argExpr = f) when
+        pipeOperator op = "op_PipeRight" && isRaiseFunction f
+        ->
+        true
+    | _ -> false
+
+/// Whether the value of `child` is used by the expression around it (an argument, a CE's `return`, a tuple's
+/// element, a condition), rather than being a statement or the result of a function, a lambda, a binding or a `try`.
+/// `ancestors` are `child`'s, its parent first. Unknown parents count as using it.
+let rec private valueUsed (child: SynExpr) (ancestors: SyntaxVisitorPath) =
+    let is (e: SynExpr) = obj.ReferenceEquals(e, child)
+
+    match ancestors with
+    | SyntaxNode.SynExpr parent :: rest ->
+        match parent with
+        | SynExpr.Paren _
+        | SynExpr.Typed _
+        | SynExpr.LetOrUse _ -> valueUsed parent rest
+        | SynExpr.IfThenElse(ifExpr = condition) -> is condition || valueUsed parent rest
+        | SynExpr.Sequential(expr1 = first) -> not (is first) && valueUsed parent rest
+        | SynExpr.Match(expr = scrutinee) -> is scrutinee || valueUsed parent rest
+        // A loop's condition, bounds and sequence are used; its body is a statement.
+        | SynExpr.While(whileExpr = condition) -> is condition
+        | SynExpr.For(identBody = from; toBody = upTo) -> is from || is upTo
+        | SynExpr.ForEach(enumExpr = items) -> is items
+        | SynExpr.TryWith _
+        | SynExpr.TryFinally _
+        | SynExpr.Lambda _
+        | SynExpr.MatchLambda _
+        | SynExpr.Do _ -> false
+        | _ -> true
+    | SyntaxNode.SynMatchClause(SynMatchClause(whenExpr = guard)) :: _ when guard |> Option.exists is -> true
+    | SyntaxNode.SynMatchClause _ :: SyntaxNode.SynExpr parent :: rest ->
+        match parent with
+        // A `function`'s arm is a lambda's result, and a handler's starts with nothing on the stack.
+        | SynExpr.MatchLambda _
+        | SynExpr.TryWith _ -> false
+        | _ -> valueUsed parent rest
+    // A local `let`'s value is evaluated where the `let` is: `(1, (let x = raise e in x))` uses it.
+    | SyntaxNode.SynBinding _ :: SyntaxNode.SynExpr(SynExpr.LetOrUse _ as parent) :: rest -> valueUsed parent rest
+    // A module-level or class binding's value, a member's body, a module-level `do`.
+    | _ -> false
+
+/// `e` is a `raise` whose value is used (`inUsedRaise`); `path` is its ancestors.
+let isUsedRaise (path: SyntaxVisitorPath) (e: SynExpr) = isRaise e && valueUsed e path
+
+/// Inside the argument of a `raise` whose value is used (`async { return raise (E "m") }`, `f (raise x)`). F#'s
+/// compiler (SDK 10.0.405, Debug and Release) emits invalid IL for `raise` of a branching expression there: the code
+/// compiles and throws `InvalidProgramException` when run. Every site's rendering branches (`if instarOn ...`), so a
+/// site there would break the code with no mutant active. A `raise` that is a statement or a function's result is fine.
+let inUsedRaise (path: SyntaxVisitorPath) =
+    let rec search (ancestors: SyntaxVisitorPath) =
+        match ancestors with
+        | SyntaxNode.SynExpr e :: rest when isRaise e -> valueUsed e rest || search rest
+        | _ :: rest -> search rest
+        | [] -> false
+
+    search path
+
 /// True when an enclosing module or namespace opens FSharp.Core's `Checked` operators before `site`, so a replacement
 /// operator must be the checked one even when the original (`/`, which Checked doesn't define) resolved to the default
 /// operators. The open may be written `Microsoft.FSharp.Core.Operators.Checked` or any shorter tail of it, down to

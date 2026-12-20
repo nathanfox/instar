@@ -502,6 +502,33 @@ let ``Empty leaves other names, positions and values alone`` () =
     |> fun actual -> Assert.Empty actual
 
 [<Fact>]
+let ``in an interpolated string's hole, the empty string is System.String.Empty`` () =
+    emptyOf
+        [
+            "let text (n: int) = $\"n: {string n}\""
+            "let pick (a: string) (b: string) = $\"{if a < b then a else b}\""
+        ]
+    |> fun actual ->
+        Assert.Equal<string list>(
+            [
+                "Empty: string n -> System.String.Empty"
+                "Empty: a -> System.String.Empty"
+                "Empty: b -> System.String.Empty"
+            ],
+            actual
+        )
+
+[<Fact>]
+let ``a compiler-generated value at a name's range doesn't give the name its type`` () =
+    // FSharpx.Collections' BKTree: the typed tree has a list-typed value at `id`'s range, which made `id` `[]`.
+    emptyOf
+        [
+            "let cons (x: int) (xs: int list) = x :: xs"
+            "let pick (d: int) (n: int) (b: int) (xs: int list) = xs |> if d <= n then cons b else id"
+        ]
+    |> fun actual -> Assert.Empty actual
+
+[<Fact>]
 let ``with Empty off, its sites aren't placed`` () =
     let analysis =
         analyzeWith
@@ -516,6 +543,80 @@ let ``with Empty off, its sites aren't placed`` () =
 
     Assert.DoesNotContain(mutants analysis, fun m -> m.StartsWith("Empty:", System.StringComparison.Ordinal))
     Assert.Empty(refusals analysis)
+
+// ---------------------------------------------------------------- raise
+
+[<Fact>]
+let ``no site inside a raise whose value is used, where F# mis-compiles a branch`` () =
+    let analysis =
+        analyzeAll (
+            source
+                [
+                    "let inCe (t: System.Threading.Tasks.Task<int>) ="
+                    "    async {"
+                    "        try"
+                    "            return! Async.AwaitTask t"
+                    "        with :? System.AggregateException as e when e.InnerExceptions.Count = 1 ->"
+                    "            return raise e.InnerExceptions[0]"
+                    "    }"
+                    "let argument () : int = id (raise (System.Exception \"argument\"))"
+                    "let piped () : int option = Some(System.Exception \"piped\" |> raise)"
+                    "let element () : int * int = (1, raise <| System.Exception \"element\")"
+                    "let qualified () : int = id (Operators.raise (System.Exception \"qualified\"))"
+                    "let typed () : int = id (raise<int> (System.Exception \"typed\"))"
+                    "let inLet () : int * int = (1, (let x : int = raise (System.Exception \"inLet\") in x))"
+                    "let bound (c: bool) = for i in 0 .. (if c then 2 else raise (System.Exception \"bound\")) do ignore i"
+                ]
+        )
+
+    // Outside the raises, sites stay: the guard's `=` and `1`, `Some` (whose switch is outside the raise), the tuples'
+    // `1`s, and the loop's range bound, condition and `2`.
+    Assert.Equal<string list>(
+        [
+            "Equality: = -> <>"
+            "Numeric: 1 -> 2"
+            "Option: Some(System.Exception \"piped\" |> raise) -> None"
+            "Numeric: 1 -> 2"
+            "Numeric: 1 -> 2"
+            "Numeric: 0 -> 1"
+            "Conditional: c -> not (c)"
+            "Numeric: 2 -> 3"
+        ],
+        mutants analysis
+    )
+
+    Assert.Equal(8, refusals analysis |> List.filter ((=) InUsedRaise) |> List.length)
+
+[<Fact>]
+let ``a raise that is a statement or a function's result keeps its sites`` () =
+    let analysis =
+        analyzeAll (
+            source
+                [
+                    "let result () : int = raise (System.Exception \"result\")"
+                    "let arm (n: int) = match n with | 0 -> raise (System.ArgumentException(\"arm\", \"n\")) | _ -> n"
+                    "let statement (ok: bool) = if not ok then raise <| System.Exception \"statement\""
+                    "let lambda () = fun () -> System.Exception \"lambda\" |> raise"
+                    "let bound () : int = let e = System.Exception \"bound\" in raise e"
+                    "let handler () : int = try 0 with _ -> raise (System.Exception \"handler\")"
+                ]
+        )
+
+    Assert.Equal<string list>(
+        [
+            "String: \"result\" -> \"\""
+            "String: \"arm\" -> \"\""
+            "String: \"n\" -> \"\""
+            "String: \"statement\" -> \"\""
+            "String: \"lambda\" -> \"\""
+            "String: \"bound\" -> \"\""
+            "Numeric: 0 -> 1"
+            "String: \"handler\" -> \"\""
+        ],
+        mutants analysis
+    )
+
+    Assert.DoesNotContain(InUsedRaise, refusals analysis)
 
 [<Fact>]
 let ``attribute arguments and enum values are never visited`` () =

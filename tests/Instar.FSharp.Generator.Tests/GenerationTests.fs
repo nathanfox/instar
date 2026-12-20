@@ -145,6 +145,7 @@ let ``the instrumented code of every mutator compiles`` () =
                     "let rest (xs: seq<int>) = match Seq.isEmpty xs with | true -> xs | false -> Seq.tail xs"
                     "let named (a: string) (b: string) = if a.Length > 0 then a else b"
                     "let inline either c (xs: 'a list) ys = if c then xs else ys"
+                    "let interpolated (n: int) = $\"n: {string n}\""
                     "let unions () : int option * int option * Result<int, string> * Result<int, string> ="
                     "    (Some 1, None, Ok 1, Error \"e\")"
                     "let modules (xs: int list) (arr: int[]) ="

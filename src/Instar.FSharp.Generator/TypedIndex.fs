@@ -117,7 +117,8 @@ let build (nodeBudget: int) (declarations: FSharpImplementationFileDeclaration l
                 add e.Range StringFunction
             | FSharpExprPatterns.TraitCall(_, name, _, _, _, args) when name.StartsWith("op_", StringComparison.Ordinal) ->
                 add e.Range (OperatorCall(name, args |> List.map _.Type, ""))
-            | FSharpExprPatterns.Value _
+            // Not a compiler-generated value: `xs |> if c then List.cons b else id` has one, a list, at `id`'s range.
+            | FSharpExprPatterns.Value v when not v.IsCompilerGenerated -> add e.Range (Name e.Type)
             | FSharpExprPatterns.FSharpFieldGet _ -> add e.Range (Name e.Type)
             | FSharpExprPatterns.Call(None, mfv, _, _, []) when mfv.IsValue -> add e.Range (Name e.Type)
             | FSharpExprPatterns.Const(_, t) -> add e.Range (Constant t)

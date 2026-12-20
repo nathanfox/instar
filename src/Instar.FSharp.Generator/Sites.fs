@@ -92,6 +92,9 @@ type RefusalReason =
     | InFormatString
     /// `string x` not shown as a call of FSharp.Core's `string` (a user's own function of that name).
     | UnconfirmedStringFunction
+    /// The argument of a `raise` whose value is used, where F#'s compiler mis-compiles a branch (no site of any kind
+    /// inside it; `SyntaxContext.inUsedRaise`).
+    | InUsedRaise
     /// A literal with no typed constant at its range: code the typed walk skips (the compiler-generated members of
     /// `TypedIndex.build`), or a declaration the node budget truncated. (Attribute arguments and enum values never get
     /// here: the syntax walk doesn't visit them.)
@@ -406,6 +409,14 @@ let analyze
             else
                 refuse NoTypedConstant r
 
+    /// Empty's empty string: `""`, or `System.String.Empty` in an interpolated string's hole, where a single-quoted
+    /// string can't hold a `""` literal.
+    let emptyString path =
+        if inInterpolatedString path then
+            "System.String.Empty"
+        else
+            "\"\""
+
     let unionCase path (r: range) (case: string) (unionName: string) mutator replacement =
         if enabled mutator then
             let confirmed =
@@ -447,7 +458,7 @@ let analyze
             id.idText = "string" && r.StartLine = r.EndLine && enabled "Empty"
             ->
             if factsAt index r |> List.contains StringFunction then
-                wrap path EmptyValue r "Empty" "\"\""
+                wrap path EmptyValue r "Empty" (emptyString path)
             else
                 refuse UnconfirmedStringFunction r
 
@@ -458,6 +469,7 @@ let analyze
             |> List.tryPick (function
                 | Name t -> TypeFilters.emptyValue t
                 | _ -> None)
+            |> Option.map (fun v -> if v = "\"\"" then emptyString path else v)
             |> Option.iter (wrap path EmptyValue id.idRange "Empty")
 
         // ---- module functions
@@ -524,6 +536,9 @@ let analyze
         match node with
         // Quotations and [<Literal>] values must stay as written: no site of any kind inside them.
         | _ when inQuotation path || inLiteral path -> ()
+        // No site of any kind inside a used `raise`'s argument, refused once at the `raise`.
+        | SyntaxNode.SynExpr e when isUsedRaise path e -> refuse InUsedRaise e.Range
+        | _ when inUsedRaise path -> ()
         | SyntaxNode.SynBinding b when isResumable b && not (inResumable path) ->
             refuse ResumableCode b.RangeOfBindingWithRhs
         | SyntaxNode.SynExpr _
