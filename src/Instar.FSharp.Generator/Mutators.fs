@@ -11,11 +11,12 @@ let all =
     [
         {
             Name = "Arithmetic"
-            Description = "+ - * / % swapped (+ and -, * and /, % to *), filtered by the operand types"
+            Description =
+                "+ - * / % swapped (+ and -, * and /, % to *), filtered by the operand types; passed as values too ((+))"
         }
         {
             Name = "Bitwise"
-            Description = "&&& and ||| swapped, ^^^ to &&&, <<< and >>> swapped"
+            Description = "&&& and ||| swapped, ^^^ to &&&, <<< and >>> swapped; passed as values too ((|||))"
         }
         {
             Name = "Boolean"
@@ -23,7 +24,7 @@ let all =
         }
         {
             Name = "Comparison"
-            Description = "< <= > >= moved across the boundary and negated"
+            Description = "< <= > >= moved across the boundary and negated; passed as values too ((<) 0)"
         }
         {
             Name = "Conditional"
@@ -36,7 +37,7 @@ let all =
         }
         {
             Name = "Equality"
-            Description = "= and <> swapped"
+            Description = "= and <> swapped; passed as values too ((=) x)"
         }
         {
             Name = "Logical"

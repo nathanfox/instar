@@ -130,13 +130,17 @@ type Options =
         Mutators: Set<string>
         /// Typed nodes one declaration may visit (`TypedIndex.build`).
         NodeBudget: int
+        /// Operators passed as values (`List.fold (+) 0 xs`, `List.filter ((<) 0)`) get sites, from their operator's
+        /// mutator (M6 D1). Off only to compare with PoC 2, which never placed them (`tools/poc-parity`).
+        OperatorValues: bool
     }
 
-/// Every mutator, and the default node budget.
+/// Every mutator, operators as values included, and the default node budget.
 let defaultOptions =
     {
         Mutators = Mutators.names
         NodeBudget = defaultNodeBudget
+        OperatorValues = true
     }
 
 /// The name used for a site's kind in Instar's own files.
@@ -374,23 +378,45 @@ let analyze
         if
             enabled "Conditional"
             && c.Range.StartLine = c.Range.EndLine
-            && not (isComparisonOrLogic file c)
+            && not (isComparisonOrLogic options.OperatorValues file c)
         then
             addSite path Condition c.Range [ mutant file c.Range "Conditional" $"not ({slice file c.Range})" ] false
 
-    /// What an operator of `operatorReplacements` gets, decided without recording anything: its typed fact, the
-    /// replacements kept, and why the others aren't. No replacement kept means no site.
-    let operatorDecision (opText: string) (appRange: range) =
-        let fact =
-            factsAt index appRange
-            |> List.tryPick (function
-                | OperatorCall(_, types, declaring) -> Some(types, declaring)
-                | _ -> None)
+    /// The typed call of an infix operator: at the application `a op b`.
+    let infixCall (appRange: range) =
+        factsAt index appRange
+        |> List.tryPick (function
+            | OperatorCall(_, types, declaring) -> Some(types, declaring)
+            | _ -> None)
 
+    /// The typed call of an operator passed as a value (`(+)`, whose ident is `op_Addition`): at the operator itself
+    /// when it isn't applied (the compiler wraps it in a lambda), else at the application of it that takes its
+    /// operands (`(<) 0`, `(+) a b`). `ancestors` are the operator expression's, its parent first. Only a call of the
+    /// same operator counts.
+    let valueCall (operator: Ident) (opExpr: SynExpr) (ancestors: SyntaxVisitorPath) =
+        let rec applications (e: SynExpr) (ancestors: SyntaxVisitorPath) =
+            match ancestors with
+            | SyntaxNode.SynExpr(SynExpr.App(isInfix = false; funcExpr = f; range = r) as app) :: rest when
+                obj.ReferenceEquals(f, e)
+                ->
+                r :: applications app rest
+            | _ -> []
+
+        operator.idRange :: applications opExpr ancestors
+        |> List.tryPick (fun r ->
+            factsAt index r
+            |> List.tryPick (function
+                | OperatorCall(name, types, declaring) when name = operator.idText -> Some(types, declaring)
+                | _ -> None))
+
+    /// What an operator of `operatorReplacements` gets, decided without recording anything from its typed call
+    /// (`infixCall` or `valueCall`): the replacements kept, and why the others aren't. No replacement kept means no
+    /// site.
+    let operatorDecision (opText: string) fact =
         // The generated operator must call exactly what the site resolved to.
         match fact with
-        | None -> fact, [], [ NoOperatorCall ]
-        | Some(_, declaring) when not (knownOperatorModule declaring) -> fact, [], [ ForeignOperator declaring ]
+        | None -> [], [ NoOperatorCall ]
+        | Some(_, declaring) when not (knownOperatorModule declaring) -> [], [ ForeignOperator declaring ]
         | Some(operandTypes, _) ->
             let kept, refused =
                 Mutators.operatorReplacements[opText]
@@ -398,33 +424,51 @@ let analyze
                     not (Mutators.arithmeticOperators.Contains opText)
                     || TypeFilters.arithmeticAllowed opText repl operandTypes)
 
-            fact, kept, refused |> List.map (fun repl -> OperandType(opText, repl))
+            kept, refused |> List.map (fun repl -> OperandType(opText, repl))
+
+    /// An operator of `operatorReplacements`, infix or passed as a value, given its typed call: a site that replaces
+    /// the operator alone with a generated one, so `(+)` renders as `( +.! )`.
+    let operatorSite path (operator: Ident) (opText: string) fact =
+        let kept, refusals = operatorDecision opText fact
+
+        for reason in refusals do
+            refuse reason operator.idRange
+
+        match fact with
+        | Some(operandTypes, declaring) when not kept.IsEmpty ->
+            let isChecked =
+                declaring = "Microsoft.FSharp.Core.Operators.Checked"
+                || checkedInScope path operator.idRange
+
+            let mutator = Mutators.operatorMutator opText
+
+            addSite
+                path
+                (Operator(opText, isChecked))
+                operator.idRange
+                (kept |> List.map (mutant file operator.idRange mutator))
+                (operandTypes |> List.exists TypeFilters.isGenericParameter)
+        | _ -> ()
+
+    /// M6 D1: an operator passed as a value, `(+)` (its ident `op_Addition`, the parentheses trivia), by its operator's
+    /// mutator, with the infix operator's table and filters. `( + )` and `( * )` too; `op_Addition` written as a name,
+    /// a qualified `Operators.(+)` and the operators outside the table (`(&&)`, `(~-)`, `(@)`) are left alone.
+    let operatorValue path (opExpr: SynExpr) (operator: Ident) =
+        let opText = slice file operator.idRange
+
+        if
+            options.OperatorValues
+            && Mutators.operatorReplacements.ContainsKey opText
+            && enabled (Mutators.operatorMutator opText)
+        then
+            operatorSite path operator opText (valueCall operator opExpr path)
 
     let infix path (operator: Ident) (appRange: range) =
         let opText = slice file operator.idRange
 
         match Mutators.operatorReplacements.TryFind opText with
         | Some _ when enabled (Mutators.operatorMutator opText) ->
-            let fact, kept, refusals = operatorDecision opText appRange
-
-            for reason in refusals do
-                refuse reason operator.idRange
-
-            match fact with
-            | Some(operandTypes, declaring) when not kept.IsEmpty ->
-                let isChecked =
-                    declaring = "Microsoft.FSharp.Core.Operators.Checked"
-                    || checkedInScope path operator.idRange
-
-                let mutator = Mutators.operatorMutator opText
-
-                addSite
-                    path
-                    (Operator(opText, isChecked))
-                    operator.idRange
-                    (kept |> List.map (mutant file operator.idRange mutator))
-                    (operandTypes |> List.exists TypeFilters.isGenericParameter)
-            | _ -> ()
+            operatorSite path operator opText (infixCall appRange)
         | Some _ -> ()
         | None ->
             match Mutators.logicalReplacements.TryFind opText with
@@ -485,25 +529,42 @@ let analyze
             true
         | _ -> false
 
-    // M6 D2: a literal that's an operand of an operator another mutator changes (`n - 1`, `i < 0`) is left to that
-    // operator's mutants, which test the same boundary. Equality isn't among them: `n = 0` to `n <> 0` tests another
-    // thing than `n = 1`.
+    // M6 D2: a literal that's an operand of an operator another mutator changes (`n - 1`, `i < 0`, and passed as a
+    // value, `((<) 0)`) is left to that operator's mutants, which test the same boundary. Equality isn't among them:
+    // `n = 0` to `n <> 0` tests another thing than `n = 1`.
     let operandOfChangedOperator (path: SyntaxVisitorPath) (expr: SynExpr) =
         // Changed only if the operator gets a site: a refused one (`*` on a unit of measure, a user's operator, no
         // typed call) leaves its operands to Numeric.
-        let changedBy (op: SynExpr) (appRange: range) =
-            match operatorIdent op with
-            | Some id ->
-                let text = slice file id.idRange
-                let mutator = Mutators.operatorMutator text
+        let changes (id: Ident) call =
+            let text = slice file id.idRange
+            let mutator = Mutators.operatorMutator text
 
-                Mutators.operatorReplacements.ContainsKey text
-                && mutator <> "Equality"
-                && enabled mutator
-                && (let _, kept, _ = operatorDecision text appRange in not kept.IsEmpty)
-            | None -> false
+            Mutators.operatorReplacements.ContainsKey text
+            && mutator <> "Equality"
+            && enabled mutator
+            && (let kept, _ = operatorDecision text (call ()) in not kept.IsEmpty)
+
+        let changedBy (op: SynExpr) (appRange: range) =
+            operatorIdent op
+            |> Option.exists (fun id -> changes id (fun () -> infixCall appRange))
+
+        // `opExpr` an operator value, `ancestors` its own.
+        let valueChangedBy (opExpr: SynExpr) (ancestors: SyntaxVisitorPath) =
+            match opExpr with
+            | OperatorValue id -> options.OperatorValues && changes id (fun () -> valueCall id opExpr ancestors)
+            | _ -> false
 
         match path with
+        // An operator value's first operand, `(<) 0`: App(op, 0).
+        | SyntaxNode.SynExpr(SynExpr.App(isInfix = false; funcExpr = OperatorValue _ as op; argExpr = a)) :: _ when
+            obj.ReferenceEquals(a, expr)
+            ->
+            valueChangedBy op path
+        // Its second, `(+) n 1`: App(App(op, n), 1).
+        | SyntaxNode.SynExpr(SynExpr.App(
+            isInfix = false
+            funcExpr = SynExpr.App(isInfix = false; funcExpr = OperatorValue _ as op) as inner
+            argExpr = a)) :: _ when obj.ReferenceEquals(a, expr) -> valueChangedBy op (SyntaxNode.SynExpr inner :: path)
         // The right operand: App(App(op, left, isInfix = true), right), the application `infix` is given.
         | SyntaxNode.SynExpr(SynExpr.App(
             isInfix = false; funcExpr = SynExpr.App(isInfix = true; funcExpr = op); argExpr = a; range = appRange)) :: _ when
@@ -578,6 +639,9 @@ let analyze
             |> Option.iter (fun id ->
                 if not (listOperator path id left right appRange) then
                     infix path id appRange)
+
+        // ---- an operator passed as a value: (+), ((<) 0), (+) a b (M6 D1)
+        | OperatorValue id -> operatorValue path expr id
 
         // ---- Some x / Ok x / Error x
         | SynExpr.App(isInfix = false; funcExpr = SynExpr.Ident id; range = r) when

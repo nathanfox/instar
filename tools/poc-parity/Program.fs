@@ -70,9 +70,10 @@ let main argv =
             ignoreCase
             root
             []
-            // PoC 2's mutators alone: M6's are Instar's own (M6 exit criterion 6).
+            // PoC 2's mutators alone, without operators as values: M6's are Instar's own (M6 exit criterion 6).
             { Sites.defaultOptions with
                 Mutators = Mutators.classic
+                OperatorValues = false
             }
             (Projects.isUserSource ignoreCase root [])
             requests

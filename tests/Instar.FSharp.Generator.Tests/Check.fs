@@ -2,6 +2,7 @@
 module Instar.FSharp.Generator.Tests.Check
 
 open System.IO
+open System.Runtime.Loader
 open FSharp.Compiler.CodeAnalysis
 open FSharp.Compiler.Diagnostics
 open FSharp.Compiler.Text
@@ -58,11 +59,13 @@ let analyzeWith (options: Sites.Options) (source: string) =
         Sites.analyze options (Source.ofText path source) parsed.ParseTree declarations
     | FSharpCheckFileAnswer.Aborted -> failwith "type-checking aborted"
 
-/// PoC 2's eleven mutators: what most tests are about. M6's mutators each have their own tests, which turn on every
-/// mutator (`analyzeAll`, `withProjectUsing Sites.defaultOptions`).
+/// PoC 2's eleven mutators, without operators as values, which PoC 2 never placed: what most tests are about. M6's
+/// mutators and operators as values each have their own tests, which turn on every mutator (`analyzeAll`,
+/// `withProjectUsing Sites.defaultOptions`).
 let classic =
     { Sites.defaultOptions with
         Mutators = Mutators.classic
+        OperatorValues = false
     }
 
 /// Analyses `source` with PoC 2's mutators on.
@@ -200,6 +203,104 @@ let compile (sample: Sample) (dropped: Set<int>) (extra: string list) =
         |> Async.RunSynchronously
 
     generation, errorsOf results
+
+/// A switch whose one active mutant a test sets (0: none), for `runInstrumented`.
+let private settableSwitch =
+    String.concat
+        "\n"
+        [
+            "namespace Instar"
+            ""
+            "type MutantControl() ="
+            "    static let mutable active = 0"
+            "    static member Active with get () = active and set (v: int) = active <- v"
+            "    static member On(id: int) = id = active"
+            ""
+        ]
+
+let private compileAssembly (output: string) (optimize: bool) (extra: string list) (sources: string list) =
+    let diagnostics, _ =
+        checker.Value.Compile(
+            [|
+                "fsc.exe"
+                $"-o:{output}"
+                "--target:library"
+                if optimize then "--optimize+" else "--optimize-"
+                "--warnaserror+"
+                yield! projectOptions.Value.OtherOptions
+                yield! extra
+                yield! sources
+            |]
+        )
+        |> Async.RunSynchronously
+
+    let errors =
+        diagnostics
+        |> Array.filter (fun d -> d.Severity = FSharpDiagnosticSeverity.Error)
+
+    if errors.Length > 0 then
+        failwithf "%s doesn't compile:\n%s" (Path.GetFileName output) (errors |> Array.map string |> String.concat "\n")
+
+/// Runs the sample's instrumented code. Compiles it, with a switch the test sets, into a library (optimized or not,
+/// warnings as errors), and `caller`, the source of a second assembly that references it and defines
+/// `Caller.run : unit -> string array`; loads both in a collectible context; and returns the generation and what
+/// `run` returns with each mutant `actives` picks from the generation on (0 for none). Code of the sample that's
+/// `inline` runs inlined into the caller's assembly, as in a test project.
+let runInstrumented (sample: Sample) (optimize: bool) (caller: string) (actives: Generation.Generation -> int list) =
+    let out = outDir sample
+    let generation = Generation.generate sample.Root out 1 Set.empty [ sample.Analysis ]
+    Generation.write out generation
+    let stub = Path.Combine(out, "MutantControl.fs")
+    File.WriteAllText(stub, settableSwitch)
+    let instrumented = generation.Files |> List.map (fun f -> f.Source, f.Path) |> dict
+
+    let sources =
+        [
+            stub
+            yield! generation.OperatorModules |> List.map _.Path
+            for f in sample.Files do
+                match instrumented.TryGetValue f with
+                | true, p -> p
+                | _ -> f
+        ]
+
+    let bin = Directory.CreateDirectory(Path.Combine(out, "bin")).FullName
+    let library = Path.Combine(bin, "Sample.dll")
+    compileAssembly library optimize [] sources
+    let callerSource = Path.Combine(out, "Caller.fs")
+    File.WriteAllText(callerSource, caller)
+    let callerLibrary = Path.Combine(bin, "Caller.dll")
+    compileAssembly callerLibrary optimize [ $"-r:{library}" ] [ callerSource ]
+
+    // From bytes, so no file stays locked; the caller's reference to the library resolves to the one loaded here.
+    let context = AssemblyLoadContext("instar-run", isCollectible = true)
+
+    try
+        let load (path: string) =
+            use stream = new MemoryStream(File.ReadAllBytes path)
+            context.LoadFromStream stream
+
+        let sampleAssembly = load library
+
+        context.add_Resolving (fun _ name -> if name.Name = "Sample" then sampleAssembly else null)
+
+        let callerAssembly = load callerLibrary
+
+        let switch =
+            sampleAssembly.GetType("Instar.MutantControl", true).GetProperty "Active"
+
+        let run = callerAssembly.GetType("Caller", true).GetMethod "run"
+
+        let results =
+            [
+                for id in actives generation do
+                    switch.SetValue(null, id)
+                    id, (run.Invoke(null, [||]) :?> string array |> List.ofArray)
+            ]
+
+        generation, results
+    finally
+        context.Unload()
 
 /// Builds with rollback rounds, as the instrumented build does: each round drops the sites the errors map to. Returns
 /// the rounds' dropped sites and the errors left (none when it succeeded).

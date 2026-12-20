@@ -5,6 +5,7 @@ module Instar.FSharp.Generator.SyntaxContext
 open System
 open System.Collections.Generic
 open FSharp.Compiler.Syntax
+open FSharp.Compiler.SyntaxTrivia
 open FSharp.Compiler.Text
 open Instar.FSharp.Generator.Source
 open Instar.FSharp.Generator.TypedIndex
@@ -240,6 +241,20 @@ let operatorIdent (e: SynExpr) =
     | SynExpr.LongIdent(longDotId = SynLongIdent(id = [ id ])) -> Some id
     | _ -> None
 
+/// An operator written in parentheses as a value, `(+)` or `( + )`: FCS parses it as the ident `op_Addition` over the
+/// `+` alone, the parentheses kept as trivia. `( * )` (written so because `(*` opens a comment) parses as a slice's
+/// `*` in parentheses, with no bounds: its ident is `op_Multiply` over the `*`. Not an infix operator (whose trivia has
+/// no parentheses), nor `op_Addition` written as a name, nor a qualified `Operators.(+)`.
+let (|OperatorValue|_|) (e: SynExpr) =
+    match e with
+    | SynExpr.LongIdent(
+        longDotId = SynLongIdent(id = [ id ]; trivia = [ Some(IdentTrivia.OriginalNotationWithParen _) ])) -> Some id
+    | SynExpr.Paren(expr = SynExpr.IndexRange(expr1 = None; expr2 = None; opm = star)) when
+        star.StartLine = star.EndLine && star.EndColumn - star.StartColumn = 1
+        ->
+        Some(Ident("op_Multiply", star))
+    | _ -> None
+
 /// The result of a match arm, or of an `if` branch that has an `else` (M6's Empty): the arm's or branch's expression
 /// itself, in parentheses, or the last expression of a sequence or a `let` body there. `path` is the expression's
 /// ancestors, its parent first.
@@ -256,8 +271,9 @@ let rec isBranchResult (path: SyntaxVisitorPath) (expr: SynExpr) =
     | _ -> false
 
 /// A condition that another mutator already covers (a comparison, `&&` or `||`, a boolean literal, `not`), so
-/// Conditional doesn't negate it as a whole.
-let rec isComparisonOrLogic (file: SourceFile) (e: SynExpr) =
+/// Conditional doesn't negate it as a whole. With `operatorValues` (M6 D1), a comparison passed as a value and applied
+/// to both operands, `(=) x 0`, counts as `x = 0` does.
+let rec isComparisonOrLogic (operatorValues: bool) (file: SourceFile) (e: SynExpr) =
     match e with
     | SynExpr.App(isInfix = false; funcExpr = SynExpr.App(isInfix = true; funcExpr = f)) ->
         match operatorIdent f with
@@ -267,9 +283,13 @@ let rec isComparisonOrLogic (file: SourceFile) (e: SynExpr) =
             Mutators.relationalOperators.Contains t
             || Mutators.logicalReplacements.ContainsKey t
         | None -> false
+    | SynExpr.App(isInfix = false; funcExpr = SynExpr.App(isInfix = false; funcExpr = OperatorValue id)) when
+        operatorValues
+        ->
+        Mutators.relationalOperators.Contains(slice file id.idRange)
     | SynExpr.Const(SynConst.Bool _, _) -> true
     | SynExpr.App(funcExpr = SynExpr.Ident id) when id.idText = "not" -> true
-    | SynExpr.Paren(expr = inner) -> isComparisonOrLogic file inner
+    | SynExpr.Paren(expr = inner) -> isComparisonOrLogic operatorValues file inner
     | _ -> false
 
 /// The words that mark resumable code.

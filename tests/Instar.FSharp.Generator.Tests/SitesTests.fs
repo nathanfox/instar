@@ -742,6 +742,266 @@ let ``with Format off, a format string gets no site, and String still refuses it
     Assert.Empty(mutants analysis)
     Assert.Equal<RefusalReason list>([ InFormatString ], refusals analysis)
 
+// ---------------------------------------------------------------- Operators as values (M6 D1)
+
+let private operatorMutators =
+    set [ "Arithmetic"; "Bitwise"; "Comparison"; "Equality" ]
+
+/// The operator mutants of an analysis.
+let private operatorMutants (analysis: FileAnalysis) =
+    [
+        for site in analysis.Sites do
+            for m in site.Mutants do
+                if operatorMutators.Contains m.Mutator then
+                    $"{m.Mutator}: {m.Original} -> {m.Replacement} at {m.Start.Line}:{m.Start.Column}"
+    ]
+
+[<Fact>]
+let ``an operator passed as a value gets its operator's mutants, applied or not`` () =
+    let analysis =
+        analyzeAll (
+            source
+                [
+                    "let sum (xs: int list) = List.fold (+) 0 xs"
+                    "let spaced (xs: int list) = List.fold ( - ) 0 xs"
+                    "let product (xs: int list) = List.fold ( * ) 1 xs"
+                    "let tight (xs: int list) = List.fold ( *) 1 xs"
+                    "let quotient (xs: int list) = (List.reduce (/) xs, List.reduce (%) xs)"
+                    "let bits (xs: int list) = (List.reduce (&&&) xs, List.reduce (|||) xs, List.reduce (^^^) xs)"
+                    "let shifts (a: int) = ((<<<) a 1, (>>>) a 1)"
+                    "let positive (xs: int list) = List.filter ((<) 0) xs"
+                    "let compared (a: int) (b: int) = ((<=) a b, (>) a b, (>=) a b)"
+                    "let threes (xs: int list) = (List.filter ((=) 3) xs, List.filter ((<>) 3) xs)"
+                    "let prefix (a: int) (b: int) = (+) a b"
+                    "let partial = (+) 1"
+                    "let piped (x: int) = x |> (-) 10"
+                    "let chosen c = if c then (+) else (-)"
+                ]
+        )
+
+    Assert.Equal<string list>(
+        [
+            "Arithmetic: + -> - at 3:37"
+            "Arithmetic: - -> + at 4:41"
+            "Arithmetic: * -> / at 5:42"
+            "Arithmetic: * -> / at 6:40"
+            "Arithmetic: / -> * at 7:45"
+            "Arithmetic: % -> * at 7:65"
+            "Bitwise: &&& -> ||| at 8:41"
+            "Bitwise: ||| -> &&& at 8:63"
+            "Bitwise: ^^^ -> &&& at 8:85"
+            "Bitwise: <<< -> >>> at 9:25"
+            "Bitwise: >>> -> <<< at 9:36"
+            "Comparison: < -> <= at 10:45"
+            "Comparison: < -> >= at 10:45"
+            "Comparison: <= -> < at 11:36"
+            "Comparison: <= -> > at 11:36"
+            "Comparison: > -> >= at 11:46"
+            "Comparison: > -> <= at 11:46"
+            "Comparison: >= -> > at 11:55"
+            "Comparison: >= -> < at 11:55"
+            "Equality: = -> <> at 12:44"
+            "Equality: <> -> = at 12:68"
+            "Arithmetic: + -> - at 13:33"
+            "Arithmetic: + -> - at 14:16"
+            "Arithmetic: - -> + at 15:28"
+            "Arithmetic: + -> - at 16:27"
+            "Arithmetic: - -> + at 16:36"
+        ],
+        operatorMutants analysis
+    )
+
+    // Each site is the operator alone, inside its parentheses, as an infix operator's site is.
+    Assert.All(
+        analysis.Sites |> List.filter (fun s -> s.Kind.IsOperator),
+        fun s -> Assert.Equal(s.Mutants.Head.Original.Length, s.End - s.Start)
+    )
+
+    Assert.Empty(refusals analysis)
+
+[<Fact>]
+let ``an operator passed as a value keeps the infix filters: operand types, units, generic operands`` () =
+    let analysis =
+        analyzeAll (
+            source
+                [
+                    "[<Measure>] type m"
+                    "type Money ="
+                    "    { Cents: int64 }"
+                    "    static member (+)(a: Money, b: Money) = { Cents = 1L }"
+                    "    static member Zero = { Cents = 0L }"
+                    "let money (xs: Money list) = List.fold (+) Money.Zero xs"
+                    "let text (xs: string list) = List.reduce (+) xs"
+                    "let lengths (xs: float<m> list) (ys: float<m> list) = (List.reduce (+) xs, List.map2 ( * ) xs ys)"
+                    "let inline sumAll xs = List.fold (+) LanguagePrimitives.GenericZero xs"
+                    "let atLeast a b = (>=) a b"
+                ]
+        )
+
+    Assert.Equal<string list>(
+        [
+            "Arithmetic: + -> - at 10:69"
+            "Arithmetic: + -> - at 11:35"
+            "Comparison: >= -> > at 12:20"
+            "Comparison: >= -> < at 12:20"
+        ],
+        operatorMutants analysis
+    )
+
+    Assert.Equal<RefusalReason list>(
+        [ OperandType("+", "-"); OperandType("+", "-"); OperandType("*", "/") ],
+        refusals analysis
+    )
+
+    let generic =
+        analysis.Sites
+        |> List.filter (fun s -> s.Kind.IsOperator)
+        |> List.map (fun s -> s.Mutants.Head.Start.Line, s.Generic, s.InlineFunction)
+
+    Assert.Equal<(int * bool * string option) list>(
+        [ 10, false, None; 11, true, Some "sumAll"; 12, true, None ],
+        generic
+    )
+
+[<Fact>]
+let ``an operator passed as a value under open Checked calls the checked operators`` () =
+    let analysis =
+        analyzeAll (
+            source
+                [
+                    "module Safe ="
+                    "    open Checked"
+                    "    let total (xs: int list) = List.fold (+) 0 xs"
+                    "    let ratio (xs: int list) = List.reduce (/) xs"
+                    "let total (xs: int list) = List.fold (+) 0 xs"
+                ]
+        )
+
+    Assert.Equal<SiteKind list>(
+        [ Operator("+", true); Operator("/", true); Operator("+", false) ],
+        analysis.Sites |> List.map _.Kind |> List.filter _.IsOperator
+    )
+
+[<Fact>]
+let ``a user's own operator passed as a value is refused, as its infix use is`` () =
+    let analysis =
+        analyzeAll (
+            source
+                [
+                    "module Mine ="
+                    "    let (+) (a: int) (b: int) = a * b"
+                    "    let sum (xs: int list) = List.fold (+) 0 xs"
+                    "let local (xs: int list) ="
+                    "    let (-) (a: int) (b: int) = a / b"
+                    "    List.reduce (-) xs"
+                ]
+        )
+
+    Assert.Equal<string list>([ "Arithmetic: * -> / at 4:35"; "Arithmetic: / -> * at 7:35" ], operatorMutants analysis)
+
+    Assert.Equal<RefusalReason list>([ ForeignOperator "Sample.Mine"; NoOperatorCall ], refusals analysis)
+
+[<Fact>]
+let ``operators outside the table, by name, qualified, defined or quoted are left alone`` () =
+    let analysis =
+        analyzeAll (
+            source
+                [
+                    "let named = op_Addition 1 2"
+                    "let qualified (xs: int list) = List.fold Operators.(+) 0 xs"
+                    "let all (xs: bool list) = List.fold (&&) true xs"
+                    "let negated = List.map (~-) [ 1 ]"
+                    "let joined = List.reduce (@) [ [ 1 ] ]"
+                    "let consed = List.fold (fun acc x -> x :: acc) [] [ 1 ]"
+                    "let inline ( +. ) (a: float) (b: float) = a"
+                    "type V ="
+                    "    { X: int }"
+                    "    static member (-)(a: V, b: V) = a"
+                    "let quoted = <@ List.fold (+) 0 [ 1 ] @>"
+                ]
+        )
+
+    Assert.Empty(operatorMutants analysis)
+    Assert.Empty(refusals analysis)
+
+[<Fact>]
+let ``an operator value is switched off with its operator's mutator, and off for PoC 2 parity`` () =
+    let lines =
+        [
+            "let sum (xs: int list) = List.fold (+) 0 xs"
+            "let positive (xs: int list) = List.filter ((<) 0) xs"
+            "let text (xs: string list) = List.reduce (+) xs"
+        ]
+
+    let withoutArithmetic =
+        analyzeWith
+            { Sites.defaultOptions with
+                Mutators = Mutators.names |> Set.remove "Arithmetic"
+            }
+            (source lines)
+
+    Assert.Equal<string list>(
+        [ "Comparison: < -> <= at 4:45"; "Comparison: < -> >= at 4:45" ],
+        operatorMutants withoutArithmetic
+    )
+
+    Assert.Empty(refusals withoutArithmetic)
+
+    let classic = analyze (source lines)
+    Assert.Empty(operatorMutants classic)
+    Assert.Empty(refusals classic)
+
+[<Fact>]
+let ``a literal operand of an operator passed as a value is left to the operator, as an infix operand is`` () =
+    let lines =
+        [
+            "let positive (xs: int list) = List.filter ((<) 0) xs"
+            "let next (n: int) = (+) n 1"
+            "let fromTen = (-) 10"
+            "let threes (xs: int list) = List.filter ((=) 3) xs"
+            "let sum (xs: int list) = List.fold (+) 0 xs"
+            "let text (xs: string list) = List.map ((+) \"a\") xs"
+            "let scaled (xs: float list) = List.map (( * ) 2.0) xs"
+        ]
+
+    let numeric options =
+        analyzeWith options (source lines)
+        |> mutants
+        |> List.filter (fun m -> m.StartsWith("Numeric:", System.StringComparison.Ordinal))
+
+    // `= 3` is Equality's, which Numeric doesn't defer to; fold's `0` isn't an operand.
+    Assert.Equal<string list>([ "Numeric: 3 -> 4"; "Numeric: 0 -> 1" ], numeric Sites.defaultOptions)
+
+    // With the operator's mutator off, or operators as values off, the literal is Numeric's again.
+    Assert.Equal<string list>(
+        [
+            "Numeric: 1 -> 2"
+            "Numeric: 10 -> 11"
+            "Numeric: 3 -> 4"
+            "Numeric: 0 -> 1"
+            "Numeric: 2.0 -> 3.0"
+        ],
+        numeric
+            { Sites.defaultOptions with
+                Mutators = Mutators.names |> Set.remove "Arithmetic"
+            }
+    )
+
+    Assert.Equal<string list>(
+        [
+            "Numeric: 0 -> 1"
+            "Numeric: 1 -> 2"
+            "Numeric: 10 -> 11"
+            "Numeric: 3 -> 4"
+            "Numeric: 0 -> 1"
+            "Numeric: 2.0 -> 3.0"
+        ],
+        numeric
+            { Sites.defaultOptions with
+                OperatorValues = false
+            }
+    )
+
 // ---------------------------------------------------------------- raise
 
 [<Fact>]
@@ -949,6 +1209,27 @@ let ``conditions are negated unless another mutator covers them`` () =
             "Conditional: even n -> not (even n)"
         ]
         analysis
+
+[<Fact>]
+let ``a condition that applies a comparison passed as a value is left to it, as an infix one is`` () =
+    let lines =
+        [
+            "let a (x: int) = if (=) x 0 then 1 else 2"
+            "let b (x: int) = match x with | n when (<) n 0 -> 1 | _ -> 2"
+            "let c (i: int) = while (<>) i 10 do ()"
+            "let d (p: bool) (q: bool) = if (&&) p q then 1 else 2"
+        ]
+
+    let conditional options =
+        analyzeWith options (source lines)
+        |> mutants
+        |> List.filter (fun m -> m.StartsWith("Conditional:", System.StringComparison.Ordinal))
+
+    // `(&&)` passed as a value gets no site, so its condition is still negated.
+    Assert.Equal<string list>([ "Conditional: (&&) p q -> not ((&&) p q)" ], conditional Sites.defaultOptions)
+
+    // Without operators as values, as PoC 2 had it, each condition is negated.
+    Assert.Equal(4, (conditional classic).Length)
 
 // ---------------------------------------------------------------- filters on the context
 

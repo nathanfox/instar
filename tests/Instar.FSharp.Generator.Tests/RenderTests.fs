@@ -182,3 +182,53 @@ let ``Empty wraps string x and a name returned from a match arm in a switch`` ()
         + "rev ((if instarOn 3 then (acc) else h :: acc)) t",
         text
     )
+
+[<Fact>]
+let ``an operator passed as a value becomes a generated operator inside its parentheses, checked under open Checked``
+    ()
+    =
+    let generation =
+        generate (
+            analyzeWith
+                { Sites.defaultOptions with
+                    Mutators = set [ "Arithmetic"; "Comparison" ]
+                }
+                (header
+                 + "let sum (xs: int list) = List.fold (+) 0 xs\n"
+                 + "let product (xs: int list) = List.fold ( * ) 1 xs\n"
+                 + "let tight (xs: int list) = List.fold ( *) 1 xs\n"
+                 + "let positive (xs: int list) = List.filter ((<) 0) xs\n"
+                 + "module Safe =\n"
+                 + "    open Checked\n"
+                 + "    let total (xs: int list) = List.fold (+) 0 xs\n")
+        )
+
+    let text = generation.Files.Head.Text.Substring(header.Length).TrimEnd '\n'
+
+    let definitions =
+        generation.OperatorModules.Head.Text.Split '\n'
+        |> Array.filter (fun l -> l.Contains "let inline ( ")
+        |> Array.map _.Trim()
+        |> List.ofArray
+
+    Assert.Equal(
+        "let sum (xs: int list) = List.fold ( +.% ) 0 xs\n"
+        + "let product (xs: int list) = List.fold ( *.? ) 1 xs\n"
+        + "let tight (xs: int list) = List.fold ( *.& ) 1 xs\n"
+        + "let positive (xs: int list) = List.filter (( <.!% ) 0) xs\n"
+        + "module Safe =\n"
+        + "    open Checked\n"
+        + "    let total (xs: int list) = List.fold ( +.?% ) 0 xs",
+        text
+    )
+
+    Assert.Equal<string list>(
+        [
+            "let inline ( +.% ) a b = if instarOn 1 then ( - ) a b else ( + ) a b"
+            "let inline ( *.? ) a b = if instarOn 2 then ( / ) a b else ( * ) a b"
+            "let inline ( *.& ) a b = if instarOn 3 then ( / ) a b else ( * ) a b"
+            "let inline ( <.!% ) a b = if instarOn 4 then ( <= ) a b elif instarOn 5 then ( >= ) a b else ( < ) a b"
+            "let inline ( +.?% ) a b = if instarOn 6 then Microsoft.FSharp.Core.Operators.Checked.( - ) a b else Microsoft.FSharp.Core.Operators.Checked.( + ) a b"
+        ],
+        definitions
+    )

@@ -164,9 +164,15 @@ let ``the instrumented code of every mutator compiles`` () =
                     "    | _ -> 1"
                     "let inline generic a b = a + b"
                     "let useGeneric () = generic 1 2"
+                    "let values (xs: int list) (fs: float list) ="
+                    "    (List.fold (+) 0 xs, List.reduce ( * ) fs, List.filter ((<) 0) xs, List.filter ((=) 1) xs, (-) 3 1)"
+                    "let bitValues (xs: int list) = (List.reduce (|||) xs, List.map ((<<<) 1) xs)"
+                    "let inline sumAll xs = List.fold (+) LanguagePrimitives.GenericZero xs"
+                    "let useSumAll () = (sumAll [ 1; 2 ], sumAll [ 1.5 ])"
                     "module Checked ="
                     "    open Microsoft.FSharp.Core.Operators.Checked"
                     "    let f (a: int) = a * 2 + 1"
+                    "    let g (xs: int list) = (List.fold (+) 0 xs, List.reduce (/) xs, List.map (( * ) 2) xs)"
                 ]
             + "\n"
         ]
@@ -176,3 +182,136 @@ let ``the instrumented code of every mutator compiles`` () =
             Assert.Empty errors
             let mutators = generation.Sites |> List.map _.Site.Mutants.Head.Mutator |> set
             Assert.Equal<Set<string>>(Mutators.names, mutators))
+
+/// The functions of `runInstrumented`'s sample: operators passed as values, concrete, on a user type the filter leaves
+/// alone, inline and generic, and under `open Checked`.
+let private operatorValues =
+    String.concat
+        "\n"
+        [
+            "module Values"
+            ""
+            "type Money ="
+            "    { Cents: int64 }"
+            "    static member (+)(a: Money, b: Money) = { Cents = a.Cents + b.Cents }"
+            "    static member Zero = { Cents = 0L }"
+            ""
+            "let sumInts (xs: int list) = List.fold (+) 0 xs"
+            "let product (xs: int list) = List.fold ( * ) 1 xs"
+            "let sumMoney (xs: Money list) = List.fold (+) Money.Zero xs"
+            "let positives (xs: int list) = List.filter ((<) 0) xs"
+            "let threes (xs: int list) = List.filter ((=) 3) xs"
+            "let minus (a: int) (b: int) = (-) a b"
+            "let inline sumAll xs = List.fold (+) LanguagePrimitives.GenericZero xs"
+            ""
+            "module Safe ="
+            "    open Checked"
+            "    let total (xs: int list) = List.fold (+) 0 xs"
+            "    let scaled (xs: int list) = List.map (( * ) 1000) xs"
+            ""
+        ]
+
+/// The caller, in another assembly: each result as text, an exception as its type's name.
+let private valuesCaller =
+    String.concat
+        "\n"
+        [
+            "module Caller"
+            ""
+            "let private attempt (f: unit -> 'a) ="
+            "    try"
+            "        string (f ())"
+            "    with e ->"
+            "        e.GetType().Name"
+            ""
+            "let run () : string array ="
+            "    [|"
+            "        attempt (fun () -> Values.sumInts [ 1; 2; 3 ])"
+            "        attempt (fun () -> Values.product [ 2; 3; 4 ])"
+            "        attempt (fun () -> (Values.sumMoney [ { Values.Money.Cents = 1L }; { Values.Money.Cents = 2L } ]).Cents)"
+            "        attempt (fun () -> Values.positives [ -1; 0; 1 ] |> List.map string |> String.concat \",\")"
+            "        attempt (fun () -> Values.threes [ 2; 3; 4 ] |> List.length)"
+            "        attempt (fun () -> Values.minus 5 3)"
+            "        attempt (fun () -> Values.sumAll [ 1; 2 ])"
+            "        attempt (fun () -> Values.sumAll [ 1.5; 2.5 ])"
+            "        attempt (fun () -> Values.Safe.total [ 1; 2 ])"
+            "        attempt (fun () -> Values.Safe.total [ System.Int32.MaxValue; 1 ])"
+            "        attempt (fun () -> Values.Safe.total [ System.Int32.MinValue ])"
+            "        attempt (fun () -> Values.Safe.scaled [ 3 ] |> List.head)"
+            "        attempt (fun () -> Values.Safe.scaled [ System.Int32.MaxValue ] |> List.head)"
+            "    |]"
+            ""
+        ]
+
+[<Theory>]
+[<InlineData(false)>]
+[<InlineData(true)>]
+let ``operators passed as values run as written with no mutant active, and as their mutant with it`` (optimize: bool) =
+    withProjectUsing
+        { Sites.defaultOptions with
+            Mutators = set [ "Arithmetic"; "Comparison"; "Equality" ]
+        }
+        [ "Values.fs", operatorValues ]
+        (fun sample ->
+            // What `Caller.run` returns as written: `Safe`'s overflows are still checked.
+            let baseline =
+                [
+                    "6"
+                    "24"
+                    "3"
+                    "1"
+                    "1"
+                    "2"
+                    "3"
+                    "4"
+                    "3"
+                    "OverflowException"
+                    "-2147483648"
+                    "3000"
+                    "OverflowException"
+                ]
+
+            let changed (changes: (int * string) list) =
+                baseline
+                |> List.mapi (fun i v ->
+                    changes
+                    |> List.tryFind (fst >> (=) i)
+                    |> Option.map snd
+                    |> Option.defaultValue v)
+
+            // Each mutant, by its line and replacement, and what it changes. Money's `(+)` gets none: Money has no `-`.
+            // The inline `sumAll` runs inlined in the caller's assembly; `Safe`'s replacements are checked too
+            // (`0 - Int32.MinValue` overflows).
+            let expected =
+                Map
+                    [
+                        (5, "-"), changed [ 2, "-3" ] // Money's own `a.Cents + b.Cents`, infix
+                        (8, "-"), changed [ 0, "-6" ]
+                        (9, "/"), changed [ 1, "0" ]
+                        (11, "<="), changed [ 3, "0,1" ]
+                        (11, ">="), changed [ 3, "-1,0" ]
+                        (12, "<>"), changed [ 4, "2" ]
+                        (13, "+"), changed [ 5, "8" ]
+                        (14, "-"), changed [ 6, "-3"; 7, "-4" ]
+                        (18, "-"), changed [ 8, "-3"; 9, "-2147483648"; 10, "OverflowException" ]
+                        (19, "/"), changed [ 11, "333"; 12, "0" ]
+                    ]
+
+            let idsOf (generation: Generation.Generation) =
+                [
+                    for site in generation.Sites do
+                        yield!
+                            Generation.mutants site
+                            |> List.map (fun (id, m) -> id, (m.Start.Line, m.Replacement))
+                ]
+
+            let generation, results =
+                runInstrumented sample optimize valuesCaller (fun g -> 0 :: (idsOf g |> List.map fst))
+
+            let ids = idsOf generation
+            Assert.Equal<Set<int * string>>(set expected.Keys, ids |> List.map snd |> set)
+            let results = Map results
+            Assert.Equal<string list>(baseline, results[0])
+
+            for id, key in ids do
+                Assert.True((expected[key] = results[id]), $"mutant {id} {key}: {results[id]}"))
