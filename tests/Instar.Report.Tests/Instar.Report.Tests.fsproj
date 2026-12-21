@@ -12,9 +12,13 @@
     <Compile Include="HtmlTests.fs" />
     <Compile Include="SummaryTests.fs" />
     <Compile Include="ResultsTests.fs" />
+    <Compile Include="ReadTests.fs" />
+    <Compile Include="CombineTests.fs" />
   </ItemGroup>
   <ItemGroup>
     <None Include="schema/mutation-testing-report-schema.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- M4 T2: reports the reader reads (fixtures/README.md). -->
+    <None Include="fixtures/**/*.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="xunit.v3" />

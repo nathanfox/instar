@@ -1,0 +1,9 @@
+Stryker.NET 5.2.0, runner mtp, 2026-12-21T19:57:58Z
+SDK 10.0.405
+EdgeCases.Tests.XunitV3--EdgeCases.Core: exit 0, 11s, 258 mutants
+EdgeCases.Tests.CsCheck--EdgeCases.Core: exit 0, 8s, 258 mutants
+EdgeCases.Tests.NUnit--EdgeCases.Core: exit 0, 29s, 258 mutants
+EdgeCases.Tests.TUnit--EdgeCases.Core: exit 0, 7s, 258 mutants
+EdgeCases.Tests.MSTest--EdgeCases.Core: exit 0, 7s, 258 mutants
+EdgeCases.Tests.MSTest--EdgeCases.Inline: exit 0, 13s, 7 mutants
+EdgeCases.Tests.MSTest--EdgeCases.Multi: exit 0, 6s, 2 mutants

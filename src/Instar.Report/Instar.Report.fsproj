@@ -12,6 +12,8 @@
     <Compile Include="Summary.fs" />
     <Compile Include="Results.fs" />
     <Compile Include="Reports.fs" />
+    <Compile Include="Read.fs" />
+    <Compile Include="Combine.fs" />
   </ItemGroup>
   <ItemGroup>
     <!-- The HTML report's viewer and its notices (M1 decision D6): see vendor/mutation-testing-elements/README.md. -->

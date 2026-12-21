@@ -10,6 +10,15 @@ Each marked source line carries the expected verdict for every mutant on it (`//
 `tools/compare/compare.fsx` scores a tool's report against them. The research repo keeps the original F# suites
 unchanged, as the record of its own results; Instar's PoCs use these copies.
 
+Stryker.NET runs on `EdgeCasesCSharp/` through two scripts, with the same seven (test project, library) pairs:
+
+- `run-stryker.sh` runs the pinned release and scores it, writing a folder under `results/` (the baseline is
+  `results/stryker-20261207-175423`).
+- `stryker-fixtures.sh` runs the pinned release, or `--version` another, and keeps the JSON reports as the reader's
+  test fixtures in `tests/Instar.Report.Tests/fixtures/stryker/<version>/`, with machine paths rewritten (M4 D9).
+
+All three suites' `global.json` select the repository's SDK, so a newer SDK installed beside it isn't picked up.
+
 ## Changes since the copy
 
 PoC 3 (IL mutation) was the first tool to generate some mutants, and it exposed three gaps in the benchmarks.
