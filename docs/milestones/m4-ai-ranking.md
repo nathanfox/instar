@@ -1,8 +1,8 @@
 # M4: AI survivor ranking
 
 - **Date:** 2026-12-21
-- **Status:** decisions D1–D9 settled 2026-12-21, every recommendation accepted; D10's option A provisional, settled
-  after the pilot ([D10](#d10-the-evaluation))
+- **Status:** decisions D1–D9, the exit criteria and the review levels settled 2026-12-21, every recommendation
+  accepted; D10's option A provisional, settled after the pilot ([D10](#d10-the-evaluation))
 - **Parent:** [product plan §5](../product-plan.md#5-milestones), milestone M4 (size M),
   [§7](../product-plan.md#7-ai-survivor-ranking) (AI survivor ranking) and [§8](../product-plan.md#8-strykernet-reports)
   (Stryker.NET reports)
@@ -62,15 +62,20 @@ kills isn't ranked; consent and isolation tested"), made checkable:
 
 1. **The benchmark's bar.** On the F# benchmark's survivor sites (T1's set; comments stripped and the leak check on, as
    in PoC 4), Claude Sonnet 5.5 at medium effort, 3 runs: AUC against the "any input" truth ≥ 0.95 over the runs
-   pooled, precision on "equivalent" ≥ 0.9, and no planted gap called equivalent in any run. Stability recorded.
+   pooled, precision on "equivalent" ≥ 0.9, and no planted gap called equivalent in any run. Stability recorded. The plan says "AUC ≈ 1.0" and PoC 4 reached 1.00
+   on 18 sites; 0.95 is kept on purpose (owner, 2026-12-21) so that one or two pairs out of order on a new, larger set
+   and a newer model don't fail the milestone, while a judge that confuses gaps with equivalents still does.
 2. **Real code measured.** On the 100 audited acceptance survivors, comments kept as a user's would be, each model of
    D10: AUC with a bootstrap 95% interval, precision and recall on "equivalent", every real gap called equivalent (with
    its confidence), and how many of the 14 equivalents land among the last 20 of the order. The default model is chosen
-   by D10's rule and recorded.
+   by D10's rule and recorded. If no model meets D10's rule on the 100, M4 stops there and the owner decides, for
+   example between shipping the best model with its measured figures stated in the README and reworking the prompt
+   first.
 3. **C# through Stryker.NET's reports.** `instar rank` over the C# benchmark's seven 5.2.0 reports combines them to 267
    mutants and ranks exactly the 21 combined survivors: none of the mutants a test project kills and another doesn't
-   reach, and neither of the 2 one project kills and another lets survive. Measured as criterion 1 against the C#
-   markers. The schema 1, oldest schema 2 and 5.2.0 fixtures read; a report of another schema version, and reports
+   reach, and neither of the 2 one project kills and another lets survive. Ranking quality is measured as in
+   criterion 1 against the C# markers and recorded, with no bar: the 21 are few, and the judging is the same code as
+   for F#; what this criterion proves is the reading and combining. The schema 1, oldest schema 2 and 5.2.0 fixtures read; a report of another schema version, and reports
    whose source differs for one file, are refused with a message naming them.
 4. **Consent tested.** Without consent nothing reaches the provider on any command path (`run`, `run --rank`, `rank`,
    `rank --dry-run`, with and without a terminal): unit tests with a provider that records calls, and process tests
@@ -340,7 +345,7 @@ From M3's [Dropped: what moves to M4](m3-stryker-merge.md#dropped-what-moves-to-
 
 | Task | Status | Notes |
 |---|---|---|
-| Decisions | D1–D9 settled 2026-12-21 | Proposed 2026-12-21 (b3ba102); the owner accepted every recommendation for D1–D9 the same day, and took D10's A provisionally, to be settled after the pilot (6550ff6) |
+| Decisions | D1–D9 settled 2026-12-21 | Proposed 2026-12-21 (b3ba102); the owner accepted every recommendation for D1–D9 the same day, and took D10's A provisionally, to be settled after the pilot (6550ff6); the exit criteria and review levels accepted the same day, with criterion 3's quality measured without a bar, a stop for the owner if no model meets D10's rule, and criterion 1's 0.95 kept with its reason |
 | T1 | | |
 | T2 | | |
 | T3 | | |
