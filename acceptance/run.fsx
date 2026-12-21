@@ -61,9 +61,10 @@
 // the report: the operator alone between `(` and `)`, spaces aside. A reported mutant the expected verdicts don't have
 // is then one of theirs if it's of a named mutator, or an operator value: such mutants are listed apart, by mutator,
 // with their CompileErrors (M6 D5), and written to new-mutants.tsv beside comparison.md (beside the report with
-// `--report`), not failed. Each must have a final verdict. The expected mutants are compared as always: one that a new
-// rule removed on purpose (since M6 T6, Conditional no longer negates `if (=) x 0`) is missing, and fails the comparison
-// until it's explained (M6 exit criterion 3); the four references had none on 2026-12-20. With `--report`,
+// `--report`), not failed; the instrumented builds are kept in instrumented/ beside it, for the audit's probes. Each
+// must have a final verdict. The expected mutants are compared as always: one that a new rule removed on purpose (since
+// M6 T6, Conditional no longer negates `if (=) x 0`) is missing, and fails the comparison until it's explained (M6 exit
+// criterion 3); the four references had none on 2026-12-20. With `--report`,
 // `--record <folder>` then appends them to additions.tsv there, if the comparison passed: done after the audit of their
 // survivors (M6 exit criterion 4).
 //
@@ -736,6 +737,22 @@ let section title (rows: string list) =
             yield! rows |> List.map (fun r -> $"- `{r}`")
     ]
 
+// The instrumented builds as the mutants ran in them, copied to instrumented/ beside the clone, for the audit's probes
+// (run-probe.sh): ids and compiler are the run's own. For a first reference and for a run with --new-mutators.
+let keepInstrumented (root: string) =
+    for project in strings repo["build"] |> List.map Path.GetFileNameWithoutExtension do
+        let built = Path.Combine(root, "repo", ".instar", "build", "bin", project)
+
+        if Directory.Exists built then
+            let target = Path.Combine(root, "instrumented", project)
+
+            for file in Directory.GetFiles(built, "*", SearchOption.AllDirectories) do
+                let copy = Path.Combine(target, Path.GetRelativePath(built, file))
+                Directory.CreateDirectory(Path.GetDirectoryName copy) |> ignore
+                File.Copy(file, copy)
+        else
+            printfn "No instrumented build of %s in %s: the audit's probes need one" project built
+
 // ---------- a first reference: checked against exit criterion 1, not compared ----------
 
 if firstReference then
@@ -845,25 +862,13 @@ if firstReference then
     let summary = String.concat "\n" lines + "\n"
     printfn "\n%s" summary
 
-    // The instrumented builds as the mutants ran in them, for the audit's probes: ids and compiler are the run's own.
     workFolder
     |> Option.iter (fun root ->
         let path = Path.Combine(root, "reference.md")
         File.WriteAllText(path, summary)
         printfn "Written: %s" path
 
-        for project in strings repo["build"] |> List.map Path.GetFileNameWithoutExtension do
-            let built = Path.Combine(root, "repo", ".instar", "build", "bin", project)
-
-            if Directory.Exists built then
-                let target = Path.Combine(root, "instrumented", project)
-
-                for file in Directory.GetFiles(built, "*", SearchOption.AllDirectories) do
-                    let copy = Path.Combine(target, Path.GetRelativePath(built, file))
-                    Directory.CreateDirectory(Path.GetDirectoryName copy) |> ignore
-                    File.Copy(file, copy)
-            else
-                printfn "No instrumented build of %s in %s: the audit's probes need one" project built)
+        keepInstrumented root)
 
     match options.TryFind "--record" with
     | None -> ()
@@ -1104,7 +1109,10 @@ workFolder
 |> Option.iter (fun root ->
     let path = Path.Combine(root, "comparison.md")
     File.WriteAllText(path, summary)
-    printfn "Written: %s" path)
+    printfn "Written: %s" path
+
+    if newMutators.IsSome then
+        keepInstrumented root)
 
 // The new mutants' verdicts, for the audit and `--record`.
 if newMutators.IsSome then

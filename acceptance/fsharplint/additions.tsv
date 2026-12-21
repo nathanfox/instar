@@ -5,3 +5,692 @@ src/FSharpLint.Console/Output.fs	23:49	23:52	String	""	NoCoverage
 src/FSharpLint.Console/Output.fs	26:54	26:55	Equality	<>	Survived
 src/FSharpLint.Console/Output.fs	26:79	26:82	String	""	Survived
 src/FSharpLint.Console/Output.fs	26:88	26:91	String	""	Survived
+src/FSharpLint.Console/Output.fs	23:42	23:43	Numeric	1	Survived
+src/FSharpLint.Console/Output.fs	41:31	41:123	Format	$"%s{warning.RuleIdentifier}"	Survived
+src/FSharpLint.Console/Output.fs	44:30	44:32	Numeric	81	Survived
+src/FSharpLint.Console/Output.fs	53:34	53:77	Format	"%s%d%d%d%d%s%s"	NoCoverage
+src/FSharpLint.Console/Output.fs	62:37	62:65	Format	$"{error}"	NoCoverage
+src/FSharpLint.Console/Program.fs	67:15	67:46	StringMethod	normalizedPattern.LastIndexOf "**/"	Survived
+src/FSharpLint.Console/Program.fs	70:19	70:52	StringMethod	normalizedPattern.IndexOf '/'	Killed
+src/FSharpLint.Console/Program.fs	73:55	73:56	Numeric	1	Killed
+src/FSharpLint.Console/Program.fs	75:61	75:64	Empty	""	Killed
+src/FSharpLint.Console/Program.fs	78:51	78:52	Numeric	4	NoCoverage
+src/FSharpLint.Console/Program.fs	82:23	82:82	StringMethod	normalizedPattern.Substring(0, doubleStarIndex)	NoCoverage
+src/FSharpLint.Console/Program.fs	82:23	82:82	StringMethod	normalizedPattern.Substring(0, doubleStarIndex).TrimStart '/'	NoCoverage
+src/FSharpLint.Console/Program.fs	82:51	82:52	Numeric	1	NoCoverage
+src/FSharpLint.Console/Program.fs	102:13	102:34	StringMethod	target.StartsWith ".fs"	Killed
+src/FSharpLint.Console/Program.fs	102:38	102:60	StringMethod	target.StartsWith ".fsx"	Killed
+src/FSharpLint.Console/Program.fs	104:13	104:38	StringMethod	target.StartsWith ".fsproj"	Killed
+src/FSharpLint.Console/Program.fs	106:13	106:36	StringMethod	target.StartsWith ".slnx"	Killed
+src/FSharpLint.Console/Program.fs	106:40	106:63	StringMethod	target.StartsWith ".slnf"	Killed
+src/FSharpLint.Console/Program.fs	106:67	106:89	StringMethod	target.StartsWith ".sln"	Killed
+src/FSharpLint.Console/Program.fs	125:17	125:195	Format	$"{Environment.NewLine}{parseException.Message}{Environment.NewLine}{Environment.NewLine}{parseException.StackTrace}{Environment.NewLine}"	NoCoverage
+src/FSharpLint.Console/Program.fs	175:34	175:146	Format	$"{allRulesCount}{enabledRulesCount}{disabledRulesCount}"	Survived
+src/FSharpLint.Console/Program.fs	181:24	181:45	StringMethod	target.StartsWith ".fs"	Killed
+src/FSharpLint.Console/Program.fs	182:43	182:147	Format	$"{warningPrefix}{projectRecommendationMessage}"	Survived
+src/FSharpLint.Console/Program.fs	189:42	189:95	Format	$"%s{target}"	NoCoverage
+src/FSharpLint.Console/Program.fs	193:75	193:95	StringMethod	file.StartsWith ".fsx"	Killed
+src/FSharpLint.Console/Program.fs	195:47	195:136	Format	$"{warningPrefix}{projectRecommendationMessage}"	Survived
+src/FSharpLint.Console/Program.fs	196:42	196:111	Format	$"%d{List.length files}%s{target}"	Survived
+src/FSharpLint.Console/Program.fs	213:87	213:94	Empty	[]	Survived
+src/FSharpLint.Console/Program.fs	223:78	223:84	Empty	""	NoCoverage
+src/FSharpLint.Console/Program.fs	225:17	225:161	Format	$"%s{targetStr}{Environment.NewLine}%s{exn.Message}{Environment.NewLine}{exn.StackTrace}"	NoCoverage
+src/FSharpLint.Console/Program.fs	243:34	243:63	Format	$"{version}"	NoCoverage
+src/FSharpLint.Console/Program.fs	244:34	244:35	Numeric	1	NoCoverage
+src/FSharpLint.Core/Application/Configuration.fs	31:30	31:73	Format	"%A%A"	NoCoverage
+src/FSharpLint.Core/Application/Configuration.fs	43:109	43:110	Numeric	1	Killed
+src/FSharpLint.Core/Application/Configuration.fs	80:17	80:87	Format	$"""{Regex.Escape(glob).Replace(@"\\*", ".*").Replace(@"\\?", ".")}"""	Survived
+src/FSharpLint.Core/Application/Configuration.fs	83:27	83:45	StringMethod	path.StartsWith("/")	Killed
+src/FSharpLint.Core/Application/Configuration.fs	86:45	86:82	StringMethod	StringSplitOptions.None	Survived
+src/FSharpLint.Core/Application/Configuration.fs	89:12	89:32	StringMethod	path.EndsWith("!")	Killed
+src/FSharpLint.Core/Application/Configuration.fs	90:46	90:47	Numeric	2	Killed
+src/FSharpLint.Core/Application/Configuration.fs	94:34	94:56	StringMethod	path.EndsWith(@"\\!")	Survived
+src/FSharpLint.Core/Application/Configuration.fs	94:77	94:78	Numeric	2	NoCoverage
+src/FSharpLint.Core/Application/Configuration.fs	94:85	94:89	Empty	""	Killed
+src/FSharpLint.Core/Application/Configuration.fs	110:95	110:124	List	currentlyMatchingGlobs	Killed
+src/FSharpLint.Core/Application/Configuration.fs	686:45	686:91	Format	$"%s{ex.Message}"	Survived
+src/FSharpLint.Core/Application/Configuration.fs	699:45	699:117	StringMethod	resourceFile.StartsWith(SettingsFileName, System.StringComparison.Ordinal)	Killed
+src/FSharpLint.Core/Application/Configuration.fs	699:85	699:116	StringMethod	System.StringComparison.OrdinalIgnoreCase	Survived
+src/FSharpLint.Core/Application/Configuration.fs	703:25	703:67	Format	"%s%s"	NoCoverage
+src/FSharpLint.Core/Application/Configuration.fs	780:49	780:114	Format	$"{hintString}{Environment.NewLine}{error}"	NoCoverage
+src/FSharpLint.Core/Application/Lint.fs	65:29	65:117	Format	$"{fSharpDiagnostic.FileName}{fSharpDiagnostic.Message}"	NoCoverage
+src/FSharpLint.Core/Application/Lint.fs	82:21	82:97	Format	$"{getParseFailureReason failure}"	NoCoverage
+src/FSharpLint.Core/Application/Lint.fs	85:21	85:81	Format	$"{failureReasons}"	NoCoverage
+src/FSharpLint.Core/Application/Lint.fs	109:38	109:46	Empty	""	NoCoverage
+src/FSharpLint.Core/Application/Lint.fs	320:92	320:105	Empty	""	NoCoverage
+src/FSharpLint.Core/Application/Lint.fs	325:40	325:45	Empty	""	NoCoverage
+src/FSharpLint.Core/Application/Lint.fs	413:28	413:37	Empty	""	Survived
+src/FSharpLint.Core/Application/Lint.fs	416:42	416:79	Format	$"{Configuration.SettingsFileName}"	Survived
+src/FSharpLint.Core/Application/Lint.fs	421:28	421:37	Empty	""	NoCoverage
+src/FSharpLint.Core/Application/Lint.fs	519:29	519:69	StringMethod	project.RelativePath.StartsWith(".fsproj")	Killed
+src/FSharpLint.Core/Application/Lint.fs	523:33	523:44	Empty	""	NoCoverage
+src/FSharpLint.Core/Application/Lint.fs	540:47	540:65	List	failureList	NoCoverage
+src/FSharpLint.Core/Application/Lint.fs	703:74	703:81	Empty	[]	NoCoverage
+src/FSharpLint.Core/Framework/AbstractSyntaxArray.fs	145:44	145:71	Format	$"{string actual}"	NoCoverage
+src/FSharpLint.Core/Framework/AbstractSyntaxArray.fs	145:56	145:69	Empty	System.String.Empty	NoCoverage
+src/FSharpLint.Core/Framework/AbstractSyntaxArray.fs	163:17	163:18	Numeric	1	NoCoverage
+src/FSharpLint.Core/Framework/AbstractSyntaxArray.fs	208:92	208:93	Numeric	1	Survived
+src/FSharpLint.Core/Framework/AbstractSyntaxArray.fs	217:29	217:30	Numeric	1	NoCoverage
+src/FSharpLint.Core/Framework/AbstractSyntaxArray.fs	218:30	218:33	Bitwise	&&&	Survived
+src/FSharpLint.Core/Framework/AbstractSyntaxArray.fs	218:35	218:36	Numeric	1	Survived
+src/FSharpLint.Core/Framework/AbstractSyntaxArray.fs	224:41	224:54	List	fields	Survived
+src/FSharpLint.Core/Framework/AbstractSyntaxArray.fs	224:41	224:54	List	rest	Killed
+src/FSharpLint.Core/Framework/AbstractSyntaxArray.fs	225:17	225:18	Numeric	1	Killed
+src/FSharpLint.Core/Framework/AbstractSyntaxArray.fs	262:106	262:107	Numeric	1	Killed
+src/FSharpLint.Core/Framework/AbstractSyntaxArray.fs	265:41	265:42	Numeric	1	Survived
+src/FSharpLint.Core/Framework/AbstractSyntaxArray.fs	278:71	278:72	Numeric	1	Killed
+src/FSharpLint.Core/Framework/AbstractSyntaxArray.fs	293:77	293:78	Numeric	1	Killed
+src/FSharpLint.Core/Framework/AbstractSyntaxArray.fs	295:29	295:30	Numeric	1	Survived
+src/FSharpLint.Core/Framework/AbstractSyntaxArray.fs	299:29	299:30	Numeric	1	Killed
+src/FSharpLint.Core/Framework/AbstractSyntaxArray.fs	316:20	316:21	Numeric	1	Killed
+src/FSharpLint.Core/Framework/AbstractSyntaxArray.fs	318:13	318:37	List	breadcrumbs	Killed
+src/FSharpLint.Core/Framework/AbstractSyntaxArray.fs	321:61	321:85	List	breadcrumbs	Killed
+src/FSharpLint.Core/Framework/AbstractSyntaxArray.fs	323:13	323:24	Empty	[]	Killed
+src/FSharpLint.Core/Framework/AbstractSyntaxArray.fs	326:20	326:21	Numeric	1	Survived
+src/FSharpLint.Core/Framework/Ast.fs	59:38	59:52	List	flattened	Killed
+src/FSharpLint.Core/Framework/Ast.fs	60:41	60:55	List	flattened	Killed
+src/FSharpLint.Core/Framework/Ast.fs	63:34	63:54	List	flattened	Killed
+src/FSharpLint.Core/Framework/Ast.fs	64:19	64:34	List	flattened	Killed
+src/FSharpLint.Core/Framework/Ast.fs	97:47	97:68	List	parameters	Killed
+src/FSharpLint.Core/Framework/Ast.fs	101:33	101:56	List	parameters	Killed
+src/FSharpLint.Core/Framework/Ast.fs	198:55	198:63	Empty	[]	NoCoverage
+src/FSharpLint.Core/Framework/AstInfo.fs	27:58	27:59	Numeric	1	Killed
+src/FSharpLint.Core/Framework/AstInfo.fs	123:67	123:85	StringMethod	str.EndsWith(op)	Killed
+src/FSharpLint.Core/Framework/AstInfo.fs	134:16	134:44	StringMethod	identifier.EndsWith("op_")	Killed
+src/FSharpLint.Core/Framework/AstInfo.fs	135:55	135:56	Numeric	4	Killed
+src/FSharpLint.Core/Framework/HintParser.fs	14:49	14:50	Equality	<>	Killed
+src/FSharpLint.Core/Framework/HintParser.fs	17:56	17:57	Equality	<>	Killed
+src/FSharpLint.Core/Framework/HintParser.fs	30:34	30:41	List	rest	Killed
+src/FSharpLint.Core/Framework/HintParser.fs	46:38	46:49	List	rest	Killed
+src/FSharpLint.Core/Framework/HintParser.fs	50:47	50:48	Equality	<>	Killed
+src/FSharpLint.Core/Framework/HintParser.fs	52:40	52:74	Format	$"%s{identStr}"	Survived
+src/FSharpLint.Core/Framework/HintParser.fs	87:41	87:59	List	idents	Killed
+src/FSharpLint.Core/Framework/HintParser.fs	89:43	89:82	List	(List.singleton operator)	Killed
+src/FSharpLint.Core/Framework/HintParser.fs	89:43	89:82	List	identifiers	Killed
+src/FSharpLint.Core/Framework/HintParser.fs	90:33	90:44	Empty	[]	Killed
+src/FSharpLint.Core/Framework/HintParser.fs	97:46	97:48	Numeric	17	Killed
+src/FSharpLint.Core/Framework/HintParser.fs	100:46	100:48	Numeric	11	Killed
+src/FSharpLint.Core/Framework/HintParser.fs	123:37	123:90	Format	"%c%A"	NoCoverage
+src/FSharpLint.Core/Framework/HintParser.fs	139:48	139:49	Numeric	5	Killed
+src/FSharpLint.Core/Framework/HintParser.fs	148:48	148:49	Numeric	9	Killed
+src/FSharpLint.Core/Framework/HintParser.fs	157:44	157:45	Numeric	4	Killed
+src/FSharpLint.Core/Framework/HintParser.fs	251:34	251:49	List	charList	Killed
+src/FSharpLint.Core/Framework/HintParser.fs	251:55	251:63	Empty	[]	Killed
+src/FSharpLint.Core/Framework/HintParser.fs	258:33	258:51	List	'x'::hexChars	Killed
+src/FSharpLint.Core/Framework/HintParser.fs	258:38	258:51	List	hexChars	Killed
+src/FSharpLint.Core/Framework/HintParser.fs	264:35	264:55	List	'o'::octalChars	NoCoverage
+src/FSharpLint.Core/Framework/HintParser.fs	264:40	264:55	List	octalChars	NoCoverage
+src/FSharpLint.Core/Framework/HintParser.fs	270:36	270:57	List	'b'::binaryChars	Killed
+src/FSharpLint.Core/Framework/HintParser.fs	270:41	270:57	List	binaryChars	Killed
+src/FSharpLint.Core/Framework/HintParser.fs	419:38	419:48	List	rest	Killed
+src/FSharpLint.Core/Framework/HintParser.fs	502:68	502:78	List	rest	Killed
+src/FSharpLint.Core/Framework/HintParser.fs	550:35	550:36	Equality	<>	Killed
+src/FSharpLint.Core/Framework/HintParser.fs	572:36	572:37	Numeric	4	Survived
+src/FSharpLint.Core/Framework/HintParser.fs	574:36	574:37	Numeric	5	Survived
+src/FSharpLint.Core/Framework/HintParser.fs	575:36	575:37	Numeric	5	Survived
+src/FSharpLint.Core/Framework/HintParser.fs	577:35	577:36	Numeric	6	Survived
+src/FSharpLint.Core/Framework/HintParser.fs	579:35	579:36	Numeric	7	Survived
+src/FSharpLint.Core/Framework/HintParser.fs	580:36	580:37	Numeric	7	Survived
+src/FSharpLint.Core/Framework/HintParser.fs	582:35	582:36	Numeric	8	Survived
+src/FSharpLint.Core/Framework/HintParser.fs	583:35	583:36	Numeric	8	Survived
+src/FSharpLint.Core/Framework/HintParser.fs	584:35	584:36	Numeric	8	Survived
+src/FSharpLint.Core/Framework/HintParser.fs	587:65	587:66	Numeric	8	Survived
+src/FSharpLint.Core/Framework/HintParser.fs	589:37	589:38	Numeric	9	Survived
+src/FSharpLint.Core/Framework/HintParser.fs	590:37	590:38	Numeric	9	Survived
+src/FSharpLint.Core/Framework/HintParser.fs	591:37	591:38	Numeric	9	Survived
+src/FSharpLint.Core/Framework/HintParser.fs	592:37	592:38	Numeric	9	Survived
+src/FSharpLint.Core/Framework/HintParser.fs	593:37	593:38	Numeric	9	Survived
+src/FSharpLint.Core/Framework/HintParser.fs	594:37	594:38	Numeric	9	Survived
+src/FSharpLint.Core/Framework/HintParser.fs	596:35	596:36	Numeric	10	Survived
+src/FSharpLint.Core/Framework/HintParser.fs	598:36	598:38	Numeric	11	Survived
+src/FSharpLint.Core/Framework/HintParser.fs	599:35	599:37	Numeric	11	Survived
+src/FSharpLint.Core/Framework/HintParser.fs	601:37	601:39	Numeric	12	Survived
+src/FSharpLint.Core/Framework/HintParser.fs	602:36	602:38	Numeric	12	Survived
+src/FSharpLint.Core/Framework/HintParser.fs	604:35	604:37	Numeric	13	Survived
+src/FSharpLint.Core/Framework/HintParser.fs	605:35	605:37	Numeric	13	Killed
+src/FSharpLint.Core/Framework/HintParser.fs	607:35	607:37	Numeric	14	Survived
+src/FSharpLint.Core/Framework/HintParser.fs	608:35	608:37	Numeric	14	Survived
+src/FSharpLint.Core/Framework/HintParser.fs	609:35	609:37	Numeric	14	Survived
+src/FSharpLint.Core/Framework/HintParser.fs	611:35	611:37	Numeric	15	Survived
+src/FSharpLint.Core/Framework/HintParser.fs	613:35	613:37	Numeric	16	Survived
+src/FSharpLint.Core/Framework/HintParser.fs	614:35	614:37	Numeric	16	Survived
+src/FSharpLint.Core/Framework/HintParser.fs	615:36	615:38	Numeric	16	Survived
+src/FSharpLint.Core/Framework/HintParser.fs	616:35	616:37	Numeric	16	Survived
+src/FSharpLint.Core/Framework/HintParser.fs	617:36	617:38	Numeric	16	Survived
+src/FSharpLint.Core/Framework/HintParser.fs	618:35	618:37	Numeric	16	Survived
+src/FSharpLint.Core/Framework/HintParser.fs	619:36	619:38	Numeric	16	Survived
+src/FSharpLint.Core/Framework/HintParser.fs	620:35	620:37	Numeric	16	Survived
+src/FSharpLint.Core/Framework/HintParser.fs	621:36	621:38	Numeric	16	Survived
+src/FSharpLint.Core/Framework/HintParser.fs	623:35	623:37	Numeric	16	Survived
+src/FSharpLint.Core/Framework/HintParser.fs	666:58	666:105	Format	$"{operator}"	NoCoverage
+src/FSharpLint.Core/Framework/HintParser.fs	670:35	670:36	Numeric	2	Survived
+src/FSharpLint.Core/Framework/HintParser.fs	671:36	671:37	Numeric	3	Survived
+src/FSharpLint.Core/Framework/HintParserUtilities.fs	210:16	210:17	Numeric	1	Killed
+src/FSharpLint.Core/Framework/HintParserUtilities.fs	218:16	218:17	Numeric	1	NoCoverage
+src/FSharpLint.Core/Framework/HintParserUtilities.fs	229:16	229:17	Numeric	1	Killed
+src/FSharpLint.Core/Framework/HintParserUtilities.fs	239:34	239:51	List	childNodes	Killed
+src/FSharpLint.Core/Framework/HintParserUtilities.fs	239:34	239:51	List	rest	Killed
+src/FSharpLint.Core/Framework/HintParserUtilities.fs	244:64	244:65	Numeric	1	Survived
+src/FSharpLint.Core/Framework/HintParserUtilities.fs	259:24	259:73	List	builtList	Killed
+src/FSharpLint.Core/Framework/HintParserUtilities.fs	262:24	262:52	List	builtList	Survived
+src/FSharpLint.Core/Framework/HintParserUtilities.fs	264:17	264:26	Empty	[]	Killed
+src/FSharpLint.Core/Framework/HintParserUtilities.fs	343:29	343:110	List	restStack	Killed
+src/FSharpLint.Core/Framework/HintParserUtilities.fs	348:29	348:110	List	restStack	Killed
+src/FSharpLint.Core/Framework/HintParserUtilities.fs	353:29	353:108	List	restStack	Killed
+src/FSharpLint.Core/Framework/HintParserUtilities.fs	354:29	354:107	List	BuildNodeFromResult(hash, hints) :: contStack	Killed
+src/FSharpLint.Core/Framework/HintParserUtilities.fs	354:62	354:107	List	contStack	Killed
+src/FSharpLint.Core/Framework/HintParserUtilities.fs	362:29	362:51	List	mapAcc	Killed
+src/FSharpLint.Core/Framework/HintParserUtilities.fs	363:29	363:111	List	restStack	Killed
+src/FSharpLint.Core/Framework/HintParserUtilities.fs	372:29	372:100	List	restStack	Killed
+src/FSharpLint.Core/Framework/HintParserUtilities.fs	373:29	373:109	List	BuildAnyNodeFromResult(key, hints) :: contStack	Killed
+src/FSharpLint.Core/Framework/HintParserUtilities.fs	373:62	373:109	List	contStack	Killed
+src/FSharpLint.Core/Framework/HintParserUtilities.fs	381:29	381:50	List	anyAcc	Killed
+src/FSharpLint.Core/Framework/HintParserUtilities.fs	382:29	382:103	List	restStack	Killed
+src/FSharpLint.Core/Framework/ParseFile.fs	46:54	46:55	Numeric	1	Survived
+src/FSharpLint.Core/Framework/Resources.fs	11:41	11:109	StringMethod	resource.StartsWith("Text.resources", System.StringComparison.Ordinal)	Killed
+src/FSharpLint.Core/Framework/Resources.fs	11:77	11:108	StringMethod	System.StringComparison.OrdinalIgnoreCase	Survived
+src/FSharpLint.Core/Framework/Rules.fs	19:53	19:54	Numeric	5	Killed
+src/FSharpLint.Core/Framework/Rules.fs	95:21	95:70	StringMethod	lines.[details.Range.StartLine - 1]	Survived
+src/FSharpLint.Core/Framework/Rules.fs	95:21	95:70	StringMethod	lines.[details.Range.StartLine - 1].TrimStart('\\r')	Survived
+src/FSharpLint.Core/Framework/Suggestion.fs	36:51	36:73	List	this.TypeChecks	NoCoverage
+src/FSharpLint.Core/Framework/Suppression.fs	24:42	24:79	StringMethod	StringSplitOptions.None	Survived
+src/FSharpLint.Core/Framework/Suppression.fs	25:38	25:62	StringMethod	entry	Killed
+src/FSharpLint.Core/Framework/Suppression.fs	25:38	25:62	StringMethod	entry.ToUpperInvariant()	Killed
+src/FSharpLint.Core/Framework/Suppression.fs	32:58	32:81	StringMethod	rule	Killed
+src/FSharpLint.Core/Framework/Suppression.fs	32:58	32:81	StringMethod	rule.ToUpperInvariant()	Killed
+src/FSharpLint.Core/Framework/Suppression.fs	38:43	38:44	Numeric	4	Killed
+src/FSharpLint.Core/Framework/Suppression.fs	39:66	39:67	Numeric	3	Killed
+src/FSharpLint.Core/Framework/Suppression.fs	42:35	42:36	Numeric	2	Killed
+src/FSharpLint.Core/Framework/Suppression.fs	65:29	65:52	StringMethod	rule	Killed
+src/FSharpLint.Core/Framework/Suppression.fs	65:29	65:52	StringMethod	rule.ToUpperInvariant()	Killed
+src/FSharpLint.Core/Framework/Utilities.fs	8:31	8:33	Numeric	24	Survived
+src/FSharpLint.Core/Framework/Utilities.fs	69:12	69:42	StringMethod	ident.idText.EndsWith("op_")	Killed
+src/FSharpLint.Core/Framework/Utilities.fs	77:13	77:22	Empty	""	Killed
+src/FSharpLint.Core/Framework/Utilities.fs	88:31	88:57	StringMethod	str.LastIndexOf('\\n', currPos)	Killed
+src/FSharpLint.Core/Framework/Utilities.fs	94:36	94:37	Numeric	2	Killed
+src/FSharpLint.Core/Framework/Utilities.fs	94:38	94:39	Numeric	1	Killed
+src/FSharpLint.Core/Framework/Utilities.fs	107:51	107:52	Numeric	2	Killed
+src/FSharpLint.Core/Framework/Utilities.fs	107:53	107:54	Numeric	1	Killed
+src/FSharpLint.Core/Framework/Utilities.fs	118:80	118:81	Numeric	1	Killed
+src/FSharpLint.Core/Framework/Utilities.fs	124:32	124:33	Numeric	1	Survived
+src/FSharpLint.Core/Framework/Utilities.fs	130:49	130:69	Format	$"{extractedText}"	NoCoverage
+src/FSharpLint.Core/Framework/Utilities.fs	153:47	153:63	StringMethod	line	Survived
+src/FSharpLint.Core/Framework/Utilities.fs	153:47	153:63	StringMethod	line.TrimEnd()	Survived
+src/FSharpLint.Core/Framework/Utilities.fs	153:47	153:80	StringMethod	line.TrimStart().EndsWith("//")	Survived
+src/FSharpLint.Core/Framework/Utilities.fs	156:17	156:18	Numeric	1	NoCoverage
+src/FSharpLint.Core/Framework/Utilities.fs	160:32	160:33	Numeric	1	Survived
+src/FSharpLint.Core/Framework/Utilities.fs	200:51	200:52	Numeric	1	Killed
+src/FSharpLint.Core/Rules/Conventions/AvoidSinglePipeOperator.fs	71:71	71:78	Format	"%s%s"	Killed
+src/FSharpLint.Core/Rules/Conventions/AvoidSinglePipeOperator.fs	82:63	82:70	Format	"%s%s"	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/Binding/FavourAsKeyword.fs	33:97	33:129	Format	$"{constText}{ident.idText}"	Killed
+src/FSharpLint.Core/Rules/Conventions/Binding/FavourIgnoreOverLetWild.fs	25:74	25:90	Format	"%s"	Killed
+src/FSharpLint.Core/Rules/Conventions/Binding/TupleOfWildcards.fs	20:36	20:37	Numeric	2	Killed
+src/FSharpLint.Core/Rules/Conventions/Binding/TupleOfWildcards.fs	21:17	21:41	Format	$"%s{constructorName}"	Killed
+src/FSharpLint.Core/Rules/Conventions/Binding/TupleOfWildcards.fs	23:17	23:54	Format	$"%s{constructorName}%s{arguments}"	Survived
+src/FSharpLint.Core/Rules/Conventions/Binding/TupleOfWildcards.fs	29:48	29:49	Numeric	2	Killed
+src/FSharpLint.Core/Rules/Conventions/Binding/TupleOfWildcards.fs	59:43	59:44	Numeric	3	Survived
+src/FSharpLint.Core/Rules/Conventions/CyclomaticComplexity.fs	61:18	61:27	List	tier1	Killed
+src/FSharpLint.Core/Rules/Conventions/CyclomaticComplexity.fs	67:22	67:69	List	tier1.Tail	Killed
+src/FSharpLint.Core/Rules/Conventions/CyclomaticComplexity.fs	69:22	69:49	Format	$"{nameof(tier1)}"	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/CyclomaticComplexity.fs	110:41	110:53	List	rest	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/CyclomaticComplexity.fs	112:35	112:48	List	rest	Survived
+src/FSharpLint.Core/Rules/Conventions/CyclomaticComplexity.fs	114:31	114:52	List	expr2 :: rest	Killed
+src/FSharpLint.Core/Rules/Conventions/CyclomaticComplexity.fs	114:39	114:52	List	rest	Killed
+src/FSharpLint.Core/Rules/Conventions/CyclomaticComplexity.fs	116:31	116:43	List	rest	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/CyclomaticComplexity.fs	132:31	132:49	List	clauseExprs	Survived
+src/FSharpLint.Core/Rules/Conventions/CyclomaticComplexity.fs	132:31	132:49	List	rest	Killed
+src/FSharpLint.Core/Rules/Conventions/CyclomaticComplexity.fs	148:64	148:65	Numeric	1	Killed
+src/FSharpLint.Core/Rules/Conventions/CyclomaticComplexity.fs	153:24	153:25	Numeric	1	Killed
+src/FSharpLint.Core/Rules/Conventions/CyclomaticComplexity.fs	172:93	172:94	Numeric	1	Killed
+src/FSharpLint.Core/Rules/Conventions/CyclomaticComplexity.fs	181:59	181:60	Numeric	2	Killed
+src/FSharpLint.Core/Rules/Conventions/CyclomaticComplexity.fs	183:59	183:60	Numeric	2	Killed
+src/FSharpLint.Core/Rules/Conventions/CyclomaticComplexity.fs	207:41	207:59	List	fromStack	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/CyclomaticComplexity.fs	208:33	208:42	Empty	[]	Killed
+src/FSharpLint.Core/Rules/Conventions/DisallowShadowing.fs	34:56	34:78	List	expr2 :: rest	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/DisallowShadowing.fs	34:65	34:78	List	rest	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/DisallowShadowing.fs	37:59	37:71	List	rest	Survived
+src/FSharpLint.Core/Rules/Conventions/DisallowShadowing.fs	47:26	47:83	List	(pats |> List.map (fun pat -> (definitions, pat)))	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/DisallowShadowing.fs	47:26	47:83	List	rest	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/DisallowShadowing.fs	52:26	52:99	List	[ (definitionsExcludingLhs, lhs); (definitionsExcludingLhs, rhs) ]	Survived
+src/FSharpLint.Core/Rules/Conventions/DisallowShadowing.fs	52:26	52:99	List	rest	Survived
+src/FSharpLint.Core/Rules/Conventions/DisallowShadowing.fs	54:26	54:83	List	(pats |> List.map (fun pat -> (definitions, pat)))	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/DisallowShadowing.fs	54:26	54:83	List	rest	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/DisallowShadowing.fs	56:26	56:52	List	rest	Survived
+src/FSharpLint.Core/Rules/Conventions/DisallowShadowing.fs	61:26	61:52	List	rest	Killed
+src/FSharpLint.Core/Rules/Conventions/DisallowShadowing.fs	63:26	63:114	List	(fieldPats |> List.map (fun patPairField -> (definitions, patPairField.Pattern)))	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/DisallowShadowing.fs	63:26	63:114	List	rest	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/DisallowShadowing.fs	65:26	65:83	List	(pats |> List.map (fun pat -> (definitions, pat)))	Survived
+src/FSharpLint.Core/Rules/Conventions/DisallowShadowing.fs	65:26	65:83	List	rest	Survived
+src/FSharpLint.Core/Rules/Conventions/DisallowShadowing.fs	67:26	67:52	List	rest	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/DisallowShadowing.fs	79:39	79:58	StringMethod	name.EndsWith '_'	Killed
+src/FSharpLint.Core/Rules/Conventions/DiscourageStringInterpolationWithStringFormat.fs	12:33	12:34	Numeric	1	Killed
+src/FSharpLint.Core/Rules/Conventions/DiscourageStringInterpolationWithStringFormat.fs	12:70	12:71	Numeric	2	Killed
+src/FSharpLint.Core/Rules/Conventions/DiscourageStringInterpolationWithStringFormat.fs	22:130	22:131	Numeric	3	Killed
+src/FSharpLint.Core/Rules/Conventions/EnsureTailCallDiagnosticsInRecursiveFunctions.fs	21:25	21:32	Format	"%s%s"	Survived
+src/FSharpLint.Core/Rules/Conventions/EnsureTailCallDiagnosticsInRecursiveFunctions.fs	23:17	23:24	Empty	""	Survived
+src/FSharpLint.Core/Rules/Conventions/FailwithBadUsage.fs	41:42	41:89	Format	$"%s{failwithKeyword}%s{failwithErrorMessage}"	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/FailwithBadUsage.fs	43:40	43:102	Format	$"%s{failwithErrorMessage}%s{param}"	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/FavourConsistentThis.fs	24:37	24:38	Numeric	3	Killed
+src/FSharpLint.Core/Rules/Conventions/FavourConsistentThis.fs	34:21	34:26	Empty	[||]	Killed
+src/FSharpLint.Core/Rules/Conventions/FavourNamedMembers.fs	23:13	23:19	Empty	[]	Killed
+src/FSharpLint.Core/Rules/Conventions/FavourNamedMembers.fs	32:27	32:28	Numeric	2	Killed
+src/FSharpLint.Core/Rules/Conventions/FavourNamedMembers.fs	32:48	32:49	Numeric	2	Killed
+src/FSharpLint.Core/Rules/Conventions/FavourNestedFunctions.fs	33:9	33:12	Empty	[]	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/FavourNestedFunctions.fs	35:32	35:78	List	acc	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/FavourNestedFunctions.fs	35:32	35:78	List	collectBindings (List.singleton binding)	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/FavourNestedFunctions.fs	37:32	37:109	List	acc	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/FavourNestedFunctions.fs	37:32	37:109	List	collectBindings ((Option.toList getMember) @ (Option.toList setMember))	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/FavourNestedFunctions.fs	37:49	37:102	List	(Option.toList getMember)	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/FavourNestedFunctions.fs	37:49	37:102	List	(Option.toList setMember)	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/FavourNestedFunctions.fs	39:32	39:62	List	acc	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/FavourNestedFunctions.fs	39:32	39:62	List	collectBindings bindings	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/FavourNestedFunctions.fs	41:36	41:50	List	members	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/FavourNestedFunctions.fs	41:36	41:50	List	rest	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/FavourNestedFunctions.fs	77:38	77:91	List	(Option.toList getMember)	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/FavourNestedFunctions.fs	77:38	77:91	List	(Option.toList setMember)	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/FavourNestedFunctions.fs	134:69	134:70	Numeric	2	Killed
+src/FSharpLint.Core/Rules/Conventions/FavourNonMutablePropertyInitialization.fs	15:33	15:61	List	classInstances	Killed
+src/FSharpLint.Core/Rules/Conventions/FavourNonMutablePropertyInitialization.fs	16:12	16:26	Empty	[]	Killed
+src/FSharpLint.Core/Rules/Conventions/FavourNonMutablePropertyInitialization.fs	40:21	40:64	List	instanceMethodCalls	Killed
+src/FSharpLint.Core/Rules/Conventions/FavourNonMutablePropertyInitialization.fs	40:34	40:35	Numeric	1	Killed
+src/FSharpLint.Core/Rules/Conventions/FavourNonMutablePropertyInitialization.fs	41:24	41:43	Empty	[]	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/FavourNonMutablePropertyInitialization.fs	42:20	42:39	Empty	[]	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/FavourNonMutablePropertyInitialization.fs	43:16	43:35	Empty	[]	Survived
+src/FSharpLint.Core/Rules/Conventions/FavourSingleton.fs	25:42	25:43	Numeric	2	Survived
+src/FSharpLint.Core/Rules/Conventions/FavourStaticEmptyFields.fs	51:46	51:63	List	tail	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/FavourStaticEmptyFields.fs	53:46	53:63	List	tail	Killed
+src/FSharpLint.Core/Rules/Conventions/FavourStaticEmptyFields.fs	55:46	55:58	List	tail	Killed
+src/FSharpLint.Core/Rules/Conventions/FavourStaticEmptyFields.fs	67:46	67:58	List	tail	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/FavourStaticEmptyFields.fs	85:13	85:24	Empty	[||]	Killed
+src/FSharpLint.Core/Rules/Conventions/FunctionReimplementation/CanBeReplacedWithComposition.fs	40:21	40:55	List	calledFunctionIdents	Killed
+src/FSharpLint.Core/Rules/Conventions/FunctionReimplementation/CanBeReplacedWithComposition.fs	48:22	48:56	List	calledFunctionIdents	Killed
+src/FSharpLint.Core/Rules/Conventions/FunctionReimplementation/ReimplementsFunction.fs	31:101	31:109	Format	"%s"	Killed
+src/FSharpLint.Core/Rules/Conventions/Naming/AvoidTooShortNames.fs	12:35	12:60	StringMethod	identifier.EndsWith '_'	Survived
+src/FSharpLint.Core/Rules/Conventions/Naming/AvoidTooShortNames.fs	17:13	17:16	Empty	[||]	Killed
+src/FSharpLint.Core/Rules/Conventions/Naming/AvoidTooShortNames.fs	26:54	26:68	List	tail	Killed
+src/FSharpLint.Core/Rules/Conventions/Naming/AvoidTooShortNames.fs	29:57	29:66	List	tail	Killed
+src/FSharpLint.Core/Rules/Conventions/Naming/AvoidTooShortNames.fs	85:25	85:31	Empty	[||]	Killed
+src/FSharpLint.Core/Rules/Conventions/Naming/InternalValuesNames.fs	20:74	20:75	Numeric	2	Killed
+src/FSharpLint.Core/Rules/Conventions/Naming/MemberNames.fs	14:36	14:65	StringMethod	ident.idText.EndsWith "op_"	Killed
+src/FSharpLint.Core/Rules/Conventions/Naming/MemberNames.fs	28:43	28:44	Numeric	4	Survived
+src/FSharpLint.Core/Rules/Conventions/Naming/PrivateValuesNames.fs	20:74	20:75	Numeric	2	Killed
+src/FSharpLint.Core/Rules/Conventions/Naming/PublicValuesNames.fs	18:17	18:45	StringMethod	ident.idText.EndsWith("|")	Survived
+src/FSharpLint.Core/Rules/Conventions/Naming/PublicValuesNames.fs	24:74	24:75	Numeric	2	Survived
+src/FSharpLint.Core/Rules/Conventions/Naming/SimpleAsyncComplementaryHelpers.fs	35:68	35:82	List	acc	Killed
+src/FSharpLint.Core/Rules/Conventions/Naming/SimpleAsyncComplementaryHelpers.fs	35:68	35:82	List	bindings	Killed
+src/FSharpLint.Core/Rules/Conventions/Naming/SimpleAsyncComplementaryHelpers.fs	36:89	36:106	List	innerDecls	Survived
+src/FSharpLint.Core/Rules/Conventions/Naming/SimpleAsyncComplementaryHelpers.fs	36:89	36:106	List	rest	Survived
+src/FSharpLint.Core/Rules/Conventions/Naming/SimpleAsyncComplementaryHelpers.fs	37:13	37:16	Empty	[]	Killed
+src/FSharpLint.Core/Rules/Conventions/Naming/SimpleAsyncComplementaryHelpers.fs	51:28	51:32	Empty	""	Killed
+src/FSharpLint.Core/Rules/Conventions/Naming/SimpleAsyncComplementaryHelpers.fs	52:33	52:52	Format	"%A"	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/Naming/SimpleAsyncComplementaryHelpers.fs	59:25	59:63	StringMethod	asyncSuffixOrPrefix	Killed
+src/FSharpLint.Core/Rules/Conventions/Naming/SimpleAsyncComplementaryHelpers.fs	59:25	59:63	StringMethod	asyncSuffixOrPrefix.ToUpperInvariant()	Killed
+src/FSharpLint.Core/Rules/Conventions/Naming/SimpleAsyncComplementaryHelpers.fs	61:25	61:44	Empty	""	Killed
+src/FSharpLint.Core/Rules/Conventions/Naming/SimpleAsyncComplementaryHelpers.fs	65:76	65:77	Numeric	1	Killed
+src/FSharpLint.Core/Rules/Conventions/Naming/SimpleAsyncComplementaryHelpers.fs	65:103	65:104	Numeric	2	Killed
+src/FSharpLint.Core/Rules/Conventions/Naming/SimpleAsyncComplementaryHelpers.fs	67:25	67:36	Empty	""	Killed
+src/FSharpLint.Core/Rules/Conventions/Naming/SimpleAsyncComplementaryHelpers.fs	71:35	71:51	Format	$"{str}"	Killed
+src/FSharpLint.Core/Rules/Conventions/Naming/SimpleAsyncComplementaryHelpers.fs	85:35	85:52	Format	$"{str}"	Killed
+src/FSharpLint.Core/Rules/Conventions/Naming/SimpleAsyncComplementaryHelpers.fs	158:33	158:39	Format	"%s"	Killed
+src/FSharpLint.Core/Rules/Conventions/Naming/SimpleAsyncComplementaryHelpers.fs	172:84	172:85	Numeric	1	Killed
+src/FSharpLint.Core/Rules/Conventions/Naming/SimpleAsyncComplementaryHelpers.fs	178:55	178:56	Numeric	1	Killed
+src/FSharpLint.Core/Rules/Conventions/Naming/SimpleAsyncComplementaryHelpers.fs	193:54	193:97	StringMethod	StringComparison.InvariantCulture	Killed
+src/FSharpLint.Core/Rules/Conventions/Naming/SynchronousFunctionNames.fs	25:58	25:59	Numeric	1	Killed
+src/FSharpLint.Core/Rules/Conventions/Naming/SynchronousFunctionNames.fs	29:77	29:78	Numeric	1	Killed
+src/FSharpLint.Core/Rules/Conventions/Naming/SynchronousFunctionNames.fs	29:109	29:110	Numeric	2	Killed
+src/FSharpLint.Core/Rules/Conventions/Naming/SynchronousFunctionNames.fs	31:21	31:37	Empty	""	Killed
+src/FSharpLint.Core/Rules/Conventions/Naming/SynchronousFunctionNames.fs	34:51	34:52	Numeric	1	Killed
+src/FSharpLint.Core/Rules/Conventions/NestedStatements.fs	17:60	17:91	StringMethod	ident.idText.EndsWith("_arg")	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/NestedStatements.fs	56:28	56:29	Numeric	1	Survived
+src/FSharpLint.Core/Rules/Conventions/NestedStatements.fs	62:32	62:33	Numeric	1	Killed
+src/FSharpLint.Core/Rules/Conventions/NestedStatements.fs	135:21	135:22	Numeric	1	Killed
+src/FSharpLint.Core/Rules/Conventions/NoMutatorFunctions.fs	77:16	77:50	StringMethod	definition.StartsWith wildcardSuffix	Killed
+src/FSharpLint.Core/Rules/Conventions/NoMutatorFunctions.fs	78:46	78:47	Numeric	1	Killed
+src/FSharpLint.Core/Rules/Conventions/NoMutatorFunctions.fs	96:49	96:80	StringMethod	entity.FullName.IndexOf '`'	Survived
+src/FSharpLint.Core/Rules/Conventions/NoMutatorFunctions.fs	98:55	98:56	Numeric	1	Killed
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	95:39	95:57	List	rest	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	97:39	97:71	List	rvalueExpr :: rest	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	97:53	97:71	List	rest	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	99:39	99:59	List	argExprs	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	99:39	99:66	List	funcExpr :: argExprs	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	99:39	99:66	List	rest	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	101:39	101:83	List	(Option.toList objExprOpt)	Killed
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	101:39	101:83	List	argExprs @ rest	Killed
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	101:68	101:83	List	argExprs	Killed
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	101:68	101:83	List	rest	Killed
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	103:39	103:54	List	rest	Survived
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	105:39	105:83	List	[ startExpr; limitExpr; consumeExpr ]	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	105:39	105:83	List	rest	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	107:39	107:54	List	argExprs	Survived
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	107:39	107:54	List	rest	Survived
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	109:39	109:70	List	Option.toList objExprOpt	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	109:39	109:70	List	rest	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	111:39	111:83	List	Option.toList objExprOpt	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	111:39	111:83	List	valueExpr :: rest	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	111:66	111:83	List	rest	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	113:39	113:79	List	[ guardExpr; thenExpr; elseExpr ]	Survived
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	113:39	113:79	List	rest	Survived
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	115:39	115:55	List	rest	Survived
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	117:39	117:70	List	bodyExpr :: rest	Killed
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	117:54	117:70	List	rest	Survived
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	122:39	122:70	List	bindingExprs	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	122:39	122:70	List	bodyExpr :: rest	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	122:54	122:70	List	rest	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	124:39	124:54	List	argExprs	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	124:39	124:54	List	rest	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	126:39	126:63	List	rest	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	128:39	128:54	List	argExprs	Survived
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	128:39	128:54	List	rest	Survived
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	130:39	130:54	List	argExprs	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	130:39	130:54	List	rest	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	132:39	132:54	List	argExprs	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	132:39	132:54	List	rest	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	134:39	134:54	List	argExprs	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	134:39	134:54	List	rest	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	136:39	136:54	List	argExprs	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	136:39	136:54	List	rest	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	138:39	138:57	List	rest	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	140:40	140:71	List	Option.toList objExprOpt	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	140:40	140:71	List	rest	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	142:39	142:54	List	rest	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	144:39	144:81	List	Option.toList objExprOpt	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	144:39	144:81	List	argExpr :: rest	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	144:66	144:81	List	rest	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	146:39	146:70	List	secondExpr :: rest	Survived
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	146:52	146:70	List	rest	Killed
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	148:39	148:71	List	finalizeExpr :: rest	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	148:51	148:71	List	rest	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	150:39	150:68	List	catchExpr :: rest	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	150:51	150:68	List	rest	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	152:39	152:56	List	rest	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	156:39	156:74	List	decisionTargetExprs	Survived
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	156:39	156:81	List	decisionExpr :: decisionTargetExprs	Survived
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	156:39	156:81	List	rest	Survived
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	158:39	158:65	List	decisionTargetExprs	Survived
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	158:39	158:65	List	rest	Survived
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	160:39	160:55	List	rest	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	162:39	162:54	List	rest	Survived
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	164:39	164:69	List	valueExpr :: rest	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	164:52	164:69	List	rest	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	166:39	166:56	List	rest	Survived
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	168:39	168:56	List	rest	Survived
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	170:39	170:56	List	rest	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	179:39	179:60	List	exprs	Survived
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	179:39	179:67	List	baseCallExpr :: exprs	Survived
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	179:39	179:67	List	rest	Survived
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	181:39	181:54	List	argExprs	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	181:39	181:54	List	rest	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	183:39	183:56	List	rest	Survived
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	185:39	185:68	List	bodyExpr :: rest	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	185:52	185:68	List	rest	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	193:13	193:16	Empty	[]	Killed
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	197:33	197:48	List	rest	Killed
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	197:33	197:48	List	subDecls	Killed
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	199:29	199:40	List	acc	Killed
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	205:83	205:84	Numeric	1	Killed
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	232:69	232:70	Numeric	1	Killed
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	329:67	329:101	Format	$"{nameof(nameSegments)}"	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs	333:79	333:80	Numeric	1	Killed
+src/FSharpLint.Core/Rules/Conventions/NumberOfItems/MaxNumberOfBooleanOperatorsInCondition.fs	19:48	19:60	List	rest	Survived
+src/FSharpLint.Core/Rules/Conventions/NumberOfItems/MaxNumberOfBooleanOperatorsInCondition.fs	21:42	21:54	List	rest	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/NumberOfItems/MaxNumberOfBooleanOperatorsInCondition.fs	23:38	23:59	List	expr2 :: rest	Killed
+src/FSharpLint.Core/Rules/Conventions/NumberOfItems/MaxNumberOfBooleanOperatorsInCondition.fs	23:46	23:59	List	rest	Killed
+src/FSharpLint.Core/Rules/Conventions/NumberOfItems/MaxNumberOfBooleanOperatorsInCondition.fs	25:38	25:50	List	rest	Killed
+src/FSharpLint.Core/Rules/Conventions/NumberOfItems/MaxNumberOfBooleanOperatorsInCondition.fs	37:62	37:63	Numeric	1	Killed
+src/FSharpLint.Core/Rules/Conventions/NumberOfItems/MaxNumberOfMembers.fs	29:79	29:90	Empty	[]	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/NumberOfItems/MaxNumberOfMembers.fs	47:43	47:79	List	Option.toList implicitCtor	Survived
+src/FSharpLint.Core/Rules/Conventions/NumberOfItems/MaxNumberOfMembers.fs	47:43	47:79	List	members	Survived
+src/FSharpLint.Core/Rules/Conventions/RecursiveAsyncFunction.fs	60:17	60:25	Empty	[]	Killed
+src/FSharpLint.Core/Rules/Conventions/RecursiveAsyncFunction.fs	62:17	62:25	Empty	[]	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/RecursiveAsyncFunction.fs	65:26	65:27	Equality	<>	Killed
+src/FSharpLint.Core/Rules/Conventions/RecursiveAsyncFunction.fs	73:39	73:40	Numeric	6	Killed
+src/FSharpLint.Core/Rules/Conventions/RedundantNewKeyword.fs	42:44	42:64	StringMethod	fromText	Survived
+src/FSharpLint.Core/Rules/Conventions/RedundantNewKeyword.fs	42:44	42:64	StringMethod	fromText.TrimEnd()	Survived
+src/FSharpLint.Core/Rules/Conventions/RedundantNewKeyword.fs	43:37	43:86	StringMethod	withoutLeadingWhitespace.Substring(3)	Killed
+src/FSharpLint.Core/Rules/Conventions/RedundantNewKeyword.fs	43:37	43:86	StringMethod	withoutLeadingWhitespace.Substring(3).TrimEnd()	Killed
+src/FSharpLint.Core/Rules/Conventions/RedundantNewKeyword.fs	43:72	43:73	Numeric	4	Survived
+src/FSharpLint.Core/Rules/Conventions/SourceLength/MaxLinesInFile.fs	19:83	19:84	Numeric	1	NoCoverage
+src/FSharpLint.Core/Rules/Conventions/SourceLength/SourceLengthHelper.fs	24:61	24:62	Numeric	4	Survived
+src/FSharpLint.Core/Rules/Conventions/SourceLength/SourceLengthHelper.fs	31:40	31:52	List	stack	Killed
+src/FSharpLint.Core/Rules/Conventions/SourceLength/SourceLengthHelper.fs	35:29	35:92	List	getTopLevelBalancedPairs tail List.Empty	Killed
+src/FSharpLint.Core/Rules/Conventions/SourceLength/SourceLengthHelper.fs	56:17	56:23	Empty	""	Killed
+src/FSharpLint.Core/Rules/Conventions/SuggestUseAutoProperty.fs	119:48	119:74	Format	$"{memberName.idText}"	Killed
+src/FSharpLint.Core/Rules/Conventions/TypePrefixing.fs	36:130	36:155	Format	$"{typeName}{typeArgs}"	Killed
+src/FSharpLint.Core/Rules/Conventions/TypePrefixing.fs	58:134	58:158	Format	$"{typeArgs}{typeName}"	Killed
+src/FSharpLint.Core/Rules/Conventions/TypePrefixing.fs	76:130	76:146	Format	$"{typeArgs}"	Killed
+src/FSharpLint.Core/Rules/Formatting/PatternMatchFormatting/PatternMatchFormattingHelper.fs	18:29	18:30	Numeric	4	Survived
+src/FSharpLint.Core/Rules/Formatting/Spacing/ClassMemberSpacing.fs	21:26	21:27	Numeric	2	Survived
+src/FSharpLint.Core/Rules/Formatting/Spacing/ClassMemberSpacing.fs	22:26	22:27	Numeric	1	Survived
+src/FSharpLint.Core/Rules/Formatting/Spacing/ClassMemberSpacing.fs	26:67	26:68	Numeric	1	Killed
+src/FSharpLint.Core/Rules/Formatting/Spacing/ClassMemberSpacing.fs	27:77	27:78	Numeric	1	Survived
+src/FSharpLint.Core/Rules/Formatting/Spacing/ClassMemberSpacing.fs	47:39	47:75	List	Option.toList implicitCtor	Killed
+src/FSharpLint.Core/Rules/Formatting/Spacing/ClassMemberSpacing.fs	47:39	47:75	List	members	Survived
+src/FSharpLint.Core/Rules/Formatting/Spacing/ModuleDeclSpacing.fs	20:61	20:62	Numeric	2	Survived
+src/FSharpLint.Core/Rules/Formatting/Spacing/ModuleDeclSpacing.fs	20:68	20:69	Numeric	1	Survived
+src/FSharpLint.Core/Rules/Formatting/Spacing/ModuleDeclSpacing.fs	24:65	24:66	Numeric	1	Killed
+src/FSharpLint.Core/Rules/Formatting/Spacing/ModuleDeclSpacing.fs	25:75	25:76	Numeric	1	Survived
+src/FSharpLint.Core/Rules/Formatting/TupleFormatting/TupleFormattingHelper.fs	11:42	11:43	Numeric	2	Survived
+src/FSharpLint.Core/Rules/Formatting/TupleFormatting/TupleParentheses.fs	19:34	19:45	Format	$"{text}"	Killed
+src/FSharpLint.Core/Rules/Formatting/TypedItemSpacing.fs	29:39	29:40	Numeric	1	Killed
+src/FSharpLint.Core/Rules/Formatting/TypedItemSpacing.fs	29:42	29:43	Numeric	1	Killed
+src/FSharpLint.Core/Rules/Formatting/TypedItemSpacing.fs	30:41	30:42	Numeric	1	Killed
+src/FSharpLint.Core/Rules/Formatting/TypedItemSpacing.fs	30:44	30:45	Numeric	2	Killed
+src/FSharpLint.Core/Rules/Formatting/TypedItemSpacing.fs	31:43	31:44	Numeric	2	Killed
+src/FSharpLint.Core/Rules/Formatting/TypedItemSpacing.fs	31:46	31:47	Numeric	2	Killed
+src/FSharpLint.Core/Rules/Formatting/TypedItemSpacing.fs	32:17	32:18	Numeric	1	NoCoverage
+src/FSharpLint.Core/Rules/Formatting/TypedItemSpacing.fs	32:20	32:21	Numeric	1	NoCoverage
+src/FSharpLint.Core/Rules/Formatting/TypedItemSpacing.fs	38:55	38:56	Numeric	1	Killed
+src/FSharpLint.Core/Rules/Formatting/TypedItemSpacing.fs	51:44	51:66	StringMethod	otherText	Killed
+src/FSharpLint.Core/Rules/Formatting/TypedItemSpacing.fs	51:44	51:66	StringMethod	otherText.TrimStart(' ')	Killed
+src/FSharpLint.Core/Rules/Formatting/TypedItemSpacing.fs	52:43	52:66	StringMethod	typeText	Killed
+src/FSharpLint.Core/Rules/Formatting/TypedItemSpacing.fs	52:43	52:66	StringMethod	typeText.TrimEnd(' ')	Killed
+src/FSharpLint.Core/Rules/Formatting/TypedItemSpacing.fs	58:41	58:119	Format	$"{trimmedOtherText}{spacesBeforeString}{spacesAfterString}{trimmedTypeText}"	Killed
+src/FSharpLint.Core/Rules/Formatting/Typography/Indentation.fs	27:43	27:55	List	items	Killed
+src/FSharpLint.Core/Rules/Formatting/Typography/Indentation.fs	29:18	29:30	List	items	Killed
+src/FSharpLint.Core/Rules/Formatting/Typography/Indentation.fs	40:10	40:45	List	relativeOverrides	Killed
+src/FSharpLint.Core/Rules/Formatting/Typography/Indentation.fs	46:26	46:39	List	acc	Killed
+src/FSharpLint.Core/Rules/Formatting/Typography/Indentation.fs	51:27	51:37	Empty	[]	NoCoverage
+src/FSharpLint.Core/Rules/Formatting/Typography/Indentation.fs	54:13	54:16	Empty	[]	Killed
+src/FSharpLint.Core/Rules/Formatting/Typography/Indentation.fs	152:28	152:44	StringMethod	line	Killed
+src/FSharpLint.Core/Rules/Formatting/Typography/Indentation.fs	152:28	152:44	StringMethod	line.TrimEnd()	Killed
+src/FSharpLint.Core/Rules/Formatting/Typography/Indentation.fs	154:71	154:72	Numeric	1	Killed
+src/FSharpLint.Core/Rules/Formatting/Typography/Indentation.fs	156:8	156:40	StringMethod	lineTrimmedStart.EndsWith "//"	Survived
+src/FSharpLint.Core/Rules/Formatting/Typography/Indentation.fs	156:44	156:76	StringMethod	lineTrimmedStart.EndsWith "(*"	Survived
+src/FSharpLint.Core/Rules/Formatting/Typography/Indentation.fs	173:75	173:76	Numeric	1	Killed
+src/FSharpLint.Core/Rules/Formatting/Typography/Indentation.fs	185:47	185:48	Numeric	1	Killed
+src/FSharpLint.Core/Rules/Formatting/Typography/NoTabCharacters.fs	16:13	16:38	List	current	Survived
+src/FSharpLint.Core/Rules/Formatting/Typography/NoTabCharacters.fs	18:13	18:20	Empty	[]	Survived
+src/FSharpLint.Core/Rules/Formatting/Typography/NoTabCharacters.fs	24:22	24:45	StringMethod	args.Line.LastIndexOf('\\t')	Survived
+src/FSharpLint.Core/Rules/Formatting/Typography/TrailingNewLineInFile.fs	10:27	10:58	StringMethod	args.FileContent.StartsWith("\\n")	Killed
+src/FSharpLint.Core/Rules/Formatting/Typography/TrailingNewLineInFile.fs	11:50	11:51	Numeric	1	Killed
+src/FSharpLint.Core/Rules/Formatting/Typography/TrailingWhitespaceOnLine.fs	25:23	25:24	Equality	<>	Survived
+src/FSharpLint.Core/Rules/Formatting/Typography/TrailingWhitespaceOnLine.fs	30:26	30:39	StringMethod	str	Killed
+src/FSharpLint.Core/Rules/Formatting/Typography/TrailingWhitespaceOnLine.fs	30:26	30:39	StringMethod	str.TrimStart()	Killed
+src/FSharpLint.Core/Rules/Formatting/Typography/TrailingWhitespaceOnLine.fs	32:30	32:43	StringMethod	str	Killed
+src/FSharpLint.Core/Rules/Formatting/Typography/TrailingWhitespaceOnLine.fs	32:30	32:43	StringMethod	str.TrimStart()	Killed
+src/FSharpLint.Core/Rules/Formatting/Typography/TrailingWhitespaceOnLine.fs	35:50	35:51	Numeric	2	Killed
+src/FSharpLint.Core/Rules/Formatting/Typography/TrailingWhitespaceOnLine.fs	39:13	39:26	StringMethod	str	Killed
+src/FSharpLint.Core/Rules/Formatting/Typography/TrailingWhitespaceOnLine.fs	39:13	39:26	StringMethod	str.TrimStart()	Killed
+src/FSharpLint.Core/Rules/Formatting/Typography/TrailingWhitespaceOnLine.fs	46:46	46:60	StringMethod	line	Killed
+src/FSharpLint.Core/Rules/Formatting/Typography/TrailingWhitespaceOnLine.fs	46:46	46:60	StringMethod	line.TrimStart()	Killed
+src/FSharpLint.Core/Rules/Hints/HintMatcher.fs	67:81	67:82	Numeric	1	NoCoverage
+src/FSharpLint.Core/Rules/Hints/HintMatcher.fs	78:44	78:45	Numeric	4	NoCoverage
+src/FSharpLint.Core/Rules/Hints/HintMatcher.fs	79:40	79:41	Numeric	3	Survived
+src/FSharpLint.Core/Rules/Hints/HintMatcher.fs	81:57	81:58	Numeric	2	Killed
+src/FSharpLint.Core/Rules/Hints/HintMatcher.fs	88:62	88:63	Numeric	4	Survived
+src/FSharpLint.Core/Rules/Hints/HintMatcher.fs	89:41	89:42	Numeric	3	Survived
+src/FSharpLint.Core/Rules/Hints/HintMatcher.fs	93:34	93:35	Numeric	2	Killed
+src/FSharpLint.Core/Rules/Hints/HintMatcher.fs	183:53	183:72	List	asyncLhs	Killed
+src/FSharpLint.Core/Rules/Hints/HintMatcher.fs	183:53	183:72	List	asyncRhs	Killed
+src/FSharpLint.Core/Rules/Hints/HintMatcher.fs	324:65	324:98	StringMethod	identifier.idText.EndsWith("_")	Survived
+src/FSharpLint.Core/Rules/Hints/HintMatcher.fs	528:36	528:47	Format	$"{value}"	NoCoverage
+src/FSharpLint.Core/Rules/Hints/HintMatcher.fs	530:36	530:47	Format	$"{value}"	NoCoverage
+src/FSharpLint.Core/Rules/Hints/HintMatcher.fs	531:37	531:49	Format	$"{value}"	NoCoverage
+src/FSharpLint.Core/Rules/Hints/HintMatcher.fs	532:37	532:48	Format	$"{value}"	NoCoverage
+src/FSharpLint.Core/Rules/Hints/HintMatcher.fs	533:37	533:49	Format	$"{value}"	NoCoverage
+src/FSharpLint.Core/Rules/Hints/HintMatcher.fs	534:35	534:47	Format	$"{value}"	NoCoverage
+src/FSharpLint.Core/Rules/Hints/HintMatcher.fs	536:35	536:47	Format	$"{value}"	NoCoverage
+src/FSharpLint.Core/Rules/Hints/HintMatcher.fs	537:38	537:49	Format	$"{value}"	NoCoverage
+src/FSharpLint.Core/Rules/Hints/HintMatcher.fs	539:36	539:47	Format	$"{value}"	NoCoverage
+src/FSharpLint.Core/Rules/Hints/HintMatcher.fs	540:37	540:48	Format	$"{value}"	NoCoverage
+src/FSharpLint.Core/Rules/Hints/HintMatcher.fs	541:37	541:51	Format	$"{value}"	NoCoverage
+src/FSharpLint.Core/Rules/Hints/HintMatcher.fs	558:33	558:117	Format	$"{expression.ToString()}"	NoCoverage
+src/FSharpLint.Core/Rules/Hints/HintMatcher.fs	582:44	582:55	Empty	""	Killed
+src/FSharpLint.Core/Rules/Hints/HintMatcher.fs	597:25	597:40	Format	$"%s{each}"	Killed
+src/FSharpLint.Core/Rules/Hints/HintMatcher.fs	599:25	599:29	Empty	""	Killed
+src/FSharpLint.Core/Rules/Hints/HintMatcher.fs	604:17	604:104	Format	$"{toString (HintExpr leftHint)}{opToString operator}{toString (HintExpr rightHint)}"	Killed
+src/FSharpLint.Core/Rules/Hints/HintMatcher.fs	606:17	606:81	Format	$"{toString (HintPat leftHint)}{toString (HintPat rightHint)}"	Survived
+src/FSharpLint.Core/Rules/Hints/HintMatcher.fs	608:17	608:82	Format	$"{toString (HintPat leftHint)}{toString (HintPat rightHint)}"	Survived
+src/FSharpLint.Core/Rules/Hints/HintMatcher.fs	613:57	613:88	Format	$"{toString (HintExpr hint)}"	Killed
+src/FSharpLint.Core/Rules/Hints/HintMatcher.fs	614:53	614:83	Format	$"{toString (HintPat hint)}"	NoCoverage
+src/FSharpLint.Core/Rules/Hints/HintMatcher.fs	616:17	616:161	Format	$"{lambdaArgumentsToString config.Replace config.ParentAstNode config.Args config.MatchedVariables arguments}{toString (HintExpr body)}"	Killed
+src/FSharpLint.Core/Rules/Hints/HintMatcher.fs	634:17	634:81	Format	$"{toString (HintExpr cond)}{toString (HintExpr expr)}"	NoCoverage
+src/FSharpLint.Core/Rules/Hints/HintMatcher.fs	636:17	636:112	Format	$"{toString (HintExpr cond)}{toString (HintExpr expr)}{toString (HintExpr elseExpr)}"	Killed
+src/FSharpLint.Core/Rules/Hints/HintMatcher.fs	638:17	638:51	Format	$"{toString (HintExpr expr)}"	Killed
+src/FSharpLint.Core/Rules/Hints/HintMatcher.fs	641:149	641:159	Format	$"{str}"	Killed
+src/FSharpLint.Core/Rules/Hints/HintMatcher.fs	642:14	642:17	Empty	""	Killed
+src/FSharpLint.Core/Rules/Hints/HintMatcher.fs	679:23	679:24	Numeric	1	Killed
+src/FSharpLint.Core/Rules/Hints/HintMatcher.fs	804:42	804:64	List	typeChecks	Killed
+src/FSharpLint.Core/Rules/Hints/HintsHelper.fs	38:99	38:100	Numeric	1	Killed
+src/FSharpLint.Core/Rules/Identifiers.fs	8:36	8:37	Numeric	2	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	9:35	9:36	Numeric	3	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	10:35	10:36	Numeric	4	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	11:47	11:48	Numeric	5	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	12:49	12:50	Numeric	6	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	13:48	13:49	Numeric	7	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	14:52	14:53	Numeric	8	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	15:36	15:37	Numeric	9	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	16:37	16:38	Numeric	10	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	17:35	17:37	Numeric	11	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	18:32	18:34	Numeric	12	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	19:45	19:47	Numeric	13	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	20:41	20:43	Numeric	14	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	21:38	21:40	Numeric	15	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	22:35	22:37	Numeric	16	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	23:45	23:47	Numeric	17	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	24:42	24:44	Numeric	18	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	25:44	25:46	Numeric	19	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	26:46	26:48	Numeric	20	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	27:45	27:47	Numeric	21	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	28:65	28:67	Numeric	22	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	29:43	29:45	Numeric	23	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	30:48	30:50	Numeric	24	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	31:34	31:36	Numeric	25	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	32:37	32:39	Numeric	26	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	33:35	33:37	Numeric	27	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	34:40	34:42	Numeric	28	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	35:37	35:39	Numeric	29	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	36:35	36:37	Numeric	30	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	37:35	37:37	Numeric	31	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	38:33	38:35	Numeric	32	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	39:34	39:36	Numeric	33	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	40:34	40:36	Numeric	34	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	41:39	41:41	Numeric	35	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	42:47	42:49	Numeric	36	Killed
+src/FSharpLint.Core/Rules/Identifiers.fs	43:33	43:35	Numeric	37	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	44:33	44:35	Numeric	38	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	45:28	45:30	Numeric	39	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	46:35	46:37	Numeric	40	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	47:33	47:35	Numeric	41	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	48:34	48:36	Numeric	42	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	49:30	49:32	Numeric	43	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	50:31	50:33	Numeric	44	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	51:33	51:35	Numeric	45	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	52:30	52:32	Numeric	46	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	53:33	53:35	Numeric	47	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	54:35	54:37	Numeric	48	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	55:37	55:39	Numeric	49	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	56:36	56:38	Numeric	50	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	58:42	58:44	Numeric	52	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	59:48	59:50	Numeric	53	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	60:37	60:39	Numeric	54	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	61:57	61:59	Numeric	55	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	62:42	62:44	Numeric	56	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	63:45	63:47	Numeric	57	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	64:33	64:35	Numeric	58	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	65:35	65:37	Numeric	59	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	66:30	66:32	Numeric	60	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	67:38	67:40	Numeric	61	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	68:43	68:45	Numeric	62	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	69:33	69:35	Numeric	63	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	70:40	70:42	Numeric	64	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	71:34	71:36	Numeric	65	Killed
+src/FSharpLint.Core/Rules/Identifiers.fs	72:24	72:26	Numeric	66	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	73:37	73:39	Numeric	67	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	74:37	74:39	Numeric	68	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	75:38	75:40	Numeric	69	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	76:36	76:38	Numeric	70	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	77:36	77:38	Numeric	71	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	78:39	78:41	Numeric	72	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	79:35	79:37	Numeric	73	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	80:32	80:34	Numeric	74	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	81:39	81:41	Numeric	75	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	82:37	82:39	Numeric	76	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	83:42	83:44	Numeric	77	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	84:42	84:44	Numeric	78	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	85:46	85:48	Numeric	79	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	86:41	86:43	Numeric	80	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	87:40	87:42	Numeric	81	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	88:38	88:40	Numeric	82	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	89:49	89:51	Numeric	83	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	90:37	90:39	Numeric	84	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	91:57	91:59	Numeric	85	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	92:64	92:66	Numeric	86	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	93:34	93:36	Numeric	87	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	94:55	94:57	Numeric	88	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	95:50	95:52	Numeric	89	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	96:34	96:36	Numeric	90	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	97:51	97:53	Numeric	91	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	98:40	98:42	Numeric	92	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	99:36	99:38	Numeric	93	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	100:64	100:66	Numeric	94	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	101:37	101:39	Numeric	95	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	102:43	102:45	Numeric	96	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	103:44	103:46	Numeric	97	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	104:50	104:52	Numeric	98	Survived
+src/FSharpLint.Core/Rules/Identifiers.fs	105:37	105:39	Numeric	99	Survived
+src/FSharpLint.Core/Rules/NamingHelper.fs	28:22	28:43	StringMethod	ident.idText	NoCoverage
+src/FSharpLint.Core/Rules/NamingHelper.fs	42:48	42:49	Numeric	1	Killed
+src/FSharpLint.Core/Rules/NamingHelper.fs	43:48	43:49	Numeric	2	Killed
+src/FSharpLint.Core/Rules/NamingHelper.fs	58:23	58:24	Numeric	1	Killed
+src/FSharpLint.Core/Rules/NamingHelper.fs	80:56	80:70	StringMethod	part	Killed
+src/FSharpLint.Core/Rules/NamingHelper.fs	80:56	80:70	StringMethod	part.ToUpper()	Killed
+src/FSharpLint.Core/Rules/NamingHelper.fs	82:56	82:70	StringMethod	part	NoCoverage
+src/FSharpLint.Core/Rules/NamingHelper.fs	82:56	82:70	StringMethod	part.ToLower()	NoCoverage
+src/FSharpLint.Core/Rules/NamingHelper.fs	102:35	102:59	StringMethod	identifier	Killed
+src/FSharpLint.Core/Rules/NamingHelper.fs	102:35	102:59	StringMethod	identifier.TrimEnd '_'	Killed
+src/FSharpLint.Core/Rules/NamingHelper.fs	103:41	103:42	Numeric	1	Killed
+src/FSharpLint.Core/Rules/NamingHelper.fs	104:48	104:49	Numeric	1	Killed
+src/FSharpLint.Core/Rules/NamingHelper.fs	107:35	107:59	StringMethod	identifier	Killed
+src/FSharpLint.Core/Rules/NamingHelper.fs	107:35	107:59	StringMethod	identifier.TrimEnd '_'	Killed
+src/FSharpLint.Core/Rules/NamingHelper.fs	108:41	108:42	Numeric	1	Killed
+src/FSharpLint.Core/Rules/NamingHelper.fs	109:48	109:49	Numeric	1	Killed
+src/FSharpLint.Core/Rules/NamingHelper.fs	164:54	164:85	StringMethod	identifierString	Killed
+src/FSharpLint.Core/Rules/NamingHelper.fs	164:54	164:85	StringMethod	identifierString.TrimEnd('_')	Killed
+src/FSharpLint.Core/Rules/NamingHelper.fs	168:54	168:85	StringMethod	identifierString.EndsWith '_'	Killed
+src/FSharpLint.Core/Rules/NamingHelper.fs	168:89	168:118	StringMethod	identifierString.StartsWith '_'	Killed
+src/FSharpLint.Core/Rules/NamingHelper.fs	186:21	186:55	StringMethod	identifierString.EndsWith prefix	Killed
+src/FSharpLint.Core/Rules/NamingHelper.fs	190:21	190:53	StringMethod	identifierString.StartsWith suffix	Survived
+src/FSharpLint.Core/Rules/NamingHelper.fs	242:97	242:121	StringMethod	identifierSegment	Survived
+src/FSharpLint.Core/Rules/NamingHelper.fs	261:16	261:17	Numeric	1	Timeout
+src/FSharpLint.Core/Rules/NamingHelper.fs	308:20	308:38	Format	$"{name}"	Survived
+src/FSharpLint.Core/Rules/NamingHelper.fs	366:49	366:50	Numeric	1	Survived
+src/FSharpLint.Core/Rules/NamingHelper.fs	483:18	483:106	StringMethod	name.idText.EndsWith(asyncSuffixOrPrefix, StringComparison.InvariantCultureIgnoreCase)	Killed
+src/FSharpLint.Core/Rules/NamingHelper.fs	483:62	483:105	StringMethod	StringComparison.InvariantCulture	Killed
+src/FSharpLint.Core/Rules/NamingHelper.fs	485:18	485:58	StringMethod	name.idText.StartsWith asyncSuffixOrPrefix	Killed
+src/FSharpLint.Core/Rules/NamingHelper.fs	507:25	507:70	StringMethod	name.EndsWith "System.Threading.Tasks.Task"	Killed
+src/FSharpLint.Core/Rules/Smells/NoAsyncRunSynchronouslyInLibrary.fs	96:9	96:38	StringMethod	args.FilePath.StartsWith ".fsx"	Killed
+src/FSharpLint.Core/Rules/Smells/RaiseWithTooManyArguments/FailwithWithSingleArgument.fs	5:84	5:85	Numeric	2	Killed
+src/FSharpLint.Core/Rules/Smells/RaiseWithTooManyArguments/InvalidArgWithTwoArguments.fs	5:86	5:87	Numeric	3	Killed
+src/FSharpLint.Core/Rules/Smells/RaiseWithTooManyArguments/InvalidOpWithSingleArgument.fs	5:85	5:86	Numeric	2	Killed
+src/FSharpLint.Core/Rules/Smells/RaiseWithTooManyArguments/NullArgWithSingleArgument.fs	5:83	5:84	Numeric	2	Killed
+src/FSharpLint.Core/Rules/Smells/RaiseWithTooManyArguments/RaiseWithSingleArgument.fs	5:81	5:82	Numeric	2	Killed
+src/FSharpLint.Core/Rules/Smells/UsedUnderscorePrefixedElements.fs	15:25	15:26	Numeric	1	Survived
+src/FSharpLint.Core/Rules/Smells/UsedUnderscorePrefixedElements.fs	21:24	21:54	StringMethod	symbol.FullName.EndsWith "_"	Killed
+src/FSharpLint.Core/Rules/Utilities.fs	56:33	56:56	StringMethod	name	Killed
+src/FSharpLint.Core/Rules/Utilities.fs	56:33	56:56	StringMethod	name.ToUpperInvariant()	Killed
+src/FSharpLint.Core/Rules/Utilities.fs	69:40	69:66	StringMethod	segment	Killed
+src/FSharpLint.Core/Rules/Utilities.fs	69:40	69:66	StringMethod	segment.ToUpperInvariant()	Killed
+src/FSharpLint.Core/Rules/Utilities.fs	84:14	84:48	StringMethod	projectFileName	Survived
+src/FSharpLint.Core/Rules/Utilities.fs	84:14	84:48	StringMethod	projectFileName.ToUpperInvariant()	Survived
+src/FSharpLint.Core/Rules/Utilities.fs	84:14	84:71	StringMethod	projectFileName.ToLowerInvariant().StartsWith libraryAbbrev	Killed

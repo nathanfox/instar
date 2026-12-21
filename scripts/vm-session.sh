@@ -3,8 +3,8 @@
 # ~/feed and acceptance/, global.json and this script to ~/instar. Installs the SDKs and the tool, then runs
 # acceptance/run.fsx for each run given, one after another, and keeps in ~/results:
 #   - machine.txt: the VM's processor, memory, disk, OS and SDKs;
-#   - <run>/: run.fsx's comparison.md (with new-mutants.tsv, given INSTAR_NEW_MUTATORS; reference.md and instrumented/ for a first reference, run.md for a sampled
-#     run) and console.txt, Instar's run folder (report, HTML, log), and profile.md, the report's cost profile
+#   - <run>/: run.fsx's comparison.md (with new-mutants.tsv and instrumented/, given INSTAR_NEW_MUTATORS; reference.md and
+#     instrumented/ for a first reference, run.md for a sampled run) and console.txt, Instar's run folder (report, HTML, log), and profile.md, the report's cost profile
 #     (tools/cost-profile);
 #   - summary.tsv: each run's run.fsx exit code and minutes.
 # Ends by writing its exit code to ~/session.done, which vm-run.sh polls for: 0 when every run passed, 1 when a
@@ -135,7 +135,7 @@ for spec in "$@"; do
     for f in console.txt comparison.md new-mutants.tsv reference.md run.md estimate.txt estimate.md; do
       if [ -f "$run$f" ]; then cp "$run$f" "$out/"; fi
     done
-    # A first reference's instrumented builds, for the survivor audit's probes.
+    # The instrumented builds of a first reference or a run with new mutators, for the survivor audit's probes.
     if [ -d "${run}instrumented" ]; then cp -R "${run}instrumented" "$out/"; fi
     if [ -d "${run}repo/.instar/runs" ]; then cp -R "${run}repo/.instar/runs" "$out/"; fi
   fi

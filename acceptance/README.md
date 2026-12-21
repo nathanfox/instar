@@ -227,7 +227,9 @@ place in `additions.tsv` (M6 decision D4, exit criteria 3 and 4):
    other extra mutant still does, and so does a reference's mutant that's missing, even one a new rule removed on
    purpose (since M6, Conditional leaves `if (=) x 0` to Equality): it's explained before the run counts. The four
    references had none on 2026-12-20.
-2. **Audit 10 random survivors** of the new mutators, judged as above (real gap, equivalent or tool error):
+2. **Audit 10 random survivors** of the new mutators, judged as above (real gap, equivalent or tool error). The run
+   keeps its instrumented builds in `<results>/instrumented/` for the probes (`run-probe.sh`; since 2026-12-21: the
+   2026-12-20 session's were rebuilt on a laptop, from the same commit and Instar, with every mutant's id checked):
 
    ```sh
    dotnet fsi acceptance/sample-survivors.fsx <mutation-report.json> --count 10 --only <results>/new-mutants.tsv \
