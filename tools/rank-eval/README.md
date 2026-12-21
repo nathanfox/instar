@@ -15,7 +15,8 @@ rules. Built in M4 T1 with no model calls; T8's evaluation reads them.
 | `results/sizes.md`, `results/prompts.tsv` | Prompt sizes and F# test excerpts' hit rates, summed up and per prompt |
 | `Common.fsx` | Reading both tools' reports, the sets' format, the benchmark's comment stripping and leak check |
 | `sets.fsx`, `counterexamples.fsx`, `prompts.fsx` | The three steps below |
-| `out/` | Prompts, rebuilt test sources and counterexample builds (ignored by git) |
+| `judge-one.fsx` | One judge call on a saved prompt through the product's provider (`Instar.Ai`'s `claude`, with its isolation), after a `dotnet build src/Instar.Ai`; `--dry-run` sends nothing (M4 T3's smoke call) |
+| `out/` | Prompts, rebuilt test sources, counterexample builds and `judge-one.jsonl` (ignored by git) |
 
 ## Rebuilding
 

@@ -3,6 +3,10 @@
     <TargetFramework>net10.0</TargetFramework>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="Placeholder.fs" />
+    <Compile Include="Verdict.fs" />
+    <Compile Include="SystemPrompt.fs" />
+    <Compile Include="Provider.fs" />
+    <Compile Include="Command.fs" />
+    <Compile Include="Claude.fs" />
   </ItemGroup>
 </Project>

@@ -134,6 +134,15 @@ The plan (§7): a record of functions, not an interface, with one implementation
 The verdict, as PoC 4's schema: `verdict` (equivalent or not_equivalent), `confidence` (0 to 1), `distinguishing_input`
 and `reason`. The CLI's JSON also gives the models used and the cost, which the output records.
 
+**Retries and the ceiling, after T3** ([T3's results](#t3s-results)). D3's retries and D7's per-call ceiling meet in
+two cases, settled as follows; the owner confirmed the second on 2026-12-21:
+
+- **A call the ceiling stopped isn't tried again,** and every attempt gets what is left of the request's ceiling, so
+  retries can't spend it more than once.
+- **A call killed at its time limit reports no cost,** so its ceiling counts as spent and it isn't tried again (in
+  practice nothing is left). Calls that end without the CLI's JSON (a flag it doesn't know, a start-up failure) ran no
+  session, cost nothing, and are tried again as D3 says.
+
 ### D4. What is sent
 
 | Option | For | Against |
@@ -420,6 +429,110 @@ script, `bench/stryker-fixtures.sh`.
   - A report with two mutants on one key is refused, as they couldn't be told apart in another report.
   - Files are matched by the path each report gives, with `\` read as `/`.
   - The first refusal found is reported, naming both reports.
+
+## T3's results
+
+The provider is in `src/Instar.Ai/`:
+
+- `Verdict.fs`: PoC 4's schema and a strict reader for it.
+- `SystemPrompt.fs`: PoC 4's text with the language named, version 1.
+- `Provider.fs`: the record and its types.
+- `Command.fs`: running a command.
+- `Claude.fs`: the `claude` value.
+
+The fake CLI is `tests/fake-claude/claude`, and its tests are in `tests/Instar.Ai.Tests/`.
+`tools/rank-eval/judge-one.fsx` makes one call through the provider, with `--dry-run` to send nothing.
+
+**The record** (D3) has these fields:
+
+- `Name` and `Description` (for the consent summary).
+- `Check`: `claude --version`, giving the command's full path and its version, or why not, naming `ai.command`.
+- `CommandLine`: the program and the arguments a request runs, without the prompt, for T4's dry run.
+- `Judge`: a request (system prompt, prompt, and the most it may cost over all its attempts) gives a verdict or an
+  error.
+
+The `claude` value takes the command, the model, the effort and a time limit for each call (5 minutes by default, at
+most an hour). Reading them from `instar.json`'s `ai` object is left to T4 and T5, with `exclude` and the caps.
+
+**The isolation, which no setting changes:**
+
+- Each attempt runs in a folder made for it by `Directory.CreateTempSubdirectory` (mode 700 on Unix, so no one else can
+  put a file in it), which is deleted after, whatever happens.
+- The arguments are fixed and in a fixed order: `-p --model <id> --effort <level> --output-format json --json-schema
+  <schema> --system-prompt <prompt> --tools "" --strict-mcp-config --setting-sources "" --no-session-persistence
+  --max-budget-usd <ceiling>`.
+- The model must look like a model id and the effort be one of the CLI's five, so neither can be read as a flag.
+- The prompt goes on stdin as UTF-8 bytes with no byte-order mark. Stdin, stdout and stderr each run on a thread of
+  their own, not the thread pool's.
+- The command runs with an argument list, never through a shell.
+
+**Each failure path:**
+
+| Case | What the provider gives | Tried again |
+|---|---|---|
+| The command isn't on PATH, isn't executable or doesn't exist | `Check`: an error naming `ai.command`; `Judge`: NotStarted | No |
+| On Windows, only a batch file (npm's `claude.cmd`) | The same, saying to point `ai.command` at `claude.exe`: cmd.exe can't carry the system prompt's quotes and line breaks safely | No |
+| A model, effort or time limit the CLI could misread | NotStarted, nothing run | No |
+| `--version` fails, prints nothing or takes over 30 s | `Check`: an error with the exit code and output | — |
+| The CLI reports an error (`is_error`, or an exit code other than 0, with its JSON) | CallFailed with its subtype, text and stderr; its cost counted | Yes, while some of the ceiling is left |
+| An exit code other than 0 without JSON | CallFailed with stderr; no session ran, so no cost | Yes |
+| Output that isn't JSON | BadOutput with the output; no cost | Yes |
+| JSON whose answer isn't the schema's, or that names no model | BadOutput saying what is wrong; its cost counted | Yes, while some of the ceiling is left |
+| Stopped at `--max-budget-usd` (`error_max_budget_usd`) | OverBudget | No |
+| An answer from another model, or written mostly by another | WrongModel | No |
+| Killed at the time limit, or the runner failed | CallFailed; its ceiling counted as spent (`UnreportedUpToUsd`) | No ([D3](#d3-the-provider-and-when-the-command-is-missing-or-fails)) |
+| Cancelled | The process tree killed, the folder deleted, OperationCanceledException | No |
+| A process the CLI left holds stdout open | The answer written before the CLI exited is kept | — |
+
+The model asked for counts as having answered if the CLI names it as asked, or with a snapshot's date or a context
+window after it. It must have output, and no other model listed may have more: the CLI uses a small model of its own
+beside the one asked for, and a model that took over (a fallback, a plan limit) would have the most output.
+
+**For T4 and T5:** the rest of D3 belongs to the commands:
+
+- `rank` exits 4 and `run --rank` warns when the check fails;
+- three survivors failing in a row stop the ranking;
+- D7's cap must count `UnreportedUpToUsd` as spent.
+
+**The tests:** 83, run as part of the full `dotnet test`:
+
+- 13 for the verdict's reader and the system prompt.
+- 51 for the provider's logic, on a machine that records each call and answers as told. They cover the arguments,
+  the empty folder, each failure path above, the ceilings across attempts, the model check, cancelling, and the
+  ceiling's text.
+- 4 for finding the command, Windows' rules included.
+- 15 process tests with the fake CLI. Each call's folder was empty, under the temporary folder and named for Instar,
+  and is gone after. The arguments are exactly the fixed ones. Stdin is byte for byte the prompt's UTF-8, for a prompt
+  with CR LF, non-ASCII, quotes and `$(...)` and one of 320 KB. Four calls at once get four folders. There are tests
+  for a missing CLI, a failing `--version`, a failing call, output that isn't JSON, an answer off the schema, a bad
+  answer then a good one, the ceiling, the time limit (the process gone after), cancelling, and stdout held open.
+
+The fake keeps each call's arguments (NUL-separated), `pwd -P`, the folder's listing, stdin, its process id, and
+whether it ran to its end. It answers from reply files beside it. The process tests skip on Windows, since the fake is
+a POSIX script, so Windows is untested until CI returns. A test run once took 5 minutes, a call apparently hanging to
+the time limit and passing on a retry. It didn't happen again in over 20 runs. Since then the prompt is written on a thread
+of its own, the process tests have a 30 s limit, and they check that each call ran to its end, so a hang fails its test.
+
+**The smoke call** (2026-12-21, after the owner's go-ahead):
+
+- The site was `EdgeCases#8`: `Arithmetic.fs:14`, `clamp`'s `<` → `<=`, PoC 4's site 10. The prompt was
+  `prompts.fsx`'s saved one (3,683 bytes), and its system prompt is the same text as `SystemPrompt.forLanguage FSharp`.
+- Claude Sonnet 5.5 at medium effort, CLI 2.1.319, one attempt in 6.4 s, $0.0232. The estimate was $0.01 to $0.02.
+- Verdict not_equivalent at 0.97. The distinguishing input was `clamp 5 3 5`: the original returns 3, the mutant 5. That
+  is PoC 4's counterexample, and the truth for any input.
+- Tokens: Sonnet 2 in, 3,716 written to the prompt cache, 784 out ($0.0227). The CLI's own Haiku use was 3,183 in and
+  337 out ($0.0005). The model check passed on the real output.
+
+**For later tasks:**
+
+- **The pilot:** a prompt's tokens arrive as cache writes (Sonnet's "in" was 2), so input is input plus cache
+  writes plus cache reads. This call's $0.023 is above PoC 4's $0.0095 to $0.016 for Sonnet.
+- **The pilot:** the model check wants the model asked for to have the most output. Here Sonnet had 784 and the CLI's
+  Haiku 337. A short answer with little thinking could fall under the helper's, and the pilot's three models will show
+  whether that happens.
+- **T4:** the CLI made a Haiku call of its own of 3,183 tokens in, more than the prompt. The JSON doesn't show what it
+  carried, so the consent summary should say the command may use the provider's other models, not only the one named.
+- **T5:** `total_cost_usd` comes as a binary float (`0.023194799999999998`), so round it for display.
 
 ## Facts checked on 2026-12-21
 
