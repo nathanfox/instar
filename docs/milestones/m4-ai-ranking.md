@@ -467,7 +467,7 @@ script, `bench/stryker-fixtures.sh`.
 |---|---|---|
 | Decisions | D1–D9 settled 2026-12-21 | Proposed 2026-12-21 (b3ba102); the owner accepted every recommendation for D1–D9 the same day, and took D10's A provisionally, to be settled after the pilot (6550ff6); the exit criteria and review levels accepted the same day, with criterion 3's quality measured without a bar, a stop for the owner if no model meets D10's rule, and criterion 1's 0.95 kept with its reason |
 | T1 | Done 2026-12-21 | The three sets, their labels and the prompts' sizes in `tools/rank-eval/` (3bfed56); no model calls. [T1's results](#t1s-results): sets of 23, 21 and 100; 32 counterexamples run; F# excerpts found for all 100 audited survivors; D4's limits kept, the 200-line fallback counted from the mutant's lines; D10's estimate redone, about $18 expected and $33 high for 1,083 calls. Two C# `equiv` markers found to hold only without overflow |
-| T2 | Done 2026-12-21 | The reader and combining in `Instar.Report` (`Read.fs`, `Combine.fs`), `bench/stryker-fixtures.sh` and the three fixtures (COMMIT). [T2's results](#t2s-results): the regenerated 5.2.0 reports match the baseline exactly (267: 211, 21, 21, 13, 1); the oldest release that runs on the benchmark is 4.9.0, not 4.0.0; the C# suite now selects SDK 10 |
+| T2 | Done 2026-12-21 | The reader and combining in `Instar.Report` (`Read.fs`, `Combine.fs`), `bench/stryker-fixtures.sh` and the three fixtures (ae5f0e8). [T2's results](#t2s-results): the regenerated 5.2.0 reports match the baseline exactly (267: 211, 21, 21, 13, 1); the oldest release that runs on the benchmark is 4.9.0, not 4.0.0; the C# suite now selects SDK 10 |
 | T3 | | |
 | T4 | | |
 | T5 | | |
