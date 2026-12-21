@@ -10,21 +10,45 @@ open Instar.FSharp.Generator
 
 let private checker = lazy (Projects.createChecker ())
 
-/// The project options: a script's (the SDK's reference assemblies), with the source as an ordinary `.fs` file.
+/// The repository's folder, found from the test assembly's.
+let private repository =
+    let rec up (dir: DirectoryInfo) =
+        if File.Exists(Path.Combine(dir.FullName, "Instar.slnx")) then
+            dir.FullName
+        elif isNull dir.Parent then
+            failwith "repository not found"
+        else
+            up dir.Parent
+
+    up (DirectoryInfo System.AppContext.BaseDirectory)
+
+/// The project options: a script's (the SDK's reference assemblies), with the source as an ordinary `.fs` file. The
+/// script sits beside a copy of the repository's global.json, as the compiler picks the SDK, and so the reference
+/// assemblies, from the script's folder: elsewhere it would take the newest SDK on the machine, whose assemblies this
+/// test process, on .NET 10, can't load code compiled against (SDK 11's need System.Runtime 11). The folder is this
+/// process's own, and is deleted once the options are read.
 let private projectOptions =
     lazy
-        (let path = Path.Combine(Path.GetTempPath(), "instar-tests", "Sample.fsx")
+        (let folder = Directory.CreateTempSubdirectory("instar-tests-sdk-").FullName
 
-         let options, _ =
-             checker.Value.GetProjectOptionsFromScript(
-                 path,
-                 SourceText.ofString "",
-                 assumeDotNetFramework = false,
-                 useSdkRefs = true
-             )
-             |> Async.RunSynchronously
+         try
+             File.Copy(Path.Combine(repository, "global.json"), Path.Combine(folder, "global.json"))
 
-         options)
+             let options, _ =
+                 checker.Value.GetProjectOptionsFromScript(
+                     Path.Combine(folder, "Sample.fsx"),
+                     SourceText.ofString "",
+                     assumeDotNetFramework = false,
+                     useSdkRefs = true
+                 )
+                 |> Async.RunSynchronously
+
+             options
+         finally
+             try
+                 Directory.Delete(folder, true)
+             with _ ->
+                 ())
 
 /// The path the source is checked under.
 let path = Path.Combine(Path.GetTempPath(), "instar-tests", "Sample.fs")
