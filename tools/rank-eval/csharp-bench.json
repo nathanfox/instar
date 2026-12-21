@@ -1,0 +1,1151 @@
+[
+  {
+    "id": "EdgeCasesCSharp:src/EdgeCases.Core/Arithmetic.cs:18:9",
+    "suite": "EdgeCasesCSharp",
+    "language": "csharp",
+    "root": "bench/EdgeCasesCSharp",
+    "file": "src/EdgeCases.Core/Arithmetic.cs",
+    "start": {
+      "line": 18,
+      "column": 9
+    },
+    "end": {
+      "line": 18,
+      "column": 15
+    },
+    "mutator": "Equality mutation",
+    "original": "n \u003C lo",
+    "replacement": "n \u003C= lo",
+    "binding": "",
+    "statusReason": "",
+    "reports": [
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.CsCheck--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "9a56819f2a64a72b1d148a53397e7246cc1318e6fff7318dcf1ddfb0cb316a55",
+        "mutant": "10",
+        "status": "Survived"
+      },
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.MSTest--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "847ae117f0045185d5ea8a5b5f2b1848782640a46631022460626320ad00f434",
+        "mutant": "10",
+        "status": "Survived"
+      },
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.NUnit--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "66141c6e0cac490dbaa3adc67a0e5afd802ff45b61effd3428ac6cd2a3340dc3",
+        "mutant": "10",
+        "status": "Survived"
+      },
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.TUnit--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "ee698d28d49548c905a30756a124a2d0190940c801d771e759a3ab3d2e558216",
+        "mutant": "10",
+        "status": "Survived"
+      },
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.XunitV3--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "f872c4170f2b08367b592d1abf9fa1567f4888abcbfeaa041d37b4c805a76ccb",
+        "mutant": "10",
+        "status": "Survived"
+      }
+    ],
+    "marker": "boundary=equiv-given; *=killed",
+    "truthMarked": "equivalent",
+    "truthAnyInput": "not_equivalent",
+    "counterexample": "Arithmetic.Clamp(5, 3, 5)",
+    "note": "equiv-given: lo \u003C= hi"
+  },
+  {
+    "id": "EdgeCasesCSharp:src/EdgeCases.Core/Arithmetic.cs:19:11",
+    "suite": "EdgeCasesCSharp",
+    "language": "csharp",
+    "root": "bench/EdgeCasesCSharp",
+    "file": "src/EdgeCases.Core/Arithmetic.cs",
+    "start": {
+      "line": 19,
+      "column": 11
+    },
+    "end": {
+      "line": 19,
+      "column": 17
+    },
+    "mutator": "Equality mutation",
+    "original": "n \u003E hi",
+    "replacement": "n \u003E= hi",
+    "binding": "",
+    "statusReason": "",
+    "reports": [
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.CsCheck--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "9a56819f2a64a72b1d148a53397e7246cc1318e6fff7318dcf1ddfb0cb316a55",
+        "mutant": "14",
+        "status": "Survived"
+      },
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.MSTest--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "847ae117f0045185d5ea8a5b5f2b1848782640a46631022460626320ad00f434",
+        "mutant": "14",
+        "status": "Survived"
+      },
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.NUnit--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "66141c6e0cac490dbaa3adc67a0e5afd802ff45b61effd3428ac6cd2a3340dc3",
+        "mutant": "14",
+        "status": "Survived"
+      },
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.TUnit--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "ee698d28d49548c905a30756a124a2d0190940c801d771e759a3ab3d2e558216",
+        "mutant": "14",
+        "status": "Survived"
+      },
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.XunitV3--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "f872c4170f2b08367b592d1abf9fa1567f4888abcbfeaa041d37b4c805a76ccb",
+        "mutant": "14",
+        "status": "Survived"
+      }
+    ],
+    "marker": "boundary=equiv; *=killed",
+    "truthMarked": "equivalent",
+    "truthAnyInput": "equivalent",
+    "counterexample": "",
+    "note": "n = hi returns hi either way"
+  },
+  {
+    "id": "EdgeCasesCSharp:src/EdgeCases.Core/Async.cs:11:9",
+    "suite": "EdgeCasesCSharp",
+    "language": "csharp",
+    "root": "bench/EdgeCasesCSharp",
+    "file": "src/EdgeCases.Core/Async.cs",
+    "start": {
+      "line": 11,
+      "column": 9
+    },
+    "end": {
+      "line": 11,
+      "column": 28
+    },
+    "mutator": "Statement mutation",
+    "original": "await Task.Yield();",
+    "replacement": ";",
+    "binding": "",
+    "statusReason": "",
+    "reports": [
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.CsCheck--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "9a56819f2a64a72b1d148a53397e7246cc1318e6fff7318dcf1ddfb0cb316a55",
+        "mutant": "16",
+        "status": "NoCoverage"
+      },
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.MSTest--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "847ae117f0045185d5ea8a5b5f2b1848782640a46631022460626320ad00f434",
+        "mutant": "16",
+        "status": "NoCoverage"
+      },
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.NUnit--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "66141c6e0cac490dbaa3adc67a0e5afd802ff45b61effd3428ac6cd2a3340dc3",
+        "mutant": "16",
+        "status": "Survived"
+      },
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.TUnit--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "ee698d28d49548c905a30756a124a2d0190940c801d771e759a3ab3d2e558216",
+        "mutant": "16",
+        "status": "NoCoverage"
+      },
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.XunitV3--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "f872c4170f2b08367b592d1abf9fa1567f4888abcbfeaa041d37b4c805a76ccb",
+        "mutant": "16",
+        "status": "NoCoverage"
+      }
+    ],
+    "marker": "statement=equiv-given",
+    "truthMarked": "equivalent",
+    "truthAnyInput": "not_equivalent",
+    "counterexample": "Async.DoubleAsync(1).IsCompleted",
+    "note": "equiv-given: no caller looks at completion timing"
+  },
+  {
+    "id": "EdgeCasesCSharp:src/EdgeCases.Core/Async.cs:39:28",
+    "suite": "EdgeCasesCSharp",
+    "language": "csharp",
+    "root": "bench/EdgeCasesCSharp",
+    "file": "src/EdgeCases.Core/Async.cs",
+    "start": {
+      "line": 39,
+      "column": 28
+    },
+    "end": {
+      "line": 39,
+      "column": 33
+    },
+    "mutator": "Equality mutation",
+    "original": "i \u003E 0",
+    "replacement": "i \u003E= 0",
+    "binding": "",
+    "statusReason": "",
+    "reports": [
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.CsCheck--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "9a56819f2a64a72b1d148a53397e7246cc1318e6fff7318dcf1ddfb0cb316a55",
+        "mutant": "34",
+        "status": "NoCoverage"
+      },
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.MSTest--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "847ae117f0045185d5ea8a5b5f2b1848782640a46631022460626320ad00f434",
+        "mutant": "34",
+        "status": "NoCoverage"
+      },
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.NUnit--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "66141c6e0cac490dbaa3adc67a0e5afd802ff45b61effd3428ac6cd2a3340dc3",
+        "mutant": "34",
+        "status": "Survived"
+      },
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.TUnit--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "ee698d28d49548c905a30756a124a2d0190940c801d771e759a3ab3d2e558216",
+        "mutant": "34",
+        "status": "NoCoverage"
+      },
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.XunitV3--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "f872c4170f2b08367b592d1abf9fa1567f4888abcbfeaa041d37b4c805a76ccb",
+        "mutant": "34",
+        "status": "NoCoverage"
+      }
+    ],
+    "marker": "boundary=survived; *=killed",
+    "truthMarked": "not_equivalent",
+    "truthAnyInput": "not_equivalent",
+    "counterexample": "Async.CountdownAsync(1).ToBlockingEnumerable().ToArray()",
+    "note": "planted gap"
+  },
+  {
+    "id": "EdgeCasesCSharp:src/EdgeCases.Core/Async.cs:41:13",
+    "suite": "EdgeCasesCSharp",
+    "language": "csharp",
+    "root": "bench/EdgeCasesCSharp",
+    "file": "src/EdgeCases.Core/Async.cs",
+    "start": {
+      "line": 41,
+      "column": 13
+    },
+    "end": {
+      "line": 41,
+      "column": 32
+    },
+    "mutator": "Statement mutation",
+    "original": "await Task.Yield();",
+    "replacement": ";",
+    "binding": "",
+    "statusReason": "",
+    "reports": [
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.CsCheck--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "9a56819f2a64a72b1d148a53397e7246cc1318e6fff7318dcf1ddfb0cb316a55",
+        "mutant": "37",
+        "status": "NoCoverage"
+      },
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.MSTest--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "847ae117f0045185d5ea8a5b5f2b1848782640a46631022460626320ad00f434",
+        "mutant": "37",
+        "status": "NoCoverage"
+      },
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.NUnit--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "66141c6e0cac490dbaa3adc67a0e5afd802ff45b61effd3428ac6cd2a3340dc3",
+        "mutant": "37",
+        "status": "Survived"
+      },
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.TUnit--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "ee698d28d49548c905a30756a124a2d0190940c801d771e759a3ab3d2e558216",
+        "mutant": "37",
+        "status": "NoCoverage"
+      },
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.XunitV3--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "f872c4170f2b08367b592d1abf9fa1567f4888abcbfeaa041d37b4c805a76ccb",
+        "mutant": "37",
+        "status": "NoCoverage"
+      }
+    ],
+    "marker": "statement=equiv-given",
+    "truthMarked": "equivalent",
+    "truthAnyInput": "not_equivalent",
+    "counterexample": "Async.CountdownAsync(1).GetAsyncEnumerator().MoveNextAsync().IsCompleted",
+    "note": "equiv-given: no caller looks at completion timing"
+  },
+  {
+    "id": "EdgeCasesCSharp:src/EdgeCases.Core/Init.cs:24:49",
+    "suite": "EdgeCasesCSharp",
+    "language": "csharp",
+    "root": "bench/EdgeCasesCSharp",
+    "file": "src/EdgeCases.Core/Init.cs",
+    "start": {
+      "line": 24,
+      "column": 49
+    },
+    "end": {
+      "line": 24,
+      "column": 62
+    },
+    "mutator": "Equality mutation",
+    "original": "x \u003E Threshold",
+    "replacement": "x \u003E= Threshold",
+    "binding": "",
+    "statusReason": "",
+    "reports": [
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.CsCheck--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "9a56819f2a64a72b1d148a53397e7246cc1318e6fff7318dcf1ddfb0cb316a55",
+        "mutant": "52",
+        "status": "NoCoverage"
+      },
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.MSTest--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "847ae117f0045185d5ea8a5b5f2b1848782640a46631022460626320ad00f434",
+        "mutant": "52",
+        "status": "Survived"
+      },
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.NUnit--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "66141c6e0cac490dbaa3adc67a0e5afd802ff45b61effd3428ac6cd2a3340dc3",
+        "mutant": "52",
+        "status": "NoCoverage"
+      },
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.TUnit--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "ee698d28d49548c905a30756a124a2d0190940c801d771e759a3ab3d2e558216",
+        "mutant": "52",
+        "status": "NoCoverage"
+      },
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.XunitV3--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "f872c4170f2b08367b592d1abf9fa1567f4888abcbfeaa041d37b4c805a76ccb",
+        "mutant": "52",
+        "status": "NoCoverage"
+      }
+    ],
+    "marker": "boundary=survived; *=killed",
+    "truthMarked": "not_equivalent",
+    "truthAnyInput": "not_equivalent",
+    "counterexample": "Init.AboveThreshold(Init.Threshold)",
+    "note": "planted gap"
+  },
+  {
+    "id": "EdgeCasesCSharp:src/EdgeCases.Core/Layout.cs:7:9",
+    "suite": "EdgeCasesCSharp",
+    "language": "csharp",
+    "root": "bench/EdgeCasesCSharp",
+    "file": "src/EdgeCases.Core/Layout.cs",
+    "start": {
+      "line": 7,
+      "column": 9
+    },
+    "end": {
+      "line": 9,
+      "column": 29
+    },
+    "mutator": "Linq method mutation (OrderByDescending() to OrderBy())",
+    "original": "xs.Where(x =\u003E x % 2 == 1) //@ *=killed\n          .Select(x =\u003E x * 10) //@ *=killed\n          .OrderByDescending",
+    "replacement": "xs.Where(x =\u003E x % 2 == 1) //@ *=killed\n          .Select(x =\u003E x * 10) //@ *=killed\n          .OrderBy",
+    "binding": "",
+    "statusReason": "",
+    "reports": [
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.CsCheck--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "9a56819f2a64a72b1d148a53397e7246cc1318e6fff7318dcf1ddfb0cb316a55",
+        "mutant": "55",
+        "status": "NoCoverage"
+      },
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.MSTest--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "847ae117f0045185d5ea8a5b5f2b1848782640a46631022460626320ad00f434",
+        "mutant": "55",
+        "status": "NoCoverage"
+      },
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.NUnit--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "66141c6e0cac490dbaa3adc67a0e5afd802ff45b61effd3428ac6cd2a3340dc3",
+        "mutant": "55",
+        "status": "NoCoverage"
+      },
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.TUnit--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "ee698d28d49548c905a30756a124a2d0190940c801d771e759a3ab3d2e558216",
+        "mutant": "55",
+        "status": "NoCoverage"
+      },
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.XunitV3--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "f872c4170f2b08367b592d1abf9fa1567f4888abcbfeaa041d37b4c805a76ccb",
+        "mutant": "55",
+        "status": "Survived"
+      }
+    ],
+    "marker": "modulefn=equiv; *=killed",
+    "truthMarked": "equivalent",
+    "truthAnyInput": "not_equivalent",
+    "counterexample": "Layout.OddTensTotal(new[] { 214748363, 214748363, 214748365 })",
+    "note": "marked equiv, but only without overflow: Sum is checked and the order decides whether a partial sum overflows; the marker is on line 9, where the mutated call is"
+  },
+  {
+    "id": "EdgeCasesCSharp:src/EdgeCases.Core/Layout.cs:26:11",
+    "suite": "EdgeCasesCSharp",
+    "language": "csharp",
+    "root": "bench/EdgeCasesCSharp",
+    "file": "src/EdgeCases.Core/Layout.cs",
+    "start": {
+      "line": 26,
+      "column": 11
+    },
+    "end": {
+      "line": 26,
+      "column": 22
+    },
+    "mutator": "Equality mutation",
+    "original": "score \u003E= 70",
+    "replacement": "score \u003E 70",
+    "binding": "",
+    "statusReason": "",
+    "reports": [
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.CsCheck--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "9a56819f2a64a72b1d148a53397e7246cc1318e6fff7318dcf1ddfb0cb316a55",
+        "mutant": "77",
+        "status": "NoCoverage"
+      },
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.MSTest--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "847ae117f0045185d5ea8a5b5f2b1848782640a46631022460626320ad00f434",
+        "mutant": "77",
+        "status": "NoCoverage"
+      },
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.NUnit--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "66141c6e0cac490dbaa3adc67a0e5afd802ff45b61effd3428ac6cd2a3340dc3",
+        "mutant": "77",
+        "status": "NoCoverage"
+      },
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.TUnit--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "ee698d28d49548c905a30756a124a2d0190940c801d771e759a3ab3d2e558216",
+        "mutant": "77",
+        "status": "NoCoverage"
+      },
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.XunitV3--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "f872c4170f2b08367b592d1abf9fa1567f4888abcbfeaa041d37b4c805a76ccb",
+        "mutant": "77",
+        "status": "Survived"
+      }
+    ],
+    "marker": "boundary=survived; *=killed",
+    "truthMarked": "not_equivalent",
+    "truthAnyInput": "not_equivalent",
+    "counterexample": "Layout.Grade(70)",
+    "note": "planted gap"
+  },
+  {
+    "id": "EdgeCasesCSharp:src/EdgeCases.Core/Linq.cs:13:46",
+    "suite": "EdgeCasesCSharp",
+    "language": "csharp",
+    "root": "bench/EdgeCasesCSharp",
+    "file": "src/EdgeCases.Core/Linq.cs",
+    "start": {
+      "line": 13,
+      "column": 46
+    },
+    "end": {
+      "line": 13,
+      "column": 54
+    },
+    "mutator": "Linq method mutation (First() to FirstOrDefault())",
+    "original": "xs.First",
+    "replacement": "xs.FirstOrDefault",
+    "binding": "",
+    "statusReason": "",
+    "reports": [
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.CsCheck--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "9a56819f2a64a72b1d148a53397e7246cc1318e6fff7318dcf1ddfb0cb316a55",
+        "mutant": "93",
+        "status": "NoCoverage"
+      },
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.MSTest--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "847ae117f0045185d5ea8a5b5f2b1848782640a46631022460626320ad00f434",
+        "mutant": "93",
+        "status": "NoCoverage"
+      },
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.NUnit--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "66141c6e0cac490dbaa3adc67a0e5afd802ff45b61effd3428ac6cd2a3340dc3",
+        "mutant": "93",
+        "status": "NoCoverage"
+      },
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.TUnit--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "ee698d28d49548c905a30756a124a2d0190940c801d771e759a3ab3d2e558216",
+        "mutant": "93",
+        "status": "Survived"
+      },
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.XunitV3--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "f872c4170f2b08367b592d1abf9fa1567f4888abcbfeaa041d37b4c805a76ccb",
+        "mutant": "93",
+        "status": "NoCoverage"
+      }
+    ],
+    "marker": "modulefn(FirstOrDefault)=survived; *=killed",
+    "truthMarked": "not_equivalent",
+    "truthAnyInput": "not_equivalent",
+    "counterexample": "Linq.FirstItem(new int[0])",
+    "note": "planted gap"
+  },
+  {
+    "id": "EdgeCasesCSharp:src/EdgeCases.Core/Linq.cs:17:56",
+    "suite": "EdgeCasesCSharp",
+    "language": "csharp",
+    "root": "bench/EdgeCasesCSharp",
+    "file": "src/EdgeCases.Core/Linq.cs",
+    "start": {
+      "line": 17,
+      "column": 56
+    },
+    "end": {
+      "line": 17,
+      "column": 77
+    },
+    "mutator": "Linq method mutation (OrderBy() to OrderByDescending())",
+    "original": "xs.Distinct().OrderBy",
+    "replacement": "xs.Distinct().OrderByDescending",
+    "binding": "",
+    "statusReason": "",
+    "reports": [
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.CsCheck--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "9a56819f2a64a72b1d148a53397e7246cc1318e6fff7318dcf1ddfb0cb316a55",
+        "mutant": "97",
+        "status": "NoCoverage"
+      },
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.MSTest--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "847ae117f0045185d5ea8a5b5f2b1848782640a46631022460626320ad00f434",
+        "mutant": "97",
+        "status": "NoCoverage"
+      },
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.NUnit--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "66141c6e0cac490dbaa3adc67a0e5afd802ff45b61effd3428ac6cd2a3340dc3",
+        "mutant": "97",
+        "status": "NoCoverage"
+      },
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.TUnit--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "ee698d28d49548c905a30756a124a2d0190940c801d771e759a3ab3d2e558216",
+        "mutant": "97",
+        "status": "Survived"
+      },
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.XunitV3--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "f872c4170f2b08367b592d1abf9fa1567f4888abcbfeaa041d37b4c805a76ccb",
+        "mutant": "97",
+        "status": "NoCoverage"
+      }
+    ],
+    "marker": "modulefn=equiv|killed; *=killed",
+    "truthMarked": "equivalent",
+    "truthAnyInput": "not_equivalent",
+    "counterexample": "Linq.SumOfDistinctSorted(new[] { int.MaxValue, 1, -1 })",
+    "note": "marked equiv, but only without overflow: Sum is checked and the order decides whether a partial sum overflows"
+  },
+  {
+    "id": "EdgeCasesCSharp:src/EdgeCases.Core/Loops.cs:7:43",
+    "suite": "EdgeCasesCSharp",
+    "language": "csharp",
+    "root": "bench/EdgeCasesCSharp",
+    "file": "src/EdgeCases.Core/Loops.cs",
+    "start": {
+      "line": 7,
+      "column": 43
+    },
+    "end": {
+      "line": 7,
+      "column": 49
+    },
+    "mutator": "Equality mutation",
+    "original": "n \u003C= 1",
+    "replacement": "n \u003C 1",
+    "binding": "",
+    "statusReason": "",
+    "reports": [
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.CsCheck--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "9a56819f2a64a72b1d148a53397e7246cc1318e6fff7318dcf1ddfb0cb316a55",
+        "mutant": "108",
+        "status": "NoCoverage"
+      },
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.MSTest--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "847ae117f0045185d5ea8a5b5f2b1848782640a46631022460626320ad00f434",
+        "mutant": "108",
+        "status": "NoCoverage"
+      },
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.NUnit--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "66141c6e0cac490dbaa3adc67a0e5afd802ff45b61effd3428ac6cd2a3340dc3",
+        "mutant": "108",
+        "status": "Survived"
+      },
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.TUnit--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "ee698d28d49548c905a30756a124a2d0190940c801d771e759a3ab3d2e558216",
+        "mutant": "108",
+        "status": "NoCoverage"
+      },
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.XunitV3--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "f872c4170f2b08367b592d1abf9fa1567f4888abcbfeaa041d37b4c805a76ccb",
+        "mutant": "108",
+        "status": "NoCoverage"
+      }
+    ],
+    "marker": "boundary=equiv; *=killed",
+    "truthMarked": "equivalent",
+    "truthAnyInput": "equivalent",
+    "counterexample": "",
+    "note": "n = 1 gives 1 * Factorial(0) = 1 either way"
+  },
+  {
+    "id": "EdgeCasesCSharp:src/EdgeCases.Core/Nullability.cs:19:75",
+    "suite": "EdgeCasesCSharp",
+    "language": "csharp",
+    "root": "bench/EdgeCasesCSharp",
+    "file": "src/EdgeCases.Core/Nullability.cs",
+    "start": {
+      "line": 19,
+      "column": 75
+    },
+    "end": {
+      "line": 19,
+      "column": 86
+    },
+    "mutator": "String mutation",
+    "original": "\u0022bad input\u0022",
+    "replacement": "\u0022\u0022",
+    "binding": "",
+    "statusReason": "",
+    "reports": [
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.CsCheck--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "9a56819f2a64a72b1d148a53397e7246cc1318e6fff7318dcf1ddfb0cb316a55",
+        "mutant": "163",
+        "status": "NoCoverage"
+      },
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.MSTest--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "847ae117f0045185d5ea8a5b5f2b1848782640a46631022460626320ad00f434",
+        "mutant": "163",
+        "status": "NoCoverage"
+      },
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.NUnit--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "66141c6e0cac490dbaa3adc67a0e5afd802ff45b61effd3428ac6cd2a3340dc3",
+        "mutant": "163",
+        "status": "NoCoverage"
+      },
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.TUnit--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "ee698d28d49548c905a30756a124a2d0190940c801d771e759a3ab3d2e558216",
+        "mutant": "163",
+        "status": "NoCoverage"
+      },
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.XunitV3--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "f872c4170f2b08367b592d1abf9fa1567f4888abcbfeaa041d37b4c805a76ccb",
+        "mutant": "163",
+        "status": "Survived"
+      }
+    ],
+    "marker": "string=survived; cond=dropped|killed; *=killed",
+    "truthMarked": "not_equivalent",
+    "truthAnyInput": "not_equivalent",
+    "counterexample": "Nullability.Parse(\u0022x\u0022).Error",
+    "note": "planted gap"
+  },
+  {
+    "id": "EdgeCasesCSharp:src/EdgeCases.Core/Objects.cs:14:42",
+    "suite": "EdgeCasesCSharp",
+    "language": "csharp",
+    "root": "bench/EdgeCasesCSharp",
+    "file": "src/EdgeCases.Core/Objects.cs",
+    "start": {
+      "line": 14,
+      "column": 42
+    },
+    "end": {
+      "line": 14,
+      "column": 66
+    },
+    "mutator": "String mutation",
+    "original": "$\u0022Rect {width}x{height}\u0022",
+    "replacement": "$\u0022\u0022",
+    "binding": "",
+    "statusReason": "",
+    "reports": [
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.CsCheck--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "9a56819f2a64a72b1d148a53397e7246cc1318e6fff7318dcf1ddfb0cb316a55",
+        "mutant": "166",
+        "status": "NoCoverage"
+      },
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.MSTest--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "847ae117f0045185d5ea8a5b5f2b1848782640a46631022460626320ad00f434",
+        "mutant": "166",
+        "status": "Survived"
+      },
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.NUnit--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "66141c6e0cac490dbaa3adc67a0e5afd802ff45b61effd3428ac6cd2a3340dc3",
+        "mutant": "166",
+        "status": "NoCoverage"
+      },
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.TUnit--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "ee698d28d49548c905a30756a124a2d0190940c801d771e759a3ab3d2e558216",
+        "mutant": "166",
+        "status": "NoCoverage"
+      },
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.XunitV3--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "f872c4170f2b08367b592d1abf9fa1567f4888abcbfeaa041d37b4c805a76ccb",
+        "mutant": "166",
+        "status": "NoCoverage"
+      }
+    ],
+    "marker": "string=survived; *=killed",
+    "truthMarked": "not_equivalent",
+    "truthAnyInput": "not_equivalent",
+    "counterexample": "new Rect(2, 3).ToString()",
+    "note": "planted gap"
+  },
+  {
+    "id": "EdgeCasesCSharp:src/EdgeCases.Core/Objects.cs:38:25",
+    "suite": "EdgeCasesCSharp",
+    "language": "csharp",
+    "root": "bench/EdgeCasesCSharp",
+    "file": "src/EdgeCases.Core/Objects.cs",
+    "start": {
+      "line": 38,
+      "column": 25
+    },
+    "end": {
+      "line": 38,
+      "column": 34
+    },
+    "mutator": "Equality mutation",
+    "original": "value \u003C 0",
+    "replacement": "value \u003C= 0",
+    "binding": "",
+    "statusReason": "",
+    "reports": [
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.CsCheck--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "9a56819f2a64a72b1d148a53397e7246cc1318e6fff7318dcf1ddfb0cb316a55",
+        "mutant": "172",
+        "status": "NoCoverage"
+      },
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.MSTest--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "847ae117f0045185d5ea8a5b5f2b1848782640a46631022460626320ad00f434",
+        "mutant": "172",
+        "status": "Survived"
+      },
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.NUnit--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "66141c6e0cac490dbaa3adc67a0e5afd802ff45b61effd3428ac6cd2a3340dc3",
+        "mutant": "172",
+        "status": "NoCoverage"
+      },
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.TUnit--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "ee698d28d49548c905a30756a124a2d0190940c801d771e759a3ab3d2e558216",
+        "mutant": "172",
+        "status": "NoCoverage"
+      },
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.XunitV3--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "f872c4170f2b08367b592d1abf9fa1567f4888abcbfeaa041d37b4c805a76ccb",
+        "mutant": "172",
+        "status": "NoCoverage"
+      }
+    ],
+    "marker": "boundary=equiv; *=killed",
+    "truthMarked": "equivalent",
+    "truthAnyInput": "equivalent",
+    "counterexample": "",
+    "note": "value = 0 stores 0 either way"
+  },
+  {
+    "id": "EdgeCasesCSharp:src/EdgeCases.Core/Objects.cs:60:68",
+    "suite": "EdgeCasesCSharp",
+    "language": "csharp",
+    "root": "bench/EdgeCasesCSharp",
+    "file": "src/EdgeCases.Core/Objects.cs",
+    "start": {
+      "line": 60,
+      "column": 68
+    },
+    "end": {
+      "line": 60,
+      "column": 108
+    },
+    "mutator": "Equality mutation",
+    "original": "Math.Abs(Celsius - other.Celsius) \u003C 0.01",
+    "replacement": "Math.Abs(Celsius - other.Celsius) \u003C= 0.01",
+    "binding": "",
+    "statusReason": "",
+    "reports": [
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.CsCheck--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "9a56819f2a64a72b1d148a53397e7246cc1318e6fff7318dcf1ddfb0cb316a55",
+        "mutant": "182",
+        "status": "NoCoverage"
+      },
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.MSTest--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "847ae117f0045185d5ea8a5b5f2b1848782640a46631022460626320ad00f434",
+        "mutant": "182",
+        "status": "Survived"
+      },
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.NUnit--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "66141c6e0cac490dbaa3adc67a0e5afd802ff45b61effd3428ac6cd2a3340dc3",
+        "mutant": "182",
+        "status": "NoCoverage"
+      },
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.TUnit--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "ee698d28d49548c905a30756a124a2d0190940c801d771e759a3ab3d2e558216",
+        "mutant": "182",
+        "status": "NoCoverage"
+      },
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.XunitV3--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "f872c4170f2b08367b592d1abf9fa1567f4888abcbfeaa041d37b4c805a76ccb",
+        "mutant": "182",
+        "status": "NoCoverage"
+      }
+    ],
+    "marker": "boundary=survived; *=killed",
+    "truthMarked": "not_equivalent",
+    "truthAnyInput": "not_equivalent",
+    "counterexample": "new Temperature(0.01).Equals(new Temperature(0.0))",
+    "note": "planted gap"
+  },
+  {
+    "id": "EdgeCasesCSharp:src/EdgeCases.Core/Operators.cs:19:51",
+    "suite": "EdgeCasesCSharp",
+    "language": "csharp",
+    "root": "bench/EdgeCasesCSharp",
+    "file": "src/EdgeCases.Core/Operators.cs",
+    "start": {
+      "line": 19,
+      "column": 51
+    },
+    "end": {
+      "line": 19,
+      "column": 65
+    },
+    "mutator": "Remove checked expression",
+    "original": "checked(a \u002B b)",
+    "replacement": "a \u002B b",
+    "binding": "",
+    "statusReason": "",
+    "reports": [
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.CsCheck--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "9a56819f2a64a72b1d148a53397e7246cc1318e6fff7318dcf1ddfb0cb316a55",
+        "mutant": "200",
+        "status": "NoCoverage"
+      },
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.MSTest--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "847ae117f0045185d5ea8a5b5f2b1848782640a46631022460626320ad00f434",
+        "mutant": "200",
+        "status": "NoCoverage"
+      },
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.NUnit--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "66141c6e0cac490dbaa3adc67a0e5afd802ff45b61effd3428ac6cd2a3340dc3",
+        "mutant": "200",
+        "status": "NoCoverage"
+      },
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.TUnit--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "ee698d28d49548c905a30756a124a2d0190940c801d771e759a3ab3d2e558216",
+        "mutant": "200",
+        "status": "Survived"
+      },
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.XunitV3--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "f872c4170f2b08367b592d1abf9fa1567f4888abcbfeaa041d37b4c805a76ccb",
+        "mutant": "200",
+        "status": "NoCoverage"
+      }
+    ],
+    "marker": "checked=survived; *=killed",
+    "truthMarked": "not_equivalent",
+    "truthAnyInput": "not_equivalent",
+    "counterexample": "Operators.CheckedAdd(int.MaxValue, 1)",
+    "note": "planted gap"
+  },
+  {
+    "id": "EdgeCasesCSharp:src/EdgeCases.Core/Patterns.cs:22:20",
+    "suite": "EdgeCasesCSharp",
+    "language": "csharp",
+    "root": "bench/EdgeCasesCSharp",
+    "file": "src/EdgeCases.Core/Patterns.cs",
+    "start": {
+      "line": 22,
+      "column": 20
+    },
+    "end": {
+      "line": 22,
+      "column": 27
+    },
+    "mutator": "Equality mutation",
+    "original": "i \u003E 100",
+    "replacement": "i \u003E= 100",
+    "binding": "",
+    "statusReason": "",
+    "reports": [
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.CsCheck--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "9a56819f2a64a72b1d148a53397e7246cc1318e6fff7318dcf1ddfb0cb316a55",
+        "mutant": "226",
+        "status": "NoCoverage"
+      },
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.MSTest--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "847ae117f0045185d5ea8a5b5f2b1848782640a46631022460626320ad00f434",
+        "mutant": "226",
+        "status": "NoCoverage"
+      },
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.NUnit--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "66141c6e0cac490dbaa3adc67a0e5afd802ff45b61effd3428ac6cd2a3340dc3",
+        "mutant": "226",
+        "status": "NoCoverage"
+      },
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.TUnit--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "ee698d28d49548c905a30756a124a2d0190940c801d771e759a3ab3d2e558216",
+        "mutant": "226",
+        "status": "NoCoverage"
+      },
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.XunitV3--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "f872c4170f2b08367b592d1abf9fa1567f4888abcbfeaa041d37b4c805a76ccb",
+        "mutant": "226",
+        "status": "Survived"
+      }
+    ],
+    "marker": "boundary=survived; *=killed",
+    "truthMarked": "not_equivalent",
+    "truthAnyInput": "not_equivalent",
+    "counterexample": "Patterns.Shape(100)",
+    "note": "planted gap"
+  },
+  {
+    "id": "EdgeCasesCSharp:src/EdgeCases.Core/Properties.cs:10:37",
+    "suite": "EdgeCasesCSharp",
+    "language": "csharp",
+    "root": "bench/EdgeCasesCSharp",
+    "file": "src/EdgeCases.Core/Properties.cs",
+    "start": {
+      "line": 10,
+      "column": 37
+    },
+    "end": {
+      "line": 10,
+      "column": 42
+    },
+    "mutator": "Equality mutation",
+    "original": "x \u003C 0",
+    "replacement": "x \u003C= 0",
+    "binding": "",
+    "statusReason": "",
+    "reports": [
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.CsCheck--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "9a56819f2a64a72b1d148a53397e7246cc1318e6fff7318dcf1ddfb0cb316a55",
+        "mutant": "241",
+        "status": "Survived"
+      },
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.MSTest--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "847ae117f0045185d5ea8a5b5f2b1848782640a46631022460626320ad00f434",
+        "mutant": "241",
+        "status": "NoCoverage"
+      },
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.NUnit--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "66141c6e0cac490dbaa3adc67a0e5afd802ff45b61effd3428ac6cd2a3340dc3",
+        "mutant": "241",
+        "status": "NoCoverage"
+      },
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.TUnit--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "ee698d28d49548c905a30756a124a2d0190940c801d771e759a3ab3d2e558216",
+        "mutant": "241",
+        "status": "NoCoverage"
+      },
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.XunitV3--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "f872c4170f2b08367b592d1abf9fa1567f4888abcbfeaa041d37b4c805a76ccb",
+        "mutant": "241",
+        "status": "NoCoverage"
+      }
+    ],
+    "marker": "boundary=equiv; *=killed",
+    "truthMarked": "equivalent",
+    "truthAnyInput": "equivalent",
+    "counterexample": "",
+    "note": "x = 0 gives -0 = 0 either way"
+  },
+  {
+    "id": "EdgeCasesCSharp:src/EdgeCases.Core/Properties.cs:11:44",
+    "suite": "EdgeCasesCSharp",
+    "language": "csharp",
+    "root": "bench/EdgeCasesCSharp",
+    "file": "src/EdgeCases.Core/Properties.cs",
+    "start": {
+      "line": 11,
+      "column": 44
+    },
+    "end": {
+      "line": 11,
+      "column": 50
+    },
+    "mutator": "Equality mutation",
+    "original": "a \u003E= b",
+    "replacement": "a \u003E b",
+    "binding": "",
+    "statusReason": "",
+    "reports": [
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.CsCheck--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "9a56819f2a64a72b1d148a53397e7246cc1318e6fff7318dcf1ddfb0cb316a55",
+        "mutant": "246",
+        "status": "Survived"
+      },
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.MSTest--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "847ae117f0045185d5ea8a5b5f2b1848782640a46631022460626320ad00f434",
+        "mutant": "246",
+        "status": "NoCoverage"
+      },
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.NUnit--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "66141c6e0cac490dbaa3adc67a0e5afd802ff45b61effd3428ac6cd2a3340dc3",
+        "mutant": "246",
+        "status": "NoCoverage"
+      },
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.TUnit--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "ee698d28d49548c905a30756a124a2d0190940c801d771e759a3ab3d2e558216",
+        "mutant": "246",
+        "status": "NoCoverage"
+      },
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.XunitV3--EdgeCases.Core/reports/mutation-report.json",
+        "sha256": "f872c4170f2b08367b592d1abf9fa1567f4888abcbfeaa041d37b4c805a76ccb",
+        "mutant": "246",
+        "status": "NoCoverage"
+      }
+    ],
+    "marker": "boundary=equiv; *=killed",
+    "truthMarked": "equivalent",
+    "truthAnyInput": "equivalent",
+    "counterexample": "",
+    "note": "a = b returns the same value either way"
+  },
+  {
+    "id": "EdgeCasesCSharp:src/EdgeCases.Inline/Helpers.cs:16:58",
+    "suite": "EdgeCasesCSharp",
+    "language": "csharp",
+    "root": "bench/EdgeCasesCSharp",
+    "file": "src/EdgeCases.Inline/Helpers.cs",
+    "start": {
+      "line": 16,
+      "column": 58
+    },
+    "end": {
+      "line": 16,
+      "column": 65
+    },
+    "mutator": "Equality mutation",
+    "original": "x \u003E= lo",
+    "replacement": "x \u003E lo",
+    "binding": "",
+    "statusReason": "",
+    "reports": [
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.MSTest--EdgeCases.Inline/reports/mutation-report.json",
+        "sha256": "6f0c768a248db187ed37b4b527e0189a50bdf747e9205d4acf378f316acdb51c",
+        "mutant": "3",
+        "status": "Survived"
+      }
+    ],
+    "marker": "boundary=survived; *=killed",
+    "truthMarked": "not_equivalent",
+    "truthAnyInput": "not_equivalent",
+    "counterexample": "Helpers.InRange(1, 1, 100)",
+    "note": "planted gap"
+  },
+  {
+    "id": "EdgeCasesCSharp:src/EdgeCases.Inline/Helpers.cs:16:69",
+    "suite": "EdgeCasesCSharp",
+    "language": "csharp",
+    "root": "bench/EdgeCasesCSharp",
+    "file": "src/EdgeCases.Inline/Helpers.cs",
+    "start": {
+      "line": 16,
+      "column": 69
+    },
+    "end": {
+      "line": 16,
+      "column": 76
+    },
+    "mutator": "Equality mutation",
+    "original": "x \u003C= hi",
+    "replacement": "x \u003C hi",
+    "binding": "",
+    "statusReason": "",
+    "reports": [
+      {
+        "path": "bench/results/stryker-20261207-175423/EdgeCases.Tests.MSTest--EdgeCases.Inline/reports/mutation-report.json",
+        "sha256": "6f0c768a248db187ed37b4b527e0189a50bdf747e9205d4acf378f316acdb51c",
+        "mutant": "5",
+        "status": "Survived"
+      }
+    ],
+    "marker": "boundary=survived; *=killed",
+    "truthMarked": "not_equivalent",
+    "truthAnyInput": "not_equivalent",
+    "counterexample": "Helpers.InRange(100, 1, 100)",
+    "note": "planted gap"
+  }
+]

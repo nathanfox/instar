@@ -1,0 +1,27 @@
+# The F# benchmark's survivors (bench/EdgeCases, bench/EdgeCasesPaket), labelled by hand. sets.fsx matches each row to one survivor of the benchmark run by suite, file, start and mutator, and checks the rest.
+# truthMarked: as the //@ marker says (equiv and equiv-given are equivalent). truthAnyInput: PoC 4's "for any input" truth. poc4Site: the site's number in poc/ai-judge/sites.json, whose truths must agree.
+# counterexample: an F# expression, evaluated in the file's module with and without the mutant by counterexamples.fsx (results/counterexamples.md); empty for the equivalents. Each runs in its own process, so it must not print a value that differs between processes (string hash codes do: compare them within the expression).
+suite	file	start	mutator	replacement	truthMarked	truthAnyInput	poc4Site	counterexample	note
+EdgeCases	src/EdgeCases.Core/Arithmetic.fs	14:10	Comparison	<=	equivalent	not_equivalent	10	clamp 5 3 5	equiv-given: lo <= hi
+EdgeCases	src/EdgeCases.Core/Arithmetic.fs	15:12	Comparison	>=	equivalent	equivalent	11		n = hi returns hi either way
+EdgeCases	src/EdgeCases.Core/Collections.fs	5:60	Comparison	>=	not_equivalent	not_equivalent	12	bigOnes [ 100 ]	planted gap
+EdgeCases	src/EdgeCases.Core/Collections.fs	21:14	ModuleFunction	List.tryFindBack	equivalent	not_equivalent	3	findById 1 [ (1, "a"); (1, "b") ]	equiv-given: unique IDs
+EdgeCases	src/EdgeCases.Core/Expressions.fs	20:16	Comparison	>=	not_equivalent	not_equivalent	13	bigOnly [ 10 ]	planted gap
+EdgeCases	src/EdgeCases.Core/Expressions.fs	38:18	Comparison	>=	equivalent	equivalent	4		adding 0 to the total changes nothing
+EdgeCases	src/EdgeCases.Core/Expressions.fs	41:24	Numeric	2	equivalent	equivalent	0		new since PoC 4: Task.Delay 2 instead of 1 changes only the timing, not the result
+EdgeCases	src/EdgeCases.Core/Expressions.fs	92:29	Arithmetic	-	equivalent	equivalent	5		v - 0 = v + 0
+EdgeCases	src/EdgeCases.Core/Init.fs	8:48	Numeric	11	not_equivalent	not_equivalent	0	squareOf 11	new since PoC 4: planted gap; the table gets a 12th entry
+EdgeCases	src/EdgeCases.Core/Init.fs	17:31	Numeric	1	not_equivalent	not_equivalent	0	nextId ()	new since PoC 4: planted gap; the first id in a process
+EdgeCases	src/EdgeCases.Core/Layout.fs	24:16	Comparison	>	not_equivalent	not_equivalent	18	grade 70	planted gap
+EdgeCases	src/EdgeCases.Core/Loops.fs	8:10	Comparison	<	equivalent	equivalent	8		n = 1 gives 1 * factorial 0 = 1 either way
+EdgeCases	src/EdgeCases.Core/Objects.fs	35:19	Comparison	>=	not_equivalent	not_equivalent	15	(let a = Account 10m in (try a.Withdraw 10m; string a.Balance with Failure msg -> "failwith " + msg))	planted gap
+EdgeCases	src/EdgeCases.Core/Objects.fs	36:22	String	""	not_equivalent	not_equivalent	16	(try Account(0m).Withdraw 1m; "" with Failure msg -> "failwith " + msg)	planted gap
+EdgeCases	src/EdgeCases.Core/Objects.fs	63:9	StringMethod	this.Value.ToLowerInvariant()	equivalent	not_equivalent	7	{ CaseInsensitive.Value = "a" }.GetHashCode() = "A".GetHashCode()	equiv-given: only the equality contract is observed; PoC 4 swapped the method by hand, Instar replaces the call
+EdgeCases	src/EdgeCases.Core/OptionResult.fs	24:32	Comparison	>	not_equivalent	not_equivalent	14	validateAll [ 0 ]	planted gap
+EdgeCases	src/EdgeCases.Core/Patterns.fs	21:16	Comparison	<=	equivalent	equivalent	9		n = 0 is caught by the earlier zero case
+EdgeCases	src/EdgeCases.Core/Patterns.fs	30:16	Arithmetic	*	not_equivalent	not_equivalent	17	(|DivisibleBy|_|) 3 6	planted gap: fizz ignores the value
+EdgeCases	src/EdgeCases.Core/Properties.fs	7:60	Comparison	<=	equivalent	not_equivalent	6	insertSorted 1 [ 1; 0 ]	equiv-given: sorted input
+EdgeCases	src/EdgeCases.Inline/Helpers.fs	11:10	Comparison	<=	equivalent	not_equivalent	1	1.0 / clampTo 0.0 1.0 -0.0	equiv-given: no signed zeros
+EdgeCases	src/EdgeCases.Inline/Helpers.fs	12:12	Comparison	>=	equivalent	not_equivalent	2	1.0 / clampTo -1.0 0.0 -0.0	equiv-given: no signed zeros
+EdgeCasesPaket	src/Inventory/Stock.fs	8:39	Comparison	<	not_equivalent	not_equivalent	0	needsReorder { Sku = "a"; OnHand = 5; Reorder = 5 }	new since PoC 4: planted gap
+EdgeCasesPaket	src/Inventory/Stock.fs	15:76	Arithmetic	/	equivalent	equivalent	0		new since PoC 4: i * 1 = i / 1 for every int

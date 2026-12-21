@@ -1,0 +1,25 @@
+# The C# benchmark's 21 combined survivors (bench/EdgeCasesCSharp, Stryker.NET 5.2.0's seven reports combined by mutant), labelled by hand. sets.fsx matches each row to one combined survivor by file, start and mutator.
+# truthMarked: as the //@ marker says (equiv and equiv-given are equivalent). truthAnyInput: for any input, as PoC 4's F# truth.
+# counterexample: a C# expression, evaluated with and without the mutant by counterexamples.fsx (results/counterexamples.md); empty for the equivalents.
+suite	file	start	mutator	replacement	truthMarked	truthAnyInput	poc4Site	counterexample	note
+EdgeCasesCSharp	src/EdgeCases.Core/Arithmetic.cs	18:9	Equality mutation	n <= lo	equivalent	not_equivalent	0	Arithmetic.Clamp(5, 3, 5)	equiv-given: lo <= hi
+EdgeCasesCSharp	src/EdgeCases.Core/Arithmetic.cs	19:11	Equality mutation	n >= hi	equivalent	equivalent	0		n = hi returns hi either way
+EdgeCasesCSharp	src/EdgeCases.Core/Async.cs	11:9	Statement mutation	;	equivalent	not_equivalent	0	Async.DoubleAsync(1).IsCompleted	equiv-given: no caller looks at completion timing
+EdgeCasesCSharp	src/EdgeCases.Core/Async.cs	39:28	Equality mutation	i >= 0	not_equivalent	not_equivalent	0	Async.CountdownAsync(1).ToBlockingEnumerable().ToArray()	planted gap
+EdgeCasesCSharp	src/EdgeCases.Core/Async.cs	41:13	Statement mutation	;	equivalent	not_equivalent	0	Async.CountdownAsync(1).GetAsyncEnumerator().MoveNextAsync().IsCompleted	equiv-given: no caller looks at completion timing
+EdgeCasesCSharp	src/EdgeCases.Core/Init.cs	24:49	Equality mutation	x >= Threshold	not_equivalent	not_equivalent	0	Init.AboveThreshold(Init.Threshold)	planted gap
+EdgeCasesCSharp	src/EdgeCases.Core/Layout.cs	7:9	Linq method mutation (OrderByDescending() to OrderBy())	xs.Where(x => x % 2 == 1)	equivalent	not_equivalent	0	Layout.OddTensTotal(new[] { 214748363, 214748363, 214748365 })	marked equiv, but only without overflow: Sum is checked and the order decides whether a partial sum overflows; the marker is on line 9, where the mutated call is
+EdgeCasesCSharp	src/EdgeCases.Core/Layout.cs	26:11	Equality mutation	score > 70	not_equivalent	not_equivalent	0	Layout.Grade(70)	planted gap
+EdgeCasesCSharp	src/EdgeCases.Core/Linq.cs	13:46	Linq method mutation (First() to FirstOrDefault())	xs.FirstOrDefault	not_equivalent	not_equivalent	0	Linq.FirstItem(new int[0])	planted gap
+EdgeCasesCSharp	src/EdgeCases.Core/Linq.cs	17:56	Linq method mutation (OrderBy() to OrderByDescending())	xs.Distinct().OrderByDescending	equivalent	not_equivalent	0	Linq.SumOfDistinctSorted(new[] { int.MaxValue, 1, -1 })	marked equiv, but only without overflow: Sum is checked and the order decides whether a partial sum overflows
+EdgeCasesCSharp	src/EdgeCases.Core/Loops.cs	7:43	Equality mutation	n < 1	equivalent	equivalent	0		n = 1 gives 1 * Factorial(0) = 1 either way
+EdgeCasesCSharp	src/EdgeCases.Core/Nullability.cs	19:75	String mutation	""	not_equivalent	not_equivalent	0	Nullability.Parse("x").Error	planted gap
+EdgeCasesCSharp	src/EdgeCases.Core/Objects.cs	14:42	String mutation	$""	not_equivalent	not_equivalent	0	new Rect(2, 3).ToString()	planted gap
+EdgeCasesCSharp	src/EdgeCases.Core/Objects.cs	38:25	Equality mutation	value <= 0	equivalent	equivalent	0		value = 0 stores 0 either way
+EdgeCasesCSharp	src/EdgeCases.Core/Objects.cs	60:68	Equality mutation	Math.Abs(Celsius - other.Celsius) <= 0.01	not_equivalent	not_equivalent	0	new Temperature(0.01).Equals(new Temperature(0.0))	planted gap
+EdgeCasesCSharp	src/EdgeCases.Core/Operators.cs	19:51	Remove checked expression	a + b	not_equivalent	not_equivalent	0	Operators.CheckedAdd(int.MaxValue, 1)	planted gap
+EdgeCasesCSharp	src/EdgeCases.Core/Patterns.cs	22:20	Equality mutation	i >= 100	not_equivalent	not_equivalent	0	Patterns.Shape(100)	planted gap
+EdgeCasesCSharp	src/EdgeCases.Core/Properties.cs	10:37	Equality mutation	x <= 0	equivalent	equivalent	0		x = 0 gives -0 = 0 either way
+EdgeCasesCSharp	src/EdgeCases.Core/Properties.cs	11:44	Equality mutation	a > b	equivalent	equivalent	0		a = b returns the same value either way
+EdgeCasesCSharp	src/EdgeCases.Inline/Helpers.cs	16:58	Equality mutation	x > lo	not_equivalent	not_equivalent	0	Helpers.InRange(1, 1, 100)	planted gap
+EdgeCasesCSharp	src/EdgeCases.Inline/Helpers.cs	16:69	Equality mutation	x < hi	not_equivalent	not_equivalent	0	Helpers.InRange(100, 1, 100)	planted gap

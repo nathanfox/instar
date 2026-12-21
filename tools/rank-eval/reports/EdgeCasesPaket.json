@@ -1,0 +1,484 @@
+{
+  "schemaVersion": "2",
+  "thresholds": {
+    "high": 80,
+    "low": 60
+  },
+  "projectRoot": "/bench/EdgeCasesPaket",
+  "files": {
+    "src/Inventory/Stock.fs": {
+      "language": "fsharp",
+      "source": "/// Paket-managed project. The code is deliberately simple: this solution tests whether a tool\n/// can restore and load a Paket solution at all, not tricky F# constructs.\nmodule Inventory.Stock\n\ntype Item = { Sku: string; OnHand: int; Reorder: int }\n\n/// Planted gap: OnHand equal to Reorder is never tested.\nlet needsReorder (i: Item) = i.OnHand <= i.Reorder //@ boundary=survived; *=killed\n\nlet restock (qty: int) (i: Item) = { i with OnHand = i.OnHand + qty } //@ *=killed\n\nlet lowStock (items: Item list) =\n    items |> List.filter needsReorder |> List.map (fun i -> i.Sku)\n\nlet totalUnits (items: Item list) = items |> List.sumBy (fun i -> i.OnHand * 1) //@ arith=killed|equiv; *=killed\n",
+      "mutants": [
+        {
+          "id": "1",
+          "mutatorName": "Comparison",
+          "replacement": "<",
+          "location": {
+            "start": {
+              "line": 8,
+              "column": 39
+            },
+            "end": {
+              "line": 8,
+              "column": 41
+            }
+          },
+          "status": "Survived",
+          "statusReason": "tests/Inventory.Tests.NUnit/Inventory.Tests.NUnit.fsproj: 2 tests, 0 failed; tests/Inventory.Tests/Inventory.Tests.fsproj: 2 tests, 0 failed",
+          "coveredBy": [
+            "1",
+            "2",
+            "5",
+            "6"
+          ],
+          "duration": 44,
+          "testsCompleted": 4,
+          "instar": {
+            "binding": "needsReorder",
+            "costs": [
+              {
+                "testProject": "tests/Inventory.Tests.NUnit/Inventory.Tests.NUnit.fsproj",
+                "class": "warmWide",
+                "run": {
+                  "mode": "warm",
+                  "status": "Survived",
+                  "tests": 2,
+                  "selected": 2,
+                  "expected": 91,
+                  "limit": 3000,
+                  "stallLimit": 10734,
+                  "silence": 32,
+                  "duration": 33,
+                  "elapsed": 33
+                }
+              },
+              {
+                "testProject": "tests/Inventory.Tests/Inventory.Tests.fsproj",
+                "class": "warmWide",
+                "run": {
+                  "mode": "warm",
+                  "status": "Survived",
+                  "tests": 2,
+                  "selected": 2,
+                  "expected": 24,
+                  "limit": 3000,
+                  "stallLimit": 10653,
+                  "silence": 11,
+                  "duration": 11,
+                  "elapsed": 11
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "2",
+          "mutatorName": "Comparison",
+          "replacement": ">",
+          "location": {
+            "start": {
+              "line": 8,
+              "column": 39
+            },
+            "end": {
+              "line": 8,
+              "column": 41
+            }
+          },
+          "status": "Killed",
+          "statusReason": "tests/Inventory.Tests.NUnit/Inventory.Tests.NUnit.fsproj: 1 tests, 1 failed, stopped at the first failure; tests/Inventory.Tests/Inventory.Tests.fsproj: 2 tests, 2 failed",
+          "coveredBy": [
+            "1",
+            "2",
+            "5",
+            "6"
+          ],
+          "killedBy": [
+            "1",
+            "6"
+          ],
+          "duration": 46,
+          "testsCompleted": 3,
+          "instar": {
+            "binding": "needsReorder",
+            "costs": [
+              {
+                "testProject": "tests/Inventory.Tests.NUnit/Inventory.Tests.NUnit.fsproj",
+                "class": "warmWide",
+                "run": {
+                  "mode": "warm",
+                  "status": "Killed",
+                  "tests": 1,
+                  "selected": 2,
+                  "expected": 91,
+                  "limit": 3000,
+                  "stallLimit": 10734,
+                  "silence": 33,
+                  "duration": 34,
+                  "check": 32,
+                  "elapsed": 66
+                }
+              },
+              {
+                "testProject": "tests/Inventory.Tests/Inventory.Tests.fsproj",
+                "class": "warmWide",
+                "run": {
+                  "mode": "warm",
+                  "status": "Killed",
+                  "tests": 2,
+                  "selected": 2,
+                  "expected": 24,
+                  "limit": 3000,
+                  "stallLimit": 10653,
+                  "silence": 12,
+                  "duration": 12,
+                  "check": 11,
+                  "elapsed": 24
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "3",
+          "mutatorName": "Arithmetic",
+          "replacement": "-",
+          "location": {
+            "start": {
+              "line": 10,
+              "column": 63
+            },
+            "end": {
+              "line": 10,
+              "column": 64
+            }
+          },
+          "status": "Killed",
+          "statusReason": "tests/Inventory.Tests.NUnit/Inventory.Tests.NUnit.fsproj: 1 tests, 1 failed; tests/Inventory.Tests/Inventory.Tests.fsproj: 1 tests, 1 failed",
+          "coveredBy": [
+            "3",
+            "7"
+          ],
+          "killedBy": [
+            "3",
+            "7"
+          ],
+          "duration": 69,
+          "testsCompleted": 2,
+          "instar": {
+            "binding": "restock",
+            "costs": [
+              {
+                "testProject": "tests/Inventory.Tests.NUnit/Inventory.Tests.NUnit.fsproj",
+                "class": "warm",
+                "run": {
+                  "mode": "warm",
+                  "status": "Killed",
+                  "tests": 1,
+                  "selected": 1,
+                  "expected": 34,
+                  "limit": 3000,
+                  "stallLimit": 10734,
+                  "silence": 45,
+                  "duration": 45,
+                  "check": 33,
+                  "elapsed": 78
+                }
+              },
+              {
+                "testProject": "tests/Inventory.Tests/Inventory.Tests.fsproj",
+                "class": "warm",
+                "run": {
+                  "mode": "warm",
+                  "status": "Killed",
+                  "tests": 1,
+                  "selected": 1,
+                  "expected": 13,
+                  "limit": 3000,
+                  "stallLimit": 10653,
+                  "silence": 23,
+                  "duration": 24,
+                  "check": 13,
+                  "elapsed": 37
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "4",
+          "mutatorName": "ModuleFunction",
+          "replacement": "(fun _ xs -> xs)",
+          "location": {
+            "start": {
+              "line": 13,
+              "column": 14
+            },
+            "end": {
+              "line": 13,
+              "column": 25
+            }
+          },
+          "status": "Killed",
+          "statusReason": "tests/Inventory.Tests.NUnit/Inventory.Tests.NUnit.fsproj: 1 tests, 1 failed; tests/Inventory.Tests/Inventory.Tests.fsproj: 1 tests, 1 failed",
+          "coveredBy": [
+            "1",
+            "5"
+          ],
+          "killedBy": [
+            "1",
+            "5"
+          ],
+          "duration": 47,
+          "testsCompleted": 2,
+          "instar": {
+            "binding": "lowStock",
+            "costs": [
+              {
+                "testProject": "tests/Inventory.Tests.NUnit/Inventory.Tests.NUnit.fsproj",
+                "class": "warm",
+                "run": {
+                  "mode": "warm",
+                  "status": "Killed",
+                  "tests": 1,
+                  "selected": 1,
+                  "expected": 54,
+                  "limit": 3000,
+                  "stallLimit": 10734,
+                  "silence": 35,
+                  "duration": 35,
+                  "check": 32,
+                  "elapsed": 67
+                }
+              },
+              {
+                "testProject": "tests/Inventory.Tests/Inventory.Tests.fsproj",
+                "class": "warm",
+                "run": {
+                  "mode": "warm",
+                  "status": "Killed",
+                  "tests": 1,
+                  "selected": 1,
+                  "expected": 12,
+                  "limit": 3000,
+                  "stallLimit": 10653,
+                  "silence": 12,
+                  "duration": 12,
+                  "check": 12,
+                  "elapsed": 24
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "5",
+          "mutatorName": "Arithmetic",
+          "replacement": "/",
+          "location": {
+            "start": {
+              "line": 15,
+              "column": 76
+            },
+            "end": {
+              "line": 15,
+              "column": 77
+            }
+          },
+          "status": "Survived",
+          "statusReason": "tests/Inventory.Tests.NUnit/Inventory.Tests.NUnit.fsproj: 1 tests, 0 failed; tests/Inventory.Tests/Inventory.Tests.fsproj: 1 tests, 0 failed",
+          "coveredBy": [
+            "4",
+            "8"
+          ],
+          "duration": 46,
+          "testsCompleted": 2,
+          "instar": {
+            "binding": "totalUnits",
+            "costs": [
+              {
+                "testProject": "tests/Inventory.Tests.NUnit/Inventory.Tests.NUnit.fsproj",
+                "class": "warm",
+                "run": {
+                  "mode": "warm",
+                  "status": "Survived",
+                  "tests": 1,
+                  "selected": 1,
+                  "expected": 33,
+                  "limit": 3000,
+                  "stallLimit": 10734,
+                  "silence": 33,
+                  "duration": 34,
+                  "elapsed": 34
+                }
+              },
+              {
+                "testProject": "tests/Inventory.Tests/Inventory.Tests.fsproj",
+                "class": "warm",
+                "run": {
+                  "mode": "warm",
+                  "status": "Survived",
+                  "tests": 1,
+                  "selected": 1,
+                  "expected": 12,
+                  "limit": 3000,
+                  "stallLimit": 10653,
+                  "silence": 12,
+                  "duration": 13,
+                  "elapsed": 14
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "testFiles": {
+    "tests/Inventory.Tests.NUnit/Inventory.Tests.NUnit.fsproj": {
+      "tests": [
+        {
+          "id": "1",
+          "name": "lowStock"
+        },
+        {
+          "id": "2",
+          "name": "needsReorder"
+        },
+        {
+          "id": "3",
+          "name": "restock"
+        },
+        {
+          "id": "4",
+          "name": "totalUnits"
+        }
+      ]
+    },
+    "tests/Inventory.Tests/Inventory.Tests.fsproj": {
+      "tests": [
+        {
+          "id": "5",
+          "name": "Stock.lowStock"
+        },
+        {
+          "id": "6",
+          "name": "Stock.needsReorder"
+        },
+        {
+          "id": "7",
+          "name": "Stock.restock"
+        },
+        {
+          "id": "8",
+          "name": "Stock.totalUnits"
+        }
+      ]
+    }
+  },
+  "performance": {
+    "setup": 8783,
+    "initialRun": 2245,
+    "mutation": 705
+  },
+  "instar": {
+    "build": {
+      "configuration": "Debug",
+      "sdk": "10.0.405"
+    },
+    "hotspots": [
+      {
+        "file": "src/Inventory/Stock.fs",
+        "binding": "needsReorder",
+        "mutants": 2,
+        "elapsed": 134
+      },
+      {
+        "file": "src/Inventory/Stock.fs",
+        "binding": "restock",
+        "mutants": 1,
+        "elapsed": 115
+      },
+      {
+        "file": "src/Inventory/Stock.fs",
+        "binding": "lowStock",
+        "mutants": 1,
+        "elapsed": 91
+      },
+      {
+        "file": "src/Inventory/Stock.fs",
+        "binding": "totalUnits",
+        "mutants": 1,
+        "elapsed": 48
+      }
+    ],
+    "testProjects": [
+      {
+        "name": "tests/Inventory.Tests.NUnit/Inventory.Tests.NUnit.fsproj",
+        "tests": 4,
+        "coverageRun": 2221,
+        "warmStart": 294,
+        "warmBaseline": 154,
+        "testMap": 159,
+        "freshMap": 0,
+        "freshUnits": 0,
+        "peakMemory": 115982336,
+        "restarts": 0,
+        "mutants": 277
+      },
+      {
+        "name": "tests/Inventory.Tests/Inventory.Tests.fsproj",
+        "tests": 4,
+        "coverageRun": 2214,
+        "warmStart": 395,
+        "warmBaseline": 138,
+        "testMap": 62,
+        "freshMap": 0,
+        "freshUnits": 0,
+        "peakMemory": 111476736,
+        "restarts": 0,
+        "mutants": 111
+      }
+    ]
+  },
+  "framework": {
+    "name": "Instar",
+    "version": "0.1.0-alpha.153",
+    "dependencies": {
+      "FSharp.Compiler.Service": "43.14.102-servicing.26569.104",
+      "mutation-testing-elements": "3.9.0"
+    }
+  },
+  "system": {
+    "ci": false,
+    "os": {
+      "description": "macOS 26.7.3",
+      "platform": "darwin",
+      "version": "26.7.3"
+    },
+    "cpu": {
+      "logicalCores": 10
+    },
+    "ram": {
+      "total": 16384
+    }
+  },
+  "config": {
+    "full": true,
+    "mutate": [],
+    "tests": [],
+    "configuration": "Debug",
+    "mutators": {},
+    "thresholds": {
+      "high": 80,
+      "low": 60,
+      "break": 0
+    },
+    "timeouts": {
+      "baselineSeconds": 600,
+      "extraSeconds": 30
+    },
+    "parallel": 5
+  }
+}

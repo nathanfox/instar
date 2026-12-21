@@ -18,3 +18,6 @@ bench/EdgeCasesPaket/paket-files/
 
 # Results copied back from the long-run VM (scripts/vm-run.sh)
 .vm-runs/
+
+# M4 T1: prompts, rebuilt test sources and counterexample builds (tools/rank-eval)
+tools/rank-eval/out/

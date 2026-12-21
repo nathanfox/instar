@@ -26,7 +26,8 @@ Checked on 2026-12-21 ([Facts checked](#facts-checked-on-2026-12-21)):
   which is why the ranking is advisory. 90 calls cost $1.02 at the CLI's reported rates, median 4.3 s each.
 - **The benchmark has more survivors now.** Besides PoC 4's 18 sites, M6 added marked survivors and equivalents
   (`Init.fs:8` and `:17`, `Expressions.fs:41`'s `Task.Delay 1`, a StringMethod mutant at `Objects.fs:63`) and
-  EdgeCasesPaket has two (`Stock.fs:8` and `:15`): about 24 sites, to be fixed from a run (T1).
+  EdgeCasesPaket has two (`Stock.fs:8` and `:15`): about 24 sites, to be fixed from a run (T1). T1's run: 23
+  survivors on 23 sites ([T1's results](#t1s-results)).
 - **The real code's ground truth is 100 audited survivors:** M2's 40 (FSharpLint and FSharpx.Collections, 20 each)
   and M6's 60 (Argu 17, FsToolkit 3, FSharpx 11, FSharpLint 29). 86 are real gaps, each shown by a probe through the
   public API, and 14 equivalent, each argued from the code. Two FSharpx real gaps (#386, #1523) only move a hash seed.
@@ -145,6 +146,27 @@ Only the benchmark's evaluation strips comments and runs PoC 4's leak check (`eq
 tested`, `surviv`, `//@`), through an internal option, because the benchmark's comments state the answers. Users'
 comments are kept, as the plan says.
 
+**The limits after T1**, measured on the 100 audited survivors and all 1,723 reference survivors
+([T1's results](#t1s-results)). D4 itself is unchanged; the limits stay as they are, with one detail made explicit:
+
+- **The file whole up to 64 KB: kept.** No survivor's file comes near it (the largest is 51.8 KB, in FSharpLint), so
+  the fallback never runs on these repositories. The fallback's 200 lines either side are counted from the mutant's
+  lines, because the report names the enclosing binding but not its range.
+- **Test excerpts up to 16 KB: kept.** The cap cuts 9 of the 100 and 188 of the 1,723. The name search's excerpts
+  alone pass 16 KB for none of the 100 and for 26 of the 1,723 (1.5%). Names are taken first, so in the other cases
+  the cut drops only binding mentions.
+- **The first 50 test names: kept.** 14 of the 100 and 322 of the 1,723 have more covering tests than that.
+- **The prompts' sizes:** for the 100, a median of 27 KB and about 7,900 tokens, at most 72 KB and about 21,000
+  (estimated at 3.5 bytes a token; the pilot measures real counts). The benchmark sets' prompts are 3 to 5 KB, as
+  PoC 4's were.
+- **F# excerpts are found:** by name for every one of the 100 (1,387 of 1,387 test names found) and for 1,721 of the
+  1,723 (30,682 of 30,738 names). As a check on where the search lands, 1,387 of the 1,387 and 30,670 of the 30,682
+  are on a test's definition: on its line or one of the two before it, a definition, an Expecto `test...` call or a
+  test attribute. The two misses are FsToolkit tests whose names are built at run time ("dynamic
+  execution, DisposalCancels, ..."); their bindings aren't written in the tests either. The binding search finds
+  mentions for 42 of the 98 survivors with a binding name. It gave no survivor an excerpt that the name search
+  hadn't, and it is what pushes most cut excerpts past 16 KB. That is a question for T5, not a change to D4.
+
 ### D5. Where results go
 
 | Option | For | Against |
@@ -223,6 +245,26 @@ At PoC 4's 4.3 s a call and 4 at a time, about 20 minutes of calls. T1 measures 
 calls, and the estimate is redone then. The acceptance set sends parts of four public open-source repositories (Argu,
 FsToolkit.ErrorHandling, FSharpx.Collections, FSharpLint) to Anthropic; the owner's approval of T8 covers that too.
 
+**Redone after T1** (`tools/rank-eval/results/sizes.md`), at API rates. Each call costs its prompt's estimated
+input tokens at the model's input price, plus the output part of PoC 4's measured cost per call. The output part
+covers the output, the thinking at medium effort and the CLI's own share. PoC 4's whole cost per call was Haiku
+$0.0011, Sonnet $0.0095 and Opus $0.027, at about 900 tokens in. The high case triples that output part, since real
+code may draw longer reasoning than the benchmark's small functions. The acceptance prompts' input is a mean of
+about 8,500 tokens (median 7,900, at most 21,000), below the 10,000 (up to 25,000) assumed above.
+
+| Calls for | Calls | Expected | High (3× output) |
+|---|---|---|---|
+| F# benchmark, 23 survivors | 161 | $1.38 | $3.67 |
+| C# benchmark, 21 survivors | 147 | $1.23 | $3.32 |
+| 100 acceptance survivors | 700 | $13.75 (Haiku $0.57, Sonnet $7.42, Opus $5.76) | $23.72 |
+| Smoke calls (T3, T5), 30 Sonnet | 30 | $0.29 | $0.75 |
+| Pilot, 15 survivors × 3 models | 45 | $1.03 | $2.00 |
+| **Total** | **1,083** | **about $18** | **about $33** |
+
+That replaces the about $27 (at most about $40) above, which also left out the pilot. The pilot settles D10 from
+measured tokens and cost. At 4.3 s a call, 4 at a time, the calls take about 20 minutes, more if the larger prompts
+are slower.
+
 **Provisional** (the owner, 2026-12-21): A is the working choice, but the final choice between A, B and C is made after
 the pilot ([Tasks](#tasks)), from measured usage rather than this estimate. The pilot's 45 calls (about $2) come on top
 of the totals above. The CLI's JSON reports each call's tokens and its cost at API rates, but not how much of a
@@ -298,9 +340,60 @@ From M3's [Dropped: what moves to M4](m3-stryker-merge.md#dropped-what-moves-to-
 | Cost and plan limits | D7's caps and plan printed before calls; D6's cache; three failures in a row stop the ranking |
 | A `claude` CLI release changes its flags or JSON | The CLI's version checked and recorded; output that isn't the schema's JSON is an error, not a verdict; the fake CLI pins what Instar expects; T8 runs on the real CLI |
 | The benchmark's comments leak the answers | Stripping and PoC 4's leak check for the benchmark's evaluation only (D4) |
-| F# test excerpts not found by name | T1 measures the hit rate before T5 builds the search; the prompt says when no excerpt was found |
+| F# test excerpts not found by name | T1 measures the hit rate before T5 builds the search; the prompt says when no excerpt was found. T1: found for all 100 audited survivors and 1,721 of the 1,723 reference survivors |
 | The acceptance reports exist only on the laptop (`.vm-runs/`, ignored by git) | T1 records each report's SHA-256 so a rerun can tell it reads the same; losing them means a VM session to remake them |
 | Stryker.NET changes its report | D9's fixtures, version check and nightly job |
+
+## T1's results
+
+Built by `tools/rank-eval/` ([README](../../tools/rank-eval/README.md)) on 2026-12-21, with no model calls. The
+benchmark run was `scripts/benchmark.sh` at 30b26e6 (EdgeCases 91.75%, EdgeCasesPaket 3 of 5 correct, as at M6's
+close).
+
+**The sets:**
+
+| Set | Survivors | As marked: equivalent / not | For any input: equivalent / not | Labels from |
+|---|---|---|---|---|
+| F# benchmark | 23 (EdgeCases 21, EdgeCasesPaket 2) | 13 / 10 | 7 / 16 | `labels/fsharp-bench.tsv`; PoC 4's 18 sites keep `sites.json`'s truths |
+| C# benchmark | 21 (of 267 combined: 211, 21, 21, 13, 1) | 10 / 11 | 5 / 16 | `labels/csharp-bench.tsv` |
+| Acceptance | 100 (Argu 17, FsToolkit 3, FSharpx 31, FSharpLint 49) | 14 / 86 | the same; #386 and #1523 also scored as equivalent | the six audits |
+
+- **F# benchmark:** PoC 4's 18 sites, plus `Expressions.fs:41` (equivalent), `Init.fs:8` and `:17`, `Stock.fs:8`
+  (planted gaps) and `Stock.fs:15` (equivalent: `* 1` → `/ 1`). `Constants.fs:14` and `:17` got no mutant, as their
+  `none` allows. `Objects.fs:63`'s StringMethod survivor is PoC 4's hand-made swap, now made by Instar.
+- **Counterexamples:** all 32 survivors whose "for any input" truth is not_equivalent (16 F#, 16 C#) were run on the
+  original and the mutant in fresh processes, and all 32 differ (`results/counterexamples.md`).
+- **Two C# `equiv` markers hold only without overflow:** `Layout.cs:9` and `Linq.cs:17` reorder before LINQ's
+  checked `Sum`, so the order decides whether a partial sum overflows (`OddTensTotal([214748363, 214748363,
+  214748365])` throws on the original; `SumOfDistinctSorted([int.MaxValue, 1, -1])` throws on the mutant). Their
+  truth for any input is not_equivalent. The markers are unchanged, since `compare.fsx` scores `equiv` and
+  `equiv-given` alike.
+- **The acceptance set** points at each report by path and SHA-256, with the mutant's id. Each audited mutant was
+  checked to be at the audit's place, of its mutator, and Survived.
+
+**Sizes and excerpts** (`results/sizes.md`): see [D4's limits after T1](#d4-what-is-sent) and
+[D10 redone](#d10-the-evaluation).
+
+| Set | Prompt median / max | Estimated tokens median / max | Excerpts cut at 16 KB | Test names found | Survivors with an excerpt |
+|---|---|---|---|---|---|
+| F# benchmark | 3.2 / 4.6 KB | 930 / 1,330 | 0 | 67 of 67 | 21 of 23 |
+| C# benchmark | 2.8 / 3.7 KB | 830 / 1,080 | 0 | (from the reports) | 21 of 21 |
+| Acceptance | 27.1 / 72.0 KB | 7,930 / 21,050 | 9 | 1,387 of 1,387 | 100 of 100 |
+| All 1,723 reference survivors | 26.6 / 72.0 KB | 7,770 / 21,050 | 188 | 30,682 of 30,738 | 1,721 of 1,723 |
+
+The two F# benchmark survivors without an excerpt are `Init.fs:8` and `:17`. They are module-level values reached
+only from the static initializer, so the report lists no covering tests (`coveredBy` is null), and the prompt says
+so. None of the 1,723 reference survivors lacks covering tests.
+
+**For later tasks:**
+
+- **T2:** the C# baseline's reports hold older comments and markers than the files now, in `Arithmetic.cs` and
+  `Async.cs` (from before PoC 4's `equiv-given`). The code is the same.
+- **T2:** one Stryker.NET mutant spans three lines (`Layout.cs:7` to `:9`), and its replacement carries the lines'
+  comments.
+- **T5:** the prompt builder needs the binding's range to window a file over 64 KB as D4 says, or counts from the
+  mutant's lines as T1 does.
+- **T8:** `score.fsx` reads the sets' two truths, and the acceptance set's `hashSeed`.
 
 ## Facts checked on 2026-12-21
 
@@ -314,6 +407,7 @@ From M3's [Dropped: what moves to M4](m3-stryker-merge.md#dropped-what-moves-to-
   `Init.fs:17` (`numlit=survived`), `Expressions.fs:41` (`numlit=equiv`), `Objects.fs:63`
   (`stringmethod(ToLowerInvariant)=equiv-given`), `Stock.fs:8` and `:15`, and `Constants.fs:14` and `:17`
   (`*=none|equiv`, which may get no mutant). The C# benchmark has 20 such lines (11 survived, 9 equivalent).
+  Corrected in T1: 10 survived and 10 equivalent; as survivors, 11 and 10, since `Helpers.cs:16` has two.
 - **The audits:** `survivor-audit.md` for FSharpLint (19 real gaps, 1 equivalent) and FSharpx.Collections (16, 4);
   `new-mutators-audit.md` for Argu (15, 2), FsToolkit (3, 0), FSharpx (10, 1) and FSharpLint (23, 6); 100 `Verdict`
   lines, 86 "Real gap" and 14 "Equivalent". Their six reports are in `.vm-runs/` (1.7 to 9.4 MB).
@@ -346,7 +440,7 @@ From M3's [Dropped: what moves to M4](m3-stryker-merge.md#dropped-what-moves-to-
 | Task | Status | Notes |
 |---|---|---|
 | Decisions | D1–D9 settled 2026-12-21 | Proposed 2026-12-21 (b3ba102); the owner accepted every recommendation for D1–D9 the same day, and took D10's A provisionally, to be settled after the pilot (6550ff6); the exit criteria and review levels accepted the same day, with criterion 3's quality measured without a bar, a stop for the owner if no model meets D10's rule, and criterion 1's 0.95 kept with its reason |
-| T1 | | |
+| T1 | Done 2026-12-21 | The three sets, their labels and the prompts' sizes in `tools/rank-eval/` (COMMIT); no model calls. [T1's results](#t1s-results): sets of 23, 21 and 100; 32 counterexamples run; F# excerpts found for all 100 audited survivors; D4's limits kept, the 200-line fallback counted from the mutant's lines; D10's estimate redone, about $18 expected and $33 high for 1,083 calls. Two C# `equiv` markers found to hold only without overflow |
 | T2 | | |
 | T3 | | |
 | T4 | | |

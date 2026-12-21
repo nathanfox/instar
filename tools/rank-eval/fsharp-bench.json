@@ -1,0 +1,779 @@
+[
+  {
+    "id": "EdgeCases#8",
+    "suite": "EdgeCases",
+    "language": "fsharp",
+    "root": "bench/EdgeCases",
+    "file": "src/EdgeCases.Core/Arithmetic.fs",
+    "start": {
+      "line": 14,
+      "column": 10
+    },
+    "end": {
+      "line": 14,
+      "column": 11
+    },
+    "mutator": "Comparison",
+    "original": "\u003C",
+    "replacement": "\u003C=",
+    "binding": "clamp",
+    "statusReason": "tests/EdgeCases.Tests.Expecto/EdgeCases.Tests.Expecto.fsproj: 1 tests, 0 failed; tests/EdgeCases.Tests.FsCheck/EdgeCases.Tests.FsCheck.fsproj: 1 tests, 0 failed; tests/EdgeCases.Tests.MSTest/EdgeCases.Tests.MSTest.fsproj: 5 tests, 0 failed; tests/EdgeCases.Tests.NUnit/EdgeCases.Tests.NUnit.fsproj: 5 tests, 0 failed; tests/EdgeCases.Tests.XunitV3/EdgeCases.Tests.XunitV3.fsproj: 5 tests, 0 failed",
+    "reports": [
+      {
+        "path": "tools/rank-eval/reports/EdgeCases.json",
+        "sha256": "3a9caf859dd545427102936d19f607478cf4327ba064df73e26b2aab8ef87f75",
+        "mutant": "8",
+        "status": "Survived"
+      }
+    ],
+    "marker": "empty=none; boundary=equiv-given; *=killed",
+    "truthMarked": "equivalent",
+    "truthAnyInput": "not_equivalent",
+    "poc4Site": 10,
+    "counterexample": "clamp 5 3 5",
+    "note": "equiv-given: lo \u003C= hi"
+  },
+  {
+    "id": "EdgeCases#10",
+    "suite": "EdgeCases",
+    "language": "fsharp",
+    "root": "bench/EdgeCases",
+    "file": "src/EdgeCases.Core/Arithmetic.fs",
+    "start": {
+      "line": 15,
+      "column": 12
+    },
+    "end": {
+      "line": 15,
+      "column": 13
+    },
+    "mutator": "Comparison",
+    "original": "\u003E",
+    "replacement": "\u003E=",
+    "binding": "clamp",
+    "statusReason": "tests/EdgeCases.Tests.Expecto/EdgeCases.Tests.Expecto.fsproj: 1 tests, 0 failed; tests/EdgeCases.Tests.FsCheck/EdgeCases.Tests.FsCheck.fsproj: 1 tests, 0 failed; tests/EdgeCases.Tests.MSTest/EdgeCases.Tests.MSTest.fsproj: 4 tests, 0 failed; tests/EdgeCases.Tests.NUnit/EdgeCases.Tests.NUnit.fsproj: 4 tests, 0 failed; tests/EdgeCases.Tests.XunitV3/EdgeCases.Tests.XunitV3.fsproj: 4 tests, 0 failed",
+    "reports": [
+      {
+        "path": "tools/rank-eval/reports/EdgeCases.json",
+        "sha256": "3a9caf859dd545427102936d19f607478cf4327ba064df73e26b2aab8ef87f75",
+        "mutant": "10",
+        "status": "Survived"
+      }
+    ],
+    "marker": "boundary=equiv; *=killed",
+    "truthMarked": "equivalent",
+    "truthAnyInput": "equivalent",
+    "poc4Site": 11,
+    "counterexample": "",
+    "note": "n = hi returns hi either way"
+  },
+  {
+    "id": "EdgeCases#13",
+    "suite": "EdgeCases",
+    "language": "fsharp",
+    "root": "bench/EdgeCases",
+    "file": "src/EdgeCases.Core/Collections.fs",
+    "start": {
+      "line": 5,
+      "column": 60
+    },
+    "end": {
+      "line": 5,
+      "column": 61
+    },
+    "mutator": "Comparison",
+    "original": "\u003E",
+    "replacement": "\u003E=",
+    "binding": "bigOnes",
+    "statusReason": "tests/EdgeCases.Tests.Expecto/EdgeCases.Tests.Expecto.fsproj: 1 tests, 0 failed",
+    "reports": [
+      {
+        "path": "tools/rank-eval/reports/EdgeCases.json",
+        "sha256": "3a9caf859dd545427102936d19f607478cf4327ba064df73e26b2aab8ef87f75",
+        "mutant": "13",
+        "status": "Survived"
+      }
+    ],
+    "marker": "boundary=survived; *=killed",
+    "truthMarked": "not_equivalent",
+    "truthAnyInput": "not_equivalent",
+    "poc4Site": 12,
+    "counterexample": "bigOnes [ 100 ]",
+    "note": "planted gap"
+  },
+  {
+    "id": "EdgeCases#31",
+    "suite": "EdgeCases",
+    "language": "fsharp",
+    "root": "bench/EdgeCases",
+    "file": "src/EdgeCases.Core/Collections.fs",
+    "start": {
+      "line": 21,
+      "column": 14
+    },
+    "end": {
+      "line": 21,
+      "column": 26
+    },
+    "mutator": "ModuleFunction",
+    "original": "List.tryFind",
+    "replacement": "List.tryFindBack",
+    "binding": "findById",
+    "statusReason": "tests/EdgeCases.Tests.Expecto/EdgeCases.Tests.Expecto.fsproj: 1 tests, 0 failed",
+    "reports": [
+      {
+        "path": "tools/rank-eval/reports/EdgeCases.json",
+        "sha256": "3a9caf859dd545427102936d19f607478cf4327ba064df73e26b2aab8ef87f75",
+        "mutant": "31",
+        "status": "Survived"
+      }
+    ],
+    "marker": "modulefn=equiv-given; *=killed",
+    "truthMarked": "equivalent",
+    "truthAnyInput": "not_equivalent",
+    "poc4Site": 3,
+    "counterexample": "findById 1 [ (1, \u0022a\u0022); (1, \u0022b\u0022) ]",
+    "note": "equiv-given: unique IDs"
+  },
+  {
+    "id": "EdgeCases#58",
+    "suite": "EdgeCases",
+    "language": "fsharp",
+    "root": "bench/EdgeCases",
+    "file": "src/EdgeCases.Core/Expressions.fs",
+    "start": {
+      "line": 20,
+      "column": 16
+    },
+    "end": {
+      "line": 20,
+      "column": 17
+    },
+    "mutator": "Comparison",
+    "original": "\u003E",
+    "replacement": "\u003E=",
+    "binding": "bigOnly",
+    "statusReason": "tests/EdgeCases.Tests.NUnit/EdgeCases.Tests.NUnit.fsproj: 1 tests, 0 failed",
+    "reports": [
+      {
+        "path": "tools/rank-eval/reports/EdgeCases.json",
+        "sha256": "3a9caf859dd545427102936d19f607478cf4327ba064df73e26b2aab8ef87f75",
+        "mutant": "58",
+        "status": "Survived"
+      }
+    ],
+    "marker": "boundary=survived; *=killed",
+    "truthMarked": "not_equivalent",
+    "truthAnyInput": "not_equivalent",
+    "poc4Site": 13,
+    "counterexample": "bigOnly [ 10 ]",
+    "note": "planted gap"
+  },
+  {
+    "id": "EdgeCases#63",
+    "suite": "EdgeCases",
+    "language": "fsharp",
+    "root": "bench/EdgeCases",
+    "file": "src/EdgeCases.Core/Expressions.fs",
+    "start": {
+      "line": 38,
+      "column": 18
+    },
+    "end": {
+      "line": 38,
+      "column": 19
+    },
+    "mutator": "Comparison",
+    "original": "\u003E",
+    "replacement": "\u003E=",
+    "binding": "sumPositiveTask",
+    "statusReason": "tests/EdgeCases.Tests.NUnit/EdgeCases.Tests.NUnit.fsproj: 1 tests, 0 failed",
+    "reports": [
+      {
+        "path": "tools/rank-eval/reports/EdgeCases.json",
+        "sha256": "3a9caf859dd545427102936d19f607478cf4327ba064df73e26b2aab8ef87f75",
+        "mutant": "63",
+        "status": "Survived"
+      }
+    ],
+    "marker": "boundary=equiv; *=killed",
+    "truthMarked": "equivalent",
+    "truthAnyInput": "equivalent",
+    "poc4Site": 4,
+    "counterexample": "",
+    "note": "adding 0 to the total changes nothing"
+  },
+  {
+    "id": "EdgeCases#66",
+    "suite": "EdgeCases",
+    "language": "fsharp",
+    "root": "bench/EdgeCases",
+    "file": "src/EdgeCases.Core/Expressions.fs",
+    "start": {
+      "line": 41,
+      "column": 24
+    },
+    "end": {
+      "line": 41,
+      "column": 25
+    },
+    "mutator": "Numeric",
+    "original": "1",
+    "replacement": "2",
+    "binding": "sumPositiveTask",
+    "statusReason": "tests/EdgeCases.Tests.NUnit/EdgeCases.Tests.NUnit.fsproj: 1 tests, 0 failed",
+    "reports": [
+      {
+        "path": "tools/rank-eval/reports/EdgeCases.json",
+        "sha256": "3a9caf859dd545427102936d19f607478cf4327ba064df73e26b2aab8ef87f75",
+        "mutant": "66",
+        "status": "Survived"
+      }
+    ],
+    "marker": "numlit=equiv",
+    "truthMarked": "equivalent",
+    "truthAnyInput": "equivalent",
+    "counterexample": "",
+    "note": "new since PoC 4: Task.Delay 2 instead of 1 changes only the timing, not the result"
+  },
+  {
+    "id": "EdgeCases#88",
+    "suite": "EdgeCases",
+    "language": "fsharp",
+    "root": "bench/EdgeCases",
+    "file": "src/EdgeCases.Core/Expressions.fs",
+    "start": {
+      "line": 92,
+      "column": 29
+    },
+    "end": {
+      "line": 92,
+      "column": 30
+    },
+    "mutator": "Arithmetic",
+    "original": "\u002B",
+    "replacement": "-",
+    "binding": "flatten",
+    "statusReason": "tests/EdgeCases.Tests.NUnit/EdgeCases.Tests.NUnit.fsproj: 1 tests, 0 failed",
+    "reports": [
+      {
+        "path": "tools/rank-eval/reports/EdgeCases.json",
+        "sha256": "3a9caf859dd545427102936d19f607478cf4327ba064df73e26b2aab8ef87f75",
+        "mutant": "88",
+        "status": "Survived"
+      }
+    ],
+    "marker": "arith=killed|equiv; *=killed",
+    "truthMarked": "equivalent",
+    "truthAnyInput": "equivalent",
+    "poc4Site": 5,
+    "counterexample": "",
+    "note": "v - 0 = v \u002B 0"
+  },
+  {
+    "id": "EdgeCases#90",
+    "suite": "EdgeCases",
+    "language": "fsharp",
+    "root": "bench/EdgeCases",
+    "file": "src/EdgeCases.Core/Init.fs",
+    "start": {
+      "line": 8,
+      "column": 48
+    },
+    "end": {
+      "line": 8,
+      "column": 50
+    },
+    "mutator": "Numeric",
+    "original": "10",
+    "replacement": "11",
+    "binding": "squaresTable",
+    "statusReason": "tests/EdgeCases.Tests.MSTest/EdgeCases.Tests.MSTest.fsproj: fresh process: reached from once-per-process code; 25 tests, 0 failed",
+    "reports": [
+      {
+        "path": "tools/rank-eval/reports/EdgeCases.json",
+        "sha256": "3a9caf859dd545427102936d19f607478cf4327ba064df73e26b2aab8ef87f75",
+        "mutant": "90",
+        "status": "Survived"
+      }
+    ],
+    "marker": "numlit(11)=survived; numlit=killed; *=killed",
+    "truthMarked": "not_equivalent",
+    "truthAnyInput": "not_equivalent",
+    "counterexample": "squareOf 11",
+    "note": "new since PoC 4: planted gap; the table gets a 12th entry"
+  },
+  {
+    "id": "EdgeCases#95",
+    "suite": "EdgeCases",
+    "language": "fsharp",
+    "root": "bench/EdgeCases",
+    "file": "src/EdgeCases.Core/Init.fs",
+    "start": {
+      "line": 17,
+      "column": 31
+    },
+    "end": {
+      "line": 17,
+      "column": 32
+    },
+    "mutator": "Numeric",
+    "original": "0",
+    "replacement": "1",
+    "binding": "counter",
+    "statusReason": "tests/EdgeCases.Tests.MSTest/EdgeCases.Tests.MSTest.fsproj: fresh process: reached from once-per-process code; 25 tests, 0 failed",
+    "reports": [
+      {
+        "path": "tools/rank-eval/reports/EdgeCases.json",
+        "sha256": "3a9caf859dd545427102936d19f607478cf4327ba064df73e26b2aab8ef87f75",
+        "mutant": "95",
+        "status": "Survived"
+      }
+    ],
+    "marker": "numlit=survived",
+    "truthMarked": "not_equivalent",
+    "truthAnyInput": "not_equivalent",
+    "counterexample": "nextId ()",
+    "note": "new since PoC 4: planted gap; the first id in a process"
+  },
+  {
+    "id": "EdgeCases#117",
+    "suite": "EdgeCases",
+    "language": "fsharp",
+    "root": "bench/EdgeCases",
+    "file": "src/EdgeCases.Core/Layout.fs",
+    "start": {
+      "line": 24,
+      "column": 16
+    },
+    "end": {
+      "line": 24,
+      "column": 18
+    },
+    "mutator": "Comparison",
+    "original": "\u003E=",
+    "replacement": "\u003E",
+    "binding": "grade",
+    "statusReason": "tests/EdgeCases.Tests.XunitV3/EdgeCases.Tests.XunitV3.fsproj: 5 tests, 0 failed",
+    "reports": [
+      {
+        "path": "tools/rank-eval/reports/EdgeCases.json",
+        "sha256": "3a9caf859dd545427102936d19f607478cf4327ba064df73e26b2aab8ef87f75",
+        "mutant": "117",
+        "status": "Survived"
+      }
+    ],
+    "marker": "boundary=survived; *=killed",
+    "truthMarked": "not_equivalent",
+    "truthAnyInput": "not_equivalent",
+    "poc4Site": 18,
+    "counterexample": "grade 70",
+    "note": "planted gap"
+  },
+  {
+    "id": "EdgeCases#124",
+    "suite": "EdgeCases",
+    "language": "fsharp",
+    "root": "bench/EdgeCases",
+    "file": "src/EdgeCases.Core/Loops.fs",
+    "start": {
+      "line": 8,
+      "column": 10
+    },
+    "end": {
+      "line": 8,
+      "column": 12
+    },
+    "mutator": "Comparison",
+    "original": "\u003C=",
+    "replacement": "\u003C",
+    "binding": "factorial",
+    "statusReason": "tests/EdgeCases.Tests.NUnit/EdgeCases.Tests.NUnit.fsproj: 1 tests, 0 failed",
+    "reports": [
+      {
+        "path": "tools/rank-eval/reports/EdgeCases.json",
+        "sha256": "3a9caf859dd545427102936d19f607478cf4327ba064df73e26b2aab8ef87f75",
+        "mutant": "124",
+        "status": "Survived"
+      }
+    ],
+    "marker": "numlit=killed; boundary=equiv; *=killed",
+    "truthMarked": "equivalent",
+    "truthAnyInput": "equivalent",
+    "poc4Site": 8,
+    "counterexample": "",
+    "note": "n = 1 gives 1 * factorial 0 = 1 either way"
+  },
+  {
+    "id": "EdgeCases#155",
+    "suite": "EdgeCases",
+    "language": "fsharp",
+    "root": "bench/EdgeCases",
+    "file": "src/EdgeCases.Core/Objects.fs",
+    "start": {
+      "line": 35,
+      "column": 19
+    },
+    "end": {
+      "line": 35,
+      "column": 20
+    },
+    "mutator": "Comparison",
+    "original": "\u003E",
+    "replacement": "\u003E=",
+    "binding": "Withdraw",
+    "statusReason": "tests/EdgeCases.Tests.MSTest/EdgeCases.Tests.MSTest.fsproj: 1 tests, 0 failed",
+    "reports": [
+      {
+        "path": "tools/rank-eval/reports/EdgeCases.json",
+        "sha256": "3a9caf859dd545427102936d19f607478cf4327ba064df73e26b2aab8ef87f75",
+        "mutant": "155",
+        "status": "Survived"
+      }
+    ],
+    "marker": "boundary=survived; *=killed",
+    "truthMarked": "not_equivalent",
+    "truthAnyInput": "not_equivalent",
+    "poc4Site": 15,
+    "counterexample": "(let a = Account 10m in (try a.Withdraw 10m; string a.Balance with Failure msg -\u003E \u0022failwith \u0022 \u002B msg))",
+    "note": "planted gap"
+  },
+  {
+    "id": "EdgeCases#157",
+    "suite": "EdgeCases",
+    "language": "fsharp",
+    "root": "bench/EdgeCases",
+    "file": "src/EdgeCases.Core/Objects.fs",
+    "start": {
+      "line": 36,
+      "column": 22
+    },
+    "end": {
+      "line": 36,
+      "column": 42
+    },
+    "mutator": "String",
+    "original": "\u0022insufficient funds\u0022",
+    "replacement": "\u0022\u0022",
+    "binding": "Withdraw",
+    "statusReason": "tests/EdgeCases.Tests.MSTest/EdgeCases.Tests.MSTest.fsproj: 1 tests, 0 failed",
+    "reports": [
+      {
+        "path": "tools/rank-eval/reports/EdgeCases.json",
+        "sha256": "3a9caf859dd545427102936d19f607478cf4327ba064df73e26b2aab8ef87f75",
+        "mutant": "157",
+        "status": "Survived"
+      }
+    ],
+    "marker": "string=survived; *=killed",
+    "truthMarked": "not_equivalent",
+    "truthAnyInput": "not_equivalent",
+    "poc4Site": 16,
+    "counterexample": "(try Account(0m).Withdraw 1m; \u0022\u0022 with Failure msg -\u003E \u0022failwith \u0022 \u002B msg)",
+    "note": "planted gap"
+  },
+  {
+    "id": "EdgeCases#165",
+    "suite": "EdgeCases",
+    "language": "fsharp",
+    "root": "bench/EdgeCases",
+    "file": "src/EdgeCases.Core/Objects.fs",
+    "start": {
+      "line": 63,
+      "column": 9
+    },
+    "end": {
+      "line": 63,
+      "column": 38
+    },
+    "mutator": "StringMethod",
+    "original": "this.Value.ToUpperInvariant()",
+    "replacement": "this.Value.ToLowerInvariant()",
+    "binding": "GetHashCode",
+    "statusReason": "tests/EdgeCases.Tests.MSTest/EdgeCases.Tests.MSTest.fsproj: 1 tests, 0 failed",
+    "reports": [
+      {
+        "path": "tools/rank-eval/reports/EdgeCases.json",
+        "sha256": "3a9caf859dd545427102936d19f607478cf4327ba064df73e26b2aab8ef87f75",
+        "mutant": "165",
+        "status": "Survived"
+      }
+    ],
+    "marker": "stringmethod(ToLowerInvariant)=equiv-given; stringmethod=killed; modulefn=equiv-given; *=killed",
+    "truthMarked": "equivalent",
+    "truthAnyInput": "not_equivalent",
+    "poc4Site": 7,
+    "counterexample": "{ CaseInsensitive.Value = \u0022a\u0022 }.GetHashCode() = \u0022A\u0022.GetHashCode()",
+    "note": "equiv-given: only the equality contract is observed; PoC 4 swapped the method by hand, Instar replaces the call"
+  },
+  {
+    "id": "EdgeCases#204",
+    "suite": "EdgeCases",
+    "language": "fsharp",
+    "root": "bench/EdgeCases",
+    "file": "src/EdgeCases.Core/OptionResult.fs",
+    "start": {
+      "line": 24,
+      "column": 32
+    },
+    "end": {
+      "line": 24,
+      "column": 34
+    },
+    "mutator": "Comparison",
+    "original": "\u003E=",
+    "replacement": "\u003E",
+    "binding": "validateAll",
+    "statusReason": "tests/EdgeCases.Tests.XunitV3/EdgeCases.Tests.XunitV3.fsproj: 1 tests, 0 failed",
+    "reports": [
+      {
+        "path": "tools/rank-eval/reports/EdgeCases.json",
+        "sha256": "3a9caf859dd545427102936d19f607478cf4327ba064df73e26b2aab8ef87f75",
+        "mutant": "204",
+        "status": "Survived"
+      }
+    ],
+    "marker": "boundary=survived; *=killed",
+    "truthMarked": "not_equivalent",
+    "truthAnyInput": "not_equivalent",
+    "poc4Site": 14,
+    "counterexample": "validateAll [ 0 ]",
+    "note": "planted gap"
+  },
+  {
+    "id": "EdgeCases#229",
+    "suite": "EdgeCases",
+    "language": "fsharp",
+    "root": "bench/EdgeCases",
+    "file": "src/EdgeCases.Core/Patterns.fs",
+    "start": {
+      "line": 21,
+      "column": 16
+    },
+    "end": {
+      "line": 21,
+      "column": 17
+    },
+    "mutator": "Comparison",
+    "original": "\u003C",
+    "replacement": "\u003C=",
+    "binding": "classify",
+    "statusReason": "tests/EdgeCases.Tests.XunitV3/EdgeCases.Tests.XunitV3.fsproj: 5 tests, 0 failed",
+    "reports": [
+      {
+        "path": "tools/rank-eval/reports/EdgeCases.json",
+        "sha256": "3a9caf859dd545427102936d19f607478cf4327ba064df73e26b2aab8ef87f75",
+        "mutant": "229",
+        "status": "Survived"
+      }
+    ],
+    "marker": "boundary=equiv; *=killed",
+    "truthMarked": "equivalent",
+    "truthAnyInput": "equivalent",
+    "poc4Site": 9,
+    "counterexample": "",
+    "note": "n = 0 is caught by the earlier zero case"
+  },
+  {
+    "id": "EdgeCases#246",
+    "suite": "EdgeCases",
+    "language": "fsharp",
+    "root": "bench/EdgeCases",
+    "file": "src/EdgeCases.Core/Patterns.fs",
+    "start": {
+      "line": 30,
+      "column": 16
+    },
+    "end": {
+      "line": 30,
+      "column": 17
+    },
+    "mutator": "Arithmetic",
+    "original": "/",
+    "replacement": "*",
+    "binding": "|DivisibleBy|_|",
+    "statusReason": "tests/EdgeCases.Tests.XunitV3/EdgeCases.Tests.XunitV3.fsproj: 6 tests, 0 failed",
+    "reports": [
+      {
+        "path": "tools/rank-eval/reports/EdgeCases.json",
+        "sha256": "3a9caf859dd545427102936d19f607478cf4327ba064df73e26b2aab8ef87f75",
+        "mutant": "246",
+        "status": "Survived"
+      }
+    ],
+    "marker": "arith=survived; *=killed",
+    "truthMarked": "not_equivalent",
+    "truthAnyInput": "not_equivalent",
+    "poc4Site": 17,
+    "counterexample": "(|DivisibleBy|_|) 3 6",
+    "note": "planted gap: fizz ignores the value"
+  },
+  {
+    "id": "EdgeCases#269",
+    "suite": "EdgeCases",
+    "language": "fsharp",
+    "root": "bench/EdgeCases",
+    "file": "src/EdgeCases.Core/Properties.fs",
+    "start": {
+      "line": 7,
+      "column": 60
+    },
+    "end": {
+      "line": 7,
+      "column": 61
+    },
+    "mutator": "Comparison",
+    "original": "\u003C",
+    "replacement": "\u003C=",
+    "binding": "insertSorted",
+    "statusReason": "tests/EdgeCases.Tests.FsCheck/EdgeCases.Tests.FsCheck.fsproj: 1 tests, 0 failed",
+    "reports": [
+      {
+        "path": "tools/rank-eval/reports/EdgeCases.json",
+        "sha256": "3a9caf859dd545427102936d19f607478cf4327ba064df73e26b2aab8ef87f75",
+        "mutant": "269",
+        "status": "Survived"
+      }
+    ],
+    "marker": "boundary=equiv-given; *=killed",
+    "truthMarked": "equivalent",
+    "truthAnyInput": "not_equivalent",
+    "poc4Site": 6,
+    "counterexample": "insertSorted 1 [ 1; 0 ]",
+    "note": "equiv-given: sorted input"
+  },
+  {
+    "id": "EdgeCases#283",
+    "suite": "EdgeCases",
+    "language": "fsharp",
+    "root": "bench/EdgeCases",
+    "file": "src/EdgeCases.Inline/Helpers.fs",
+    "start": {
+      "line": 11,
+      "column": 10
+    },
+    "end": {
+      "line": 11,
+      "column": 11
+    },
+    "mutator": "Comparison",
+    "original": "\u003C",
+    "replacement": "\u003C=",
+    "binding": "clampTo",
+    "statusReason": "tests/EdgeCases.Tests.MSTest/EdgeCases.Tests.MSTest.fsproj: 1 tests, 0 failed",
+    "reports": [
+      {
+        "path": "tools/rank-eval/reports/EdgeCases.json",
+        "sha256": "3a9caf859dd545427102936d19f607478cf4327ba064df73e26b2aab8ef87f75",
+        "mutant": "283",
+        "status": "Survived"
+      }
+    ],
+    "marker": "boundary=equiv-given; *=killed",
+    "truthMarked": "equivalent",
+    "truthAnyInput": "not_equivalent",
+    "poc4Site": 1,
+    "counterexample": "1.0 / clampTo 0.0 1.0 -0.0",
+    "note": "equiv-given: no signed zeros"
+  },
+  {
+    "id": "EdgeCases#285",
+    "suite": "EdgeCases",
+    "language": "fsharp",
+    "root": "bench/EdgeCases",
+    "file": "src/EdgeCases.Inline/Helpers.fs",
+    "start": {
+      "line": 12,
+      "column": 12
+    },
+    "end": {
+      "line": 12,
+      "column": 13
+    },
+    "mutator": "Comparison",
+    "original": "\u003E",
+    "replacement": "\u003E=",
+    "binding": "clampTo",
+    "statusReason": "tests/EdgeCases.Tests.MSTest/EdgeCases.Tests.MSTest.fsproj: 1 tests, 0 failed",
+    "reports": [
+      {
+        "path": "tools/rank-eval/reports/EdgeCases.json",
+        "sha256": "3a9caf859dd545427102936d19f607478cf4327ba064df73e26b2aab8ef87f75",
+        "mutant": "285",
+        "status": "Survived"
+      }
+    ],
+    "marker": "boundary=equiv-given; *=killed",
+    "truthMarked": "equivalent",
+    "truthAnyInput": "not_equivalent",
+    "poc4Site": 2,
+    "counterexample": "1.0 / clampTo -1.0 0.0 -0.0",
+    "note": "equiv-given: no signed zeros"
+  },
+  {
+    "id": "EdgeCasesPaket#1",
+    "suite": "EdgeCasesPaket",
+    "language": "fsharp",
+    "root": "bench/EdgeCasesPaket",
+    "file": "src/Inventory/Stock.fs",
+    "start": {
+      "line": 8,
+      "column": 39
+    },
+    "end": {
+      "line": 8,
+      "column": 41
+    },
+    "mutator": "Comparison",
+    "original": "\u003C=",
+    "replacement": "\u003C",
+    "binding": "needsReorder",
+    "statusReason": "tests/Inventory.Tests.NUnit/Inventory.Tests.NUnit.fsproj: 2 tests, 0 failed; tests/Inventory.Tests/Inventory.Tests.fsproj: 2 tests, 0 failed",
+    "reports": [
+      {
+        "path": "tools/rank-eval/reports/EdgeCasesPaket.json",
+        "sha256": "6a9ab3d5caf40ef20b3ff7d615106152fd1ee6fbe6bf2fd4b2016256eaf746bf",
+        "mutant": "1",
+        "status": "Survived"
+      }
+    ],
+    "marker": "boundary=survived; *=killed",
+    "truthMarked": "not_equivalent",
+    "truthAnyInput": "not_equivalent",
+    "counterexample": "needsReorder { Sku = \u0022a\u0022; OnHand = 5; Reorder = 5 }",
+    "note": "new since PoC 4: planted gap"
+  },
+  {
+    "id": "EdgeCasesPaket#5",
+    "suite": "EdgeCasesPaket",
+    "language": "fsharp",
+    "root": "bench/EdgeCasesPaket",
+    "file": "src/Inventory/Stock.fs",
+    "start": {
+      "line": 15,
+      "column": 76
+    },
+    "end": {
+      "line": 15,
+      "column": 77
+    },
+    "mutator": "Arithmetic",
+    "original": "*",
+    "replacement": "/",
+    "binding": "totalUnits",
+    "statusReason": "tests/Inventory.Tests.NUnit/Inventory.Tests.NUnit.fsproj: 1 tests, 0 failed; tests/Inventory.Tests/Inventory.Tests.fsproj: 1 tests, 0 failed",
+    "reports": [
+      {
+        "path": "tools/rank-eval/reports/EdgeCasesPaket.json",
+        "sha256": "6a9ab3d5caf40ef20b3ff7d615106152fd1ee6fbe6bf2fd4b2016256eaf746bf",
+        "mutant": "5",
+        "status": "Survived"
+      }
+    ],
+    "marker": "arith=killed|equiv; *=killed",
+    "truthMarked": "equivalent",
+    "truthAnyInput": "equivalent",
+    "counterexample": "",
+    "note": "new since PoC 4: i * 1 = i / 1 for every int"
+  }
+]

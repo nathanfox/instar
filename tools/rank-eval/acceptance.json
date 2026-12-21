@@ -1,0 +1,3202 @@
+[
+  {
+    "id": "argu-m6#150",
+    "repository": "argu",
+    "language": "fsharp",
+    "commit": "8dcad5bab1f49dd1eaac77ef9895daa0c9ca5744",
+    "audit": "acceptance/argu/new-mutators-audit.md",
+    "auditItem": 1,
+    "file": "src/Argu/Parsers/Cli.fs",
+    "start": {
+      "line": 214,
+      "column": 43
+    },
+    "end": {
+      "line": 214,
+      "column": 44
+    },
+    "mutator": "Numeric",
+    "original": "5",
+    "replacement": "6",
+    "binding": "fields",
+    "statusReason": "fresh process: reached from once-per-process code; 14 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/reference-20261220-172634/results/argu-estimate-first/runs/20261220-223053/mutation-report.json",
+        "sha256": "1788d34fa8ed045648d4007c02248c24ad8a0956deb92c78c1f4d92cbbc98606",
+        "mutant": "150",
+        "status": "Survived"
+      }
+    ],
+    "truth": "equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "argu-m6#221",
+    "repository": "argu",
+    "language": "fsharp",
+    "commit": "8dcad5bab1f49dd1eaac77ef9895daa0c9ca5744",
+    "audit": "acceptance/argu/new-mutators-audit.md",
+    "auditItem": 2,
+    "file": "src/Argu/Parsers/Cli.fs",
+    "start": {
+      "line": 406,
+      "column": 65
+    },
+    "end": {
+      "line": 406,
+      "column": 123
+    },
+    "mutator": "Format",
+    "original": "\u0022argument \u0027%s\u0027 is assigned invalid value, should be \u003C%s\u003E.\u0022",
+    "replacement": "\u0022%s%s\u0022",
+    "binding": "argument",
+    "statusReason": "1 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/reference-20261220-172634/results/argu-estimate-first/runs/20261220-223053/mutation-report.json",
+        "sha256": "1788d34fa8ed045648d4007c02248c24ad8a0956deb92c78c1f4d92cbbc98606",
+        "mutant": "221",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "argu-m6#422",
+    "repository": "argu",
+    "language": "fsharp",
+    "commit": "8dcad5bab1f49dd1eaac77ef9895daa0c9ca5744",
+    "audit": "acceptance/argu/new-mutators-audit.md",
+    "auditItem": 3,
+    "file": "src/Argu/PreCompute.fs",
+    "start": {
+      "line": 401,
+      "column": 21
+    },
+    "end": {
+      "line": 401,
+      "column": 79
+    },
+    "mutator": "Format",
+    "original": "\u0022Inherit attribute in \u0027%O\u0027 not supported for subcommands.\u0022",
+    "replacement": "\u0022%O\u0022",
+    "binding": "checkSubCommand",
+    "statusReason": "fresh process: reached from once-per-process code; 1 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/reference-20261220-172634/results/argu-estimate-first/runs/20261220-223053/mutation-report.json",
+        "sha256": "1788d34fa8ed045648d4007c02248c24ad8a0956deb92c78c1f4d92cbbc98606",
+        "mutant": "422",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "argu-m6#512",
+    "repository": "argu",
+    "language": "fsharp",
+    "commit": "8dcad5bab1f49dd1eaac77ef9895daa0c9ca5744",
+    "audit": "acceptance/argu/new-mutators-audit.md",
+    "auditItem": 4,
+    "file": "src/Argu/PreCompute.fs",
+    "start": {
+      "line": 678,
+      "column": 31
+    },
+    "end": {
+      "line": 678,
+      "column": 32
+    },
+    "mutator": "Numeric",
+    "original": "0",
+    "replacement": "1",
+    "binding": "postProcess",
+    "statusReason": "fresh process: reached from once-per-process code; 1 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/reference-20261220-172634/results/argu-estimate-first/runs/20261220-223053/mutation-report.json",
+        "sha256": "1788d34fa8ed045648d4007c02248c24ad8a0956deb92c78c1f4d92cbbc98606",
+        "mutant": "512",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "argu-m6#549",
+    "repository": "argu",
+    "language": "fsharp",
+    "commit": "8dcad5bab1f49dd1eaac77ef9895daa0c9ca5744",
+    "audit": "acceptance/argu/new-mutators-audit.md",
+    "auditItem": 5,
+    "file": "src/Argu/UnParsers.fs",
+    "start": {
+      "line": 73,
+      "column": 35
+    },
+    "end": {
+      "line": 73,
+      "column": 48
+    },
+    "mutator": "Format",
+    "original": "\u0022 \u003C%s\u003E%s\u003C%s\u003E\u0022",
+    "replacement": "\u0022%s%s%s\u0022",
+    "binding": "format",
+    "statusReason": "15 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/reference-20261220-172634/results/argu-estimate-first/runs/20261220-223053/mutation-report.json",
+        "sha256": "1788d34fa8ed045648d4007c02248c24ad8a0956deb92c78c1f4d92cbbc98606",
+        "mutant": "549",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "argu-m6#559",
+    "repository": "argu",
+    "language": "fsharp",
+    "commit": "8dcad5bab1f49dd1eaac77ef9895daa0c9ca5744",
+    "audit": "acceptance/argu/new-mutators-audit.md",
+    "auditItem": 6,
+    "file": "src/Argu/UnParsers.fs",
+    "start": {
+      "line": 87,
+      "column": 53
+    },
+    "end": {
+      "line": 87,
+      "column": 65
+    },
+    "mutator": "Format",
+    "original": "\u0022 [\u003C%s\u003E...]\u0022",
+    "replacement": "\u0022%s\u0022",
+    "binding": "format",
+    "statusReason": "15 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/reference-20261220-172634/results/argu-estimate-first/runs/20261220-223053/mutation-report.json",
+        "sha256": "1788d34fa8ed045648d4007c02248c24ad8a0956deb92c78c1f4d92cbbc98606",
+        "mutant": "559",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "argu-m6#564",
+    "repository": "argu",
+    "language": "fsharp",
+    "commit": "8dcad5bab1f49dd1eaac77ef9895daa0c9ca5744",
+    "audit": "acceptance/argu/new-mutators-audit.md",
+    "auditItem": 7,
+    "file": "src/Argu/UnParsers.fs",
+    "start": {
+      "line": 116,
+      "column": 31
+    },
+    "end": {
+      "line": 116,
+      "column": 37
+    },
+    "mutator": "Format",
+    "original": "\u0022\u003C%s\u003E\u0022",
+    "replacement": "\u0022%s\u0022",
+    "binding": "formatMainCommand",
+    "statusReason": "4 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/reference-20261220-172634/results/argu-estimate-first/runs/20261220-223053/mutation-report.json",
+        "sha256": "1788d34fa8ed045648d4007c02248c24ad8a0956deb92c78c1f4d92cbbc98606",
+        "mutant": "564",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "argu-m6#594",
+    "repository": "argu",
+    "language": "fsharp",
+    "commit": "8dcad5bab1f49dd1eaac77ef9895daa0c9ca5744",
+    "audit": "acceptance/argu/new-mutators-audit.md",
+    "auditItem": 8,
+    "file": "src/Argu/UnParsers.fs",
+    "start": {
+      "line": 164,
+      "column": 51
+    },
+    "end": {
+      "line": 164,
+      "column": 61
+    },
+    "mutator": "Format",
+    "original": "\u0022[%s\u003C%s\u003E]\u0022",
+    "replacement": "\u0022%s%s\u0022",
+    "binding": "mkArgUsage",
+    "statusReason": "13 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/reference-20261220-172634/results/argu-estimate-first/runs/20261220-223053/mutation-report.json",
+        "sha256": "1788d34fa8ed045648d4007c02248c24ad8a0956deb92c78c1f4d92cbbc98606",
+        "mutant": "594",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "argu-m6#686",
+    "repository": "argu",
+    "language": "fsharp",
+    "commit": "8dcad5bab1f49dd1eaac77ef9895daa0c9ca5744",
+    "audit": "acceptance/argu/new-mutators-audit.md",
+    "auditItem": 9,
+    "file": "src/Argu/Utils.fs",
+    "start": {
+      "line": 118,
+      "column": 76
+    },
+    "end": {
+      "line": 118,
+      "column": 79
+    },
+    "mutator": "Numeric",
+    "original": "200",
+    "replacement": "201",
+    "binding": "originalExprExcerpt",
+    "statusReason": "1 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/reference-20261220-172634/results/argu-estimate-first/runs/20261220-223053/mutation-report.json",
+        "sha256": "1788d34fa8ed045648d4007c02248c24ad8a0956deb92c78c1f4d92cbbc98606",
+        "mutant": "686",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "argu-m6#701",
+    "repository": "argu",
+    "language": "fsharp",
+    "commit": "8dcad5bab1f49dd1eaac77ef9895daa0c9ca5744",
+    "audit": "acceptance/argu/new-mutators-audit.md",
+    "auditItem": 10,
+    "file": "src/Argu/Utils.fs",
+    "start": {
+      "line": 138,
+      "column": 36
+    },
+    "end": {
+      "line": 138,
+      "column": 37
+    },
+    "mutator": "Numeric",
+    "original": "0",
+    "replacement": "1",
+    "binding": "invalidChars",
+    "statusReason": "fresh process: reached from once-per-process code; 141 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/reference-20261220-172634/results/argu-estimate-first/runs/20261220-223053/mutation-report.json",
+        "sha256": "1788d34fa8ed045648d4007c02248c24ad8a0956deb92c78c1f4d92cbbc98606",
+        "mutant": "701",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "argu-m6#190",
+    "repository": "argu",
+    "language": "fsharp",
+    "commit": "8dcad5bab1f49dd1eaac77ef9895daa0c9ca5744",
+    "audit": "acceptance/argu/new-mutators-audit.md",
+    "auditItem": 11,
+    "file": "src/Argu/Parsers/Cli.fs",
+    "start": {
+      "line": 294,
+      "column": 33
+    },
+    "end": {
+      "line": 294,
+      "column": 37
+    },
+    "mutator": "Empty",
+    "original": "args",
+    "replacement": "[]",
+    "binding": "gather",
+    "statusReason": "2 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/reference-20261220-172634/results/argu-estimate-first/runs/20261220-223053/mutation-report.json",
+        "sha256": "1788d34fa8ed045648d4007c02248c24ad8a0956deb92c78c1f4d92cbbc98606",
+        "mutant": "190",
+        "status": "Survived"
+      }
+    ],
+    "truth": "equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "argu-m6#370",
+    "repository": "argu",
+    "language": "fsharp",
+    "commit": "8dcad5bab1f49dd1eaac77ef9895daa0c9ca5744",
+    "audit": "acceptance/argu/new-mutators-audit.md",
+    "auditItem": 12,
+    "file": "src/Argu/PreCompute.fs",
+    "start": {
+      "line": 307,
+      "column": 23
+    },
+    "end": {
+      "line": 307,
+      "column": 27
+    },
+    "mutator": "Empty",
+    "original": "name",
+    "replacement": "\u0022\u0022",
+    "binding": "mainCommandName",
+    "statusReason": "fresh process: reached from once-per-process code; 141 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/reference-20261220-172634/results/argu-estimate-first/runs/20261220-223053/mutation-report.json",
+        "sha256": "1788d34fa8ed045648d4007c02248c24ad8a0956deb92c78c1f4d92cbbc98606",
+        "mutant": "370",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "argu-m6#454",
+    "repository": "argu",
+    "language": "fsharp",
+    "commit": "8dcad5bab1f49dd1eaac77ef9895daa0c9ca5744",
+    "audit": "acceptance/argu/new-mutators-audit.md",
+    "auditItem": 13,
+    "file": "src/Argu/PreCompute.fs",
+    "start": {
+      "line": 488,
+      "column": 50
+    },
+    "end": {
+      "line": 488,
+      "column": 54
+    },
+    "mutator": "Empty",
+    "original": "name",
+    "replacement": "\u0022\u0022",
+    "binding": "defaultName",
+    "statusReason": "fresh process: reached from once-per-process code; 141 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/reference-20261220-172634/results/argu-estimate-first/runs/20261220-223053/mutation-report.json",
+        "sha256": "1788d34fa8ed045648d4007c02248c24ad8a0956deb92c78c1f4d92cbbc98606",
+        "mutant": "454",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "argu-m6#476",
+    "repository": "argu",
+    "language": "fsharp",
+    "commit": "8dcad5bab1f49dd1eaac77ef9895daa0c9ca5744",
+    "audit": "acceptance/argu/new-mutators-audit.md",
+    "auditItem": 14,
+    "file": "src/Argu/PreCompute.fs",
+    "start": {
+      "line": 569,
+      "column": 27
+    },
+    "end": {
+      "line": 569,
+      "column": 49
+    },
+    "mutator": "Empty",
+    "original": "defaultHelpDescription",
+    "replacement": "\u0022\u0022",
+    "binding": "description",
+    "statusReason": "fresh process: reached from once-per-process code; 141 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/reference-20261220-172634/results/argu-estimate-first/runs/20261220-223053/mutation-report.json",
+        "sha256": "1788d34fa8ed045648d4007c02248c24ad8a0956deb92c78c1f4d92cbbc98606",
+        "mutant": "476",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "argu-m6#678",
+    "repository": "argu",
+    "language": "fsharp",
+    "commit": "8dcad5bab1f49dd1eaac77ef9895daa0c9ca5744",
+    "audit": "acceptance/argu/new-mutators-audit.md",
+    "auditItem": 15,
+    "file": "src/Argu/Utils.fs",
+    "start": {
+      "line": 39,
+      "column": 98
+    },
+    "end": {
+      "line": 39,
+      "column": 99
+    },
+    "mutator": "Empty",
+    "original": "s",
+    "replacement": "\u0022\u0022",
+    "binding": "trimWithEllipsis",
+    "statusReason": "1 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/reference-20261220-172634/results/argu-estimate-first/runs/20261220-223053/mutation-report.json",
+        "sha256": "1788d34fa8ed045648d4007c02248c24ad8a0956deb92c78c1f4d92cbbc98606",
+        "mutant": "678",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "argu-m6#267",
+    "repository": "argu",
+    "language": "fsharp",
+    "commit": "8dcad5bab1f49dd1eaac77ef9895daa0c9ca5744",
+    "audit": "acceptance/argu/new-mutators-audit.md",
+    "auditItem": 16,
+    "file": "src/Argu/PreCompute.fs",
+    "start": {
+      "line": 55,
+      "column": 5
+    },
+    "end": {
+      "line": 55,
+      "column": 32
+    },
+    "mutator": "StringMethod",
+    "original": "uci.Name.ToUpperInvariant()",
+    "replacement": "uci.Name",
+    "binding": "generateCommandName",
+    "statusReason": "fresh process: reached from once-per-process code; 141 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/reference-20261220-172634/results/argu-estimate-first/runs/20261220-223053/mutation-report.json",
+        "sha256": "1788d34fa8ed045648d4007c02248c24ad8a0956deb92c78c1f4d92cbbc98606",
+        "mutant": "267",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "argu-m6#266",
+    "repository": "argu",
+    "language": "fsharp",
+    "commit": "8dcad5bab1f49dd1eaac77ef9895daa0c9ca5744",
+    "audit": "acceptance/argu/new-mutators-audit.md",
+    "auditItem": 17,
+    "file": "src/Argu/PreCompute.fs",
+    "start": {
+      "line": 55,
+      "column": 5
+    },
+    "end": {
+      "line": 55,
+      "column": 32
+    },
+    "mutator": "StringMethod",
+    "original": "uci.Name.ToUpperInvariant()",
+    "replacement": "uci.Name.ToLowerInvariant()",
+    "binding": "generateCommandName",
+    "statusReason": "fresh process: reached from once-per-process code; 141 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/reference-20261220-172634/results/argu-estimate-first/runs/20261220-223053/mutation-report.json",
+        "sha256": "1788d34fa8ed045648d4007c02248c24ad8a0956deb92c78c1f4d92cbbc98606",
+        "mutant": "266",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "fstoolkit-m6#2",
+    "repository": "fstoolkit",
+    "language": "fsharp",
+    "commit": "05df7b898df7dc30872d283d219568af232f9d98",
+    "audit": "acceptance/fstoolkit/new-mutators-audit.md",
+    "auditItem": 1,
+    "file": "src/FsToolkit.ErrorHandling/Array.fs",
+    "start": {
+      "line": 11,
+      "column": 24
+    },
+    "end": {
+      "line": 11,
+      "column": 25
+    },
+    "mutator": "Numeric",
+    "original": "0",
+    "replacement": "1",
+    "binding": "traverseResultM",
+    "statusReason": "tests/FsToolkit.ErrorHandling.Tests/FsToolkit.ErrorHandling.Tests.fsproj: 5 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/reference-20261220-172634/results/fstoolkit-estimate-first/runs/20261220-223650/mutation-report.json",
+        "sha256": "e401c85b45c17cc8b97d6d27927034c603315c827c98ac0740081265a79e39d0",
+        "mutant": "2",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "fstoolkit-m6#17",
+    "repository": "fstoolkit",
+    "language": "fsharp",
+    "commit": "05df7b898df7dc30872d283d219568af232f9d98",
+    "audit": "acceptance/fstoolkit/new-mutators-audit.md",
+    "auditItem": 2,
+    "file": "src/FsToolkit.ErrorHandling/Array.fs",
+    "start": {
+      "line": 60,
+      "column": 24
+    },
+    "end": {
+      "line": 60,
+      "column": 25
+    },
+    "mutator": "Numeric",
+    "original": "0",
+    "replacement": "1",
+    "binding": "traverseResultA",
+    "statusReason": "tests/FsToolkit.ErrorHandling.Tests/FsToolkit.ErrorHandling.Tests.fsproj: 4 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/reference-20261220-172634/results/fstoolkit-estimate-first/runs/20261220-223650/mutation-report.json",
+        "sha256": "e401c85b45c17cc8b97d6d27927034c603315c827c98ac0740081265a79e39d0",
+        "mutant": "17",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "fstoolkit-m6#397",
+    "repository": "fstoolkit",
+    "language": "fsharp",
+    "commit": "05df7b898df7dc30872d283d219568af232f9d98",
+    "audit": "acceptance/fstoolkit/new-mutators-audit.md",
+    "auditItem": 3,
+    "file": "src/FsToolkit.ErrorHandling/Task.FSharpCore11.fs",
+    "start": {
+      "line": 298,
+      "column": 33
+    },
+    "end": {
+      "line": 298,
+      "column": 34
+    },
+    "mutator": "Numeric",
+    "original": "1",
+    "replacement": "2",
+    "binding": "parallelLimit",
+    "statusReason": "tests/FsToolkit.ErrorHandling.Tests/FsToolkit.ErrorHandling.Tests.fsproj: 1 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/reference-20261220-172634/results/fstoolkit-estimate-first/runs/20261220-223650/mutation-report.json",
+        "sha256": "e401c85b45c17cc8b97d6d27927034c603315c827c98ac0740081265a79e39d0",
+        "mutant": "397",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "fsharpx-m2#1926",
+    "repository": "fsharpx",
+    "language": "fsharp",
+    "commit": "679bf64e894abe60d4161f7b39bd0da86dd40d4d",
+    "audit": "acceptance/fsharpx/survivor-audit.md",
+    "auditItem": 1,
+    "file": "src/FSharpx.Collections.Experimental/BankersDeque.fs",
+    "start": {
+      "line": 50,
+      "column": 37
+    },
+    "end": {
+      "line": 50,
+      "column": 38
+    },
+    "mutator": "Arithmetic",
+    "original": "\u002B",
+    "replacement": "-",
+    "binding": "front3",
+    "statusReason": "tests/FSharpx.Collections.Experimental.Tests/FSharpx.Collections.Experimental.Tests.fsproj: 13 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/20261217-120304/results/fsharpx-estimate-first/runs/20261217-140833/mutation-report.json",
+        "sha256": "a73219b4bb9e773b3405a58796ffda1d77b478db49a69a2a9c124bccf3e7f6d3",
+        "mutant": "1926",
+        "status": "Survived"
+      }
+    ],
+    "truth": "equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "fsharpx-m2#1930",
+    "repository": "fsharpx",
+    "language": "fsharp",
+    "commit": "679bf64e894abe60d4161f7b39bd0da86dd40d4d",
+    "audit": "acceptance/fsharpx/survivor-audit.md",
+    "auditItem": 2,
+    "file": "src/FSharpx.Collections.Experimental/BankersDeque.fs",
+    "start": {
+      "line": 52,
+      "column": 53
+    },
+    "end": {
+      "line": 52,
+      "column": 54
+    },
+    "mutator": "Arithmetic",
+    "original": "\u002B",
+    "replacement": "-",
+    "binding": "back3",
+    "statusReason": "tests/FSharpx.Collections.Experimental.Tests/FSharpx.Collections.Experimental.Tests.fsproj: 13 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/20261217-120304/results/fsharpx-estimate-first/runs/20261217-140833/mutation-report.json",
+        "sha256": "a73219b4bb9e773b3405a58796ffda1d77b478db49a69a2a9c124bccf3e7f6d3",
+        "mutant": "1930",
+        "status": "Survived"
+      }
+    ],
+    "truth": "equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "fsharpx-m2#1953",
+    "repository": "fsharpx",
+    "language": "fsharp",
+    "commit": "679bf64e894abe60d4161f7b39bd0da86dd40d4d",
+    "audit": "acceptance/fsharpx/survivor-audit.md",
+    "auditItem": 3,
+    "file": "src/FSharpx.Collections.Experimental/BankersDeque.fs",
+    "start": {
+      "line": 83,
+      "column": 33
+    },
+    "end": {
+      "line": 83,
+      "column": 34
+    },
+    "mutator": "Arithmetic",
+    "original": "\u002B",
+    "replacement": "-",
+    "binding": "AppendC",
+    "statusReason": "tests/FSharpx.Collections.Experimental.Tests/FSharpx.Collections.Experimental.Tests.fsproj: 9 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/20261217-120304/results/fsharpx-estimate-first/runs/20261217-140833/mutation-report.json",
+        "sha256": "a73219b4bb9e773b3405a58796ffda1d77b478db49a69a2a9c124bccf3e7f6d3",
+        "mutant": "1953",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "fsharpx-m2#2141",
+    "repository": "fsharpx",
+    "language": "fsharp",
+    "commit": "679bf64e894abe60d4161f7b39bd0da86dd40d4d",
+    "audit": "acceptance/fsharpx/survivor-audit.md",
+    "auditItem": 4,
+    "file": "src/FSharpx.Collections.Experimental/BatchedDeque.fs",
+    "start": {
+      "line": 113,
+      "column": 57
+    },
+    "end": {
+      "line": 113,
+      "column": 58
+    },
+    "mutator": "Arithmetic",
+    "original": "-",
+    "replacement": "\u002B",
+    "binding": "Lookup",
+    "statusReason": "tests/FSharpx.Collections.Experimental.Tests/FSharpx.Collections.Experimental.Tests.fsproj: 10 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/20261217-120304/results/fsharpx-estimate-first/runs/20261217-140833/mutation-report.json",
+        "sha256": "a73219b4bb9e773b3405a58796ffda1d77b478db49a69a2a9c124bccf3e7f6d3",
+        "mutant": "2141",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "fsharpx-m2#2231",
+    "repository": "fsharpx",
+    "language": "fsharp",
+    "commit": "679bf64e894abe60d4161f7b39bd0da86dd40d4d",
+    "audit": "acceptance/fsharpx/survivor-audit.md",
+    "auditItem": 5,
+    "file": "src/FSharpx.Collections.Experimental/BatchedDeque.fs",
+    "start": {
+      "line": 273,
+      "column": 42
+    },
+    "end": {
+      "line": 273,
+      "column": 43
+    },
+    "mutator": "Comparison",
+    "original": "\u003C",
+    "replacement": "\u003C=",
+    "binding": "Update",
+    "statusReason": "tests/FSharpx.Collections.Experimental.Tests/FSharpx.Collections.Experimental.Tests.fsproj: 6 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/20261217-120304/results/fsharpx-estimate-first/runs/20261217-140833/mutation-report.json",
+        "sha256": "a73219b4bb9e773b3405a58796ffda1d77b478db49a69a2a9c124bccf3e7f6d3",
+        "mutant": "2231",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "fsharpx-m2#2376",
+    "repository": "fsharpx",
+    "language": "fsharp",
+    "commit": "679bf64e894abe60d4161f7b39bd0da86dd40d4d",
+    "audit": "acceptance/fsharpx/survivor-audit.md",
+    "auditItem": 6,
+    "file": "src/FSharpx.Collections.Experimental/BinomialHeap.fs",
+    "start": {
+      "line": 38,
+      "column": 15
+    },
+    "end": {
+      "line": 38,
+      "column": 17
+    },
+    "mutator": "Comparison",
+    "original": "\u003C=",
+    "replacement": "\u003C",
+    "binding": "link",
+    "statusReason": "tests/FSharpx.Collections.Experimental.Tests/FSharpx.Collections.Experimental.Tests.fsproj: 44 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/20261217-120304/results/fsharpx-estimate-first/runs/20261217-140833/mutation-report.json",
+        "sha256": "a73219b4bb9e773b3405a58796ffda1d77b478db49a69a2a9c124bccf3e7f6d3",
+        "mutant": "2376",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "fsharpx-m2#2448",
+    "repository": "fsharpx",
+    "language": "fsharp",
+    "commit": "679bf64e894abe60d4161f7b39bd0da86dd40d4d",
+    "audit": "acceptance/fsharpx/survivor-audit.md",
+    "auditItem": 7,
+    "file": "src/FSharpx.Collections.Experimental/BlockResizeArray.fs",
+    "start": {
+      "line": 62,
+      "column": 30
+    },
+    "end": {
+      "line": 62,
+      "column": 31
+    },
+    "mutator": "Arithmetic",
+    "original": "\u002B",
+    "replacement": "-",
+    "binding": "Add",
+    "statusReason": "tests/FSharpx.Collections.Experimental.Tests/FSharpx.Collections.Experimental.Tests.fsproj: 3 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/20261217-120304/results/fsharpx-estimate-first/runs/20261217-140833/mutation-report.json",
+        "sha256": "a73219b4bb9e773b3405a58796ffda1d77b478db49a69a2a9c124bccf3e7f6d3",
+        "mutant": "2448",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "fsharpx-m2#2573",
+    "repository": "fsharpx",
+    "language": "fsharp",
+    "commit": "679bf64e894abe60d4161f7b39bd0da86dd40d4d",
+    "audit": "acceptance/fsharpx/survivor-audit.md",
+    "auditItem": 8,
+    "file": "src/FSharpx.Collections.Experimental/ChampHashMap.fs",
+    "start": {
+      "line": 76,
+      "column": 19
+    },
+    "end": {
+      "line": 76,
+      "column": 20
+    },
+    "mutator": "Comparison",
+    "original": "\u003E",
+    "replacement": "\u003E=",
+    "binding": "removeAt",
+    "statusReason": "tests/FSharpx.Collections.Experimental.Tests/FSharpx.Collections.Experimental.Tests.fsproj: 2 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/20261217-120304/results/fsharpx-estimate-first/runs/20261217-140833/mutation-report.json",
+        "sha256": "a73219b4bb9e773b3405a58796ffda1d77b478db49a69a2a9c124bccf3e7f6d3",
+        "mutant": "2573",
+        "status": "Survived"
+      }
+    ],
+    "truth": "equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "fsharpx-m2#2589",
+    "repository": "fsharpx",
+    "language": "fsharp",
+    "commit": "679bf64e894abe60d4161f7b39bd0da86dd40d4d",
+    "audit": "acceptance/fsharpx/survivor-audit.md",
+    "auditItem": 9,
+    "file": "src/FSharpx.Collections.Experimental/ChampHashMap.fs",
+    "start": {
+      "line": 121,
+      "column": 21
+    },
+    "end": {
+      "line": 121,
+      "column": 25
+    },
+    "mutator": "Option",
+    "original": "None",
+    "replacement": "Some(Unchecked.defaultof\u003C_\u003E)",
+    "binding": "tryGetValue",
+    "statusReason": "tests/FSharpx.Collections.Experimental.Tests/FSharpx.Collections.Experimental.Tests.fsproj: 1 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/20261217-120304/results/fsharpx-estimate-first/runs/20261217-140833/mutation-report.json",
+        "sha256": "a73219b4bb9e773b3405a58796ffda1d77b478db49a69a2a9c124bccf3e7f6d3",
+        "mutant": "2589",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "fsharpx-m2#3129",
+    "repository": "fsharpx",
+    "language": "fsharp",
+    "commit": "679bf64e894abe60d4161f7b39bd0da86dd40d4d",
+    "audit": "acceptance/fsharpx/survivor-audit.md",
+    "auditItem": 10,
+    "file": "src/FSharpx.Collections.Experimental/LeftistHeap.fs",
+    "start": {
+      "line": 22,
+      "column": 79
+    },
+    "end": {
+      "line": 22,
+      "column": 80
+    },
+    "mutator": "Arithmetic",
+    "original": "\u002B",
+    "replacement": "-",
+    "binding": "make",
+    "statusReason": "tests/FSharpx.Collections.Experimental.Tests/FSharpx.Collections.Experimental.Tests.fsproj: 40 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/20261217-120304/results/fsharpx-estimate-first/runs/20261217-140833/mutation-report.json",
+        "sha256": "a73219b4bb9e773b3405a58796ffda1d77b478db49a69a2a9c124bccf3e7f6d3",
+        "mutant": "3129",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "fsharpx-m2#3420",
+    "repository": "fsharpx",
+    "language": "fsharp",
+    "commit": "679bf64e894abe60d4161f7b39bd0da86dd40d4d",
+    "audit": "acceptance/fsharpx/survivor-audit.md",
+    "auditItem": 11,
+    "file": "src/FSharpx.Collections.Experimental/RingBuffer.fs",
+    "start": {
+      "line": 30,
+      "column": 24
+    },
+    "end": {
+      "line": 30,
+      "column": 26
+    },
+    "mutator": "Logical",
+    "original": "\u0026\u0026",
+    "replacement": "||",
+    "binding": "Insert",
+    "statusReason": "tests/FSharpx.Collections.Experimental.Tests/FSharpx.Collections.Experimental.Tests.fsproj: 16 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/20261217-120304/results/fsharpx-estimate-first/runs/20261217-140833/mutation-report.json",
+        "sha256": "a73219b4bb9e773b3405a58796ffda1d77b478db49a69a2a9c124bccf3e7f6d3",
+        "mutant": "3420",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "fsharpx-m2#104",
+    "repository": "fsharpx",
+    "language": "fsharp",
+    "commit": "679bf64e894abe60d4161f7b39bd0da86dd40d4d",
+    "audit": "acceptance/fsharpx/survivor-audit.md",
+    "auditItem": 12,
+    "file": "src/FSharpx.Collections/CircularBuffer.fs",
+    "start": {
+      "line": 60,
+      "column": 19
+    },
+    "end": {
+      "line": 60,
+      "column": 20
+    },
+    "mutator": "Arithmetic",
+    "original": "\u002B",
+    "replacement": "-",
+    "binding": "Enqueue",
+    "statusReason": "tests/FSharpx.Collections.Tests/FSharpx.Collections.Tests.fsproj: 14 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/20261217-120304/results/fsharpx-estimate-first/runs/20261217-140833/mutation-report.json",
+        "sha256": "a73219b4bb9e773b3405a58796ffda1d77b478db49a69a2a9c124bccf3e7f6d3",
+        "mutant": "104",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "fsharpx-m2#237",
+    "repository": "fsharpx",
+    "language": "fsharp",
+    "commit": "679bf64e894abe60d4161f7b39bd0da86dd40d4d",
+    "audit": "acceptance/fsharpx/survivor-audit.md",
+    "auditItem": 13,
+    "file": "src/FSharpx.Collections/Collections.fs",
+    "start": {
+      "line": 547,
+      "column": 16
+    },
+    "end": {
+      "line": 547,
+      "column": 18
+    },
+    "mutator": "Comparison",
+    "original": "\u003E=",
+    "replacement": "\u003E",
+    "binding": "pad",
+    "statusReason": "tests/FSharpx.Collections.Tests/FSharpx.Collections.Tests.fsproj: 2 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/20261217-120304/results/fsharpx-estimate-first/runs/20261217-140833/mutation-report.json",
+        "sha256": "a73219b4bb9e773b3405a58796ffda1d77b478db49a69a2a9c124bccf3e7f6d3",
+        "mutant": "237",
+        "status": "Survived"
+      }
+    ],
+    "truth": "equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "fsharpx-m2#475",
+    "repository": "fsharpx",
+    "language": "fsharp",
+    "commit": "679bf64e894abe60d4161f7b39bd0da86dd40d4d",
+    "audit": "acceptance/fsharpx/survivor-audit.md",
+    "auditItem": 14,
+    "file": "src/FSharpx.Collections/NonEmptyList.fs",
+    "start": {
+      "line": 82,
+      "column": 24
+    },
+    "end": {
+      "line": 82,
+      "column": 27
+    },
+    "mutator": "String",
+    "original": "\u0022e\u0022",
+    "replacement": "\u0022\u0022",
+    "binding": "ofSeq",
+    "statusReason": "tests/FSharpx.Collections.Tests/FSharpx.Collections.Tests.fsproj: 1 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/20261217-120304/results/fsharpx-estimate-first/runs/20261217-140833/mutation-report.json",
+        "sha256": "a73219b4bb9e773b3405a58796ffda1d77b478db49a69a2a9c124bccf3e7f6d3",
+        "mutant": "475",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "fsharpx-m2#559",
+    "repository": "fsharpx",
+    "language": "fsharp",
+    "commit": "679bf64e894abe60d4161f7b39bd0da86dd40d4d",
+    "audit": "acceptance/fsharpx/survivor-audit.md",
+    "auditItem": 15,
+    "file": "src/FSharpx.Collections/PersistentHashMap.fs",
+    "start": {
+      "line": 199,
+      "column": 49
+    },
+    "end": {
+      "line": 199,
+      "column": 50
+    },
+    "mutator": "Arithmetic",
+    "original": "\u002B",
+    "replacement": "-",
+    "binding": "assoc",
+    "statusReason": "tests/FSharpx.Collections.Tests/FSharpx.Collections.Tests.fsproj: 1 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/20261217-120304/results/fsharpx-estimate-first/runs/20261217-140833/mutation-report.json",
+        "sha256": "a73219b4bb9e773b3405a58796ffda1d77b478db49a69a2a9c124bccf3e7f6d3",
+        "mutant": "559",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "fsharpx-m2#707",
+    "repository": "fsharpx",
+    "language": "fsharp",
+    "commit": "679bf64e894abe60d4161f7b39bd0da86dd40d4d",
+    "audit": "acceptance/fsharpx/survivor-audit.md",
+    "auditItem": 16,
+    "file": "src/FSharpx.Collections/PersistentHashMap.fs",
+    "start": {
+      "line": 555,
+      "column": 43
+    },
+    "end": {
+      "line": 555,
+      "column": 44
+    },
+    "mutator": "Arithmetic",
+    "original": "\u002B",
+    "replacement": "-",
+    "binding": "assoc",
+    "statusReason": "tests/FSharpx.Collections.Tests/FSharpx.Collections.Tests.fsproj: 3 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/20261217-120304/results/fsharpx-estimate-first/runs/20261217-140833/mutation-report.json",
+        "sha256": "a73219b4bb9e773b3405a58796ffda1d77b478db49a69a2a9c124bccf3e7f6d3",
+        "mutant": "707",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "fsharpx-m2#913",
+    "repository": "fsharpx",
+    "language": "fsharp",
+    "commit": "679bf64e894abe60d4161f7b39bd0da86dd40d4d",
+    "audit": "acceptance/fsharpx/survivor-audit.md",
+    "auditItem": 17,
+    "file": "src/FSharpx.Collections/PersistentVector.fs",
+    "start": {
+      "line": 261,
+      "column": 22
+    },
+    "end": {
+      "line": 261,
+      "column": 23
+    },
+    "mutator": "Equality",
+    "original": "=",
+    "replacement": "\u003C\u003E",
+    "binding": "nodeToInsert",
+    "statusReason": "tests/FSharpx.Collections.Tests/FSharpx.Collections.Tests.fsproj: 6 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/20261217-120304/results/fsharpx-estimate-first/runs/20261217-140833/mutation-report.json",
+        "sha256": "a73219b4bb9e773b3405a58796ffda1d77b478db49a69a2a9c124bccf3e7f6d3",
+        "mutant": "913",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "fsharpx-m2#945",
+    "repository": "fsharpx",
+    "language": "fsharp",
+    "commit": "679bf64e894abe60d4161f7b39bd0da86dd40d4d",
+    "audit": "acceptance/fsharpx/survivor-audit.md",
+    "auditItem": 18,
+    "file": "src/FSharpx.Collections/PersistentVector.fs",
+    "start": {
+      "line": 338,
+      "column": 32
+    },
+    "end": {
+      "line": 338,
+      "column": 33
+    },
+    "mutator": "Arithmetic",
+    "original": "%",
+    "replacement": "*",
+    "binding": "b",
+    "statusReason": "tests/FSharpx.Collections.Experimental.Tests/FSharpx.Collections.Experimental.Tests.fsproj: 8 tests, 0 failed; tests/FSharpx.Collections.Tests/FSharpx.Collections.Tests.fsproj: 29 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/20261217-120304/results/fsharpx-estimate-first/runs/20261217-140833/mutation-report.json",
+        "sha256": "a73219b4bb9e773b3405a58796ffda1d77b478db49a69a2a9c124bccf3e7f6d3",
+        "mutant": "945",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "fsharpx-m2#1073",
+    "repository": "fsharpx",
+    "language": "fsharp",
+    "commit": "679bf64e894abe60d4161f7b39bd0da86dd40d4d",
+    "audit": "acceptance/fsharpx/survivor-audit.md",
+    "auditItem": 19,
+    "file": "src/FSharpx.Collections/PersistentVector.fs",
+    "start": {
+      "line": 665,
+      "column": 24
+    },
+    "end": {
+      "line": 665,
+      "column": 32
+    },
+    "mutator": "String",
+    "original": "\u0022vector\u0022",
+    "replacement": "\u0022\u0022",
+    "binding": "head",
+    "statusReason": "tests/FSharpx.Collections.Tests/FSharpx.Collections.Tests.fsproj: 1 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/20261217-120304/results/fsharpx-estimate-first/runs/20261217-140833/mutation-report.json",
+        "sha256": "a73219b4bb9e773b3405a58796ffda1d77b478db49a69a2a9c124bccf3e7f6d3",
+        "mutant": "1073",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "fsharpx-m2#1292",
+    "repository": "fsharpx",
+    "language": "fsharp",
+    "commit": "679bf64e894abe60d4161f7b39bd0da86dd40d4d",
+    "audit": "acceptance/fsharpx/survivor-audit.md",
+    "auditItem": 20,
+    "file": "src/FSharpx.Collections/RandomAccessList.fs",
+    "start": {
+      "line": 269,
+      "column": 46
+    },
+    "end": {
+      "line": 269,
+      "column": 49
+    },
+    "mutator": "Bitwise",
+    "original": "\u0026\u0026\u0026",
+    "replacement": "|||",
+    "binding": "subidx",
+    "statusReason": "tests/FSharpx.Collections.Tests/FSharpx.Collections.Tests.fsproj: 6 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/20261217-120304/results/fsharpx-estimate-first/runs/20261217-140833/mutation-report.json",
+        "sha256": "a73219b4bb9e773b3405a58796ffda1d77b478db49a69a2a9c124bccf3e7f6d3",
+        "mutant": "1292",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "fsharpx-m6#2851",
+    "repository": "fsharpx",
+    "language": "fsharp",
+    "commit": "679bf64e894abe60d4161f7b39bd0da86dd40d4d",
+    "audit": "acceptance/fsharpx/new-mutators-audit.md",
+    "auditItem": 1,
+    "file": "src/FSharpx.Collections.Experimental/BinaryRandomAccessList.fs",
+    "start": {
+      "line": 144,
+      "column": 30
+    },
+    "end": {
+      "line": 144,
+      "column": 74
+    },
+    "mutator": "List",
+    "original": "Zero :: BinaryRandomAccessList.update i y ts",
+    "replacement": "BinaryRandomAccessList.update i y ts",
+    "binding": "tryUpdate",
+    "statusReason": "tests/FSharpx.Collections.Experimental.Tests/FSharpx.Collections.Experimental.Tests.fsproj: 5 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/reference-20261220-172634/results/fsharpx-estimate-first/runs/20261220-230031/mutation-report.json",
+        "sha256": "15587d3992e46e013e41aa85fc70a673b51417bc95f2a1d88af42087b7cf9fc1",
+        "mutant": "2851",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "fsharpx-m6#3031",
+    "repository": "fsharpx",
+    "language": "fsharp",
+    "commit": "679bf64e894abe60d4161f7b39bd0da86dd40d4d",
+    "audit": "acceptance/fsharpx/new-mutators-audit.md",
+    "auditItem": 2,
+    "file": "src/FSharpx.Collections.Experimental/BlockResizeArray.fs",
+    "start": {
+      "line": 129,
+      "column": 34
+    },
+    "end": {
+      "line": 129,
+      "column": 35
+    },
+    "mutator": "Numeric",
+    "original": "0",
+    "replacement": "1",
+    "binding": "Init",
+    "statusReason": "tests/FSharpx.Collections.Experimental.Tests/FSharpx.Collections.Experimental.Tests.fsproj: 11 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/reference-20261220-172634/results/fsharpx-estimate-first/runs/20261220-230031/mutation-report.json",
+        "sha256": "15587d3992e46e013e41aa85fc70a673b51417bc95f2a1d88af42087b7cf9fc1",
+        "mutant": "3031",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "fsharpx-m6#305",
+    "repository": "fsharpx",
+    "language": "fsharp",
+    "commit": "679bf64e894abe60d4161f7b39bd0da86dd40d4d",
+    "audit": "acceptance/fsharpx/new-mutators-audit.md",
+    "auditItem": 3,
+    "file": "src/FSharpx.Collections/Collections.fs",
+    "start": {
+      "line": 594,
+      "column": 60
+    },
+    "end": {
+      "line": 594,
+      "column": 61
+    },
+    "mutator": "Numeric",
+    "original": "1",
+    "replacement": "2",
+    "binding": "equalsWith",
+    "statusReason": "tests/FSharpx.Collections.Tests/FSharpx.Collections.Tests.fsproj: 1 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/reference-20261220-172634/results/fsharpx-estimate-first/runs/20261220-230031/mutation-report.json",
+        "sha256": "15587d3992e46e013e41aa85fc70a673b51417bc95f2a1d88af42087b7cf9fc1",
+        "mutant": "305",
+        "status": "Survived"
+      }
+    ],
+    "truth": "equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "fsharpx-m6#386",
+    "repository": "fsharpx",
+    "language": "fsharp",
+    "commit": "679bf64e894abe60d4161f7b39bd0da86dd40d4d",
+    "audit": "acceptance/fsharpx/new-mutators-audit.md",
+    "auditItem": 4,
+    "file": "src/FSharpx.Collections/Deque.fs",
+    "start": {
+      "line": 17,
+      "column": 32
+    },
+    "end": {
+      "line": 17,
+      "column": 33
+    },
+    "mutator": "Numeric",
+    "original": "1",
+    "replacement": "2",
+    "binding": "hash",
+    "statusReason": "tests/FSharpx.Collections.Tests/FSharpx.Collections.Tests.fsproj: 1 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/reference-20261220-172634/results/fsharpx-estimate-first/runs/20261220-230031/mutation-report.json",
+        "sha256": "15587d3992e46e013e41aa85fc70a673b51417bc95f2a1d88af42087b7cf9fc1",
+        "mutant": "386",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": true
+  },
+  {
+    "id": "fsharpx-m6#1094",
+    "repository": "fsharpx",
+    "language": "fsharp",
+    "commit": "679bf64e894abe60d4161f7b39bd0da86dd40d4d",
+    "audit": "acceptance/fsharpx/new-mutators-audit.md",
+    "auditItem": 5,
+    "file": "src/FSharpx.Collections/PersistentVector.fs",
+    "start": {
+      "line": 217,
+      "column": 42
+    },
+    "end": {
+      "line": 217,
+      "column": 43
+    },
+    "mutator": "Numeric",
+    "original": "0",
+    "replacement": "1",
+    "binding": "GetHashCode",
+    "statusReason": "tests/FSharpx.Collections.Tests/FSharpx.Collections.Tests.fsproj: 3 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/reference-20261220-172634/results/fsharpx-estimate-first/runs/20261220-230031/mutation-report.json",
+        "sha256": "15587d3992e46e013e41aa85fc70a673b51417bc95f2a1d88af42087b7cf9fc1",
+        "mutant": "1094",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "fsharpx-m6#1291",
+    "repository": "fsharpx",
+    "language": "fsharp",
+    "commit": "679bf64e894abe60d4161f7b39bd0da86dd40d4d",
+    "audit": "acceptance/fsharpx/new-mutators-audit.md",
+    "auditItem": 6,
+    "file": "src/FSharpx.Collections/PersistentVector.fs",
+    "start": {
+      "line": 653,
+      "column": 25
+    },
+    "end": {
+      "line": 653,
+      "column": 26
+    },
+    "mutator": "Numeric",
+    "original": "0",
+    "replacement": "1",
+    "binding": "i",
+    "statusReason": "tests/FSharpx.Collections.Tests/FSharpx.Collections.Tests.fsproj: 3 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/reference-20261220-172634/results/fsharpx-estimate-first/runs/20261220-230031/mutation-report.json",
+        "sha256": "15587d3992e46e013e41aa85fc70a673b51417bc95f2a1d88af42087b7cf9fc1",
+        "mutant": "1291",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "fsharpx-m6#1346",
+    "repository": "fsharpx",
+    "language": "fsharp",
+    "commit": "679bf64e894abe60d4161f7b39bd0da86dd40d4d",
+    "audit": "acceptance/fsharpx/new-mutators-audit.md",
+    "auditItem": 7,
+    "file": "src/FSharpx.Collections/PriorityQueue.fs",
+    "start": {
+      "line": 99,
+      "column": 32
+    },
+    "end": {
+      "line": 99,
+      "column": 33
+    },
+    "mutator": "Numeric",
+    "original": "0",
+    "replacement": "1",
+    "binding": "ofSeq",
+    "statusReason": "tests/FSharpx.Collections.Tests/FSharpx.Collections.Tests.fsproj: 3 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/reference-20261220-172634/results/fsharpx-estimate-first/runs/20261220-230031/mutation-report.json",
+        "sha256": "15587d3992e46e013e41aa85fc70a673b51417bc95f2a1d88af42087b7cf9fc1",
+        "mutant": "1346",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "fsharpx-m6#1523",
+    "repository": "fsharpx",
+    "language": "fsharp",
+    "commit": "679bf64e894abe60d4161f7b39bd0da86dd40d4d",
+    "audit": "acceptance/fsharpx/new-mutators-audit.md",
+    "auditItem": 8,
+    "file": "src/FSharpx.Collections/RandomAccessList.fs",
+    "start": {
+      "line": 191,
+      "column": 32
+    },
+    "end": {
+      "line": 191,
+      "column": 33
+    },
+    "mutator": "Numeric",
+    "original": "1",
+    "replacement": "2",
+    "binding": "hash",
+    "statusReason": "tests/FSharpx.Collections.Tests/FSharpx.Collections.Tests.fsproj: 2 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/reference-20261220-172634/results/fsharpx-estimate-first/runs/20261220-230031/mutation-report.json",
+        "sha256": "15587d3992e46e013e41aa85fc70a673b51417bc95f2a1d88af42087b7cf9fc1",
+        "mutant": "1523",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": true
+  },
+  {
+    "id": "fsharpx-m6#1881",
+    "repository": "fsharpx",
+    "language": "fsharp",
+    "commit": "679bf64e894abe60d4161f7b39bd0da86dd40d4d",
+    "audit": "acceptance/fsharpx/new-mutators-audit.md",
+    "auditItem": 9,
+    "file": "src/FSharpx.Collections/ResizeArray.fs",
+    "start": {
+      "line": 341,
+      "column": 28
+    },
+    "end": {
+      "line": 341,
+      "column": 29
+    },
+    "mutator": "Numeric",
+    "original": "0",
+    "replacement": "1",
+    "binding": "reduce",
+    "statusReason": "tests/FSharpx.Collections.Tests/FSharpx.Collections.Tests.fsproj: 1 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/reference-20261220-172634/results/fsharpx-estimate-first/runs/20261220-230031/mutation-report.json",
+        "sha256": "15587d3992e46e013e41aa85fc70a673b51417bc95f2a1d88af42087b7cf9fc1",
+        "mutant": "1881",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "fsharpx-m6#1938",
+    "repository": "fsharpx",
+    "language": "fsharp",
+    "commit": "679bf64e894abe60d4161f7b39bd0da86dd40d4d",
+    "audit": "acceptance/fsharpx/new-mutators-audit.md",
+    "auditItem": 10,
+    "file": "src/FSharpx.Collections/ResizeArray.fs",
+    "start": {
+      "line": 451,
+      "column": 12
+    },
+    "end": {
+      "line": 451,
+      "column": 13
+    },
+    "mutator": "Numeric",
+    "original": "0",
+    "replacement": "1",
+    "binding": "tryFindIndex",
+    "statusReason": "tests/FSharpx.Collections.Tests/FSharpx.Collections.Tests.fsproj: 2 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/reference-20261220-172634/results/fsharpx-estimate-first/runs/20261220-230031/mutation-report.json",
+        "sha256": "15587d3992e46e013e41aa85fc70a673b51417bc95f2a1d88af42087b7cf9fc1",
+        "mutant": "1938",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "fsharpx-m6#2589",
+    "repository": "fsharpx",
+    "language": "fsharp",
+    "commit": "679bf64e894abe60d4161f7b39bd0da86dd40d4d",
+    "audit": "acceptance/fsharpx/new-mutators-audit.md",
+    "auditItem": 11,
+    "file": "src/FSharpx.Collections.Experimental/BatchedDeque.fs",
+    "start": {
+      "line": 78,
+      "column": 37
+    },
+    "end": {
+      "line": 78,
+      "column": 49
+    },
+    "mutator": "List",
+    "original": "e :: reartop",
+    "replacement": "reartop",
+    "binding": "TryGetInit",
+    "statusReason": "tests/FSharpx.Collections.Experimental.Tests/FSharpx.Collections.Experimental.Tests.fsproj: 1 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/reference-20261220-172634/results/fsharpx-estimate-first/runs/20261220-230031/mutation-report.json",
+        "sha256": "15587d3992e46e013e41aa85fc70a673b51417bc95f2a1d88af42087b7cf9fc1",
+        "mutant": "2589",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "fsharplint-m2#126",
+    "repository": "fsharplint",
+    "language": "fsharp",
+    "commit": "411401e76cf8a2be345161ea4d395f26e2e67dd2",
+    "audit": "acceptance/fsharplint/survivor-audit.md",
+    "auditItem": 1,
+    "file": "src/FSharpLint.Core/Application/Configuration.fs",
+    "start": {
+      "line": 585,
+      "column": 28
+    },
+    "end": {
+      "line": 585,
+      "column": 32
+    },
+    "mutator": "Option",
+    "original": "None",
+    "replacement": "Some(Unchecked.defaultof\u003C_\u003E)",
+    "binding": "Zero",
+    "statusReason": "tests/FSharpLint.Core.Tests/FSharpLint.Core.Tests.fsproj: 1 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/20261217-120304/results/fsharplint-estimate-first/runs/20261217-121237/mutation-report.json",
+        "sha256": "c7e3d085eab021f31ef92b7a6c0f2a9cea6361128aa597b92016c4f234ef9e90",
+        "mutant": "126",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "fsharplint-m2#192",
+    "repository": "fsharplint",
+    "language": "fsharp",
+    "commit": "411401e76cf8a2be345161ea4d395f26e2e67dd2",
+    "audit": "acceptance/fsharplint/survivor-audit.md",
+    "auditItem": 2,
+    "file": "src/FSharpLint.Core/Application/Configuration.fs",
+    "start": {
+      "line": 651,
+      "column": 29
+    },
+    "end": {
+      "line": 651,
+      "column": 33
+    },
+    "mutator": "Option",
+    "original": "None",
+    "replacement": "Some(Unchecked.defaultof\u003C_\u003E)",
+    "binding": "Zero",
+    "statusReason": "tests/FSharpLint.Core.Tests/FSharpLint.Core.Tests.fsproj: 1 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/20261217-120304/results/fsharplint-estimate-first/runs/20261217-121237/mutation-report.json",
+        "sha256": "c7e3d085eab021f31ef92b7a6c0f2a9cea6361128aa597b92016c4f234ef9e90",
+        "mutant": "192",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "fsharplint-m2#200",
+    "repository": "fsharplint",
+    "language": "fsharp",
+    "commit": "411401e76cf8a2be345161ea4d395f26e2e67dd2",
+    "audit": "acceptance/fsharplint/survivor-audit.md",
+    "auditItem": 3,
+    "file": "src/FSharpLint.Core/Application/Configuration.fs",
+    "start": {
+      "line": 659,
+      "column": 33
+    },
+    "end": {
+      "line": 659,
+      "column": 37
+    },
+    "mutator": "Option",
+    "original": "None",
+    "replacement": "Some(Unchecked.defaultof\u003C_\u003E)",
+    "binding": "Zero",
+    "statusReason": "tests/FSharpLint.Core.Tests/FSharpLint.Core.Tests.fsproj: 1 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/20261217-120304/results/fsharplint-estimate-first/runs/20261217-121237/mutation-report.json",
+        "sha256": "c7e3d085eab021f31ef92b7a6c0f2a9cea6361128aa597b92016c4f234ef9e90",
+        "mutant": "200",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "fsharplint-m2#209",
+    "repository": "fsharplint",
+    "language": "fsharp",
+    "commit": "411401e76cf8a2be345161ea4d395f26e2e67dd2",
+    "audit": "acceptance/fsharplint/survivor-audit.md",
+    "auditItem": 4,
+    "file": "src/FSharpLint.Core/Application/Configuration.fs",
+    "start": {
+      "line": 668,
+      "column": 33
+    },
+    "end": {
+      "line": 668,
+      "column": 37
+    },
+    "mutator": "Option",
+    "original": "None",
+    "replacement": "Some(Unchecked.defaultof\u003C_\u003E)",
+    "binding": "Zero",
+    "statusReason": "tests/FSharpLint.Core.Tests/FSharpLint.Core.Tests.fsproj: 1 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/20261217-120304/results/fsharplint-estimate-first/runs/20261217-121237/mutation-report.json",
+        "sha256": "c7e3d085eab021f31ef92b7a6c0f2a9cea6361128aa597b92016c4f234ef9e90",
+        "mutant": "209",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "fsharplint-m2#271",
+    "repository": "fsharplint",
+    "language": "fsharp",
+    "commit": "411401e76cf8a2be345161ea4d395f26e2e67dd2",
+    "audit": "acceptance/fsharplint/survivor-audit.md",
+    "auditItem": 5,
+    "file": "src/FSharpLint.Core/Application/Lint.fs",
+    "start": {
+      "line": 439,
+      "column": 73
+    },
+    "end": {
+      "line": 439,
+      "column": 77
+    },
+    "mutator": "Boolean",
+    "original": "true",
+    "replacement": "false",
+    "binding": "checker",
+    "statusReason": "tests/FSharpLint.FunctionalTest/FSharpLint.FunctionalTest.fsproj: 11 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/20261217-120304/results/fsharplint-estimate-first/runs/20261217-121237/mutation-report.json",
+        "sha256": "c7e3d085eab021f31ef92b7a6c0f2a9cea6361128aa597b92016c4f234ef9e90",
+        "mutant": "271",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "fsharplint-m2#366",
+    "repository": "fsharplint",
+    "language": "fsharp",
+    "commit": "411401e76cf8a2be345161ea4d395f26e2e67dd2",
+    "audit": "acceptance/fsharplint/survivor-audit.md",
+    "auditItem": 6,
+    "file": "src/FSharpLint.Core/Framework/AstInfo.fs",
+    "start": {
+      "line": 64,
+      "column": 17
+    },
+    "end": {
+      "line": 64,
+      "column": 33
+    },
+    "mutator": "String",
+    "original": "\u0022op_GreaterThan\u0022",
+    "replacement": "\u0022\u0022",
+    "binding": "operatorIdentifiers",
+    "statusReason": "tests/FSharpLint.Console.Tests/FSharpLint.Console.Tests.fsproj: fresh process: reached from once-per-process code; 6 tests, 0 failed; tests/FSharpLint.Core.Tests/FSharpLint.Core.Tests.fsproj: fresh process: reached from once-per-process code; 170 tests, 0 failed; tests/FSharpLint.FunctionalTest/FSharpLint.FunctionalTest.fsproj: fresh process: reached from once-per-process code; 10 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/20261217-120304/results/fsharplint-estimate-first/runs/20261217-121237/mutation-report.json",
+        "sha256": "c7e3d085eab021f31ef92b7a6c0f2a9cea6361128aa597b92016c4f234ef9e90",
+        "mutant": "366",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "fsharplint-m2#573",
+    "repository": "fsharplint",
+    "language": "fsharp",
+    "commit": "411401e76cf8a2be345161ea4d395f26e2e67dd2",
+    "audit": "acceptance/fsharplint/survivor-audit.md",
+    "auditItem": 7,
+    "file": "src/FSharpLint.Core/Framework/HintParserUtilities.fs",
+    "start": {
+      "line": 355,
+      "column": 35
+    },
+    "end": {
+      "line": 355,
+      "column": 39
+    },
+    "mutator": "Option",
+    "original": "None",
+    "replacement": "Some(Unchecked.defaultof\u003C_\u003E)",
+    "binding": "getEdgesRec",
+    "statusReason": "tests/FSharpLint.Console.Tests/FSharpLint.Console.Tests.fsproj: 6 tests, 0 failed; tests/FSharpLint.Core.Tests/FSharpLint.Core.Tests.fsproj: 77 tests, 0 failed; tests/FSharpLint.FunctionalTest/FSharpLint.FunctionalTest.fsproj: 11 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/20261217-120304/results/fsharplint-estimate-first/runs/20261217-121237/mutation-report.json",
+        "sha256": "c7e3d085eab021f31ef92b7a6c0f2a9cea6361128aa597b92016c4f234ef9e90",
+        "mutant": "573",
+        "status": "Survived"
+      }
+    ],
+    "truth": "equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "fsharplint-m2#707",
+    "repository": "fsharplint",
+    "language": "fsharp",
+    "commit": "411401e76cf8a2be345161ea4d395f26e2e67dd2",
+    "audit": "acceptance/fsharplint/survivor-audit.md",
+    "auditItem": 8,
+    "file": "src/FSharpLint.Core/Rules/Conventions/Binding/TupleOfWildcards.fs",
+    "start": {
+      "line": 26,
+      "column": 100
+    },
+    "end": {
+      "line": 26,
+      "column": 111
+    },
+    "mutator": "ModuleFunction",
+    "original": "List.forall",
+    "replacement": "List.exists",
+    "binding": "checkTupleOfWildcards",
+    "statusReason": "tests/FSharpLint.Core.Tests/FSharpLint.Core.Tests.fsproj: 3 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/20261217-120304/results/fsharplint-estimate-first/runs/20261217-121237/mutation-report.json",
+        "sha256": "c7e3d085eab021f31ef92b7a6c0f2a9cea6361128aa597b92016c4f234ef9e90",
+        "mutant": "707",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "fsharplint-m2#728",
+    "repository": "fsharplint",
+    "language": "fsharp",
+    "commit": "411401e76cf8a2be345161ea4d395f26e2e67dd2",
+    "audit": "acceptance/fsharplint/survivor-audit.md",
+    "auditItem": 9,
+    "file": "src/FSharpLint.Core/Rules/Conventions/Binding/UselessBinding.fs",
+    "start": {
+      "line": 55,
+      "column": 50
+    },
+    "end": {
+      "line": 55,
+      "column": 55
+    },
+    "mutator": "String",
+    "original": "\u0022let\u0022",
+    "replacement": "\u0022\u0022",
+    "binding": "maybeSuggestedFix",
+    "statusReason": "tests/FSharpLint.Core.Tests/FSharpLint.Core.Tests.fsproj: 6 tests, 0 failed; tests/FSharpLint.FunctionalTest/FSharpLint.FunctionalTest.fsproj: 10 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/20261217-120304/results/fsharplint-estimate-first/runs/20261217-121237/mutation-report.json",
+        "sha256": "c7e3d085eab021f31ef92b7a6c0f2a9cea6361128aa597b92016c4f234ef9e90",
+        "mutant": "728",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "fsharplint-m2#729",
+    "repository": "fsharplint",
+    "language": "fsharp",
+    "commit": "411401e76cf8a2be345161ea4d395f26e2e67dd2",
+    "audit": "acceptance/fsharplint/survivor-audit.md",
+    "auditItem": 10,
+    "file": "src/FSharpLint.Core/Rules/Conventions/Binding/UselessBinding.fs",
+    "start": {
+      "line": 57,
+      "column": 13
+    },
+    "end": {
+      "line": 57,
+      "column": 81
+    },
+    "mutator": "Option",
+    "original": "Some({ FromRange = range; FromText = \u0022use\u0022; ToText = String.Empty })",
+    "replacement": "None",
+    "binding": "maybeSuggestedFix",
+    "statusReason": "tests/FSharpLint.FunctionalTest/FSharpLint.FunctionalTest.fsproj: 10 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/20261217-120304/results/fsharplint-estimate-first/runs/20261217-121237/mutation-report.json",
+        "sha256": "c7e3d085eab021f31ef92b7a6c0f2a9cea6361128aa597b92016c4f234ef9e90",
+        "mutant": "729",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "fsharplint-m2#1040",
+    "repository": "fsharplint",
+    "language": "fsharp",
+    "commit": "411401e76cf8a2be345161ea4d395f26e2e67dd2",
+    "audit": "acceptance/fsharplint/survivor-audit.md",
+    "auditItem": 11,
+    "file": "src/FSharpLint.Core/Rules/Conventions/Naming/InternalValuesNames.fs",
+    "start": {
+      "line": 15,
+      "column": 40
+    },
+    "end": {
+      "line": 15,
+      "column": 45
+    },
+    "mutator": "Boolean",
+    "original": "false",
+    "replacement": "true",
+    "binding": "checkNotUnionCase",
+    "statusReason": "tests/FSharpLint.Core.Tests/FSharpLint.Core.Tests.fsproj: 1 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/20261217-120304/results/fsharplint-estimate-first/runs/20261217-121237/mutation-report.json",
+        "sha256": "c7e3d085eab021f31ef92b7a6c0f2a9cea6361128aa597b92016c4f234ef9e90",
+        "mutant": "1040",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "fsharplint-m2#1153",
+    "repository": "fsharplint",
+    "language": "fsharp",
+    "commit": "411401e76cf8a2be345161ea4d395f26e2e67dd2",
+    "audit": "acceptance/fsharplint/survivor-audit.md",
+    "auditItem": 12,
+    "file": "src/FSharpLint.Core/Rules/Conventions/Naming/SynchronousFunctionNames.fs",
+    "start": {
+      "line": 61,
+      "column": 20
+    },
+    "end": {
+      "line": 61,
+      "column": 46
+    },
+    "mutator": "String",
+    "original": "\u0022SynchronousFunctionNames\u0022",
+    "replacement": "\u0022\u0022",
+    "binding": "rule",
+    "statusReason": "tests/FSharpLint.Console.Tests/FSharpLint.Console.Tests.fsproj: fresh process: reached from once-per-process code; 8 tests, 0 failed; tests/FSharpLint.Core.Tests/FSharpLint.Core.Tests.fsproj: fresh process: reached from once-per-process code; 21 tests, 0 failed; tests/FSharpLint.FunctionalTest/FSharpLint.FunctionalTest.fsproj: fresh process: reached from once-per-process code; 11 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/20261217-120304/results/fsharplint-estimate-first/runs/20261217-121237/mutation-report.json",
+        "sha256": "c7e3d085eab021f31ef92b7a6c0f2a9cea6361128aa597b92016c4f234ef9e90",
+        "mutant": "1153",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "fsharplint-m2#1285",
+    "repository": "fsharplint",
+    "language": "fsharp",
+    "commit": "411401e76cf8a2be345161ea4d395f26e2e67dd2",
+    "audit": "acceptance/fsharplint/survivor-audit.md",
+    "auditItem": 13,
+    "file": "src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs",
+    "start": {
+      "line": 38,
+      "column": 37
+    },
+    "end": {
+      "line": 38,
+      "column": 52
+    },
+    "mutator": "String",
+    "original": "\u0022Array.tryFind\u0022",
+    "replacement": "\u0022\u0022",
+    "binding": "partialFunctionIdentifiers",
+    "statusReason": "tests/FSharpLint.Core.Tests/FSharpLint.Core.Tests.fsproj: fresh process: reached from once-per-process code; 19 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/20261217-120304/results/fsharplint-estimate-first/runs/20261217-121237/mutation-report.json",
+        "sha256": "c7e3d085eab021f31ef92b7a6c0f2a9cea6361128aa597b92016c4f234ef9e90",
+        "mutant": "1285",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "fsharplint-m2#1318",
+    "repository": "fsharplint",
+    "language": "fsharp",
+    "commit": "411401e76cf8a2be345161ea4d395f26e2e67dd2",
+    "audit": "acceptance/fsharplint/survivor-audit.md",
+    "auditItem": 14,
+    "file": "src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs",
+    "start": {
+      "line": 57,
+      "column": 14
+    },
+    "end": {
+      "line": 57,
+      "column": 26
+    },
+    "mutator": "String",
+    "original": "\u0022Seq.reduce\u0022",
+    "replacement": "\u0022\u0022",
+    "binding": "partialFunctionIdentifiers",
+    "statusReason": "tests/FSharpLint.Core.Tests/FSharpLint.Core.Tests.fsproj: fresh process: reached from once-per-process code; 19 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/20261217-120304/results/fsharplint-estimate-first/runs/20261217-121237/mutation-report.json",
+        "sha256": "c7e3d085eab021f31ef92b7a6c0f2a9cea6361128aa597b92016c4f234ef9e90",
+        "mutant": "1318",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "fsharplint-m2#1379",
+    "repository": "fsharplint",
+    "language": "fsharp",
+    "commit": "411401e76cf8a2be345161ea4d395f26e2e67dd2",
+    "audit": "acceptance/fsharplint/survivor-audit.md",
+    "auditItem": 15,
+    "file": "src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs",
+    "start": {
+      "line": 253,
+      "column": 44
+    },
+    "end": {
+      "line": 253,
+      "column": 48
+    },
+    "mutator": "Option",
+    "original": "None",
+    "replacement": "Some(Unchecked.defaultof\u003C_\u003E)",
+    "binding": "choose",
+    "statusReason": "tests/FSharpLint.Core.Tests/FSharpLint.Core.Tests.fsproj: 2 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/20261217-120304/results/fsharplint-estimate-first/runs/20261217-121237/mutation-report.json",
+        "sha256": "c7e3d085eab021f31ef92b7a6c0f2a9cea6361128aa597b92016c4f234ef9e90",
+        "mutant": "1379",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "fsharplint-m2#1541",
+    "repository": "fsharplint",
+    "language": "fsharp",
+    "commit": "411401e76cf8a2be345161ea4d395f26e2e67dd2",
+    "audit": "acceptance/fsharplint/survivor-audit.md",
+    "auditItem": 16,
+    "file": "src/FSharpLint.Core/Rules/Conventions/SourceLength/SourceLengthHelper.fs",
+    "start": {
+      "line": 82,
+      "column": 16
+    },
+    "end": {
+      "line": 82,
+      "column": 28
+    },
+    "mutator": "ModuleFunction",
+    "original": "Seq.distinct",
+    "replacement": "id",
+    "binding": "skippedLinesCount",
+    "statusReason": "tests/FSharpLint.Core.Tests/FSharpLint.Core.Tests.fsproj: 26 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/20261217-120304/results/fsharplint-estimate-first/runs/20261217-121237/mutation-report.json",
+        "sha256": "c7e3d085eab021f31ef92b7a6c0f2a9cea6361128aa597b92016c4f234ef9e90",
+        "mutant": "1541",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "fsharplint-m2#1738",
+    "repository": "fsharplint",
+    "language": "fsharp",
+    "commit": "411401e76cf8a2be345161ea4d395f26e2e67dd2",
+    "audit": "acceptance/fsharplint/survivor-audit.md",
+    "auditItem": 17,
+    "file": "src/FSharpLint.Core/Rules/Formatting/Typography/Indentation.fs",
+    "start": {
+      "line": 173,
+      "column": 34
+    },
+    "end": {
+      "line": 173,
+      "column": 35
+    },
+    "mutator": "Arithmetic",
+    "original": "-",
+    "replacement": "\u002B",
+    "binding": "checkIndentation",
+    "statusReason": "tests/FSharpLint.Core.Tests/FSharpLint.Core.Tests.fsproj: 2 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/20261217-120304/results/fsharplint-estimate-first/runs/20261217-121237/mutation-report.json",
+        "sha256": "c7e3d085eab021f31ef92b7a6c0f2a9cea6361128aa597b92016c4f234ef9e90",
+        "mutant": "1738",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "fsharplint-m2#1756",
+    "repository": "fsharplint",
+    "language": "fsharp",
+    "commit": "411401e76cf8a2be345161ea4d395f26e2e67dd2",
+    "audit": "acceptance/fsharplint/survivor-audit.md",
+    "auditItem": 18,
+    "file": "src/FSharpLint.Core/Rules/Formatting/Typography/MaxCharactersOnLine.fs",
+    "start": {
+      "line": 31,
+      "column": 20
+    },
+    "end": {
+      "line": 31,
+      "column": 41
+    },
+    "mutator": "String",
+    "original": "\u0022MaxCharactersOnLine\u0022",
+    "replacement": "\u0022\u0022",
+    "binding": "rule",
+    "statusReason": "tests/FSharpLint.Core.Tests/FSharpLint.Core.Tests.fsproj: 1 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/20261217-120304/results/fsharplint-estimate-first/runs/20261217-121237/mutation-report.json",
+        "sha256": "c7e3d085eab021f31ef92b7a6c0f2a9cea6361128aa597b92016c4f234ef9e90",
+        "mutant": "1756",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "fsharplint-m2#2065",
+    "repository": "fsharplint",
+    "language": "fsharp",
+    "commit": "411401e76cf8a2be345161ea4d395f26e2e67dd2",
+    "audit": "acceptance/fsharplint/survivor-audit.md",
+    "auditItem": 19,
+    "file": "src/FSharpLint.Core/Rules/NamingHelper.fs",
+    "start": {
+      "line": 371,
+      "column": 46
+    },
+    "end": {
+      "line": 371,
+      "column": 50
+    },
+    "mutator": "Boolean",
+    "original": "true",
+    "replacement": "false",
+    "binding": "isImplicitModule",
+    "statusReason": "tests/FSharpLint.Console.Tests/FSharpLint.Console.Tests.fsproj: 3 tests, 0 failed; tests/FSharpLint.Core.Tests/FSharpLint.Core.Tests.fsproj: 2 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/20261217-120304/results/fsharplint-estimate-first/runs/20261217-121237/mutation-report.json",
+        "sha256": "c7e3d085eab021f31ef92b7a6c0f2a9cea6361128aa597b92016c4f234ef9e90",
+        "mutant": "2065",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "fsharplint-m2#2164",
+    "repository": "fsharplint",
+    "language": "fsharp",
+    "commit": "411401e76cf8a2be345161ea4d395f26e2e67dd2",
+    "audit": "acceptance/fsharplint/survivor-audit.md",
+    "auditItem": 20,
+    "file": "src/FSharpLint.Core/Rules/Smells/RaiseWithTooManyArguments/NullArgWithSingleArgument.fs",
+    "start": {
+      "line": 5,
+      "column": 85
+    },
+    "end": {
+      "line": 5,
+      "column": 117
+    },
+    "mutator": "String",
+    "original": "\u0022RulesNullArgWithSingleArgument\u0022",
+    "replacement": "\u0022\u0022",
+    "binding": "runner",
+    "statusReason": "tests/FSharpLint.Console.Tests/FSharpLint.Console.Tests.fsproj: fresh process: reached from once-per-process code; 8 tests, 0 failed; tests/FSharpLint.Core.Tests/FSharpLint.Core.Tests.fsproj: fresh process: reached from once-per-process code; 2 tests, 0 failed; tests/FSharpLint.FunctionalTest/FSharpLint.FunctionalTest.fsproj: fresh process: reached from once-per-process code; 11 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/20261217-120304/results/fsharplint-estimate-first/runs/20261217-121237/mutation-report.json",
+        "sha256": "c7e3d085eab021f31ef92b7a6c0f2a9cea6361128aa597b92016c4f234ef9e90",
+        "mutant": "2164",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "fsharplint-m6#1203",
+    "repository": "fsharplint",
+    "language": "fsharp",
+    "commit": "411401e76cf8a2be345161ea4d395f26e2e67dd2",
+    "audit": "acceptance/fsharplint/new-mutators-audit.md",
+    "auditItem": 1,
+    "file": "src/FSharpLint.Core/Rules/Conventions/FavourNonMutablePropertyInitialization.fs",
+    "start": {
+      "line": 43,
+      "column": 16
+    },
+    "end": {
+      "line": 43,
+      "column": 35
+    },
+    "mutator": "Empty",
+    "original": "instanceMethodCalls",
+    "replacement": "[]",
+    "binding": "extraInstanceMethod",
+    "statusReason": "tests/FSharpLint.Core.Tests/FSharpLint.Core.Tests.fsproj: 3 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/reference-20261220-172634/results/fsharplint-estimate-first/runs/20261221-004233/mutation-report.json",
+        "sha256": "b36209af5f8eb1ac1638c17d1ee12ef222d919d686745be68e60cb82a3d23ea0",
+        "mutant": "1203",
+        "status": "Survived"
+      }
+    ],
+    "truth": "equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "fsharplint-m6#1768",
+    "repository": "fsharplint",
+    "language": "fsharp",
+    "commit": "411401e76cf8a2be345161ea4d395f26e2e67dd2",
+    "audit": "acceptance/fsharplint/new-mutators-audit.md",
+    "auditItem": 2,
+    "file": "src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs",
+    "start": {
+      "line": 156,
+      "column": 39
+    },
+    "end": {
+      "line": 156,
+      "column": 81
+    },
+    "mutator": "List",
+    "original": "decisionExpr :: decisionTargetExprs @ rest",
+    "replacement": "decisionExpr :: decisionTargetExprs",
+    "binding": "tryFindTypedExpression",
+    "statusReason": "tests/FSharpLint.Core.Tests/FSharpLint.Core.Tests.fsproj: 1 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/reference-20261220-172634/results/fsharplint-estimate-first/runs/20261221-004233/mutation-report.json",
+        "sha256": "b36209af5f8eb1ac1638c17d1ee12ef222d919d686745be68e60cb82a3d23ea0",
+        "mutant": "1768",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "fsharplint-m6#1776",
+    "repository": "fsharplint",
+    "language": "fsharp",
+    "commit": "411401e76cf8a2be345161ea4d395f26e2e67dd2",
+    "audit": "acceptance/fsharplint/new-mutators-audit.md",
+    "auditItem": 3,
+    "file": "src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs",
+    "start": {
+      "line": 166,
+      "column": 39
+    },
+    "end": {
+      "line": 166,
+      "column": 56
+    },
+    "mutator": "List",
+    "original": "unionExpr :: rest",
+    "replacement": "rest",
+    "binding": "tryFindTypedExpression",
+    "statusReason": "tests/FSharpLint.Core.Tests/FSharpLint.Core.Tests.fsproj: 1 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/reference-20261220-172634/results/fsharplint-estimate-first/runs/20261221-004233/mutation-report.json",
+        "sha256": "b36209af5f8eb1ac1638c17d1ee12ef222d919d686745be68e60cb82a3d23ea0",
+        "mutant": "1776",
+        "status": "Survived"
+      }
+    ],
+    "truth": "equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "fsharplint-m6#2126",
+    "repository": "fsharplint",
+    "language": "fsharp",
+    "commit": "411401e76cf8a2be345161ea4d395f26e2e67dd2",
+    "audit": "acceptance/fsharplint/new-mutators-audit.md",
+    "auditItem": 4,
+    "file": "src/FSharpLint.Core/Rules/Formatting/Spacing/ClassMemberSpacing.fs",
+    "start": {
+      "line": 47,
+      "column": 39
+    },
+    "end": {
+      "line": 47,
+      "column": 75
+    },
+    "mutator": "List",
+    "original": "Option.toList implicitCtor @ members",
+    "replacement": "members",
+    "binding": "runner",
+    "statusReason": "tests/FSharpLint.Core.Tests/FSharpLint.Core.Tests.fsproj: 4 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/reference-20261220-172634/results/fsharplint-estimate-first/runs/20261221-004233/mutation-report.json",
+        "sha256": "b36209af5f8eb1ac1638c17d1ee12ef222d919d686745be68e60cb82a3d23ea0",
+        "mutant": "2126",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "fsharplint-m6#2540",
+    "repository": "fsharplint",
+    "language": "fsharp",
+    "commit": "411401e76cf8a2be345161ea4d395f26e2e67dd2",
+    "audit": "acceptance/fsharplint/new-mutators-audit.md",
+    "auditItem": 5,
+    "file": "src/FSharpLint.Core/Rules/Identifiers.fs",
+    "start": {
+      "line": 34,
+      "column": 40
+    },
+    "end": {
+      "line": 34,
+      "column": 42
+    },
+    "mutator": "Numeric",
+    "original": "27",
+    "replacement": "28",
+    "binding": "MaxLinesInConstructor",
+    "statusReason": "tests/FSharpLint.Console.Tests/FSharpLint.Console.Tests.fsproj: fresh process: reached from once-per-process code; 8 tests, 0 failed; tests/FSharpLint.Core.Tests/FSharpLint.Core.Tests.fsproj: fresh process: reached from once-per-process code; 876 tests, 0 failed; tests/FSharpLint.FunctionalTest/FSharpLint.FunctionalTest.fsproj: fresh process: reached from once-per-process code; 11 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/reference-20261220-172634/results/fsharplint-estimate-first/runs/20261221-004233/mutation-report.json",
+        "sha256": "b36209af5f8eb1ac1638c17d1ee12ef222d919d686745be68e60cb82a3d23ea0",
+        "mutant": "2540",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "fsharplint-m6#2553",
+    "repository": "fsharplint",
+    "language": "fsharp",
+    "commit": "411401e76cf8a2be345161ea4d395f26e2e67dd2",
+    "audit": "acceptance/fsharplint/new-mutators-audit.md",
+    "auditItem": 6,
+    "file": "src/FSharpLint.Core/Rules/Identifiers.fs",
+    "start": {
+      "line": 47,
+      "column": 33
+    },
+    "end": {
+      "line": 47,
+      "column": 35
+    },
+    "mutator": "Numeric",
+    "original": "40",
+    "replacement": "41",
+    "binding": "EnumCasesNames",
+    "statusReason": "tests/FSharpLint.Console.Tests/FSharpLint.Console.Tests.fsproj: fresh process: reached from once-per-process code; 8 tests, 0 failed; tests/FSharpLint.Core.Tests/FSharpLint.Core.Tests.fsproj: fresh process: reached from once-per-process code; 876 tests, 0 failed; tests/FSharpLint.FunctionalTest/FSharpLint.FunctionalTest.fsproj: fresh process: reached from once-per-process code; 11 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/reference-20261220-172634/results/fsharplint-estimate-first/runs/20261221-004233/mutation-report.json",
+        "sha256": "b36209af5f8eb1ac1638c17d1ee12ef222d919d686745be68e60cb82a3d23ea0",
+        "mutant": "2553",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "fsharplint-m6#2586",
+    "repository": "fsharplint",
+    "language": "fsharp",
+    "commit": "411401e76cf8a2be345161ea4d395f26e2e67dd2",
+    "audit": "acceptance/fsharplint/new-mutators-audit.md",
+    "auditItem": 7,
+    "file": "src/FSharpLint.Core/Rules/Identifiers.fs",
+    "start": {
+      "line": 81,
+      "column": 39
+    },
+    "end": {
+      "line": 81,
+      "column": 41
+    },
+    "mutator": "Numeric",
+    "original": "74",
+    "replacement": "75",
+    "binding": "FavourConsistentThis",
+    "statusReason": "tests/FSharpLint.Console.Tests/FSharpLint.Console.Tests.fsproj: fresh process: reached from once-per-process code; 8 tests, 0 failed; tests/FSharpLint.Core.Tests/FSharpLint.Core.Tests.fsproj: fresh process: reached from once-per-process code; 876 tests, 0 failed; tests/FSharpLint.FunctionalTest/FSharpLint.FunctionalTest.fsproj: fresh process: reached from once-per-process code; 11 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/reference-20261220-172634/results/fsharplint-estimate-first/runs/20261221-004233/mutation-report.json",
+        "sha256": "b36209af5f8eb1ac1638c17d1ee12ef222d919d686745be68e60cb82a3d23ea0",
+        "mutant": "2586",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "fsharplint-m6#2594",
+    "repository": "fsharplint",
+    "language": "fsharp",
+    "commit": "411401e76cf8a2be345161ea4d395f26e2e67dd2",
+    "audit": "acceptance/fsharplint/new-mutators-audit.md",
+    "auditItem": 8,
+    "file": "src/FSharpLint.Core/Rules/Identifiers.fs",
+    "start": {
+      "line": 89,
+      "column": 49
+    },
+    "end": {
+      "line": 89,
+      "column": 51
+    },
+    "mutator": "Numeric",
+    "original": "82",
+    "replacement": "83",
+    "binding": "UsedUnderscorePrefixedElements",
+    "statusReason": "tests/FSharpLint.Console.Tests/FSharpLint.Console.Tests.fsproj: fresh process: reached from once-per-process code; 8 tests, 0 failed; tests/FSharpLint.Core.Tests/FSharpLint.Core.Tests.fsproj: fresh process: reached from once-per-process code; 876 tests, 0 failed; tests/FSharpLint.FunctionalTest/FSharpLint.FunctionalTest.fsproj: fresh process: reached from once-per-process code; 11 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/reference-20261220-172634/results/fsharplint-estimate-first/runs/20261221-004233/mutation-report.json",
+        "sha256": "b36209af5f8eb1ac1638c17d1ee12ef222d919d686745be68e60cb82a3d23ea0",
+        "mutant": "2594",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "fsharplint-m6#2605",
+    "repository": "fsharplint",
+    "language": "fsharp",
+    "commit": "411401e76cf8a2be345161ea4d395f26e2e67dd2",
+    "audit": "acceptance/fsharplint/new-mutators-audit.md",
+    "auditItem": 9,
+    "file": "src/FSharpLint.Core/Rules/Identifiers.fs",
+    "start": {
+      "line": 100,
+      "column": 64
+    },
+    "end": {
+      "line": 100,
+      "column": 66
+    },
+    "mutator": "Numeric",
+    "original": "93",
+    "replacement": "94",
+    "binding": "DiscourageStringInterpolationWithStringFormat",
+    "statusReason": "tests/FSharpLint.Console.Tests/FSharpLint.Console.Tests.fsproj: fresh process: reached from once-per-process code; 8 tests, 0 failed; tests/FSharpLint.Core.Tests/FSharpLint.Core.Tests.fsproj: fresh process: reached from once-per-process code; 876 tests, 0 failed; tests/FSharpLint.FunctionalTest/FSharpLint.FunctionalTest.fsproj: fresh process: reached from once-per-process code; 11 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/reference-20261220-172634/results/fsharplint-estimate-first/runs/20261221-004233/mutation-report.json",
+        "sha256": "b36209af5f8eb1ac1638c17d1ee12ef222d919d686745be68e60cb82a3d23ea0",
+        "mutant": "2605",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "fsharplint-m6#2733",
+    "repository": "fsharplint",
+    "language": "fsharp",
+    "commit": "411401e76cf8a2be345161ea4d395f26e2e67dd2",
+    "audit": "acceptance/fsharplint/new-mutators-audit.md",
+    "auditItem": 10,
+    "file": "src/FSharpLint.Core/Rules/NamingHelper.fs",
+    "start": {
+      "line": 366,
+      "column": 49
+    },
+    "end": {
+      "line": 366,
+      "column": 50
+    },
+    "mutator": "Numeric",
+    "original": "0",
+    "replacement": "1",
+    "binding": "zeroLengthRange",
+    "statusReason": "tests/FSharpLint.Console.Tests/FSharpLint.Console.Tests.fsproj: 3 tests, 0 failed; tests/FSharpLint.Core.Tests/FSharpLint.Core.Tests.fsproj: 2 tests, 0 failed; tests/FSharpLint.FunctionalTest/FSharpLint.FunctionalTest.fsproj: 10 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/reference-20261220-172634/results/fsharplint-estimate-first/runs/20261221-004233/mutation-report.json",
+        "sha256": "b36209af5f8eb1ac1638c17d1ee12ef222d919d686745be68e60cb82a3d23ea0",
+        "mutant": "2733",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "fsharplint-m6#91",
+    "repository": "fsharplint",
+    "language": "fsharp",
+    "commit": "411401e76cf8a2be345161ea4d395f26e2e67dd2",
+    "audit": "acceptance/fsharplint/new-mutators-audit.md",
+    "auditItem": 11,
+    "file": "src/FSharpLint.Console/Program.fs",
+    "start": {
+      "line": 213,
+      "column": 87
+    },
+    "end": {
+      "line": 213,
+      "column": 94
+    },
+    "mutator": "Empty",
+    "original": "warning",
+    "replacement": "[]",
+    "binding": "warnings",
+    "statusReason": "tests/FSharpLint.Console.Tests/FSharpLint.Console.Tests.fsproj: 2 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/reference-20261220-172634/results/fsharplint-estimate-first/runs/20261221-004233/mutation-report.json",
+        "sha256": "b36209af5f8eb1ac1638c17d1ee12ef222d919d686745be68e60cb82a3d23ea0",
+        "mutant": "91",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "fsharplint-m6#322",
+    "repository": "fsharplint",
+    "language": "fsharp",
+    "commit": "411401e76cf8a2be345161ea4d395f26e2e67dd2",
+    "audit": "acceptance/fsharplint/new-mutators-audit.md",
+    "auditItem": 12,
+    "file": "src/FSharpLint.Core/Application/Lint.fs",
+    "start": {
+      "line": 413,
+      "column": 28
+    },
+    "end": {
+      "line": 413,
+      "column": 37
+    },
+    "mutator": "Empty",
+    "original": "string ex",
+    "replacement": "\u0022\u0022",
+    "binding": "getConfig",
+    "statusReason": "tests/FSharpLint.FunctionalTest/FSharpLint.FunctionalTest.fsproj: 1 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/reference-20261220-172634/results/fsharplint-estimate-first/runs/20261221-004233/mutation-report.json",
+        "sha256": "b36209af5f8eb1ac1638c17d1ee12ef222d919d686745be68e60cb82a3d23ea0",
+        "mutant": "322",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "fsharplint-m6#1085",
+    "repository": "fsharplint",
+    "language": "fsharp",
+    "commit": "411401e76cf8a2be345161ea4d395f26e2e67dd2",
+    "audit": "acceptance/fsharplint/new-mutators-audit.md",
+    "auditItem": 13,
+    "file": "src/FSharpLint.Core/Rules/Conventions/EnsureTailCallDiagnosticsInRecursiveFunctions.fs",
+    "start": {
+      "line": 23,
+      "column": 17
+    },
+    "end": {
+      "line": 23,
+      "column": 24
+    },
+    "mutator": "Empty",
+    "original": "message",
+    "replacement": "\u0022\u0022",
+    "binding": "emitWarning",
+    "statusReason": "tests/FSharpLint.Core.Tests/FSharpLint.Core.Tests.fsproj: 2 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/reference-20261220-172634/results/fsharplint-estimate-first/runs/20261221-004233/mutation-report.json",
+        "sha256": "b36209af5f8eb1ac1638c17d1ee12ef222d919d686745be68e60cb82a3d23ea0",
+        "mutant": "1085",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "fsharplint-m6#2251",
+    "repository": "fsharplint",
+    "language": "fsharp",
+    "commit": "411401e76cf8a2be345161ea4d395f26e2e67dd2",
+    "audit": "acceptance/fsharplint/new-mutators-audit.md",
+    "auditItem": 14,
+    "file": "src/FSharpLint.Core/Rules/Formatting/Typography/NoTabCharacters.fs",
+    "start": {
+      "line": 18,
+      "column": 13
+    },
+    "end": {
+      "line": 18,
+      "column": 20
+    },
+    "mutator": "Empty",
+    "original": "current",
+    "replacement": "[]",
+    "binding": "builder",
+    "statusReason": "tests/FSharpLint.Console.Tests/FSharpLint.Console.Tests.fsproj: 8 tests, 0 failed; tests/FSharpLint.Core.Tests/FSharpLint.Core.Tests.fsproj: 876 tests, 0 failed; tests/FSharpLint.FunctionalTest/FSharpLint.FunctionalTest.fsproj: 10 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/reference-20261220-172634/results/fsharplint-estimate-first/runs/20261221-004233/mutation-report.json",
+        "sha256": "b36209af5f8eb1ac1638c17d1ee12ef222d919d686745be68e60cb82a3d23ea0",
+        "mutant": "2251",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "fsharplint-m6#25",
+    "repository": "fsharplint",
+    "language": "fsharp",
+    "commit": "411401e76cf8a2be345161ea4d395f26e2e67dd2",
+    "audit": "acceptance/fsharplint/new-mutators-audit.md",
+    "auditItem": 15,
+    "file": "src/FSharpLint.Console/Program.fs",
+    "start": {
+      "line": 67,
+      "column": 15
+    },
+    "end": {
+      "line": 67,
+      "column": 46
+    },
+    "mutator": "StringMethod",
+    "original": "normalizedPattern.IndexOf \u0022**/\u0022",
+    "replacement": "normalizedPattern.LastIndexOf \u0022**/\u0022",
+    "binding": "expandWildcard",
+    "statusReason": "tests/FSharpLint.Console.Tests/FSharpLint.Console.Tests.fsproj: 7 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/reference-20261220-172634/results/fsharplint-estimate-first/runs/20261221-004233/mutation-report.json",
+        "sha256": "b36209af5f8eb1ac1638c17d1ee12ef222d919d686745be68e60cb82a3d23ea0",
+        "mutant": "25",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "fsharplint-m6#121",
+    "repository": "fsharplint",
+    "language": "fsharp",
+    "commit": "411401e76cf8a2be345161ea4d395f26e2e67dd2",
+    "audit": "acceptance/fsharplint/new-mutators-audit.md",
+    "auditItem": 16,
+    "file": "src/FSharpLint.Core/Application/Configuration.fs",
+    "start": {
+      "line": 86,
+      "column": 45
+    },
+    "end": {
+      "line": 86,
+      "column": 82
+    },
+    "mutator": "StringMethod",
+    "original": "StringSplitOptions.RemoveEmptyEntries",
+    "replacement": "StringSplitOptions.None",
+    "binding": "getRegexSegments",
+    "statusReason": "tests/FSharpLint.Core.Tests/FSharpLint.Core.Tests.fsproj: 8 tests, 0 failed; tests/FSharpLint.FunctionalTest/FSharpLint.FunctionalTest.fsproj: 11 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/reference-20261220-172634/results/fsharplint-estimate-first/runs/20261221-004233/mutation-report.json",
+        "sha256": "b36209af5f8eb1ac1638c17d1ee12ef222d919d686745be68e60cb82a3d23ea0",
+        "mutant": "121",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "fsharplint-m6#127",
+    "repository": "fsharplint",
+    "language": "fsharp",
+    "commit": "411401e76cf8a2be345161ea4d395f26e2e67dd2",
+    "audit": "acceptance/fsharplint/new-mutators-audit.md",
+    "auditItem": 17,
+    "file": "src/FSharpLint.Core/Application/Configuration.fs",
+    "start": {
+      "line": 94,
+      "column": 34
+    },
+    "end": {
+      "line": 94,
+      "column": 56
+    },
+    "mutator": "StringMethod",
+    "original": "path.StartsWith(@\u0022\\!\u0022)",
+    "replacement": "path.EndsWith(@\u0022\\!\u0022)",
+    "binding": "parseIgnorePath",
+    "statusReason": "tests/FSharpLint.Core.Tests/FSharpLint.Core.Tests.fsproj: 8 tests, 0 failed; tests/FSharpLint.FunctionalTest/FSharpLint.FunctionalTest.fsproj: 11 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/reference-20261220-172634/results/fsharplint-estimate-first/runs/20261221-004233/mutation-report.json",
+        "sha256": "b36209af5f8eb1ac1638c17d1ee12ef222d919d686745be68e60cb82a3d23ea0",
+        "mutant": "127",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "fsharplint-m6#263",
+    "repository": "fsharplint",
+    "language": "fsharp",
+    "commit": "411401e76cf8a2be345161ea4d395f26e2e67dd2",
+    "audit": "acceptance/fsharplint/new-mutators-audit.md",
+    "auditItem": 18,
+    "file": "src/FSharpLint.Core/Application/Configuration.fs",
+    "start": {
+      "line": 699,
+      "column": 85
+    },
+    "end": {
+      "line": 699,
+      "column": 116
+    },
+    "mutator": "StringMethod",
+    "original": "System.StringComparison.Ordinal",
+    "replacement": "System.StringComparison.OrdinalIgnoreCase",
+    "binding": "resourceName",
+    "statusReason": "tests/FSharpLint.Console.Tests/FSharpLint.Console.Tests.fsproj: fresh process: reached from once-per-process code; 8 tests, 0 failed; tests/FSharpLint.Core.Tests/FSharpLint.Core.Tests.fsproj: fresh process: reached from once-per-process code; 9 tests, 0 failed; tests/FSharpLint.FunctionalTest/FSharpLint.FunctionalTest.fsproj: fresh process: reached from once-per-process code; 13 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/reference-20261220-172634/results/fsharplint-estimate-first/runs/20261221-004233/mutation-report.json",
+        "sha256": "b36209af5f8eb1ac1638c17d1ee12ef222d919d686745be68e60cb82a3d23ea0",
+        "mutant": "263",
+        "status": "Survived"
+      }
+    ],
+    "truth": "equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "fsharplint-m6#862",
+    "repository": "fsharplint",
+    "language": "fsharp",
+    "commit": "411401e76cf8a2be345161ea4d395f26e2e67dd2",
+    "audit": "acceptance/fsharplint/new-mutators-audit.md",
+    "auditItem": 19,
+    "file": "src/FSharpLint.Core/Framework/Utilities.fs",
+    "start": {
+      "line": 153,
+      "column": 47
+    },
+    "end": {
+      "line": 153,
+      "column": 63
+    },
+    "mutator": "StringMethod",
+    "original": "line.TrimStart()",
+    "replacement": "line",
+    "binding": "map",
+    "statusReason": "tests/FSharpLint.Core.Tests/FSharpLint.Core.Tests.fsproj: 8 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/reference-20261220-172634/results/fsharplint-estimate-first/runs/20261221-004233/mutation-report.json",
+        "sha256": "b36209af5f8eb1ac1638c17d1ee12ef222d919d686745be68e60cb82a3d23ea0",
+        "mutant": "862",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "fsharplint-m6#1410",
+    "repository": "fsharplint",
+    "language": "fsharp",
+    "commit": "411401e76cf8a2be345161ea4d395f26e2e67dd2",
+    "audit": "acceptance/fsharplint/new-mutators-audit.md",
+    "auditItem": 20,
+    "file": "src/FSharpLint.Core/Rules/Conventions/Naming/PublicValuesNames.fs",
+    "start": {
+      "line": 18,
+      "column": 17
+    },
+    "end": {
+      "line": 18,
+      "column": 45
+    },
+    "mutator": "StringMethod",
+    "original": "ident.idText.StartsWith(\u0022|\u0022)",
+    "replacement": "ident.idText.EndsWith(\u0022|\u0022)",
+    "binding": "isNotActivePattern",
+    "statusReason": "tests/FSharpLint.Core.Tests/FSharpLint.Core.Tests.fsproj: 4 tests, 0 failed; tests/FSharpLint.FunctionalTest/FSharpLint.FunctionalTest.fsproj: 10 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/reference-20261220-172634/results/fsharplint-estimate-first/runs/20261221-004233/mutation-report.json",
+        "sha256": "b36209af5f8eb1ac1638c17d1ee12ef222d919d686745be68e60cb82a3d23ea0",
+        "mutant": "1410",
+        "status": "Survived"
+      }
+    ],
+    "truth": "equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "fsharplint-m6#1928",
+    "repository": "fsharplint",
+    "language": "fsharp",
+    "commit": "411401e76cf8a2be345161ea4d395f26e2e67dd2",
+    "audit": "acceptance/fsharplint/new-mutators-audit.md",
+    "auditItem": 21,
+    "file": "src/FSharpLint.Core/Rules/Conventions/RedundantNewKeyword.fs",
+    "start": {
+      "line": 42,
+      "column": 44
+    },
+    "end": {
+      "line": 42,
+      "column": 64
+    },
+    "mutator": "StringMethod",
+    "original": "fromText.TrimStart()",
+    "replacement": "fromText.TrimEnd()",
+    "binding": "withoutLeadingWhitespace",
+    "statusReason": "tests/FSharpLint.Core.Tests/FSharpLint.Core.Tests.fsproj: fresh process: in a lazy value the warm process may have computed already; 10 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/reference-20261220-172634/results/fsharplint-estimate-first/runs/20261221-004233/mutation-report.json",
+        "sha256": "b36209af5f8eb1ac1638c17d1ee12ef222d919d686745be68e60cb82a3d23ea0",
+        "mutant": "1928",
+        "status": "Survived"
+      }
+    ],
+    "truth": "equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "fsharplint-m6#2698",
+    "repository": "fsharplint",
+    "language": "fsharp",
+    "commit": "411401e76cf8a2be345161ea4d395f26e2e67dd2",
+    "audit": "acceptance/fsharplint/new-mutators-audit.md",
+    "auditItem": 22,
+    "file": "src/FSharpLint.Core/Rules/NamingHelper.fs",
+    "start": {
+      "line": 242,
+      "column": 97
+    },
+    "end": {
+      "line": 242,
+      "column": 121
+    },
+    "mutator": "StringMethod",
+    "original": "identifierSegment.Trim()",
+    "replacement": "identifierSegment",
+    "binding": "activePatternIdentifiers",
+    "statusReason": "tests/FSharpLint.Core.Tests/FSharpLint.Core.Tests.fsproj: 6 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/reference-20261220-172634/results/fsharplint-estimate-first/runs/20261221-004233/mutation-report.json",
+        "sha256": "b36209af5f8eb1ac1638c17d1ee12ef222d919d686745be68e60cb82a3d23ea0",
+        "mutant": "2698",
+        "status": "Survived"
+      }
+    ],
+    "truth": "equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "fsharplint-m6#362",
+    "repository": "fsharplint",
+    "language": "fsharp",
+    "commit": "411401e76cf8a2be345161ea4d395f26e2e67dd2",
+    "audit": "acceptance/fsharplint/new-mutators-audit.md",
+    "auditItem": 23,
+    "file": "src/FSharpLint.Core/Framework/AbstractSyntaxArray.fs",
+    "start": {
+      "line": 218,
+      "column": 30
+    },
+    "end": {
+      "line": 218,
+      "column": 33
+    },
+    "mutator": "Bitwise",
+    "original": "^^^",
+    "replacement": "\u0026\u0026\u0026",
+    "binding": "fieldNamesHash",
+    "statusReason": "tests/FSharpLint.Core.Tests/FSharpLint.Core.Tests.fsproj: 19 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/reference-20261220-172634/results/fsharplint-estimate-first/runs/20261221-004233/mutation-report.json",
+        "sha256": "b36209af5f8eb1ac1638c17d1ee12ef222d919d686745be68e60cb82a3d23ea0",
+        "mutant": "362",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "fsharplint-m6#2271",
+    "repository": "fsharplint",
+    "language": "fsharp",
+    "commit": "411401e76cf8a2be345161ea4d395f26e2e67dd2",
+    "audit": "acceptance/fsharplint/new-mutators-audit.md",
+    "auditItem": 24,
+    "file": "src/FSharpLint.Core/Rules/Formatting/Typography/TrailingWhitespaceOnLine.fs",
+    "start": {
+      "line": 25,
+      "column": 23
+    },
+    "end": {
+      "line": 25,
+      "column": 24
+    },
+    "mutator": "Equality",
+    "original": "=",
+    "replacement": "\u003C\u003E",
+    "binding": "isSymbol",
+    "statusReason": "tests/FSharpLint.Core.Tests/FSharpLint.Core.Tests.fsproj: 1 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/reference-20261220-172634/results/fsharplint-estimate-first/runs/20261221-004233/mutation-report.json",
+        "sha256": "b36209af5f8eb1ac1638c17d1ee12ef222d919d686745be68e60cb82a3d23ea0",
+        "mutant": "2271",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "fsharplint-m6#1027",
+    "repository": "fsharplint",
+    "language": "fsharp",
+    "commit": "411401e76cf8a2be345161ea4d395f26e2e67dd2",
+    "audit": "acceptance/fsharplint/new-mutators-audit.md",
+    "auditItem": 25,
+    "file": "src/FSharpLint.Core/Rules/Conventions/DisallowShadowing.fs",
+    "start": {
+      "line": 56,
+      "column": 26
+    },
+    "end": {
+      "line": 56,
+      "column": 52
+    },
+    "mutator": "List",
+    "original": "(definitions, rhs) :: rest",
+    "replacement": "rest",
+    "binding": "processPatterns",
+    "statusReason": "tests/FSharpLint.Core.Tests/FSharpLint.Core.Tests.fsproj: 2 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/reference-20261220-172634/results/fsharplint-estimate-first/runs/20261221-004233/mutation-report.json",
+        "sha256": "b36209af5f8eb1ac1638c17d1ee12ef222d919d686745be68e60cb82a3d23ea0",
+        "mutant": "1027",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "fsharplint-m6#1722",
+    "repository": "fsharplint",
+    "language": "fsharp",
+    "commit": "411401e76cf8a2be345161ea4d395f26e2e67dd2",
+    "audit": "acceptance/fsharplint/new-mutators-audit.md",
+    "auditItem": 26,
+    "file": "src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs",
+    "start": {
+      "line": 103,
+      "column": 39
+    },
+    "end": {
+      "line": 103,
+      "column": 54
+    },
+    "mutator": "List",
+    "original": "inpExpr :: rest",
+    "replacement": "rest",
+    "binding": "tryFindTypedExpression",
+    "statusReason": "tests/FSharpLint.Core.Tests/FSharpLint.Core.Tests.fsproj: 1 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/reference-20261220-172634/results/fsharplint-estimate-first/runs/20261221-004233/mutation-report.json",
+        "sha256": "b36209af5f8eb1ac1638c17d1ee12ef222d919d686745be68e60cb82a3d23ea0",
+        "mutant": "1722",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "fsharplint-m6#1732",
+    "repository": "fsharplint",
+    "language": "fsharp",
+    "commit": "411401e76cf8a2be345161ea4d395f26e2e67dd2",
+    "audit": "acceptance/fsharplint/new-mutators-audit.md",
+    "auditItem": 27,
+    "file": "src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs",
+    "start": {
+      "line": 113,
+      "column": 39
+    },
+    "end": {
+      "line": 113,
+      "column": 79
+    },
+    "mutator": "List",
+    "original": "[ guardExpr; thenExpr; elseExpr ] @ rest",
+    "replacement": "[ guardExpr; thenExpr; elseExpr ]",
+    "binding": "tryFindTypedExpression",
+    "statusReason": "tests/FSharpLint.Core.Tests/FSharpLint.Core.Tests.fsproj: 1 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/reference-20261220-172634/results/fsharplint-estimate-first/runs/20261221-004233/mutation-report.json",
+        "sha256": "b36209af5f8eb1ac1638c17d1ee12ef222d919d686745be68e60cb82a3d23ea0",
+        "mutant": "1732",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "fsharplint-m6#1733",
+    "repository": "fsharplint",
+    "language": "fsharp",
+    "commit": "411401e76cf8a2be345161ea4d395f26e2e67dd2",
+    "audit": "acceptance/fsharplint/new-mutators-audit.md",
+    "auditItem": 28,
+    "file": "src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs",
+    "start": {
+      "line": 113,
+      "column": 39
+    },
+    "end": {
+      "line": 113,
+      "column": 79
+    },
+    "mutator": "List",
+    "original": "[ guardExpr; thenExpr; elseExpr ] @ rest",
+    "replacement": "rest",
+    "binding": "tryFindTypedExpression",
+    "statusReason": "tests/FSharpLint.Core.Tests/FSharpLint.Core.Tests.fsproj: 1 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/reference-20261220-172634/results/fsharplint-estimate-first/runs/20261221-004233/mutation-report.json",
+        "sha256": "b36209af5f8eb1ac1638c17d1ee12ef222d919d686745be68e60cb82a3d23ea0",
+        "mutant": "1733",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  },
+  {
+    "id": "fsharplint-m6#1744",
+    "repository": "fsharplint",
+    "language": "fsharp",
+    "commit": "411401e76cf8a2be345161ea4d395f26e2e67dd2",
+    "audit": "acceptance/fsharplint/new-mutators-audit.md",
+    "auditItem": 29,
+    "file": "src/FSharpLint.Core/Rules/Conventions/NoPartialFunctions.fs",
+    "start": {
+      "line": 128,
+      "column": 39
+    },
+    "end": {
+      "line": 128,
+      "column": 54
+    },
+    "mutator": "List",
+    "original": "argExprs @ rest",
+    "replacement": "rest",
+    "binding": "tryFindTypedExpression",
+    "statusReason": "tests/FSharpLint.Core.Tests/FSharpLint.Core.Tests.fsproj: 1 tests, 0 failed",
+    "reports": [
+      {
+        "path": ".vm-runs/reference-20261220-172634/results/fsharplint-estimate-first/runs/20261221-004233/mutation-report.json",
+        "sha256": "b36209af5f8eb1ac1638c17d1ee12ef222d919d686745be68e60cb82a3d23ea0",
+        "mutant": "1744",
+        "status": "Survived"
+      }
+    ],
+    "truth": "not_equivalent",
+    "hashSeed": false
+  }
+]
