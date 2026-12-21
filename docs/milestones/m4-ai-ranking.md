@@ -215,12 +215,17 @@ At PoC 4's 4.3 s a call and 4 at a time, about 20 minutes of calls. T1 measures 
 calls, and the estimate is redone then. The acceptance set sends parts of four public open-source repositories (Argu,
 FsToolkit.ErrorHandling, FSharpx.Collections, FSharpLint) to Anthropic; the owner's approval of T8 covers that too.
 
+**Provisional** (the owner, 2026-12-21): A is the working choice, but the final choice between A, B and C is made after
+the pilot ([Tasks](#tasks)), from measured usage rather than this estimate. The pilot's 45 calls (about $2) come on top
+of the totals above. The CLI's JSON reports each call's tokens and its cost at API rates, but not how much of a
+subscription's limit a call uses, so on a subscription login the pilot measures tokens, not the share of the plan.
+
 ## Tasks
 
 Each task gets a `/code-review` of its diff before it's committed; at its end, `scripts/benchmark.sh`, the full
 `dotnet test`, `PAUSE=0 tools/poc-parity/run.sh <work> edgecases edgecasespaket` and `scripts/ci-minutes.sh`. M4 ends
-with a review of the whole milestone. No task calls a model except T3's and T5's few smoke calls on the benchmark and
-T8's evaluation, each after the owner's go-ahead with its calls and cost.
+with a review of the whole milestone. No task calls a model except T3's and T5's few smoke calls on the benchmark, the
+pilot and T8's evaluation, each after the owner's go-ahead with its calls and cost.
 
 Review levels: **medium** for most tasks and the closing review; **high for T3 and T4**, where a bug sends code
 without consent or without isolation.
@@ -234,7 +239,8 @@ without consent or without isolation.
 | T5 | **Ranking and its output** (D1, D4, D5, D7): the prompt builder for F# and C#, the order, the caps, `ranking.json`, the console, the HTML copies; `instar rank` and `run --rank` | T1–T4 | Unit tests for the prompt (limits included), the order, both caps and the not-ranked list; criterion 6; a dry run over the C# fixtures ranks exactly the 21; a few smoke calls on the benchmark after the go-ahead (under $1) |
 | T6 | **The cache** (D6) | T5 | Unit tests: a hit for an identical prompt, a miss after any change to file, tests, prompt version, model or effort; `--no-cache`; a cached run makes no call |
 | T7 | **Stryker.NET's versions** (D9): the nightly job (disabled with the rest of CI until 2027-01-01) and its script, run once on the laptop with the latest release | T2, T5 | The latest release's reports combine and rank (fake provider) as 5.2.0's; its version and result recorded here |
-| — | **The evaluation's go-ahead** | T1–T6 | The owner approves T8's calls and cost, with T1's redone estimate |
+| Pilot | **Measured usage** (D10): 10 of the 100 acceptance survivors, spread across the four repositories and file sizes, and 5 benchmark sites, once each on Haiku, Sonnet and Opus: 45 calls, about $2 at API rates, after the owner's go-ahead (it sends acceptance code too) | T1, T3 | Tokens in and out, the reported cost, time per call and failures recorded here per model; the full evaluation's calls and cost estimated again from them; the owner settles D10 (A, B or C) |
+| — | **The evaluation's go-ahead** | T1–T6, the pilot | The owner approves T8's calls and cost, with the pilot's estimate |
 | T8 | **The evaluation** (D10): a script that runs `instar rank` over each set with each model and scores it (PoC 4's `score.fsx`, extended) | T1–T7, the go-ahead | Exit criteria 1–3 recorded, with the cost; the default model set by D10's rule |
 | T9 | **Close M4:** the whole-milestone review; results and what M5 inherits here; the README (how to turn ranking on, what is sent and to which command, the Stryker.NET range); product plan §5, §7 and §8 | T1–T8 | Exit criteria 1–7 checked and recorded |
 
@@ -339,6 +345,7 @@ From M3's [Dropped: what moves to M4](m3-stryker-merge.md#dropped-what-moves-to-
 | T5 | | |
 | T6 | | |
 | T7 | | |
+| Pilot | | |
 | Go-ahead | | |
 | T8 | | |
 | T9 | | |
