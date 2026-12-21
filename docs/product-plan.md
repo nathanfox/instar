@@ -125,7 +125,7 @@ out of M1 (M1 decision D1) so that M1 stays a port: any verdict change against t
 then a bug, not a new mutator's effect.
 
 Each milestone gets its own document in [`milestones/`](milestones/) with its decisions, tasks and progress:
-[M0](milestones/m0-foundations.md) (done 2026-12-10), [M1](milestones/m1-fsharp-engine.md) (done 2026-12-12), [M2](milestones/m2-cost-control.md) (done 2026-12-18), [M3](milestones/m3-stryker-merge.md) (proposed and dropped 2026-12-18; its facts serve M4), [M6](milestones/m6-mutators.md) (decisions settled 2026-12-19).
+[M0](milestones/m0-foundations.md) (done 2026-12-10), [M1](milestones/m1-fsharp-engine.md) (done 2026-12-12), [M2](milestones/m2-cost-control.md) (done 2026-12-18), [M3](milestones/m3-stryker-merge.md) (proposed and dropped 2026-12-18; its facts serve M4), [M6](milestones/m6-mutators.md) (done 2026-12-21).
 
 ## 6. Engine work
 
@@ -147,6 +147,11 @@ Statement removal follows in v0.2. Each new mutator gets benchmark markers befor
 List, Format and StringMethod, with operators used as values mutated by the existing operator mutators; numeric
 literals only in value positions, not as operands of operators already mutated; every new mutator on by default with
 its off switch, unless its audit finds most of its survivors equivalent.
+
+*Done in M6 on 2026-12-21* ([M6 results](milestones/m6-mutators.md#results)): all five ship on by default, as the audit
+found none with most of its survivors equivalent (StringMethod came closest, 4 of 10). The benchmark's 13 missed sites
+are covered, EdgeCases now gets a mutant at all 177 of its marked sites, and the four acceptance repositories gain 15% to
+39% more mutants, recorded in their references.
 
 ### 6.2 Cost control
 

@@ -5,8 +5,8 @@ An *instar* is each stage between an insect's moults: the same creature in a cha
 A side project exploring mechanisms for a mutation testing framework: F# first, ideally
 "universal" across .NET languages and possibly beyond.
 
-Status: building v0.1. M0, the foundations, M1, the F# engine as a product, and M2, cost control, are done; M6, new
-mutators, is next ([milestones](docs/milestones/)). The proofs of concept are in `poc/<name>/`, their synthesis in
+Status: building v0.1. M0, the foundations, M1, the F# engine as a product, M2, cost control, and M6, new mutators, are
+done; M4, AI survivor ranking, is next ([milestones](docs/milestones/)). The proofs of concept are in `poc/<name>/`, their synthesis in
 [docs/synthesis.md](docs/synthesis.md), and the product plan in [docs/product-plan.md](docs/product-plan.md). The
 original ideas are in [docs/brainstorm.md](docs/brainstorm.md).
 
@@ -110,6 +110,26 @@ for editors:
 }
 ```
 
+**Mutators:** sixteen, all on by default; `"mutators": { "<name>": false }` switches one off, and the report names each
+mutant's (`mutatorName`). Arithmetic, Bitwise, Comparison and Equality change operators, also where an operator is passed
+as a value (`List.fold (+) 0 xs`, `List.filter ((<) 0)`); Boolean, Conditional and Logical change conditions;
+ModuleFunction swaps `List`, `Seq` and `Array` functions (`min` and `max`, `head` and `last`); Option and Result swap
+cases; String empties a string literal or fills an empty one. Added in M6:
+
+- **Numeric:** a numeric literal where a value goes, increased by one (`0` to `1`, `1.5` to `2.5`, `1<m>` to `2<m>`), but
+  not an operand of an operator Arithmetic, Comparison or Bitwise already changes, nor a pattern, an attribute or a
+  `[<Literal>]`.
+- **Empty:** `string x` to `""`, and a list, array, sequence or string returned from a match arm or branch to the empty
+  value of its type.
+- **List:** `a @ b` to `a` and to `b`, and `h :: t` to `t`.
+- **Format:** a format string's or an interpolated string's text removed, its placeholders kept in order (`"one: %d"` to
+  `"%d"`, `$"n: {x}"` to `$"{x}"`).
+- **StringMethod:** `System.String` methods swapped (`ToUpper` and `ToLower`, `TrimStart` and `TrimEnd`, `StartsWith`
+  and `EndsWith`, `PadLeft` and `PadRight`, `IndexOf` and `LastIndexOf`) where the other has the same parameters, case
+  and trim calls removed (`s.Trim()` to `s`), and a String method's `StringComparison` and `StringSplitOptions` arguments
+  swapped. Of the new mutators it makes the most equivalent mutants (4 of 10 survivors audited on the acceptance
+  repositories): a trim of text with no spaces changes nothing.
+
 **Build configuration:** Debug by default, as for `dotnet test`. `--configuration Release` (or `"configuration"` in
 `instar.json`) mutates and tests what you ship instead. The compiler can turn the same source into different code in
 each, above all in libraries with much `inline` code, so a mutant can get another verdict. The report records the
@@ -147,8 +167,8 @@ reason and the log's path; 130 interrupted.
 Microsoft.Testing.Platform. NUnit 3 is refused (its runner can't serve a warm process); VSTest-only projects aren't
 supported yet.
 
-**Not yet:** a full run of a large suite still takes about an hour on a 16-vCPU machine (FSharpLint's 2,206 mutants 88
-min, FSharpx.Collections' 3,623 63 min): `instar estimate` says beforehand, and `--budget` and Ctrl+C keep the verdicts
+**Not yet:** a full run of a large suite still takes one to two and a half hours on a 16-vCPU machine (FSharpLint's
+2,895 mutants 138 min, FSharpx.Collections' 4,396 93 min): `instar estimate` says beforehand, and `--budget` and Ctrl+C keep the verdicts
 so far. No AI survivor ranking yet (M4), for Instar's survivors and those in Stryker.NET's reports for C#.
 
 ## Licence
