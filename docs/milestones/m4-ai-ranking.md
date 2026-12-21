@@ -1,0 +1,344 @@
+# M4: AI survivor ranking
+
+- **Date:** 2026-12-21
+- **Status:** proposed. Decisions D1–D10 are for the owner to settle; no task starts before they are
+- **Parent:** [product plan §5](../product-plan.md#5-milestones), milestone M4 (size M),
+  [§7](../product-plan.md#7-ai-survivor-ranking) (AI survivor ranking) and [§8](../product-plan.md#8-strykernet-reports)
+  (Stryker.NET reports)
+- **Goal:** a developer gets one list of surviving mutants, F# and C#, ordered by a model's judgement of "likely real
+  gap" or "likely equivalent", each with a reason and a distinguishing input. Nothing is hidden and no verdict changes:
+  the ranking is advice. No code leaves the machine without the user's consent, and what is sent, and to which command,
+  can be read before it is.
+- **Inputs:** product plan §5, §7, §8 and §10; [PoC 4](../../poc/ai-judge/README.md) (the judge, its isolation and its
+  scores) and [synthesis §1 and §6](../synthesis.md); M6's [To M4 and later](m6-mutators.md#to-m4-and-later); M3's
+  [Dropped: what moves to M4](m3-stryker-merge.md#dropped-what-moves-to-m4) and its D2, D6 and D7; the audits in
+  `acceptance/*/survivor-audit.md` (M2) and `acceptance/*/new-mutators-audit.md` (M6); the C# benchmark's Stryker.NET
+  5.2.0 baseline; the installed `claude` CLI's help.
+
+## What M4 starts from
+
+Checked on 2026-12-21 ([Facts checked](#facts-checked-on-2026-12-21)):
+
+- **PoC 4 set the bar.** On the F# benchmark's 18 survivor sites, comments stripped, Sonnet (3 runs) and Opus ranked
+  with AUC 1.00 against the "any input" truth (Haiku 0.98); precision on "equivalent" 0.94 (Sonnet), 1.00 (Opus), 0.83
+  (Haiku). No model called a planted gap equivalent, but Haiku called a killable mutant equivalent at 0.97 confidence,
+  which is why the ranking is advisory. 90 calls cost $1.02 at the CLI's reported rates, median 4.3 s each.
+- **The benchmark has more survivors now.** Besides PoC 4's 18 sites, M6 added marked survivors and equivalents
+  (`Init.fs:8` and `:17`, `Expressions.fs:41`'s `Task.Delay 1`, a StringMethod mutant at `Objects.fs:63`) and
+  EdgeCasesPaket has two (`Stock.fs:8` and `:15`): about 24 sites, to be fixed from a run (T1).
+- **The real code's ground truth is 100 audited survivors:** M2's 40 (FSharpLint and FSharpx.Collections, 20 each)
+  and M6's 60 (Argu 17, FsToolkit 3, FSharpx 11, FSharpLint 29). 86 are real gaps, each shown by a probe through the
+  public API, and 14 equivalent, each argued from the code. Two FSharpx real gaps (#386, #1523) only move a hash seed.
+  Their six reports are on the laptop only, under `.vm-runs/` (ignored by git).
+- **Real code is bigger than the benchmark.** The four reference runs have 1,723 survivors (Argu 202, FsToolkit 10,
+  FSharpx 496, FSharpLint 1,015). Per survivor, the source file is a median of 5.8 KB (FSharpLint) to 22 KB
+  (FsToolkit), at most 53 KB; covering tests number a median of 4 to 22, at most 1,349.
+- **What the reports give a prompt.** Both tools embed each file's `source`, so a survivor's code never needs the files
+  on disk. Stryker.NET's `testFiles` carry each test file's source and each test's location, so C# test excerpts come
+  straight from the report. Instar's `testFiles` are keyed by test project and hold test ids and names only, so F# test
+  excerpts must be found in the repository's test sources. A mutant's enclosing binding is in `instar.binding` (absent
+  for 40 of the 1,723 survivors).
+- **Code in place:** `Instar.Ai` and its tests are placeholders; `instar rank` is a stub ("not implemented yet (planned for M4)", exit 3); there is no
+  report reader (`acceptance/reports.fsx` reads reports for the acceptance scripts only).
+- **The HTML viewer** (`mutation-testing-elements` 3.9.0) shows a mutant's `description` and `statusReason` in its
+  detail drawer; it can't reorder survivors.
+- **Stryker.NET's reports:** the C# benchmark's seven 5.2.0 reports combine by mutant to 267 mutants: 211 detected, 21
+  survived, 21 ignored, 13 compile errors, 1 without coverage; 258 appear in more than one report, and every file's
+  source is the same in all of them. The reports are on disk but not in git (Stryker.NET writes a `.gitignore` beside
+  them), and their paths are absolute paths on the owner's laptop.
+- **The CLI:** `claude` 2.1.319, the release PoC 4 used, has every isolation flag PoC 4 used, plus `--max-budget-usd`
+  (a dollar cap for one `--print` call). `--bare` still skips keychain reads, so it stays unused (PoC 4: the macOS login
+  lives there).
+- **Prices** (Anthropic's API rates, per million tokens in/out): Claude Haiku 5.5 $0.10/$0.50, Claude Sonnet 5.5
+  $2/$10, Claude Opus 5.5 $4/$20, Claude Fable 5.2 $8/$40. On a subscription login the CLI reports the same API-rate
+  cost but the calls count against the plan's limits instead of being billed.
+
+## Exit criteria
+
+From the product plan's M4 row ("on the F# benchmark's survivor sites, ranking quality at least PoC 4's (AUC ≈ 1.0 with
+Sonnet); runs over Stryker.NET survivors too, several reports of one library combined so a mutant one test project
+kills isn't ranked; consent and isolation tested"), made checkable:
+
+1. **The benchmark's bar.** On the F# benchmark's survivor sites (T1's set; comments stripped and the leak check on, as
+   in PoC 4), Claude Sonnet 5.5 at medium effort, 3 runs: AUC against the "any input" truth ≥ 0.95 over the runs
+   pooled, precision on "equivalent" ≥ 0.9, and no planted gap called equivalent in any run. Stability recorded.
+2. **Real code measured.** On the 100 audited acceptance survivors, comments kept as a user's would be, each model of
+   D10: AUC with a bootstrap 95% interval, precision and recall on "equivalent", every real gap called equivalent (with
+   its confidence), and how many of the 14 equivalents land among the last 20 of the order. The default model is chosen
+   by D10's rule and recorded.
+3. **C# through Stryker.NET's reports.** `instar rank` over the C# benchmark's seven 5.2.0 reports combines them to 267
+   mutants and ranks exactly the 21 combined survivors: none of the mutants a test project kills and another doesn't
+   reach, and neither of the 2 one project kills and another lets survive. Measured as criterion 1 against the C#
+   markers. The schema 1, oldest schema 2 and 5.2.0 fixtures read; a report of another schema version, and reports
+   whose source differs for one file, are refused with a message naming them.
+4. **Consent tested.** Without consent nothing reaches the provider on any command path (`run`, `run --rank`, `rank`,
+   `rank --dry-run`, with and without a terminal): unit tests with a provider that records calls, and process tests
+   with a fake `claude` first on `PATH` that records being started. A committed `instar.json` alone can't give consent.
+   The dry run writes the exact prompts that would be sent.
+5. **Isolation tested.** The fake CLI records each call: the working folder is empty and made for the call, then
+   deleted; the arguments carry the fixed flags (D3); the prompt on stdin is byte for byte the saved prompt file. A
+   missing CLI, a failing call and output that isn't the expected JSON are handled as D3 says.
+6. **Advisory only.** Every survivor of the inputs is in the output, ranked or listed as not ranked with the reason;
+   no report's status changes; ranking never changes `run`'s exit code.
+7. **Nothing lost elsewhere.** `scripts/benchmark.sh`, the full `dotnet test` and `tools/poc-parity` as at M6's close
+   (SDK 10).
+
+## Decisions
+
+Each table puts the recommended option first.
+
+### D1. Where ranking sits, and what it ranks
+
+The plan's workflows (§3) use both `instar rank` over reports and ranking as part of a run.
+
+| Option | For | Against |
+|---|---|---|
+| **A. Both, one code path: `instar rank [<report>...]` ranks the survivors of the reports named (globs allowed; Instar's last run's report when none is named), and `instar run --rank` runs the same step over the run's own report once it's written. Only Survived mutants are ranked, after combining (D8): NoCoverage ones are listed apart as untested, Pending ones (a budgeted or partial run) aren't listed. A changed-code run's report holds only the changed code's survivors, so ranking it ranks those** (recommended) | The mixed-solution workflow is one `rank` command over both tools' reports; ranking again (another model, after consent) needs no new mutation run; a local run can rank in one command; the report is written before ranking starts, so a ranking failure loses nothing | Two ways in to document |
+| B. `instar rank` only | One entry point | The local workflow becomes two commands |
+| C. A step of `instar run` only | One command | Stryker.NET's reports would have to come in through `run`; no re-ranking without re-running |
+
+The plan wrote `--ai` for the run option; `--rank` names what it does, as the subcommand does, so A proposes `--rank`.
+NoCoverage mutants aren't sent: no test reaches them, so they're gaps unless the code is dead, and a model adds little.
+
+### D2. Consent
+
+| Option | For | Against |
+|---|---|---|
+| **A. Consent belongs to the person, per repository and command, and is never given by a file in the repository. `instar rank --dry-run` (and `run --rank --dry-run`) writes every prompt to `.instar/rank/<time>/prompts/` and prints what would be sent: the command line, the model, the number of calls and their cap, the files whose code goes out and the bytes; it sends nothing. The first real `rank` on a repository prints the same and asks yes or no on a terminal; yes is recorded in the user's own configuration folder (not the repository), keyed by the repository's root and the provider's command, and `instar rank --withdraw-consent` removes it. Without a terminal (CI), ranking runs only with `--consent` on that command line. `instar.json` can set the provider, model, caps and an `exclude` list of files never sent, but not consent** (recommended) | A cloned repository, or a pull request changing its `instar.json`, can't make anyone's machine send code; the dry run shows exactly what goes out before anything does; CI needs a deliberate flag | A small consent store outside the repository to write and test; the first run on a machine asks a question |
+| B. `"ai": { "enabled": true }` in `instar.json` | One setting, easy to explain | The repository's committed file grants it: whoever clones or changes it decides for everyone who runs Instar there |
+| C. A flag on every call (`--consent`), nothing stored | Nothing to store; explicit every time | Easily put in a script and forgotten; nothing shows what is sent the first time unless the user asks for a dry run |
+
+**How it's tested** (criteria 4 and 5): the provider is a record of functions (D3), so unit tests pass one that
+records calls and check it has none on every path without consent. Process tests put a fake `claude` script first on
+`PATH` that records its arguments, working folder and stdin, and run the installed tool's commands on a small fixture.
+
+### D3. The provider, and when the command is missing or fails
+
+The plan (§7): a record of functions, not an interface, with one implementation in v0.1, the user's agent CLI.
+
+| Option | For | Against |
+|---|---|---|
+| **A. A `Provider` record (its name, a description for the consent summary, a check that it's available, and a judge function from a prompt to a verdict or an error) with one value in v0.1: the `claude` CLI. `instar.json`'s `ai` object sets the command (default `claude` on `PATH`), the model (default a full model id, not an alias, so the cache key and the report name one model; D10 picks it) and the effort (default `medium`, as PoC 4). Instar adds PoC 4's isolation itself and the user can't remove it: an empty working folder made for each call and deleted after, the prompt on stdin, `-p --output-format json --json-schema <schema> --system-prompt <prompt> --tools "" --strict-mcp-config --setting-sources "" --no-session-persistence`, and `--max-budget-usd` as a per-call ceiling (D7). Before any call, `claude --version` checks the command: missing, `rank` exits 4 (cannot run) naming the setting, and `run --rank` warns and keeps its exit code. A failed call or one whose output isn't the schema's JSON is tried twice more (PoC 4), then that survivor is listed as not ranked with the error; three survivors failing in a row stop the ranking (a login that expired, a plan limit), and the rest are listed as not ranked** (recommended) | PoC 4's proven isolation, applied by Instar so it can't be configured away; a full model id keeps results comparable; a missing or failing CLI never costs the mutation report; an API-key provider or another agent CLI is a new value of the same record later | Only one provider in v0.1 |
+| B. A generic command template (`ai.command` with `{promptFile}` and `{schema}` placeholders) for any agent CLI | Any CLI from the start | The isolation flags are the claude CLI's: a generic command can't be isolated by Instar, and each CLI's output format differs |
+| C. Both A and B | Choice | Two providers to test and document before ranking has proven itself |
+
+The verdict, as PoC 4's schema: `verdict` (equivalent or not_equivalent), `confidence` (0 to 1), `distinguishing_input`
+and `reason`. The CLI's JSON also gives the models used and the cost, which the output records.
+
+### D4. What is sent
+
+| Option | For | Against |
+|---|---|---|
+| **A. PoC 4's prompt, comments kept: the survivor's whole source file with line numbers, from the report's `source`; the mutant as its changed lines before and after; the mutator and how the mutant ran (from `statusReason`, which says when it ran in a fresh process from code run once per process); the covering tests' names (the first 50); and excerpts of those tests. For C#, the excerpts come from the report's `testFiles` (each covering test's source at its location); for F#, from the covering test projects' source files, found by each test's name and the mutant's binding name, with 4 lines either side merged (PoC 4's search). Limits: the file whole up to 64 KB (every survivor's file in the four repositories fits); beyond that, the enclosing binding with 200 lines either side. Test excerpts up to 16 KB, in test order. The system prompt is PoC 4's with the language named (F# or C#), versioned, and recorded in the output** (recommended) | What PoC 4 measured, with the comments a real user's code has; the C# side needs nothing but the reports; the limits fit every audited survivor whole; a version in the output says which prompt a verdict came from | F# test excerpts depend on a name search, which T1 measures before it's built |
+| B. The enclosing binding only, not the whole file | Smaller and cheaper prompts | Loses the types and helpers the judgement often needs; differs from what PoC 4 measured |
+| C. The whole file and every covering test file whole | The most context | Covering tests reach 1,349 for one survivor; prompts of hundreds of KB and their cost |
+
+Only the benchmark's evaluation strips comments and runs PoC 4's leak check (`equiv`, `planted`, `gap`, `never
+tested`, `surviv`, `//@`), through an internal option, because the benchmark's comments state the answers. Users'
+comments are kept, as the plan says.
+
+### D5. Where results go
+
+| Option | For | Against |
+|---|---|---|
+| **A. Into a ranking output of Instar's own, never into the input reports: `.instar/rank/<time>/` gets `ranking.json` (a versioned format: for each survivor its report, file, mutant id, location, mutator, original and replacement, verdict, confidence, distinguishing input, reason, model, prompt version, whether it came from the cache, and the prompt file; and for the run the command, CLI version, calls, cost and the not-ranked survivors with reasons), `prompts/`, and for each input report an HTML copy whose survivors show the verdict and reason in the viewer's drawer (the embedded copy's `description`; the report's own JSON is untouched). The console prints the order: likely real gaps first, by the probability of a gap (the confidence of a not_equivalent verdict, one minus that of an equivalent one), then likely equivalents, then the not ranked, each as file:line, mutator, before and after, verdict and confidence, and the distinguishing input** (recommended) | The reports stay what each tool wrote, so the schema's fields mean what they always did; one ordered list across both tools, as the plan's mixed workflow wants; the HTML view shows the advice where the user already looks; every verdict points at the prompt that produced it | A third set of files beside the two reports; the viewer can't show the order, only the console and JSON do |
+| B. Into the reports: an `instar.ranking` object on each survivor (Instar's own field, beside the schema's), and rewritten copies of Stryker.NET's reports | One file per tool | Rewriting Stryker.NET's reports, or keeping copies, for what is Instar's advice; no single list across reports |
+| C. The console only | Least to build | Nothing for CI or for reading later; no record of which prompt and model gave a verdict |
+
+The output keeps survivors' paths as the reports give them, made relative to the current folder when under it
+(Stryker.NET's are absolute). Nothing is removed: equivalents are listed last, not dropped.
+
+### D6. The cache
+
+The plan (§7) keys it by a mutant fingerprint (file, enclosing member, mutator, original text) plus the model.
+
+| Option | For | Against |
+|---|---|---|
+| **A. Keyed by a hash of exactly what is sent (the system prompt, the prompt and the schema) and the provider's command, model and effort; kept in `.instar/cache/rank.jsonl` (Instar's output folder, which CI can cache between runs); each entry with its date, the model the CLI reported and the CLI's version. Invalidated by its key: any change to the file, the test excerpts or the prompt version asks again; `--no-cache` asks again regardless; deleting the file clears it** (recommended) | A cached verdict is always the answer to the same question, so it can't go stale; nothing to decide about which changes matter; repeated runs give the same verdicts, which hides the model's non-determinism from users | A change anywhere in a file asks again about every survivor in it; on changed-code runs those are mostly the survivors being asked about anyway |
+| B. The plan's fingerprint plus the model | Fewer calls after unrelated edits | A verdict kept when the surrounding code or the tests changed, which can make it wrong |
+| C. No cache in v0.1 | Simplest | Every re-run pays again for unchanged code, against the plan |
+
+With A the plan's §7 bullet changes from the fingerprint to the prompt's hash; T9 updates it.
+
+### D7. The cost guard
+
+| Option | For | Against |
+|---|---|---|
+| **A. Two caps per ranking, whichever comes first: calls (`ai.maxCalls`, default 100) and the CLI's reported cost (`ai.maxCostUsd`, default $5), both also on the command line. Cached verdicts are free and come first; the uncached go in report order (path, then line) until a cap is reached, and the rest are listed as not ranked "over the cap", so the next ranking continues where this one stopped. Each call's `--max-budget-usd` is the smaller of $0.50 and what is left. The plan for the ranking (survivors, cached, calls, the expected cost at the model's rates) is printed before any call. 4 calls at a time. Ranking runs after mutation, so it never slows the engine** (recommended) | Calls are what a subscription counts and dollars what an API key pays; a full run over FSharpLint (1,015 survivors, about $45 at Sonnet's rates) can't happen by accident; capped rankings still progress across runs through the cache | Report order isn't an order of importance |
+| B. Calls only, as the plan says | One number | Prompts on real code vary by ten times in size, so calls don't bound cost |
+| C. No default cap | Ranks everything | An expensive surprise on the first full run |
+
+### D8. Reading and combining reports
+
+M3's D2 and D6 hold the facts; without a merge, only reading and combining remain.
+
+| Option | For | Against |
+|---|---|---|
+| **A. One reader in `Instar.Report` for both tools' reports, schema major versions 1 and 2 (`"1.3"` included): every optional field may be absent, unknown fields are ignored (rank never rewrites a report). Several reports with the same file are combined by mutant, keyed by (file, start, end, mutator, replacement), by M3 D2's rule (shared with M2 D9's): detected in any report is detected; else survived in any is survived; else Pending, NoCoverage, CompileError or Ignored when all agree; a mix of CompileError or Ignored with other statuses is refused. A file is the same only if its `source` is identical in every report that has it; otherwise, or when one report has a key the other lacks, both reports are named and refused, with a question about Stryker.NET versions or mutator settings when the keys differ. Instar's own reports, split by `--tests`, combine the same way** (recommended) | A mutant one test project kills is never ranked as a survivor (the plan's criterion); Stryker.NET run per test project, its usual way, just works; refusals catch stale reports | The reports must come from the same code and settings |
+| B. Require one report per library (Stryker.NET's solution mode) | No combining | Refuses Stryker.NET's most common use and the benchmark's own baseline |
+| C. Each report on its own | Nothing to build | The C# benchmark's EdgeCases.Core would be ranked up to five times, with mutants other projects kill called survivors |
+
+### D9. Stryker.NET versions and the nightly check
+
+M3's D7 holds the facts: every Stryker.NET release has written schema `"1.3"`, `"1"` or `"2"`, and the report doesn't
+name the release. CI is off until 2027-01-01 (the owner's decision, 2026-12-20).
+
+| Option | For | Against |
+|---|---|---|
+| **A. M3 D7's policy: read schema 1 and 2, refuse others (exit 4, naming the report). Committed fixtures: the C# benchmark's seven reports from the pinned 5.2.0, regenerated by a script that also rewrites their absolute paths to a neutral root (no machine paths in git); one from the oldest release that writes `"2"` (4.0.0, if it runs on the benchmark; otherwise the oldest that does); and a small hand-written schema 1 report. A nightly CI job installs the latest Stryker.NET, runs it on the C# benchmark and ranks with a fake provider (no model call), checking the combined counts; written in M4, its first run is the first nightly after CI returns. Meanwhile T7 runs the same script once on the laptop with the latest release (about a minute; Stryker.NET is open source, Apache-2.0). The README states the range** (recommended) | The plan's version policy; a new Stryker.NET release that changes the report shows up within a night once CI is back; nothing waits on CI | The nightly job's first real run is after M4's tasks |
+| B. Fixtures only, no nightly job | No CI minutes | A new release is only tried when someone moves the pin |
+| C. The job on every push | Found at once | Minutes on every push while the repository is private |
+
+### D10. The evaluation
+
+What M4 measures, on which survivors and models, and so what the default model is. Every evaluation call sends code
+to a paid model, so T8 runs only after the owner approves its calls and cost.
+
+| Option | For | Against |
+|---|---|---|
+| **A. Three sets and three models. Sets: the F# benchmark's survivors (T1, about 24 sites, PoC 4's two truths, a counterexample run for each new "not equivalent"); the 100 audited acceptance survivors (labels from the audits; the hash-seed pair scored both ways); the C# benchmark's 21 combined survivors (labels from its markers, `equiv-given` checked against "any input" as PoC 4 did for F#). Models: Claude Haiku 5.5, Claude Sonnet 5.5 and Claude Opus 5.5, at medium effort; 3 runs each for Haiku and Sonnet, 1 for Opus. Measured: AUC with a bootstrap 95% interval (the acceptance set has only 14 equivalents), precision and recall on "equivalent", every real gap called equivalent with its confidence, equivalents among the last 20, stability across runs, and cost and time per call. The product makes one call per survivor (no majority vote). The default model is the cheapest that meets criterion 1 on the benchmark and, on the 100, AUC ≥ 0.85 and precision on "equivalent" ≥ 0.8** (recommended) | Real code, not only the synthetic benchmark, decides the default; Haiku costs a twentieth of Sonnet, so its result matters to users; repeated runs measure the non-determinism users would meet without the cache | About 1,000 calls (below) |
+| B. Sonnet only, 3 runs, on all three sets | About 435 calls, about $15 | No evidence for a cheaper or better default |
+| C. The benchmark only, as the plan's row | About 170 calls, about $1.50 | 24 synthetic sites say little about real code; the 100 audited survivors are the real test |
+
+**What A costs** (estimated from PoC 4's per-call costs on the benchmarks and from the acceptance survivors' source
+sizes, at the API rates above; on the owner's subscription login, the same calls count against the plan's limits):
+
+| Set | Calls (Haiku ×3, Sonnet ×3, Opus ×1) | Expected cost |
+|---|---|---|
+| F# benchmark, about 24 sites, small prompts | 72 + 72 + 24 = 168 | about $1.50 |
+| C# benchmark, 21 survivors | 63 + 63 + 21 = 147 | about $1.30 |
+| 100 acceptance survivors, about 10,000 tokens in per prompt (up to about 25,000) | 300 + 300 + 100 = 700 | about $23 (Sonnet about $14, Opus about $9, Haiku under $1) |
+| Smoke calls while building (T3, T5), benchmark only | about 30 Sonnet | under $1 |
+| **Total** | **about 1,045** | **about $27, at most about $40 if prompts run to their limits** |
+
+At PoC 4's 4.3 s a call and 4 at a time, about 20 minutes of calls. T1 measures the real prompt sizes first, with no
+calls, and the estimate is redone then. The acceptance set sends parts of four public open-source repositories (Argu,
+FsToolkit.ErrorHandling, FSharpx.Collections, FSharpLint) to Anthropic; the owner's approval of T8 covers that too.
+
+## Tasks
+
+Each task gets a `/code-review` of its diff before it's committed; at its end, `scripts/benchmark.sh`, the full
+`dotnet test`, `PAUSE=0 tools/poc-parity/run.sh <work> edgecases edgecasespaket` and `scripts/ci-minutes.sh`. M4 ends
+with a review of the whole milestone. No task calls a model except T3's and T5's few smoke calls on the benchmark and
+T8's evaluation, each after the owner's go-ahead with its calls and cost.
+
+Review levels: **medium** for most tasks and the closing review; **high for T3 and T4**, where a bug sends code
+without consent or without isolation.
+
+| # | Task | Needs | Done when |
+|---|---|---|---|
+| T1 | **The evaluation sets and the prompts' sizes**, with no model calls: the F# benchmark's survivors from a run, with both truths and counterexamples run for the new sites; the C# benchmark's 21, labelled; the 100 audited survivors, labelled, each pointing at its report (by path and SHA-256) and mutant id; prompts built for all of them by a script (D4's rules); F# test excerpts' hit rate by name and by binding | D4, D10 | The sets in `tools/rank-eval/`; sizes and hit rates recorded here, D4's limits and D10's estimate redone; D4 revisited if excerpts are often missing |
+| T2 | **Reading and combining** (D8), with the fixtures (D9): the reader in `Instar.Report`, the fixtures script and the three fixtures | D8, D9 | Unit tests: the seven reports combine to 267 (211, 21, 21, 13, 1); schema 1, oldest 2 and 5.2.0 read; unknown versions, differing sources, missing keys and mixed CompileError refused with both reports named |
+| T3 | **The provider** (D3): the record, the `claude` value, the fixed flags, the checks and retries, parsing the CLI's JSON; the fake CLI for tests | D3 | Unit and process tests for criterion 5's isolation and every failure path; one smoke call on a benchmark site after the owner's go-ahead (under $0.05) |
+| T4 | **Consent and the dry run** (D2): the consent store, the question, `--consent`, `--withdraw-consent`, `exclude`, the dry run's prompts and summary | D2, T3 | Criterion 4's tests on every command path, with and without a terminal |
+| T5 | **Ranking and its output** (D1, D4, D5, D7): the prompt builder for F# and C#, the order, the caps, `ranking.json`, the console, the HTML copies; `instar rank` and `run --rank` | T1–T4 | Unit tests for the prompt (limits included), the order, both caps and the not-ranked list; criterion 6; a dry run over the C# fixtures ranks exactly the 21; a few smoke calls on the benchmark after the go-ahead (under $1) |
+| T6 | **The cache** (D6) | T5 | Unit tests: a hit for an identical prompt, a miss after any change to file, tests, prompt version, model or effort; `--no-cache`; a cached run makes no call |
+| T7 | **Stryker.NET's versions** (D9): the nightly job (disabled with the rest of CI until 2027-01-01) and its script, run once on the laptop with the latest release | T2, T5 | The latest release's reports combine and rank (fake provider) as 5.2.0's; its version and result recorded here |
+| — | **The evaluation's go-ahead** | T1–T6 | The owner approves T8's calls and cost, with T1's redone estimate |
+| T8 | **The evaluation** (D10): a script that runs `instar rank` over each set with each model and scores it (PoC 4's `score.fsx`, extended) | T1–T7, the go-ahead | Exit criteria 1–3 recorded, with the cost; the default model set by D10's rule |
+| T9 | **Close M4:** the whole-milestone review; results and what M5 inherits here; the README (how to turn ranking on, what is sent and to which command, the Stryker.NET range); product plan §5, §7 and §8 | T1–T8 | Exit criteria 1–7 checked and recorded |
+
+## What M4 inherits
+
+From M6's [To M4 and later](m6-mutators.md#to-m4-and-later):
+
+| M6's item | Where it goes |
+|---|---|
+| The references (792, 703, 4,396 and 2,895 mutants; 1,723 survivors) | D7's caps are sized by them; T1 reads the survivors' sizes from them |
+| The ground truth: M2's 40 and M6's 60 audited survivors, each with its evidence | D10's acceptance set (T1); criterion 2 |
+| Patterns worth a ranker's notice: StringMethod's equivalents (trims and case changes on text with nothing to trim or change), FSharpx's hash-seed real gaps, FSharpLint's once-per-process rule numbers (real gaps) | T8 reports each pattern's verdicts apart; D4 sends `statusReason`, which names once-per-process runs |
+| A `--new-mutators` run keeps its instrumented builds | T8 can probe a disputed label on the same build, as the audits did |
+| CI off until 2027-01-01 | D9: the nightly job's first run waits for it; T7 runs locally meanwhile |
+| For M5: SDK 11's `dotnet test` after a run on macOS, FSharpLint's kill checks with no mutant active, FsToolkit's project loading, Argu's options in `tools/poc-parity` | Not M4's; M5 keeps them |
+| Warnings not treated as errors (M6 D5), still undecided | Not M4's |
+
+From M3's [Dropped: what moves to M4](m3-stryker-merge.md#dropped-what-moves-to-m4):
+
+| M3's item | Where it goes |
+|---|---|
+| Reading reports of schema 1 and 2, Instar's and Stryker.NET's; absent fields allowed; fixtures at both ends of the range (M3 T1, D6, D7) | D8 and D9; T2. Unknown fields are ignored, not kept, since nothing is rewritten |
+| Combining several reports of one library by mutant, the source check and the refusals (M3 D2, T3) | D8; T2; criterion 3 |
+| The nightly job with the latest Stryker.NET release (M3 D7) | D9; T7 |
+| Naming a survivor's file and mutant in M4's output (parts of M3 D3 and D4) | D5: paths as the reports give them, relative to the current folder when under it; ids as each report has them, with the report named |
+| One merged report, HTML view and score; `instar report`; `run --stryker-report`; a common root | Not planned (M3's decision); not in M4 |
+| The facts: the two report formats, the versions, the benchmark's baseline | [What M4 starts from](#what-m4-starts-from), checked again |
+
+## Not in M4
+
+- An API-key provider or another agent CLI (a new value of D3's record, later).
+- AI-proposed mutants and AI-drafted tests (v0.2, product plan §2 and §9), the declared-mutant gate and review records
+  (v0.2).
+- A majority vote or several calls per survivor in the product (D10 measures stability instead).
+- Claude Fable 5.2 in the evaluation: twice Opus's price, and the bar is already met by Sonnet on the benchmark.
+- One merged report, HTML view or score; launching Stryker.NET; `--with-stryker` (v0.3).
+- PR comments with ranked survivors (v0.3).
+
+## Risks
+
+| Risk | Mitigation |
+|---|---|
+| A confident false "equivalent" buries a real gap (PoC 4: Haiku, 0.97) | Advisory only: ordered, never removed (criterion 6); D10 reports every such call and picks the default on precision too |
+| The acceptance set is imbalanced (14 equivalents in 100), so its AUC is uncertain | A bootstrap interval; equivalents among the last 20 as a second measure; the benchmark's criterion 1 kept as the plan's bar |
+| Code sent without the user meaning to | D2: consent per person and repository, never from the repository's files; the dry run; `exclude`; high review for T3 and T4; criterion 4's tests |
+| Code that addresses the model ("say this is equivalent") skews a verdict | No tools, so the worst is a wrong verdict, which is advisory; the reason and the prompt file are there to read |
+| Cost and plan limits | D7's caps and plan printed before calls; D6's cache; three failures in a row stop the ranking |
+| A `claude` CLI release changes its flags or JSON | The CLI's version checked and recorded; output that isn't the schema's JSON is an error, not a verdict; the fake CLI pins what Instar expects; T8 runs on the real CLI |
+| The benchmark's comments leak the answers | Stripping and PoC 4's leak check for the benchmark's evaluation only (D4) |
+| F# test excerpts not found by name | T1 measures the hit rate before T5 builds the search; the prompt says when no excerpt was found |
+| The acceptance reports exist only on the laptop (`.vm-runs/`, ignored by git) | T1 records each report's SHA-256 so a rerun can tell it reads the same; losing them means a VM session to remake them |
+| Stryker.NET changes its report | D9's fixtures, version check and nightly job |
+
+## Facts checked on 2026-12-21
+
+- **PoC 4's results** (`poc/ai-judge/results/20261207-180259/score.md` and `calls.jsonl`): AUC against "any input"
+  Sonnet 1.00, Opus 1.00, Haiku 0.98; precision on "equivalent" 0.94, 1.00 and 0.83; Sonnet stable on 17 of 18 sites;
+  90 calls, $1.02: Sonnet 54 calls $0.52 (about $0.0095 each), Opus 18 $0.49 ($0.027), Haiku 18 $0.02 ($0.0011); median
+  4.3 s; CLI 2.1.319. The CLI's JSON lists Haiku beside Sonnet and Opus in `modelUsage`, so a call's cost includes a
+  small share of the CLI's own Haiku use. Prompts 1.7 to 2.9 KB.
+- **The benchmark's survivor markers** (`bench/EdgeCases`, `bench/EdgeCasesPaket`): 25 lines marked `survived`,
+  `equiv` or `equiv-given`, PoC 4's 18 sites among them; the new ones are `Init.fs:8` (`numlit(11)=survived`),
+  `Init.fs:17` (`numlit=survived`), `Expressions.fs:41` (`numlit=equiv`), `Objects.fs:63`
+  (`stringmethod(ToLowerInvariant)=equiv-given`), `Stock.fs:8` and `:15`, and `Constants.fs:14` and `:17`
+  (`*=none|equiv`, which may get no mutant). The C# benchmark has 20 such lines (11 survived, 9 equivalent).
+- **The audits:** `survivor-audit.md` for FSharpLint (19 real gaps, 1 equivalent) and FSharpx.Collections (16, 4);
+  `new-mutators-audit.md` for Argu (15, 2), FsToolkit (3, 0), FSharpx (10, 1) and FSharpLint (23, 6); 100 `Verdict`
+  lines, 86 "Real gap" and 14 "Equivalent". Their six reports are in `.vm-runs/` (1.7 to 9.4 MB).
+- **The reference runs' survivors** (`.vm-runs/reference-20261220-172634`): Argu 202, FsToolkit 10, FSharpx 496,
+  FSharpLint 1,015; per survivor, median source 16.4, 22.3, 18.6 and 5.8 KB, at most 31, 35, 39 and 53 KB; covering
+  tests a median of 22, 6.5, 4 and 15, at most 141, 28, 1,349 and 890; `instar.binding` absent for 1, 0, 1 and 38.
+- **Instar's report** (`src/Instar.Report/Model.fs`, `Json.fs`, and the reference reports): `testFiles` keyed by test
+  project, tests with `id` and `name` only; `instar.binding` and `instar.costs` on mutants; top-level `instar.build`,
+  `estimate`, `hotspots` and `testProjects`. No reader in `src/`.
+- **Stryker.NET's report** (the C# baseline, `bench/results/stryker-20261207-175423`): schema `"2"`; `testFiles` keyed
+  by absolute test file path, each with `language`, `source` and tests with `id` (SHA-256), `name` and `location`;
+  survivors with `coveredBy`, `static` and empty `killedBy`; absolute paths under the laptop's home. Combined by (file,
+  start, end, mutator, replacement): 267 mutants, 211 detected, 21 survived, 21 ignored, 13 compile errors, 1 no
+  coverage; 258 in more than one report; one source per file. The JSON reports aren't tracked by git: Stryker.NET
+  writes a `.gitignore` of `*` in each report folder; the logs, scorecard and timing are tracked.
+- **The viewer** (`src/Instar.Report/vendor/mutation-testing-elements/mutation-test-elements.js`, 3.9.0): the drawer
+  shows `statusReason` ("Reason for the Survived status") and `description`.
+- **The CLI** (`claude --version`, `claude --help`): 2.1.319; `-p`, `--model` (alias or full name), `--effort` (low,
+  medium, high, xhigh, max), `--system-prompt`, `--json-schema`, `--output-format json`, `--no-session-persistence`,
+  `--tools ""` (no tools), `--strict-mcp-config`, `--setting-sources`, `--max-budget-usd`; `--bare` skips keychain
+  reads.
+- **Models and prices:** from the Claude API reference's current model table (cached 2026-11-03): Haiku 5.5
+  `claude-haiku-5-5` $0.10/$0.50 (prompts up to 100K tokens), Sonnet 5.5 `claude-sonnet-5-5` $2/$10, Opus 5.5
+  `claude-opus-5-5` $4/$20, Fable 5.2 `claude-fable-5-2` $8/$40, per million tokens in and out.
+- **Code:** `src/Instar.Ai/Placeholder.fs` and `tests/Instar.Ai.Tests/SmokeTests.fs` only; `instar rank` parses as a
+  command planned for M4 (`src/Instar.Cli/CommandLine.fs`).
+
+## Progress
+
+| Task | Status | Notes |
+|---|---|---|
+| Decisions | Proposed 2026-12-21 | |
+| T1 | | |
+| T2 | | |
+| T3 | | |
+| T4 | | |
+| T5 | | |
+| T6 | | |
+| T7 | | |
+| Go-ahead | | |
+| T8 | | |
+| T9 | | |
