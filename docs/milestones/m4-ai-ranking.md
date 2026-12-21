@@ -1,7 +1,8 @@
 # M4: AI survivor ranking
 
 - **Date:** 2026-12-21
-- **Status:** proposed. Decisions D1–D10 are for the owner to settle; no task starts before they are
+- **Status:** decisions D1–D9 settled 2026-12-21, every recommendation accepted; D10's option A provisional, settled
+  after the pilot ([D10](#d10-the-evaluation))
 - **Parent:** [product plan §5](../product-plan.md#5-milestones), milestone M4 (size M),
   [§7](../product-plan.md#7-ai-survivor-ranking) (AI survivor ranking) and [§8](../product-plan.md#8-strykernet-reports)
   (Stryker.NET reports)
@@ -85,7 +86,9 @@ kills isn't ranked; consent and isolation tested"), made checkable:
 
 ## Decisions
 
-Each table puts the recommended option first.
+**Settled by the owner on 2026-12-21: D1–D9 take the recommended option.** D10 takes A provisionally; the choice
+between A, B and C is made after the pilot. Each table puts the recommended option first, and the options considered
+are kept as the record.
 
 ### D1. Where ranking sits, and what it ranks
 
@@ -337,7 +340,7 @@ From M3's [Dropped: what moves to M4](m3-stryker-merge.md#dropped-what-moves-to-
 
 | Task | Status | Notes |
 |---|---|---|
-| Decisions | Proposed 2026-12-21 | |
+| Decisions | D1–D9 settled 2026-12-21 | Proposed 2026-12-21 (b3ba102); the owner accepted every recommendation for D1–D9 the same day, and took D10's A provisionally, to be settled after the pilot (6550ff6) |
 | T1 | | |
 | T2 | | |
 | T3 | | |
