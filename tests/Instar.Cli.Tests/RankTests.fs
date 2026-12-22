@@ -50,19 +50,38 @@ let finished (output: string) : Command.Finished =
         Duration = TimeSpan.FromSeconds 0.1
     }
 
-/// An answer in the CLI's JSON, from the model the call asked for.
+/// The model a call asks for.
+let modelOf (arguments: string list) =
+    arguments
+    |> List.pairwise
+    |> List.pick (fun (a, b) -> if a = "--model" then Some b else None)
+
+/// The CLI's stream (stream-json) around its result line: when `answeredBy` names a model, the message giving the
+/// answer comes first, naming it.
+let streamOf (answeredBy: string option) (resultLine: string) =
+    let answering (m: string) =
+        sprintf
+            "{\"type\":\"assistant\",\"message\":{\"model\":\"%s\",\"content\":[{\"type\":\"tool_use\",\"name\":\"StructuredOutput\",\"input\":{}}]},\"parent_tool_use_id\":null}"
+            m
+
+    [
+        """{"type":"system","subtype":"init","model":"claude-sonnet-5-5"}"""
+        yield! answeredBy |> Option.map answering |> Option.toList
+        resultLine
+    ]
+    |> String.concat "\n"
+
+/// An answer in the CLI's stream, from the model the call asked for.
 let answer (arguments: string list) =
-    let model =
-        arguments
-        |> List.pairwise
-        |> List.pick (fun (a, b) -> if a = "--model" then Some b else None)
+    let model = modelOf arguments
 
     finished (
-        """{"type":"result","subtype":"success","is_error":false,"result":"","total_cost_usd":0.01,"""
-        + """"structured_output":{"verdict":"not_equivalent","confidence":0.9,"distinguishing_input":"n = lo","reason":"r"},"""
-        + "\"modelUsage\":{\""
-        + model
-        + "\":{\"inputTokens\":900,\"outputTokens\":120,\"costUSD\":0.01}}}"
+        streamOf (Some model)
+        <| """{"type":"result","subtype":"success","is_error":false,"result":"","total_cost_usd":0.01,"""
+           + """"structured_output":{"verdict":"not_equivalent","confidence":0.9,"distinguishing_input":"n = lo","reason":"r"},"""
+           + "\"modelUsage\":{\""
+           + model
+           + "\":{\"inputTokens\":900,\"outputTokens\":120,\"costUSD\":0.01}}}"
     )
 
 /// What happened in one command.
@@ -450,7 +469,7 @@ let ``the dry run writes every prompt, the system prompt, the schema and the com
         let commandLine = File.ReadAllText(file "command-line.txt")
 
         Assert.Equal(
-            $"{fakeCommand} -p --model claude-sonnet-5-5 --effort medium --output-format json --json-schema <schema.json> --system-prompt <prompts/system-fsharp.txt> --tools \"\" --strict-mcp-config --setting-sources \"\" --no-session-persistence --max-budget-usd 0.5\n",
+            $"{fakeCommand} -p --model claude-sonnet-5-5 --effort medium --output-format stream-json --verbose --json-schema <schema.json> --system-prompt <prompts/system-fsharp.txt> --tools \"\" --strict-mcp-config --setting-sources \"\" --no-session-persistence --max-budget-usd 0.5\n",
             commandLine
         )
 

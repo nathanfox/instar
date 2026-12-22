@@ -12,7 +12,7 @@
 #
 # `--version` calls are recorded the same way under versions/<n>/ and print `version` (default "2.1.319 (Claude
 # Code)"), exiting with `version.exit` if present. Other calls are numbered from 1 and answer with reply.<n>.out
-# (else reply.out; else a success naming the --model argument), print reply.<n>.err (else reply.err) on stderr,
+# (else reply.out; else a success from the --model argument, as the CLI's stream-json writes it), print reply.<n>.err (else reply.err) on stderr,
 # sleep reply.<n>.sleep seconds (else reply.sleep) after reading stdin, leave a process holding stdout open for
 # reply.<n>.linger seconds (else reply.linger), and exit with reply.<n>.exit (else reply.exit, else 0).
 set -u
@@ -65,6 +65,11 @@ if s=$(pick reply sleep); then sleep "$s"; fi
 # A process left behind, holding stdout and stderr open after the fake exits.
 if l=$(pick reply linger); then sleep "$l" & fi
 if ! pick reply out; then
+    # The CLI's stream (-p --output-format stream-json --verbose): the session's start, the message giving the answer
+    # (it names the model), then the result.
+    printf '%s\n' '{"type":"system","subtype":"init","cwd":"'"$(pwd -P)"'","tools":["StructuredOutput"],"model":"'"$model"'"}'
+    printf '%s' '{"type":"assistant","message":{"model":"'"$model"'","role":"assistant","content":[{"type":"tool_use",'
+    printf '%s\n' '"name":"StructuredOutput","input":{}}]},"parent_tool_use_id":null}'
     printf '%s' '{"type":"result","subtype":"success","is_error":false,"result":"","total_cost_usd":0.0123,'
     printf '%s' '"structured_output":{"verdict":"not_equivalent","confidence":0.9,"distinguishing_input":"x = 1",'
     printf '%s' '"reason":"the fake says so"},"modelUsage":{"'"$model"'":{"inputTokens":900,"outputTokens":120,'

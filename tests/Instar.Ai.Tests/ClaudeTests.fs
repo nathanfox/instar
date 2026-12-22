@@ -92,7 +92,8 @@ let ``a call carries the fixed flags in a fixed order, the ceiling last`` () =
             "--effort"
             "medium"
             "--output-format"
-            "json"
+            "stream-json"
+            "--verbose"
             "--json-schema"
             Verdict.schema
             "--system-prompt"
@@ -179,6 +180,7 @@ let ``an answer gives the verdict, the models with their tokens, and the cost`` 
         + """"modelUsage":{"claude-haiku-5-5":{"inputTokens":350,"outputTokens":20,"cacheReadInputTokens":0,"""
         + """"cacheCreationInputTokens":0,"costUSD":0.000045},"claude-sonnet-5-5":{"inputTokens":1200,"outputTokens":310,"""
         + """"cacheReadInputTokens":5,"cacheCreationInputTokens":7,"costUSD":0.0161616}}}"""
+        |> streamed (Some model)
 
     let machine, _ = recording [ answers output ]
 
@@ -252,36 +254,168 @@ let ``a model asked for with a context window is matched by its id, with or with
         | Error f -> failwith $"{reported}: {JudgeError.message f}"
 
 [<Fact>]
-let ``an answer written mostly by another model isn't the model's asked for`` () =
+let ``the answer is the model's that gave it, whatever the others in modelUsage wrote`` () =
     let usage (m: string) (out: int) =
         $"\"{m}\":{{\"inputTokens\":900,\"outputTokens\":{out},\"costUSD\":0.01}}"
 
-    let reply (usages: string list) =
-        answers (
-            """{"type":"result","subtype":"success","is_error":false,"total_cost_usd":0.02,"structured_output":"""
-            + answer
-            + ""","modelUsage":{"""
-            + String.Join(",", usages)
-            + "}}"
-        )
+    let reply (answeredBy: string option) (usages: string list) =
+        """{"type":"result","subtype":"success","is_error":false,"total_cost_usd":0.02,"structured_output":"""
+        + answer
+        + ""","modelUsage":{"""
+        + String.Join(",", usages)
+        + "}}"
+        |> streamed answeredBy
+        |> answers
 
-    let outcome usages =
-        let machine, _ = recording [ reply usages ]
-        judge machine request
+    let outcome answeredBy usages =
+        let machine, seen = recording [ reply answeredBy usages ]
+        judge machine request, seen.Count
 
-    // The CLI's own small model beside the one asked for: the answer is the one asked for's.
-    Assert.True(Result.isOk (outcome [ usage "claude-haiku-5-5" 15; usage model 300 ]))
+    // T5's smoke call: the CLI's own small model wrote more than the one asked for, which gave the answer.
+    Assert.True(Result.isOk (fst (outcome (Some model) [ usage "claude-haiku-5-5" 5000; usage model 300 ])))
 
-    // Another model took over (a fallback, a plan limit): refused, not tried again.
-    for usages in
+    // Another model gave the answer (a fallback, a plan limit), or the message names none: refused, not tried again.
+    for answeredBy, usages in
         [
-            [ usage model 0; usage "claude-haiku-5-5" 300 ]
-            [ usage model 20; usage "claude-opus-5-5" 300 ]
-            [ usage model 0 ]
+            Some "claude-haiku-5-5", [ usage model 300; usage "claude-haiku-5-5" 10 ]
+            Some "claude-opus-5-5", [ usage model 20; usage "claude-opus-5-5" 300 ]
+            Some "", [ usage model 300 ]
         ] do
-        match outcome usages with
-        | Ok a -> failwith $"answered: {a}"
-        | Error f -> Assert.Equal(WrongModel, f.Kind)
+        match outcome answeredBy usages with
+        | Ok a, _ -> failwith $"answered: {a}"
+        | Error f, calls ->
+            Assert.Equal(WrongModel, f.Kind)
+            Assert.Equal(1, calls)
+
+    // No message gave the answer: the stream isn't what Instar expects, so it's tried again.
+    match outcome None [ usage model 300 ] with
+    | Ok a, _ -> failwith $"answered: {a}"
+    | Error f, calls ->
+        Assert.Equal(BadOutput, f.Kind)
+        Assert.Contains("no message giving the answer", JudgeError.message f)
+        Assert.Equal(3, calls)
+
+/// claude 2.1.319's stream for one real call (M4, after T5), its machine paths rewritten.
+let private realStream =
+    lazy (File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "fixtures", "stream-json-2.1.319.jsonl")))
+
+[<Fact>]
+let ``a real stream from the CLI gives its verdict, from the model asked for, with both models' usage`` () =
+    let machine, _ = recording [ answers realStream.Value ]
+
+    match judge machine request with
+    | Error f -> failwith (JudgeError.message f)
+    | Ok a ->
+        Assert.Equal(Verdict.NotEquivalent, a.Judgement.Verdict)
+        Assert.Equal(0.97, a.Judgement.Confidence)
+        Assert.Equal("clamp 11 10 11", a.Judgement.DistinguishingInput)
+        Assert.Equal(0.0230723m, a.CostUsd)
+        Assert.Equal(model, a.AnsweredBy)
+
+        Assert.Equal<string list>([ "claude-haiku-5-5"; "claude-sonnet-5-5" ], a.Models |> List.map (fun m -> m.Model))
+
+        let sonnet = a.Models |> List.find (fun m -> m.Model = model)
+        Assert.Equal(3773L, sonnet.CacheCreationInputTokens)
+        Assert.Equal(754L, sonnet.OutputTokens)
+
+[<Fact>]
+let ``the real stream with its answer from another model is refused, whatever modelUsage says`` () =
+    let other =
+        realStream.Value.Replace("\"model\":\"claude-sonnet-5-5\",\"id\"", "\"model\":\"claude-opus-5-5\",\"id\"")
+
+    Assert.NotEqual<string>(realStream.Value, other)
+    let machine, _ = recording [ answers other ]
+
+    match judge machine request with
+    | Ok a -> failwith $"answered: {a}"
+    | Error f ->
+        Assert.Equal(WrongModel, f.Kind)
+        Assert.Contains("the answer came from claude-opus-5-5, not claude-sonnet-5-5", JudgeError.message f)
+        // What the CLI wrote is kept, so the refusal can be read, without its lines about the session and the plan.
+        Assert.Equal(Some(Claude.withoutSession other), f.Output)
+        Assert.Contains("claude-opus-5-5", f.Output.Value)
+        Assert.Contains("\"type\":\"result\"", f.Output.Value)
+        Assert.DoesNotContain("/work/call", f.Output.Value)
+        Assert.DoesNotContain("rate_limit", f.Output.Value)
+        Assert.DoesNotContain("\"subtype\":\"init\"", f.Output.Value)
+        // Nor the result's fields about the account and the plan.
+        Assert.Contains("\"structured_output\"", f.Output.Value)
+        Assert.Contains("\"modelUsage\"", f.Output.Value)
+
+        for field in
+            [
+                "credential_expires_at"
+                "fast_mode"
+                "session_id"
+                "subagent_stats"
+                "\"subtype\":\"thinking_tokens\""
+            ] do
+            Assert.DoesNotContain(field, f.Output.Value)
+
+[<Fact>]
+let ``a stream that ends without its result after a model spoke is a failed call of unknown cost`` () =
+    // The result is the stream's last line.
+    let lines = realStream.Value.TrimEnd('\n').Split('\n')
+    Assert.Contains("\"type\":\"result\"", Array.last lines)
+    let cut = lines[.. lines.Length - 2] |> String.concat "\n"
+
+    let machine, seen = recording [ (fun () -> Ok(finished 1 cut)) ]
+
+    match judge machine request with
+    | Ok a -> failwith $"answered: {a}"
+    | Error f ->
+        Assert.Equal(CallFailed, f.Kind)
+        Assert.Contains("without its result", JudgeError.message f)
+        // A session ran, so its ceiling counts as spent and it isn't tried again.
+        Assert.Equal(0.05m, f.UnreportedUpToUsd)
+
+    Assert.Equal(1, seen.Count)
+
+    // Cut short in the middle of its result line (the CLI killed while it wrote): the lines before it still show a
+    // model spoke.
+    let half =
+        lines[.. lines.Length - 2] |> Array.append
+        <| [| (Array.last lines).Substring(0, 40) |]
+
+    let machine, seen =
+        recording [ (fun () -> Ok(finished 1 (String.concat "\n" half))) ]
+
+    match judge machine request with
+    | Ok a -> failwith $"answered: {a}"
+    | Error f ->
+        Assert.Equal(CallFailed, f.Kind)
+        Assert.Equal(0.05m, f.UnreportedUpToUsd)
+
+    Assert.Equal(1, seen.Count)
+
+    // Stopped after the API began, before any message: the thinking and the plan's limits show a session ran.
+    let begun =
+        lines
+        |> Array.filter (fun l ->
+            l.Contains "\"subtype\":\"init\""
+            || l.Contains "\"subtype\":\"thinking_tokens\""
+            || l.Contains "\"type\":\"rate_limit_event\"")
+
+    Assert.Equal(4, begun.Length)
+
+    let machine, seen =
+        recording [ (fun () -> Ok(finished 1 (String.concat "\n" begun))) ]
+
+    match judge machine request with
+    | Ok a -> failwith $"answered: {a}"
+    | Error f -> Assert.Equal(0.05m, f.UnreportedUpToUsd)
+
+    Assert.Equal(1, seen.Count)
+
+    // Only the session's start: nothing ran, so it's tried again.
+    let start = cut.Split('\n')[0]
+    let machine, seen = recording [ (fun () -> Ok(finished 1 start)) ]
+
+    match judge machine request with
+    | Ok a -> failwith $"answered: {a}"
+    | Error f -> Assert.Equal(0m, f.UnreportedUpToUsd)
+
+    Assert.Equal(3, seen.Count)
 
 [<Fact>]
 let ``a failed call is tried twice more, each with what is left of the ceiling, and every attempt's cost counts`` () =
@@ -349,7 +483,7 @@ let ``output that isn't a JSON result is tried twice more, and costs nothing`` (
 [<InlineData("""{"type":"result","subtype":"success","is_error":false,"total_cost_usd":0.01,"structured_output":{"verdict":"equivalent","confidence":2,"distinguishing_input":"","reason":""},"modelUsage":{"claude-sonnet-5-5":{}}}""")>]
 [<InlineData("""{"type":"result","subtype":"success","is_error":false,"total_cost_usd":0.01,"structured_output":{"verdict":"equivalent","confidence":0.5,"distinguishing_input":"","reason":""}}""")>]
 let ``a JSON result whose answer isn't the schema's is tried twice more, then is a failure`` (output: string) =
-    let machine, seen = recording [ answers output ]
+    let machine, seen = recording [ answers (streamed (Some model) output) ]
 
     match judge machine request with
     | Ok a -> failwith $"answered: {a}"

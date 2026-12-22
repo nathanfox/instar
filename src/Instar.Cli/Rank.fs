@@ -454,6 +454,8 @@ type Judged =
     {
         /// Each call's outcome, by its number.
         Outcomes: Map<int, Outcome>
+        /// For a call that gave no verdict, the file keeping what the provider's last attempt wrote, by its number.
+        Outputs: Map<int, string>
         /// Calls made to the provider: cached verdicts aren't.
         Made: int
         /// What the calls cost, as the provider reported it.
@@ -546,8 +548,24 @@ let judgeAll
                 Completed = st.Completed + 1
             }
 
-        let failed (st: State) (reason: string) (cost: decimal) (unreported: decimal) =
+        let failed (st: State) (reason: string) (cost: decimal) (unreported: decimal) (output: string option) =
             progress st.Completed r.Call $"not ranked: {reason}"
+
+            // What the provider wrote is kept, so a refused answer can be read: a file that can't be written loses
+            // only that, not the ranking.
+            let kept =
+                output
+                |> Option.bind (fun text ->
+                    try
+                        let folder =
+                            Directory.CreateDirectory(Path.Combine(plan.Folder, "outputs")).FullName
+
+                        let file = Path.Combine(folder, $"{r.Call.Number:D4}.jsonl")
+                        File.WriteAllText(file, text + "\n", utf8)
+                        Some file
+                    with
+                    | :? IOException
+                    | :? UnauthorizedAccessException -> None)
 
             { st with
                 Spent = st.Spent + cost
@@ -556,6 +574,10 @@ let judgeAll
                 Judged =
                     { outcome st r.Call.Number (NotRanked $"the call failed: {reason}") with
                         Failed = st.Judged.Failed + 1
+                        Outputs =
+                            match kept with
+                            | Some file -> st.Judged.Outputs.Add(r.Call.Number, file)
+                            | None -> st.Judged.Outputs
                     }
             }
 
@@ -571,7 +593,7 @@ let judgeAll
                     InARow = 0
                     Judged = outcome st r.Call.Number (Ranked(answer, false))
                 }
-            | Error e -> failed st (JudgeError.message e) e.CostUsd e.UnreportedUpToUsd
+            | Error e -> failed st (JudgeError.message e) e.CostUsd e.UnreportedUpToUsd e.Output
         | _ ->
             // Cancelled while it ran: what it spent is unknown, so its ceiling counts as spent (D3).
             let interrupted () =
@@ -587,7 +609,7 @@ let judgeAll
             | null -> interrupted ()
             | e when e.InnerExceptions |> Seq.forall (fun x -> x :? OperationCanceledException) -> interrupted ()
             // Not foreseen: the call may have run, so its ceiling counts as spent.
-            | e -> failed st $"it failed unexpectedly: {e.InnerException.Message}" 0m r.Ceiling
+            | e -> failed st $"it failed unexpectedly: {e.InnerException.Message}" 0m r.Ceiling None
 
     let rec loop (st: State) =
         let left =
@@ -666,6 +688,7 @@ let judgeAll
             Judged =
                 {
                     Outcomes = fromCache
+                    Outputs = Map.empty
                     Made = 0
                     CostUsd = 0m
                     UnreportedUpToUsd = 0m
@@ -695,12 +718,14 @@ let record
                 {
                     Survivor = c.Survivor
                     PromptFile = Some(relative c.PromptFile)
+                    OutputFile = judged.Outputs.TryFind c.Number |> Option.map relative
                     Outcome = judged.Outcomes.TryFind c.Number |> Option.defaultValue (NotRanked "not asked")
                 }
             for n in plan.NotSent ->
                 {
                     Survivor = n.Survivor
                     PromptFile = None
+                    OutputFile = None
                     Outcome = NotRanked n.Reason
                 }
         ]

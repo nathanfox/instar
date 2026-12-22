@@ -134,6 +134,10 @@ The plan (§7): a record of functions, not an interface, with one implementation
 The verdict, as PoC 4's schema: `verdict` (equivalent or not_equivalent), `confidence` (0 to 1), `distinguishing_input`
 and `reason`. The CLI's JSON also gives the models used and the cost, which the output records.
 
+**The output format, after T5:** the provider reads `--output-format stream-json` (with `--verbose`) in place of
+`json`, and takes the answering model from the message that gave the answer
+([the provider's model check, after T5](#the-providers-model-check-after-t5)).
+
 **Retries and the ceiling, after T3** ([T3's results](#t3s-results)). D3's retries and D7's per-call ceiling meet in
 two cases, settled as follows; the owner confirmed the second on 2026-12-21:
 
@@ -460,7 +464,8 @@ most an hour). Reading them from `instar.json`'s `ai` object is left to T4 and T
   put a file in it), which is deleted after, whatever happens.
 - The arguments are fixed and in a fixed order: `-p --model <id> --effort <level> --output-format json --json-schema
   <schema> --system-prompt <prompt> --tools "" --strict-mcp-config --setting-sources "" --no-session-persistence
-  --max-budget-usd <ceiling>`.
+  --max-budget-usd <ceiling>`. After T5, `--output-format stream-json --verbose` takes `json`'s place
+  ([the provider's model check, after T5](#the-providers-model-check-after-t5)).
 - The model must look like a model id and the effort be one of the CLI's five, so neither can be read as a flag.
 - The prompt goes on stdin as UTF-8 bytes with no byte-order mark. Stdin, stdout and stderr each run on a thread of
   their own, not the thread pool's.
@@ -900,8 +905,9 @@ and 59,999 bytes had no test excerpts.
 
 **For later tasks:**
 
-- **The owner, before the pilot:** T3's model check refused 1 of the 9 smoke answers, because the CLI's own Haiku
-  wrote more than Sonnet. In the 8 that passed, Haiku wrote up to 86% as much as Sonnet, so it will recur, and three
+- **The owner, before the pilot** (settled 2026-12-22: [the provider's model check, after
+  T5](#the-providers-model-check-after-t5)): T3's model check refused 1 of the 9 smoke answers, because the CLI's own
+  Haiku wrote more than Sonnet. In the 8 that passed, Haiku wrote up to 86% as much as Sonnet, so it will recur, and three
   in a row would stop a ranking. A rule that held on every smoke call is "the model asked for is the one that read the
   prompt": it alone has cache-write tokens (Sonnet 2,019 to 3,980, Haiku 0). That changes T3's settled check.
 - **T6:** the cache goes in `Rank.Cache`, which finds and keeps a verdict by system prompt and prompt. The key adds
@@ -910,6 +916,90 @@ and 59,999 bytes had no test excerpts.
 - **T8:** the benchmark's comment stripping and leak check (D4's internal option) are T8's to add to the builder. The
   pilot's measured tokens replace the estimate's constants in `Rates.fs`.
 - **T9 (README):** the exit codes, `ranking.json`, the HTML copies and the caps' options.
+
+## The provider's model check, after T5
+
+The owner's decision, 2026-12-22, before the pilot: the provider reads the CLI's stream and takes the model that wrote
+the answer from the message that gave it, in place of T3's rule.
+
+**Why.** T3's rule took the model with the most output in `modelUsage` to be the one that answered. One of T5's 9
+smoke calls was refused by it: the CLI's own Haiku wrote more than Sonnet, which gave the answer ([T5's
+results](#t5s-results)). `--output-format json` can't say more: its `modelUsage` gives each model's totals for the
+whole call, and nothing says which model wrote the answer. Reading the prompt cache's tokens instead was considered
+and dropped, as it rests on how the CLI uses the cache, which it doesn't promise.
+
+**What the stream gives** (one call after the owner's go-ahead, 2026-12-22: Sonnet on `EdgeCases#8`, $0.0231, 6.2
+s; not_equivalent at 0.97 for `clamp 11 10 11`, right for any input). `claude -p --output-format stream-json --verbose`
+writes one JSON object a line:
+
+- the session's start (`system`, `init`): the model asked for, the tools (`StructuredOutput` only), and the CLI's
+  version;
+- each assistant message, with `message.model` as the API names it. The answer is a message calling the CLI's
+  `StructuredOutput` tool, its input the answer;
+- last, the result: the object `--output-format json` writes alone, with `structured_output`, `total_cost_usd` and
+  `modelUsage`, plus a `usage` of the conversation's own tokens.
+
+The CLI's Haiku isn't in the conversation at all; it shows only in `modelUsage`. The session's memory folder is keyed
+by the call's empty folder, so no project memory is loaded.
+
+**What changed in the provider** (`src/Instar.Ai/Claude.fs`):
+
+- The fixed flags have `--output-format stream-json --verbose` in place of `--output-format json`, in the same place:
+  `-p --model <id> --effort <level> --output-format stream-json --verbose --json-schema <schema> --system-prompt
+  <prompt> --tools "" --strict-mcp-config --setting-sources "" --no-session-persistence --max-budget-usd <ceiling>`.
+- The verdict, the cost and `modelUsage` come from the stream's result line, as they came from `json`'s result.
+- The answer is the model's asked for only if the conversation's last message calling `StructuredOutput` names that
+  model, with a snapshot's date or a context window allowed after it, as before. Otherwise it is refused as from
+  another model, not tried again ("the answer came from claude-opus-5-5, not claude-sonnet-5-5, the model asked
+  for"). Other models in `modelUsage` don't count, whatever they wrote.
+- The model the answer's message names is the verdict's model (`Answer.AnsweredBy`): `ranking.json` and the HTML
+  copies record it, not the model with the most output.
+- A stream with no such message, or with no line a JSON object, is output that isn't what Instar expects: tried
+  again, as D3 says.
+- A stream that ends without its result, once anything followed the session's start (thinking, the plan's limits, a
+  message), is a failed call of unknown cost: the API was asked, so its ceiling counts as spent, and it isn't tried
+  again. That holds when its last line was cut short, as the lines before it are still read. With the session's
+  start alone, or nothing, no session ran, and it is tried again, as before.
+- A call that gives no verdict keeps what its last attempt wrote (`JudgeError.Output`): the conversation's messages
+  and the result, each with only the fields Instar reads. The CLI's lines about the session and the plan (folders,
+  plugins, usage limits) and the result's other fields (the credential's expiry, the plan's state) are left out. A ranking saves it as
+  `outputs/<call>.jsonl` beside the prompts, and `ranking.json`'s not-ranked entry names the file. A file that can't
+  be written loses only that output.
+
+**Tests:**
+
+- `tests/Instar.Ai.Tests/fixtures/stream-json-2.1.319.jsonl` is that call's stream, its machine paths rewritten to
+  `/work`, and the plan's usage and the credential's expiry removed. It gives its verdict from Sonnet, and with its
+  messages' model changed to Opus it is refused, whatever `modelUsage` says.
+- The rest:
+  - an answer from Sonnet stands, with Haiku's output 5,000 against Sonnet's 300 (the smoke call's case);
+  - an answer from Haiku, from Opus, or naming no model is refused;
+  - a stream without the answer's message is tried again;
+  - a stream cut before its result is handled both ways;
+  - a ranking keeps the refused call's output.
+- The fake CLI writes a stream.
+- The review (high, T3's level) found four problems, each fixed with a test:
+  - a stream whose last line was cut short was read as no session, so its cost went uncounted and it was tried
+    again;
+  - the ranking's output still named the model with the most output;
+  - an output file that couldn't be written aborted the ranking;
+  - the kept output carried the session's folders and plugins.
+
+  A second review found two more, each fixed with a test: a stream stopped after thinking began, before any message,
+  was read as no session; and the kept result line still had the credential's expiry and the plan's state.
+- T3's and T4's expectations that changed on purpose:
+  - the fixed flags, in `ClaudeTests` and in `RankTests`' `command-line.txt`;
+  - "an answer written mostly by another model" is now "the answer is the model's that gave it, whatever the others
+    in modelUsage wrote";
+  - the tests' CLI replies are streams.
+
+**Checks:**
+
+- `scripts/benchmark.sh` passes as before, the installed tool's consent checks included.
+- The full `dotnet test`: 840 passed.
+- `tools/poc-parity`: the same sites and generated files.
+- No call was made through the changed provider; the real stream is tested as the fixture. The pilot's calls are the
+  first through it.
 
 ## Facts checked on 2026-12-21
 

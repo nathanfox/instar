@@ -98,8 +98,25 @@ let calls = recorded "calls"
 /// The `--version` calls.
 let versions = recorded "versions"
 
-/// A CLI result in the shape `claude -p --output-format json` writes.
-let result (model: string) (cost: decimal) (structured: string) =
+/// The CLI's stream (`claude -p --output-format stream-json --verbose`) around a result line: the session's start,
+/// then, when `answeredBy` names a model, the assistant message giving the answer through StructuredOutput, then the
+/// result. As M4 T5's real call wrote it, cut down.
+let streamed (answeredBy: string option) (resultLine: string) =
+    let init =
+        """{"type":"system","subtype":"init","cwd":"/work/call","tools":["StructuredOutput"],"model":"claude-sonnet-5-5"}"""
+
+    let answer =
+        answeredBy
+        |> Option.map (fun m ->
+            sprintf
+                "{\"type\":\"assistant\",\"message\":{\"model\":\"%s\",\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"name\":\"StructuredOutput\",\"input\":{}}]},\"parent_tool_use_id\":null}"
+                m)
+        |> Option.toList
+
+    String.concat "\n" ([ init ] @ answer @ [ resultLine ]) + "\n"
+
+/// A CLI result line, as the stream's last line (and `--output-format json` alone) has it.
+let resultLine (model: string) (cost: decimal) (structured: string) =
     let c = cost.ToString(Globalization.CultureInfo.InvariantCulture)
 
     sprintf
@@ -109,11 +126,15 @@ let result (model: string) (cost: decimal) (structured: string) =
         model
         c
 
+/// The CLI's stream for an answer from `model`.
+let result (model: string) (cost: decimal) (structured: string) =
+    streamed (Some model) (resultLine model cost structured)
+
 /// An answer in the verdict schema.
 let answer =
     """{"verdict":"equivalent","confidence":0.8,"distinguishing_input":"none","reason":"x + 0 is x"}"""
 
-/// An error result, as the CLI writes one.
+/// An error, as the CLI's stream ends with one.
 let error (subtype: string) (text: string) (cost: decimal) =
     let c = cost.ToString(Globalization.CultureInfo.InvariantCulture)
 
@@ -122,3 +143,4 @@ let error (subtype: string) (text: string) (cost: decimal) =
         subtype
         text
         c
+    |> streamed None

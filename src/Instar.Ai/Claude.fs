@@ -1,14 +1,16 @@
 /// The `claude` CLI as a provider (M4 decision D3), with PoC 4's isolation applied by Instar, which no setting
 /// removes: each call runs in an empty folder made for it and deleted after, the prompt goes on stdin, and the flags
-/// are fixed: `-p --output-format json --json-schema <schema> --system-prompt <prompt> --tools "" --strict-mcp-config
-/// --setting-sources "" --no-session-persistence`, with `--max-budget-usd` as the call's ceiling. Settings choose only
-/// the command, the model, the effort and the time limit.
+/// are fixed: `-p --output-format stream-json --verbose --json-schema <schema> --system-prompt <prompt> --tools ""
+/// --strict-mcp-config --setting-sources "" --no-session-persistence`, with `--max-budget-usd` as the call's ceiling.
+/// Settings choose only the command, the model, the effort and the time limit. The stream, not `json`'s single result,
+/// because only the stream says which model wrote the answer (M4, after T5's smoke calls).
 module Instar.Ai.Claude
 
 open System
 open System.Globalization
 open System.IO
 open System.Text.Json
+open System.Text.Json.Nodes
 open System.Text.RegularExpressions
 open System.Threading
 open Instar.Ai.Command
@@ -171,7 +173,9 @@ let arguments (settings: Settings) (systemPrompt: string) (maxCostUsd: decimal) 
         "--effort"
         settings.Effort
         "--output-format"
-        "json"
+        "stream-json"
+        // With -p, stream-json needs it.
+        "--verbose"
         "--json-schema"
         Verdict.schema
         "--system-prompt"
@@ -188,15 +192,16 @@ let arguments (settings: Settings) (systemPrompt: string) (maxCostUsd: decimal) 
 
 /// What one attempt gave.
 type Attempt =
-    | Answered of Verdict.Judgement * ModelUsage list
+    /// The judgement, the model that gave it, and every model's usage.
+    | Answered of Verdict.Judgement * string * ModelUsage list
     | Failed of ErrorKind * string
 
 /// What one attempt spent.
 type Spent =
     /// As the CLI reported it.
     | Reported of decimal
-    /// The CLI ended without its JSON. In JSON mode it reports every session it ran, errors included, so none ran:
-    /// nothing spent (a flag it doesn't know, a start-up failure).
+    /// The CLI ended without its result and without a word from a model: no session ran, so nothing was spent (a flag
+    /// it doesn't know, a start-up failure). It reports every session it ran, errors included.
     | NoSession
     /// Killed while it ran: it may have spent up to its ceiling, which the CLI itself enforces.
     | Unknown
@@ -247,28 +252,79 @@ let private usages (result: JsonElement) =
         ]
     | _ -> []
 
-/// The model a usage is of, named as asked for or with a snapshot's date (`-20261101`) and a context window
+/// A model id as the CLI names it: as asked for, or with a snapshot's date (`-20261101`) and a context window
 /// (`[1m]`) after it.
-let private isModel (model: string) (usage: ModelUsage) =
-    let root = Regex.Replace(model, @"\[[A-Za-z0-9]+\]$", "")
+let private isModel (asked: string) (reported: string) =
+    let root = Regex.Replace(asked, @"\[[A-Za-z0-9]+\]$", "")
 
-    Regex.IsMatch(usage.Model, "^" + Regex.Escape root + @"(-\d{8})?(\[[A-Za-z0-9]+\])?$")
+    Regex.IsMatch(reported, "^" + Regex.Escape root + @"(-\d{8})?(\[[A-Za-z0-9]+\])?$")
 
-/// The model asked for wrote the answer: it has output, and no other model listed has more. The CLI uses a small
-/// model for its own work beside the one asked for, with little output; a model that took over (a fallback, a plan
-/// limit) would have the most, and its verdict must not be taken for the one asked for.
-let private answeredBy (model: string) (models: ModelUsage list) =
-    let asked, others = models |> List.partition (isModel model)
+/// The output's lines, without empty ones.
+let private linesOf (output: string) =
+    output.Split('\n')
+    |> Array.map (fun l -> l.Trim())
+    |> Array.filter ((<>) "")
+    |> List.ofArray
 
-    let most (us: ModelUsage list) =
-        us |> List.sumBy (fun u -> u.OutputTokens)
+/// A line as a JSON object, if it is one.
+let private objectOf (line: string) =
+    try
+        use document = JsonDocument.Parse line
 
-    most asked > 0L && others |> List.forall (fun u -> u.OutputTokens <= most asked)
+        if document.RootElement.ValueKind = JsonValueKind.Object then
+            Some(document.RootElement.Clone())
+        else
+            None
+    with :? JsonException ->
+        None
+
+/// The stream's lines that are JSON objects, and whether every line is one. A line cut short (the CLI killed while it
+/// wrote) leaves the lines before it readable.
+let private streamOf (output: string) =
+    let lines = linesOf output
+    let parsed = lines |> List.map objectOf
+    parsed |> List.choose id, not lines.IsEmpty && parsed |> List.forall Option.isSome
+
+let private text (name: string) (element: JsonElement) =
+    match property name element with
+    | Some s when s.ValueKind = JsonValueKind.String -> s.GetString()
+    | _ -> ""
+
+/// A message of the conversation itself, not of a tool's own agent (none runs here, but such messages would name a
+/// parent).
+let private ofConversation (line: JsonElement) =
+    match property "parent_tool_use_id" line with
+    | Some p when p.ValueKind <> JsonValueKind.Null -> false
+    | _ -> true
+
+/// The model the API names for the message that gave the answer: the conversation's last assistant message calling
+/// the CLI's `StructuredOutput` tool, whose input is the answer. The CLI's own work with other models (a small model
+/// for its housekeeping) isn't in the conversation; it shows only in `modelUsage`.
+let private answeringModel (lines: JsonElement list) =
+    lines
+    |> List.filter (fun l -> text "type" l = "assistant" && ofConversation l)
+    |> List.choose (fun l ->
+        match property "message" l with
+        | Some message ->
+            let callsStructuredOutput =
+                match property "content" message with
+                | Some content when content.ValueKind = JsonValueKind.Array ->
+                    content.EnumerateArray()
+                    |> Seq.exists (fun c -> text "type" c = "tool_use" && text "name" c = "StructuredOutput")
+                | _ -> false
+
+            if callsStructuredOutput then
+                Some(text "model" message)
+            else
+                None
+        | None -> None)
+    |> List.tryLast
 
 /// Reads one finished call: its outcome and what it spent (`total_cost_usd`, else the sum of its models'). The CLI
-/// writes one JSON object, success or error: `is_error`, a `subtype` (`error_max_budget_usd` when the ceiling stopped
-/// it), `result` (its text, or the error), `structured_output` (the schema's answer), `total_cost_usd` and
-/// `modelUsage`.
+/// writes a stream of JSON objects, one a line: the session's start, each message, and last the result, success or
+/// error, as `--output-format json` would write it alone: `is_error`, a `subtype` (`error_max_budget_usd` when the
+/// ceiling stopped it), `result` (its text, or the error), `structured_output` (the schema's answer), `total_cost_usd`
+/// and `modelUsage`. The answer counts as the model's asked for only if the message that gave it names that model.
 let interpret (model: string) (finished: Finished) : Attempt * Spent =
     let stderr = shown finished.StandardError
 
@@ -278,27 +334,36 @@ let interpret (model: string) (finished: Finished) : Attempt * Spent =
     if finished.TimedOut then
         Failed(CallFailed, "the call took longer than its time limit and was stopped"), Unknown
     else
-        let parsed =
-            try
-                use document = JsonDocument.Parse finished.StandardOutput
+        let stream, whole = streamOf finished.StandardOutput
 
-                if document.RootElement.ValueKind = JsonValueKind.Object then
-                    Some(document.RootElement.Clone())
-                else
-                    None
-            with :? JsonException ->
-                None
+        let resultLine =
+            stream |> List.filter (fun l -> text "type" l = "result") |> List.tryLast
 
-        match parsed with
+        // Anything after the session's start (thinking, the plan's limits, a message) means the API was asked, so a
+        // session ran and may have spent something the CLI didn't report. Only the start alone means none did.
+        let sessionRan =
+            stream
+            |> List.exists (fun l -> not (text "type" l = "system" && text "subtype" l = "init"))
+
+        let ranUnreported = if sessionRan then Unknown else NoSession
+
+        match resultLine with
         | None when finished.ExitCode <> 0 ->
-            Failed(CallFailed, withError $"the CLI exited with code {finished.ExitCode}"), NoSession
+            Failed(CallFailed, withError $"the CLI exited with code {finished.ExitCode} without its result"),
+            ranUnreported
         | None ->
             let output =
                 match shown finished.StandardOutput with
                 | "" -> "(none)"
                 | text -> text
 
-            Failed(BadOutput, $"the CLI's output isn't a JSON object: {output}"), NoSession
+            let what =
+                if whole then
+                    "the CLI's stream has no result"
+                else
+                    "the CLI's output isn't a stream of JSON objects"
+
+            Failed(BadOutput, $"{what}: {output}"), ranUnreported
         | Some result ->
             let models = usages result
 
@@ -313,22 +378,17 @@ let interpret (model: string) (finished: Finished) : Attempt * Spent =
                 |> Option.map (fun c -> $"${c.ToString CultureInfo.InvariantCulture} spent")
                 |> Option.defaultValue "its cost not reported"
 
-            let subtype =
-                match property "subtype" result with
-                | Some s when s.ValueKind = JsonValueKind.String -> s.GetString()
-                | _ -> ""
+            let subtype = text "subtype" result
 
             let isError =
                 match property "is_error" result with
                 | Some v when v.ValueKind = JsonValueKind.True -> true
                 | _ -> false
 
-            let text =
-                match property "result" result with
-                | Some s when s.ValueKind = JsonValueKind.String -> shown (s.GetString())
-                | _ -> ""
-
-            let described = [ subtype; text ] |> List.filter ((<>) "") |> String.concat ": "
+            let described =
+                [ subtype; shown (text "result" result) ]
+                |> List.filter ((<>) "")
+                |> String.concat ": "
 
             let outcome =
                 if subtype = "error_max_budget_usd" then
@@ -341,22 +401,88 @@ let interpret (model: string) (finished: Finished) : Attempt * Spent =
                     )
                 else
                     match property "structured_output" result with
-                    | None -> Failed(BadOutput, "the CLI's output has no structured_output")
+                    | None -> Failed(BadOutput, "the CLI's result has no structured_output")
                     | Some answer ->
-                        match Verdict.parse answer with
-                        | Error e -> Failed(BadOutput, $"the structured output isn't the schema's: {e}")
-                        | Ok _ when models.IsEmpty -> Failed(BadOutput, "the CLI's output names no model (modelUsage)")
-                        | Ok _ when not (answeredBy model models) ->
-                            let names = models |> List.map (fun u -> u.Model)
+                        match Verdict.parse answer, answeringModel stream with
+                        | Error e, _ -> Failed(BadOutput, $"the structured output isn't the schema's: {e}")
+                        | Ok _, _ when models.IsEmpty ->
+                            Failed(BadOutput, "the CLI's result names no model (modelUsage)")
+                        | Ok _, None ->
+                            Failed(BadOutput, "the CLI's stream has no message giving the answer (StructuredOutput)")
+                        | Ok _, Some answeredBy when not (isModel model answeredBy) ->
+                            let named = if answeredBy = "" then "no model" else answeredBy
 
-                            Failed(
-                                WrongModel,
-                                $"""the CLI reports {String.Join(", ", names)}, not {model}, the model asked for"""
-                            )
-                        | Ok judgement -> Answered(judgement, models)
+                            Failed(WrongModel, $"the answer came from {named}, not {model}, the model asked for")
+                        | Ok judgement, Some answeredBy -> Answered(judgement, answeredBy, models)
 
             // A session that ran but didn't say what it cost may have spent its ceiling.
             outcome, (cost |> Option.map Reported |> Option.defaultValue Unknown)
+
+/// The fields of each kind of line an attempt's kept output has: the conversation and the result, as Instar reads
+/// them.
+let private keptFields =
+    let messageFields = [ "model"; "role"; "content"; "stop_reason"; "usage" ]
+
+    Map.ofList
+        [
+            "assistant", ([ "type"; "message"; "parent_tool_use_id" ], messageFields)
+            "user", ([ "type"; "message"; "parent_tool_use_id" ], messageFields)
+            "result",
+            ([
+                "type"
+                "subtype"
+                "is_error"
+                "result"
+                "structured_output"
+                "total_cost_usd"
+                "modelUsage"
+                "usage"
+                "num_turns"
+                "duration_ms"
+                "duration_api_ms"
+                "stop_reason"
+                "terminal_reason"
+                "api_error_status"
+             ],
+             [])
+        ]
+
+/// An attempt's output as a ranking keeps it, so a refused answer can be read: the conversation's messages and the
+/// result, each with only the fields Instar reads. The CLI's lines about the session and the plan (its folders,
+/// plugins, usage limits) and the result's other fields (the credential's expiry, the plan's state) say nothing about
+/// the answer and more than the user may mean to share. A line that isn't JSON is kept, unless it starts as an object
+/// and was cut short, which could be any line.
+let withoutSession (output: string) =
+    let only (fields: string list) (o: JsonObject) =
+        let kept = JsonObject()
+
+        for f in fields do
+            if o.ContainsKey f then
+                kept[f] <-
+                    match o[f] with
+                    | null -> null
+                    | v -> v.DeepClone()
+
+        kept
+
+    linesOf output
+    |> List.choose (fun line ->
+        match objectOf line with
+        | Some l ->
+            keptFields
+            |> Map.tryFind (text "type" l)
+            |> Option.map (fun (fields, messageFields) ->
+                let o = JsonNode.Parse(l.GetRawText()).AsObject()
+                let kept = only fields o
+
+                match kept["message"] with
+                | :? JsonObject as m -> kept["message"] <- only messageFields m
+                | _ -> ()
+
+                kept.ToJsonString())
+        | None when line.StartsWith "{" -> Some "(a line cut short, left out)"
+        | None -> Some line)
+    |> String.concat "\n"
 
 /// Runs `work` in an empty folder made for it, private to the user (mode 700 on Unix), and deletes the folder after,
 /// whatever happens. A folder that can't be deleted (a process the call left still holding it) is left behind, as
@@ -379,7 +505,7 @@ let private inEmptyFolder (work: string -> 'a) =
 let judgeWith (machine: Machine) (settings: Settings) (request: Request) (stop: CancellationToken) =
     let watch = Diagnostics.Stopwatch.StartNew()
 
-    let failure kind errors spent unreported =
+    let failure kind errors spent unreported (output: string option) =
         Error
             {
                 Kind = kind
@@ -387,6 +513,7 @@ let judgeWith (machine: Machine) (settings: Settings) (request: Request) (stop: 
                 CostUsd = spent
                 UnreportedUpToUsd = unreported
                 Duration = watch.Elapsed
+                Output = output
             }
 
     // The CLI reads the ceiling at 6 decimals: one that rounds to nothing is no ceiling to send.
@@ -400,12 +527,12 @@ let judgeWith (machine: Machine) (settings: Settings) (request: Request) (stop: 
             let message =
                 $"there is no cost ceiling to spend (${budgetText request.MaxCostUsd})"
 
-            failure OverBudget (message :: errors) spent unreported
+            failure OverBudget (message :: errors) spent unreported None
         else
             match machine.Find settings.Command with
-            | Error e -> failure NotStarted (e :: errors) spent unreported
+            | Error e -> failure NotStarted (e :: errors) spent unreported None
             | Ok program ->
-                let outcome =
+                let outcome, output =
                     try
                         inEmptyFolder (fun folder ->
                             match
@@ -417,12 +544,18 @@ let judgeWith (machine: Machine) (settings: Settings) (request: Request) (stop: 
                                     settings.TimeLimit
                                     stop
                             with
-                            | Error e -> Failed(NotStarted, e), NoSession
-                            | Ok finished -> interpret settings.Model finished)
+                            | Error e -> (Failed(NotStarted, e), NoSession), None
+                            | Ok finished ->
+                                let output =
+                                    match withoutSession finished.StandardOutput with
+                                    | "" -> None
+                                    | kept -> Some kept
+
+                                interpret settings.Model finished, output)
                     with
                     | :? OperationCanceledException -> reraise ()
                     // Whatever else went wrong, the runner has killed the command: what it spent isn't known.
-                    | e -> Failed(CallFailed, $"the call failed: {e.Message}"), Unknown
+                    | e -> (Failed(CallFailed, $"the call failed: {e.Message}"), Unknown), None
 
                 let spent, unreported =
                     match snd outcome with
@@ -431,10 +564,11 @@ let judgeWith (machine: Machine) (settings: Settings) (request: Request) (stop: 
                     | Unknown -> spent, unreported + left
 
                 match fst outcome with
-                | Answered(judgement, models) ->
+                | Answered(judgement, answeredBy, models) ->
                     Ok
                         {
                             Judgement = judgement
+                            AnsweredBy = answeredBy
                             Models = models
                             CostUsd = spent
                             Attempts = n
@@ -452,12 +586,12 @@ let judgeWith (machine: Machine) (settings: Settings) (request: Request) (stop: 
                             else
                                 $"nothing is left of the ceiling of ${budgetText request.MaxCostUsd}"
 
-                        failure kind ($"{message} (not tried again: {why})" :: errors) spent unreported
+                        failure kind ($"{message} (not tried again: {why})" :: errors) spent unreported output
                     else
-                        failure kind (message :: errors) spent unreported
+                        failure kind (message :: errors) spent unreported output
 
     match validate settings with
-    | Error e -> failure NotStarted [ e ] 0m 0m
+    | Error e -> failure NotStarted [ e ] 0m 0m None
     | Ok _ -> attempt 1 [] 0m 0m
 
 /// How long `--version` may take.

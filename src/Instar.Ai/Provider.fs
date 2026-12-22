@@ -31,8 +31,11 @@ type ModelUsage =
 type Answer =
     {
         Judgement: Judgement
-        /// The models of the attempt that answered, the model asked for among them (the CLI may use another for its
-        /// own work).
+        /// The model that gave the answer, as the API named it for the answer's message: the model asked for, perhaps
+        /// with a snapshot's date or a context window after it.
+        AnsweredBy: string
+        /// Every model the attempt that answered used, with its tokens and cost: the CLI may use another for its own
+        /// work.
         Models: ModelUsage list
         /// What every attempt cost, failed ones included.
         CostUsd: decimal
@@ -79,6 +82,9 @@ type JudgeError =
         /// cost. The request's ceiling counts it as spent, and so must a cap.
         UnreportedUpToUsd: decimal
         Duration: TimeSpan
+        /// What the last attempt wrote on stdout, if it wrote anything, without the CLI's own lines about the session
+        /// and the plan (folders, plugins, usage): kept with a ranking, so a refused answer can be read.
+        Output: string option
     }
 
 module JudgeError =

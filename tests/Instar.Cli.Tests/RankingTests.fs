@@ -15,26 +15,27 @@ open Instar.Ai
 open Instar.Cli
 open Instar.Cli.Tests.RankTests
 
-/// The CLI's JSON for a verdict, from the model the call asked for, at this cost.
+/// The CLI's stream for a verdict, from the model the call asked for, at this cost.
 let private replyWith (verdict: string) (confidence: float) (cost: decimal) (arguments: string list) =
-    let model =
-        arguments
-        |> List.pairwise
-        |> List.pick (fun (a, b) -> if a = "--model" then Some b else None)
+    let model = modelOf arguments
 
     let c = cost.ToString(CultureInfo.InvariantCulture)
     let conf = confidence.ToString(CultureInfo.InvariantCulture)
 
     finished (
-        $"""{{"type":"result","subtype":"success","is_error":false,"result":"","total_cost_usd":{c},"""
-        + $""""structured_output":{{"verdict":"{verdict}","confidence":{conf},"distinguishing_input":"input for {verdict}","reason":"because <&>"}},"""
-        + $""""modelUsage":{{"{model}":{{"inputTokens":900,"outputTokens":120,"costUSD":{c}}}}}}}"""
+        streamOf (Some model)
+        <| $"""{{"type":"result","subtype":"success","is_error":false,"result":"","total_cost_usd":{c},"""
+           + $""""structured_output":{{"verdict":"{verdict}","confidence":{conf},"distinguishing_input":"input for {verdict}","reason":"because <&>"}},"""
+           + $""""modelUsage":{{"{model}":{{"inputTokens":900,"outputTokens":120,"costUSD":{c}}}}}}}"""
     )
 
-/// A call that fails: the CLI's error, with its JSON.
+/// A call that fails: the CLI's error, ending its stream.
 let private failing (_: string list) =
-    { finished
-          """{"type":"result","subtype":"error_during_execution","is_error":true,"result":"no login","total_cost_usd":0}""" with
+    { finished (
+          streamOf
+              None
+              """{"type":"result","subtype":"error_during_execution","is_error":true,"result":"no login","total_cost_usd":0}"""
+      ) with
         ExitCode = 1
     }
 
@@ -278,7 +279,57 @@ let ``one failed call lists its survivor as not ranked with the error, ranks the
         Assert.Equal(6, failed.GetProperty("location").GetProperty("start").GetProperty("line").GetInt32())
         Assert.Contains("no login", text failed "reason")
         Assert.Equal("prompts/0001.txt", text failed "prompt")
+        // What the CLI wrote for it is kept beside the prompts.
+        Assert.Equal("outputs/0001.jsonl", text failed "output")
+        Assert.Contains("\"result\":\"no login\"", File.ReadAllText(Path.Combine(folder, "outputs", "0001.jsonl")))
         Assert.Contains("Not ranked (1):", o.Out))
+
+[<Fact>]
+let ``an answer from a model other than the one asked for is refused, and what the CLI wrote is kept`` () =
+    // The CLI's own small model writing more than the one asked for doesn't matter: the answer's message decides.
+    let reply (arguments: string list) (input: string) =
+        let model = modelOf arguments
+
+        let usage =
+            $"""{{"type":"result","subtype":"success","is_error":false,"result":"","total_cost_usd":0.01,"structured_output":{{"verdict":"equivalent","confidence":0.8,"distinguishing_input":"none","reason":"r"}},"modelUsage":{{"claude-haiku-5-5":{{"inputTokens":3000,"outputTokens":5000,"costUSD":0.001}},"{model}":{{"inputTokens":2,"outputTokens":300,"costUSD":0.009}}}}}}"""
+
+        let answeredBy = if lineOf input = 6 then "claude-opus-5-5" else model
+        Ok(finished (streamOf (Some answeredBy) usage))
+
+    ranked { scene with Reply = reply } [ "rank"; tinyReport; "--consent" ] (fun o folder ->
+        Assert.Equal(ExitCode.CannotRun, o.Code)
+        let r = rankingJson folder
+        Assert.Equal(1, r.GetProperty("ranked").GetInt32())
+        let refused = items r "notRanked" |> List.exactlyOne
+        Assert.Contains("the answer came from claude-opus-5-5, not claude-sonnet-5-5", text refused "reason")
+        let kept = File.ReadAllText(Path.Combine(folder, text refused "output"))
+        Assert.Contains("\"model\":\"claude-opus-5-5\"", kept)
+        // The CLI's line about the session isn't kept.
+        Assert.DoesNotContain("\"subtype\":\"init\"", kept)
+        // The answer accepted names the model that gave it, not the one that wrote most.
+        Assert.Equal("claude-sonnet-5-5", text (items r "order" |> List.exactlyOne) "model"))
+
+[<Fact>]
+let ``a failed call's output that can't be saved loses only that, not the ranking`` () =
+    withTempDir "instar-ranking-" (fun outputs ->
+        // A file where the outputs' folder would go.
+        let reply (arguments: string list) (_: string) =
+            for folder in Directory.GetDirectories(Path.Combine(outputs, "rank")) do
+                File.WriteAllText(Path.Combine(folder, "outputs"), "in the way")
+
+            Ok(failing arguments)
+
+        let o =
+            instar { scene with Reply = reply } [ "rank"; tinyReport; "--consent"; "--output"; outputs ]
+
+        Assert.Equal(ExitCode.CannotRun, o.Code)
+
+        let folder =
+            Directory.GetDirectories(Path.Combine(outputs, "rank")) |> Array.exactlyOne
+
+        let notRanked = items (rankingJson folder) "notRanked"
+        Assert.Equal(2, notRanked.Length)
+        Assert.All(notRanked, (fun e -> Assert.Equal(JsonValueKind.Null, e.GetProperty("output").ValueKind))))
 
 [<Fact>]
 let ``run --rank keeps the run's exit code when every call fails`` () =

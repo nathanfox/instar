@@ -16,6 +16,10 @@
     <EmbeddedResource Include="../fake-claude/claude" LogicalName="Instar.Ai.Tests.fake-claude" />
   </ItemGroup>
   <ItemGroup>
+    <!-- M4, after T5: one real call's output from claude 2.1.319 in stream-json format, verbose, its machine paths rewritten to /work and the plan's usage and the credential's expiry removed. -->
+    <None Include="fixtures/stream-json-2.1.319.jsonl" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
     <PackageReference Include="xunit.v3" />
   </ItemGroup>
   <ItemGroup>

@@ -35,6 +35,8 @@ type Entry =
         Survivor: Survivor
         /// The prompt it was, or would have been, sent: the exact bytes, relative to the ranking's folder.
         PromptFile: string option
+        /// For a call that gave no verdict, what the provider wrote, relative to the ranking's folder.
+        OutputFile: string option
         Outcome: Outcome
     }
 
@@ -77,12 +79,12 @@ let gapProbability (j: Judgement) =
     | NotEquivalent -> j.Confidence
     | Equivalent -> 1.0 - j.Confidence
 
-/// The model that answered: the one with the most output (the CLI uses a small model of its own beside it).
+/// The model that answered, as the provider names it.
 let answeredBy (a: Answer) =
-    a.Models
-    |> List.sortByDescending (fun m -> m.OutputTokens)
-    |> List.tryHead
-    |> Option.map (fun m -> m.Model)
+    if String.IsNullOrEmpty a.AnsweredBy then
+        None
+    else
+        Some a.AnsweredBy
 
 /// Likely gaps by the probability of a gap, then likely equivalents the same way (the surest last), each in report
 /// order when equal; then the survivors not ranked, in report order.
@@ -290,6 +292,7 @@ let json (record: Record) =
          writeKey w wd e.Survivor
          w.WriteString("reason", reason)
          optional w "prompt" e.PromptFile
+         optional w "output" e.OutputFile
          w.WriteEndObject()
 
      w.WriteEndArray()
