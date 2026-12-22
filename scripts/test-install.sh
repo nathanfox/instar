@@ -64,6 +64,33 @@ check 4 "ERROR: no solution file" run
 check 4 "ERROR: no solution file" estimate
 check 2 "ERROR: unrecognized argument: 'bogus'" bogus
 
+# M4 T4: consent on the installed tool, with the fake claude CLI (tests/fake-claude/claude) first on PATH and HOME
+# in the work folder: without a terminal, nothing starts the fake unless --consent is given.
+case "$(uname -s)" in
+  MINGW* | MSYS* | CYGWIN*) echo "skip: consent check (the fake claude is a POSIX script)" ;;
+  *)
+    fake="$work/fake"
+    mkdir -p "$fake" "$work/home"
+    cp "$root/tests/fake-claude/claude" "$fake/claude"
+    chmod 755 "$fake/claude"
+    cp "$root/tests/Instar.Cli.Tests/fixtures/tiny-report.json" "$empty/report.json"
+    # rank <expected exit code> <arguments...>
+    rank() {
+      local want_code=$1 code=0
+      shift
+      (cd "$empty" && HOME="$work/home" PATH="$fake:$PATH" "$instar" rank report.json "$@" < /dev/null > "$work/rank.txt" 2>&1) || code=$?
+      [ "$code" = "$want_code" ] || fail "instar rank $*: exit code $code, expected $want_code. Output: $(cat "$work/rank.txt")"
+    }
+    rank 4
+    rank 0 --dry-run
+    [ ! -e "$fake/calls" ] && [ ! -e "$fake/versions" ] || fail "instar rank started the fake claude without consent"
+    echo "ok: instar rank without consent, and with --dry-run, doesn't start the claude CLI"
+    rank 0 --consent
+    [ "$(ls "$fake/calls" | wc -l | tr -d ' ')" = 2 ] || fail "instar rank --consent didn't ask the fake claude about the 2 survivors"
+    echo "ok: instar rank --consent asks the claude CLI about each survivor"
+    ;;
+esac
+
 # The runtime switch ships inside the tool (M1 decision D3), and is no longer a package of its own.
 switch="$(find "$tools/.store" -name Instar.MutantControl.dll | head -1)"
 [ -n "$switch" ] || fail "Instar.MutantControl.dll isn't in the installed tool"

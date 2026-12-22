@@ -105,7 +105,11 @@ type Provider =
         Name: string
         /// What runs and how, for the consent summary.
         Description: string
-        /// Whether the provider can run, before any call: Error says why not and which setting to change.
+        /// The command's full path, found without starting it: what consent is keyed by (D2). Error says why it
+        /// can't be found and which setting to change.
+        Locate: unit -> Result<string, string>
+        /// Whether the provider can run, before any call: Error says why not and which setting to change. It starts
+        /// the command (`--version`), so it runs only once consent is given.
         Check: unit -> Result<Available, string>
         /// The command line a request runs, the program first: what the dry run shows. The prompt isn't on it.
         CommandLine: Request -> string list

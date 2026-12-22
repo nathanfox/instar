@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Tiny/Tiny.fsproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Tiny.Tests/Tiny.Tests.fsproj" />
+  </Folder>
+</Solution>

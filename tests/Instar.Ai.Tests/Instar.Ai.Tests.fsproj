@@ -9,6 +9,7 @@
     <Compile Include="ClaudeTests.fs" />
     <Compile Include="ResolveTests.fs" />
     <Compile Include="FakeClaudeTests.fs" />
+    <Compile Include="ConsentTests.fs" />
   </ItemGroup>
   <ItemGroup>
     <!-- M4 T3: the fake claude CLI (tests/fake-claude/claude), written out by Fake.withFake. -->

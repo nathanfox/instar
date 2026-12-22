@@ -25,6 +25,24 @@ type Timeouts =
         ExtraSeconds: int
     }
 
+/// The ranking's provider and limits (M4 decisions D2, D3 and D7), from instar.json's `ai` object. Consent isn't
+/// among them: no file gives it (D2).
+type AiSettings =
+    {
+        /// The claude CLI: a name looked up on PATH, or a full path (one given with a folder in instar.json is made
+        /// absolute from the file's folder).
+        Command: string
+        /// A full model id.
+        Model: string
+        Effort: string
+        /// The most calls one ranking makes.
+        MaxCalls: int
+        /// The most one ranking may cost, in US dollars at the provider's reported rates.
+        MaxCostUsd: decimal
+        /// Files whose code is never sent.
+        Exclude: PathPattern list
+    }
+
 type Settings =
     {
         /// Projects to mutate (`mutate` entries ending in .fsproj). Empty: discover them.
@@ -73,6 +91,7 @@ type Settings =
         WorkingDirectory: string
         /// The configuration file used, if any.
         ConfigFile: string option
+        Ai: AiSettings
     }
 
 /// What the command line can set. Paths are relative to the working directory.
@@ -133,6 +152,19 @@ let defaultTimeouts =
 
 [<Literal>]
 let DefaultConfigFile = "instar.json"
+
+/// The model until M4's evaluation chooses the default by D10's rule (T8): provisional, the model of exit criterion 1.
+[<Literal>]
+let DefaultModel = "claude-sonnet-5-5"
+
+[<Literal>]
+let DefaultEffort = "medium"
+
+[<Literal>]
+let DefaultMaxCalls = 100
+
+/// D7's cost cap for one ranking, in US dollars.
+let defaultMaxCostUsd = 5m
 
 [<Literal>]
 let DefaultOutput = ".instar"
@@ -243,6 +275,20 @@ let merge (workingDirectory: string) (configFile: string option) (file: FileSett
             Verbose = cli.Verbose
             WorkingDirectory = workingDirectory
             ConfigFile = configFile
+            Ai =
+                {
+                    Command =
+                        match file.Ai.Command with
+                        | Some c when c.Contains '/' || c.Contains '\\' || Path.IsPathRooted c ->
+                            Path.GetFullPath(Path.Combine(fileBase, c))
+                        | Some c -> c
+                        | None -> "claude"
+                    Model = file.Ai.Model |> Option.defaultValue DefaultModel
+                    Effort = file.Ai.Effort |> Option.defaultValue DefaultEffort
+                    MaxCalls = file.Ai.MaxCalls |> Option.defaultValue DefaultMaxCalls
+                    MaxCostUsd = file.Ai.MaxCostUsd |> Option.defaultValue defaultMaxCostUsd
+                    Exclude = file.Ai.Exclude |> Option.defaultValue [] |> patterns fileBase
+                }
         }
 
     let blank (option: string) (value: string) =

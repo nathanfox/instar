@@ -777,7 +777,14 @@ type private Finished =
         Problems: string list
         /// What that means for what was written.
         Note: string option
+        /// The JSON report written, if any.
+        Report: string option
     }
+
+/// How `instar run` or `instar estimate` ended: its exit code, and the JSON report it wrote, if any (what
+/// `run --rank` ranks).
+type Outcome =
+    { ExitCode: int; Report: string option }
 
 /// Says what a run would take, for each way to ask for one (M2 decision D6): the whole code, the code changed since the
 /// base branch, and each project. `parts` has what each test project spent before its mutants and where it was, and
@@ -1443,6 +1450,7 @@ let private test
                         Note =
                             Some
                                 "The report is partial: mutants those test projects may reach count only if other tests detected them."
+                        Report = Some written.Json
                     }
             }
 
@@ -1488,6 +1496,7 @@ let private test
                             ExitCode.CannotRun
                     Problems = failures
                     Note = None
+                    Report = None
                 }
     }
 
@@ -1511,6 +1520,7 @@ let private execute
                     ExitCode = ExitCode.Success
                     Problems = []
                     Note = None
+                    Report = None
                 }
         | Mutants planned -> test purpose settings o runFolder started interrupt planned)
 
@@ -1544,8 +1554,9 @@ let run
     (interrupt: CancellationToken)
     (out: TextWriter)
     (err: TextWriter)
-    : int =
+    : Outcome =
     let started = Stopwatch.StartNew()
+    let ended code = { ExitCode = code; Report = None }
 
     match
         (try
@@ -1555,7 +1566,7 @@ let run
     with
     | Error e ->
         err.WriteLine $"ERROR: can't write to Instar's folder, {settings.Output}: {e.Message}"
-        ExitCode.CannotRun
+        ended ExitCode.CannotRun
     | Ok(folder, logPath, writer) ->
         use log = writer
         let o = output out log settings.Verbose
@@ -1585,7 +1596,10 @@ let run
                 let note = finished.Note |> Option.map (fun n -> n + " ") |> Option.defaultValue ""
                 err.WriteLine $"{note}Details: {shownLog}"
 
-            finished.ExitCode
+            {
+                ExitCode = finished.ExitCode
+                Report = finished.Report
+            }
         | Ok(Error Interrupted) ->
             log.WriteLine "Interrupted."
 
@@ -1595,11 +1609,11 @@ let run
                 | Estimating -> "Interrupted, so there's no estimate."
             )
 
-            ExitCode.Interrupted
+            ended ExitCode.Interrupted
         | Ok(Error(NeedsOption problem)) ->
             log.WriteLine $"Stopped: {problem}"
             err.WriteLine $"ERROR: {problem}"
-            ExitCode.UsageError
+            ended ExitCode.UsageError
         | Ok(Error(CannotRun problems)) ->
             log.WriteLine "Stopped:"
 
@@ -1608,9 +1622,9 @@ let run
                 log.WriteLine p
 
             err.WriteLine $"{without}. Details: {shownLog}"
-            ExitCode.CannotRun
+            ended ExitCode.CannotRun
         | Error e ->
             log.WriteLine(string e)
             err.WriteLine $"ERROR: Instar failed unexpectedly: {e.Message}"
             err.WriteLine $"{without}. Details: {shownLog}"
-            ExitCode.CannotRun
+            ended ExitCode.CannotRun

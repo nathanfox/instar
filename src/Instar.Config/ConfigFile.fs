@@ -30,6 +30,19 @@ type TimeoutSettings =
         ExtraSeconds: int option
     }
 
+/// The `ai` object: the ranking's provider and its limits (M4 decisions D2, D3 and D7). Consent is never among them:
+/// it belongs to the person, not to a file in the repository (D2).
+type AiFileSettings =
+    {
+        Command: string option
+        Model: string option
+        Effort: string option
+        MaxCalls: int option
+        MaxCostUsd: decimal option
+        /// Files whose code is never sent.
+        Exclude: string list option
+    }
+
 type FileSettings =
     {
         Mutate: string list option
@@ -44,6 +57,17 @@ type FileSettings =
         Thresholds: ThresholdSettings
         Timeouts: TimeoutSettings
         Output: string option
+        Ai: AiFileSettings
+    }
+
+let noAiSettings =
+    {
+        Command = None
+        Model = None
+        Effort = None
+        MaxCalls = None
+        MaxCostUsd = None
+        Exclude = None
     }
 
 let empty =
@@ -69,7 +93,26 @@ let empty =
                 ExtraSeconds = None
             }
         Output = None
+        Ai = noAiSettings
     }
+
+/// The efforts the claude CLI takes (`--effort`).
+let efforts = [ "low"; "medium"; "high"; "xhigh"; "max" ]
+
+/// Keys that would mean consent, refused in the `ai` object with the reason: a file in the repository can't give it
+/// (M4 decision D2).
+let private consentKeys =
+    set
+        [
+            "consent"
+            "enabled"
+            "enable"
+            "allow"
+            "allowed"
+            "agree"
+            "agreed"
+            "optIn"
+        ]
 
 /// Every key the file accepts, with its JSON Schema type. The shipped schema must list exactly these (a test checks).
 let keys =
@@ -92,6 +135,13 @@ let keys =
         "timeouts.baselineSeconds", "integer"
         "timeouts.extraSeconds", "integer"
         "output", "string"
+        "ai", "object"
+        "ai.command", "string"
+        "ai.model", "string"
+        "ai.effort", "string"
+        "ai.maxCalls", "integer"
+        "ai.maxCostUsd", "number"
+        "ai.exclude", "array"
     ]
 
 /// The number of single-character edits between two strings, to suggest the key a typo meant.
@@ -290,6 +340,67 @@ let parse (file: string) (knownMutators: Set<string>) (text: string) : Result<Fi
                             (unknown "key" $"timeouts.{name}" [ "timeouts.baselineSeconds"; "timeouts.extraSeconds" ])
 
                         settings)
+            | "ai" ->
+                foldMembers key value settings (fun settings (name, nameAt, v) ->
+                    let ai = settings.Ai
+                    let set ai = { settings with Ai = ai }
+
+                    match name with
+                    | "command" ->
+                        set
+                            { ai with
+                                Command = text' "ai.command" v
+                            }
+                    | "model" -> set { ai with Model = text' "ai.model" v }
+                    | "effort" ->
+                        match v with
+                        | JString(s, _) when List.contains s efforts -> set { ai with Effort = Some s }
+                        | JString(s, at) ->
+                            fail at $"""ai.effort "{s}" must be one of {String.Join(", ", efforts)}"""
+                            settings
+                        | other ->
+                            fail (position other) $"\"ai.effort\" must be a string, not {kind other}"
+                            settings
+                    | "maxCalls" ->
+                        set
+                            { ai with
+                                MaxCalls = wholeNumber "ai.maxCalls" 1 100000 v
+                            }
+                    | "maxCostUsd" ->
+                        match v with
+                        | JNumber(n, _) when n > 0.0 && n <= 1000.0 -> set { ai with MaxCostUsd = Some(decimal n) }
+                        | other ->
+                            fail
+                                (position other)
+                                "\"ai.maxCostUsd\" must be a number of US dollars above 0 and at most 1000"
+
+                            settings
+                    | "exclude" ->
+                        set
+                            { ai with
+                                Exclude = texts "ai.exclude" v
+                            }
+                    | _ when consentKeys.Contains name ->
+                        fail
+                            nameAt
+                            $"\"ai.{name}\" can't be set: consent to send code is given by the person running Instar, on a terminal or with --consent, never by a file in the repository"
+
+                        settings
+                    | _ ->
+                        fail
+                            nameAt
+                            (unknown
+                                "key"
+                                $"ai.{name}"
+                                (keys |> List.map fst |> List.filter (fun k -> k.StartsWith "ai.")))
+
+                        settings)
+            | _ when consentKeys.Contains key ->
+                fail
+                    keyAt
+                    $"\"{key}\" can't be set: consent to send code is given by the person running Instar, on a terminal or with --consent, never by a file in the repository"
+
+                settings
             | _ ->
                 fail keyAt (unknown "key" key (keys |> List.map fst |> List.filter (fun k -> not (k.Contains '.'))))
                 settings

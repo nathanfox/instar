@@ -52,7 +52,6 @@ let ``--version prints the tool's version`` () =
     Assert.Equal("", err)
 
 [<Theory>]
-[<InlineData("rank", "M4")>]
 [<InlineData("doctor", "M5")>]
 let ``each command is a stub that says when it arrives`` (command: string, milestone: string) =
     let code, out, err = instar command
@@ -303,3 +302,26 @@ let ``a run interrupted before any mutant was tested says there's no report, and
 
         Assert.Equal(ExitCode.Interrupted, code)
         Assert.Equal("Interrupted before any mutant was tested, so there's no report.", err.ToString().TrimEnd()))
+
+[<Fact>]
+let ``rank --help lists rank's options, and run --help lists --rank and its two`` () =
+    let code, out, _ = instar "rank --help"
+    Assert.Equal(ExitCode.Success, code)
+    Assert.StartsWith("USAGE: instar rank", out)
+
+    for option in
+        [
+            "<report>..."
+            "--config"
+            "--output"
+            "--dry-run"
+            "--consent"
+            "--withdraw-consent"
+        ] do
+        Assert.Contains(option, out)
+
+    let code, out, _ = instar "run --help"
+    Assert.Equal(ExitCode.Success, code)
+
+    for option in [ "--rank"; "--dry-run"; "--consent" ] do
+        Assert.Contains(option, out)

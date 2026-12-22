@@ -108,6 +108,50 @@
       "minLength": 1,
       "default": ".instar",
       "description": "Instar's folder for builds, reports and logs, relative to this file."
+    },
+    "ai": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "AI ranking of surviving mutants (instar rank, instar run --rank): the provider and its limits. Consent to send code can't be set here: the person running Instar gives it, on a terminal or with --consent.",
+      "properties": {
+        "command": {
+          "type": "string",
+          "minLength": 1,
+          "default": "claude",
+          "description": "The claude CLI: a name looked up on PATH, or a path, relative to this file."
+        },
+        "model": {
+          "type": "string",
+          "minLength": 1,
+          "default": "claude-sonnet-5-5",
+          "description": "The model, as a full model id (not an alias), so each verdict names one model."
+        },
+        "effort": {
+          "type": "string",
+          "enum": ["low", "medium", "high", "xhigh", "max"],
+          "default": "medium",
+          "description": "The model's effort."
+        },
+        "maxCalls": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100000,
+          "default": 100,
+          "description": "The most calls one ranking makes; the survivors beyond it are listed as not ranked."
+        },
+        "maxCostUsd": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1000,
+          "default": 5,
+          "description": "The most one ranking may cost, in US dollars at the provider's reported rates."
+        },
+        "exclude": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "description": "Files whose code is never sent: paths or globs (*, **, ?) relative to this file. Their survivors are listed as not ranked."
+        }
+      }
     }
   }
 }

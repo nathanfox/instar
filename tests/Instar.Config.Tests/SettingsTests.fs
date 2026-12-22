@@ -421,3 +421,37 @@ let ``--parallel overrides parallel, which overrides half the logical processors
             cli
 
     Assert.Equal<string list>([ "tests/Functional/*.fsproj" ], patterns s.SerialTests)
+
+[<Fact>]
+let ``ranking's defaults: claude on PATH, the provisional model, medium effort, 100 calls and $5`` () =
+    let s = mergeOk empty cli
+    Assert.Equal("claude", s.Ai.Command)
+    Assert.Equal(DefaultModel, s.Ai.Model)
+    Assert.Equal("medium", s.Ai.Effort)
+    Assert.Equal(100, s.Ai.MaxCalls)
+    Assert.Equal(5m, s.Ai.MaxCostUsd)
+    Assert.Empty(s.Ai.Exclude)
+
+[<Fact>]
+let ``ai.command with a folder and ai.exclude are relative to the file, a bare name is looked up on PATH`` () =
+    let configFile = Path.Combine(repo, "config", "instar.json")
+
+    let file command =
+        { empty with
+            Ai =
+                { noAiSettings with
+                    Command = Some command
+                    Exclude = Some [ "src/Secret/**" ]
+                }
+        }
+
+    match merge repo (Some configFile) (file "tools/claude") cli with
+    | Ok s ->
+        Assert.Equal(Path.Combine(repo, "config", "tools", "claude"), s.Ai.Command)
+        Assert.Equal<string list>([ "src/Secret/**" ], patterns s.Ai.Exclude)
+        Assert.Equal(Path.Combine(repo, "config"), s.Ai.Exclude.Head.Base)
+    | Error e -> failwithf "%A" e
+
+    match merge repo (Some configFile) (file "claude-dev") cli with
+    | Ok s -> Assert.Equal("claude-dev", s.Ai.Command)
+    | Error e -> failwithf "%A" e

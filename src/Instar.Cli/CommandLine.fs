@@ -30,11 +30,18 @@ type RunArguments =
     | [<Unique; Hidden>] Fresh_Tests of mode: string
     | [<Unique; Hidden>] Stalls of mode: string
     | [<Unique; AltCommandLine("-v")>] Verbose
+    | [<Unique>] Rank
+    | [<Unique>] Dry_Run
+    | [<Unique>] Consent
 
     interface IArgParserTemplate with
         member this.Usage =
             match this with
             | Config _ -> $"the configuration file (default: {DefaultConfigFile} in the current folder, if present)."
+            | Rank -> "after the run, rank its surviving mutants with AI, as advice: see `instar rank --help`."
+            | Dry_Run -> "with --rank: write the prompts and say what would be sent, and send nothing."
+            | Consent ->
+                "with --rank: send without asking, this time only. Without a terminal, only this gives consent."
             | Project _ -> "mutate only these projects: a path or glob; repeat for more. Overrides \"mutate\"."
             | Mutate _ ->
                 "mutate only these projects (.fsproj) or source files: a path or glob; repeat for more. Overrides \"mutate\"."
@@ -93,12 +100,35 @@ type EstimateArguments =
             | Output path -> asRun (RunArguments.Output path)
             | Verbose -> asRun RunArguments.Verbose
 
+/// `instar rank`'s options (M4 decisions D1 and D2).
+[<RequireQualifiedAccess; HelpFlags("--help", "-h")>]
+type RankArguments =
+    | [<MainCommand>] Reports of report: string list
+    | [<Unique>] Config of path: string
+    | [<Unique>] Output of path: string
+    | [<Unique>] Dry_Run
+    | [<Unique>] Consent
+    | [<Unique>] Withdraw_Consent
+
+    interface IArgParserTemplate with
+        member this.Usage =
+            match this with
+            | Reports _ ->
+                "the mutation-testing reports to rank, Instar's or Stryker.NET's: paths or globs (default: the last run's)."
+            | Config path -> (RunArguments.Config path :> IArgParserTemplate).Usage
+            | Output path -> (RunArguments.Output path :> IArgParserTemplate).Usage
+            | Dry_Run ->
+                "write the prompts to Instar's folder and say what would be sent, and to which command; send nothing."
+            | Consent ->
+                "send without asking, this time only. Without a terminal, only this gives consent; on one, the first ranking of a repository asks."
+            | Withdraw_Consent -> "remove the consent kept for this repository, and do nothing else."
+
 /// What Argu parses. Each command is a subcommand; M1+ give them options of their own.
 [<RequireQualifiedAccess; HelpFlags("--help", "-h")>]
 type Arguments =
     | [<SubCommand; CliPrefix(CliPrefix.None)>] Run of ParseResults<RunArguments>
     | [<SubCommand; CliPrefix(CliPrefix.None)>] Estimate of ParseResults<EstimateArguments>
-    | [<SubCommand; CliPrefix(CliPrefix.None)>] Rank
+    | [<SubCommand; CliPrefix(CliPrefix.None)>] Rank of ParseResults<RankArguments>
     | [<SubCommand; CliPrefix(CliPrefix.None)>] Doctor
     | Version
 
@@ -107,14 +137,24 @@ type Arguments =
             match this with
             | Run _ -> "mutation-test the F# projects."
             | Estimate _ -> "estimate how long a run would take: all the code, the changed code and each project."
-            | Rank -> "rank surviving mutants, Instar's and Stryker.NET's, with AI, as advice (opt-in)."
+            | Rank _ -> "rank surviving mutants, Instar's and Stryker.NET's, with AI, as advice (opt-in)."
             | Doctor -> "check the environment: .NET SDK, test frameworks, Stryker.NET."
             | Version -> "print the version and exit."
 
+/// `instar rank`, as parsed.
+type RankRequest =
+    {
+        Settings: CommandLineSettings
+        Reports: string list
+        Options: Rank.Options
+        Withdraw: bool
+    }
+
 type Command =
-    | Run of CommandLineSettings
+    /// With `--rank`, its options.
+    | Run of CommandLineSettings * Rank.Options option
     | Estimate of CommandLineSettings
-    | Rank
+    | Rank of RankRequest
     | Doctor
 
 module Command =
@@ -122,7 +162,7 @@ module Command =
         function
         | Run _ -> "run"
         | Estimate _ -> "estimate"
-        | Rank -> "rank"
+        | Rank _ -> "rank"
         | Doctor -> "doctor"
 
     /// The milestone in the product plan that delivers the command.
@@ -130,7 +170,7 @@ module Command =
         function
         | Run _ -> "M1"
         | Estimate _ -> "M2"
-        | Rank -> "M4"
+        | Rank _ -> "M4"
         | Doctor -> "M5"
 
 type ParseOutcome =
@@ -184,9 +224,60 @@ let parse (argv: string array) : ParseOutcome =
         match results.GetAllResults() with
         | all when List.contains Arguments.Version all -> Version
         | [] -> Invalid("ERROR: no command given.\n" + parser.PrintUsage())
-        | [ Arguments.Run r ] -> Execute(Run(runSettings r))
+        | [ Arguments.Run r ] ->
+            let ranked = r.Contains RunArguments.Rank
+            let dryRun = r.Contains RunArguments.Dry_Run
+            let consent = r.Contains RunArguments.Consent
+
+            if (dryRun || consent) && not ranked then
+                let option = if dryRun then "--dry-run" else "--consent"
+                Invalid($"ERROR: {option} applies only with --rank.\n" + parser.PrintUsage())
+            elif dryRun && consent then
+                Invalid
+                    $"ERROR: --dry-run and --consent can't be combined: a dry run sends nothing.\n{parser.PrintUsage()}"
+            else
+                let options =
+                    if ranked then
+                        Some
+                            {
+                                Rank.DryRun = dryRun
+                                Rank.Consent = consent
+                            }
+                    else
+                        None
+
+                Execute(Run(runSettings r, options))
         | [ Arguments.Estimate r ] -> Execute(Estimate(estimateSettings r))
-        | [ Arguments.Rank ] -> Execute Rank
+        | [ Arguments.Rank r ] ->
+            let dryRun = r.Contains RankArguments.Dry_Run
+            let consent = r.Contains RankArguments.Consent
+            let withdraw = r.Contains RankArguments.Withdraw_Consent
+            let reports = r.GetResults RankArguments.Reports |> List.concat
+
+            if withdraw && (dryRun || consent || not reports.IsEmpty) then
+                Invalid
+                    $"ERROR: --withdraw-consent does nothing else: give it without reports, --dry-run or --consent.\n{parser.PrintUsage()}"
+            elif dryRun && consent then
+                Invalid
+                    $"ERROR: --dry-run and --consent can't be combined: a dry run sends nothing.\n{parser.PrintUsage()}"
+            else
+                Execute(
+                    Rank
+                        {
+                            Settings =
+                                { noCommandLineSettings with
+                                    Config = r.TryGetResult RankArguments.Config
+                                    Output = r.TryGetResult RankArguments.Output
+                                }
+                            Reports = reports
+                            Options =
+                                {
+                                    Rank.DryRun = dryRun
+                                    Rank.Consent = consent
+                                }
+                            Withdraw = withdraw
+                        }
+                )
         | [ Arguments.Doctor ] -> Execute Doctor
         // Argu rejects a second subcommand itself ("cannot run multiple subcommands"), so nothing else gets here.
         | other -> invalidOp $"Unexpected arguments from Argu: %A{other}"
@@ -206,38 +297,24 @@ let private notImplemented (err: TextWriter) command =
     err.WriteLine $"instar {Command.name command}: not implemented yet (planned for {Command.plannedFor command})."
     ExitCode.NotImplemented
 
-/// A folder's path with every symbolic link in it resolved, as the shell's current folder is. MSBuild and NuGet
-/// record project paths as they're given, and one repository reached by two spellings (`/var/...` and
-/// `/private/var/...` on macOS) can lose project references between restore and build. `..` is applied before links
-/// are resolved, unlike `cd -P`; working folders don't contain it. If a folder can't be read, its path is used as it
-/// is.
-let rec physicalPath (folder: string) =
-    try
-        resolveLinks folder
-    with
-    | :? IOException
-    | :? UnauthorizedAccessException -> Path.GetFullPath folder
+/// A folder's path with every symbolic link in it resolved (Paths.physical).
+let physicalPath (folder: string) = Paths.physical folder
 
-and private resolveLinks (folder: string) =
-    let full = Path.GetFullPath folder
-    let root = Path.GetPathRoot full
+/// What the commands need from outside: the ranking's world (the terminal, the consent store's folder, the provider's
+/// processes) and the mutation run. Tests replace them.
+type Host =
+    {
+        Rank: Rank.World
+        Mutate: string -> Run.Purpose -> Settings -> CancellationToken -> TextWriter -> TextWriter -> Run.Outcome
+    }
 
-    full
-        .Substring(root.Length)
-        .Split([| Path.DirectorySeparatorChar; Path.AltDirectorySeparatorChar |], StringSplitOptions.RemoveEmptyEntries)
-    |> Array.fold
-        (fun (current: string) part ->
-            let next = Path.Combine(current, part)
+/// This machine.
+let host = { Rank = Rank.world; Mutate = Run.run }
 
-            match DirectoryInfo(next).ResolveLinkTarget true with
-            | null -> next
-            // The target's own folders may be links too.
-            | target -> physicalPath target.FullName)
-        root
-
-/// Runs the command line in `workingDirectory`, writing to `out` and `err`, and returns the exit code. `interrupt`
-/// (Ctrl+C) stops a run early.
-let runInterruptible
+/// Runs the command line in `workingDirectory` with the host given, writing to `out` and `err`, and returns the exit
+/// code. `interrupt` (Ctrl+C) stops a run early.
+let runWith
+    (host: Host)
     (interrupt: CancellationToken)
     (workingDirectory: string)
     (out: TextWriter)
@@ -245,6 +322,16 @@ let runInterruptible
     (argv: string array)
     : int =
     let workingDirectory = physicalPath workingDirectory
+
+    // A bad configuration is a usage error, reported in full before anything runs.
+    let withSettings (cli: CommandLineSettings) (go: Settings -> int) =
+        match Settings.load workingDirectory Instar.FSharp.Generator.Mutators.names cli with
+        | Error problems ->
+            for problem in problems do
+                err.WriteLine $"ERROR: {problem}"
+
+            ExitCode.UsageError
+        | Ok settings -> go settings
 
     match parse argv with
     | Help usage ->
@@ -256,23 +343,35 @@ let runInterruptible
     | Invalid message ->
         err.WriteLine message
         ExitCode.UsageError
-    | Execute(Run cli as command)
-    | Execute(Estimate cli as command) ->
-        // A bad configuration is a usage error, reported in full before anything runs.
-        match Settings.load workingDirectory Instar.FSharp.Generator.Mutators.names cli with
-        | Error problems ->
-            for problem in problems do
-                err.WriteLine $"ERROR: {problem}"
-
-            ExitCode.UsageError
-        | Ok settings ->
-            let purpose =
-                match command with
-                | Estimate _ -> Run.Estimating
-                | _ -> Run.Testing
-
-            Run.run (version ()) purpose settings interrupt out err
+    | Execute(Run(cli, ranking)) ->
+        withSettings cli (fun settings ->
+            match ranking with
+            | None -> (host.Mutate (version ()) Run.Testing settings interrupt out err).ExitCode
+            | Some options ->
+                let prior = Rank.beforeRun host.Rank settings options err
+                let outcome = host.Mutate (version ()) Run.Testing settings interrupt out err
+                Rank.afterRun host.Rank settings options prior outcome interrupt out err
+                outcome.ExitCode)
+    | Execute(Estimate cli) ->
+        withSettings cli (fun settings -> (host.Mutate (version ()) Run.Estimating settings interrupt out err).ExitCode)
+    | Execute(Rank request) ->
+        withSettings request.Settings (fun settings ->
+            if request.Withdraw then
+                Rank.withdraw host.Rank settings out err
+            else
+                Rank.rank host.Rank settings request.Options request.Reports interrupt out err)
     | Execute command -> notImplemented err command
+
+/// Runs the command line in `workingDirectory`, writing to `out` and `err`, and returns the exit code. `interrupt`
+/// (Ctrl+C) stops a run early.
+let runInterruptible
+    (interrupt: CancellationToken)
+    (workingDirectory: string)
+    (out: TextWriter)
+    (err: TextWriter)
+    (argv: string array)
+    : int =
+    runWith host interrupt workingDirectory out err argv
 
 /// Runs the command line in `workingDirectory`, with nothing to interrupt it.
 let runIn (workingDirectory: string) (out: TextWriter) (err: TextWriter) (argv: string array) : int =

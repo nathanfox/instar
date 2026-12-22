@@ -119,3 +119,57 @@ let ``JSON syntax errors carry their position`` () =
     let error = errorsOf "{\n  \"mutate\": [,\n}" |> List.exactlyOne
     Assert.StartsWith("instar.json(2,", error)
     Assert.Contains("invalid JSON", error)
+
+[<Fact>]
+let ``the ai object is read`` () =
+    let s =
+        parseOk
+            """{
+  "ai": {
+    "command": "tools/claude",
+    "model": "claude-haiku-5-5",
+    "effort": "low",
+    "maxCalls": 20,
+    "maxCostUsd": 1.25,
+    "exclude": [ "src/Secret/**" ]
+  }
+}"""
+
+    Assert.Equal(
+        {
+            Command = Some "tools/claude"
+            Model = Some "claude-haiku-5-5"
+            Effort = Some "low"
+            MaxCalls = Some 20
+            MaxCostUsd = Some 1.25m
+            Exclude = Some [ "src/Secret/**" ]
+        },
+        s.Ai
+    )
+
+[<Theory>]
+[<InlineData("consent")>]
+[<InlineData("enabled")>]
+[<InlineData("optIn")>]
+let ``no key in the ai object, or at the top, gives consent`` (key: string) =
+    for text in [ $$"""{ "ai": { "{{key}}": true } }"""; $$"""{ "{{key}}": true }""" ] do
+        match errorsOf text with
+        | [ e ] ->
+            Assert.Contains("can't be set", e)
+            Assert.Contains("never by a file in the repository", e)
+        | other -> failwithf "%A" other
+
+[<Fact>]
+let ``the ai object's values are checked`` () =
+    let errors =
+        errorsOf
+            """{ "ai": { "effort": "huge", "maxCalls": 0, "maxCostUsd": 0, "command": "", "model": 5, "exclude": "x", "modle": "m" } }"""
+
+    Assert.Equal(7, errors.Length)
+    Assert.Contains(errors, fun e -> e.Contains "ai.effort \"huge\" must be one of low, medium, high, xhigh, max")
+    Assert.Contains(errors, fun e -> e.Contains "\"ai.maxCalls\" must be a whole number from 1 to 100000")
+    Assert.Contains(errors, fun e -> e.Contains "\"ai.maxCostUsd\" must be a number of US dollars above 0")
+    Assert.Contains(errors, fun e -> e.Contains "\"ai.command\" must not be empty")
+    Assert.Contains(errors, fun e -> e.Contains "\"ai.model\" must be a string")
+    Assert.Contains(errors, fun e -> e.Contains "\"ai.exclude\" must be an array of strings")
+    Assert.Contains(errors, fun e -> e.Contains "unknown key \"ai.modle\". Did you mean \"ai.model\"?")

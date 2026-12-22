@@ -8,5 +8,6 @@
     <Compile Include="Provider.fs" />
     <Compile Include="Command.fs" />
     <Compile Include="Claude.fs" />
+    <Compile Include="Consent.fs" />
   </ItemGroup>
 </Project>

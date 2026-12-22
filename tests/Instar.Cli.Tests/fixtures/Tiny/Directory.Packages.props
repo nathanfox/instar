@@ -1,0 +1,11 @@
+<Project>
+  <!-- Boundary: the repository's central package versions don't apply here. The benchmark's versions, so a machine
+       that has run the benchmark has them. -->
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageVersion Include="FSharp.Core" Version="10.1.402" />
+    <PackageVersion Include="xunit.v3" Version="4.0.4" />
+  </ItemGroup>
+</Project>

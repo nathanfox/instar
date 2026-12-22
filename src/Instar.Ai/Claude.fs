@@ -498,6 +498,7 @@ let providerWith (machine: Machine) (settings: Settings) : Provider =
         Name = "claude"
         Description =
             $"the claude CLI (`{settings.Command}`), model {settings.Model} at {settings.Effort} effort, each call in an empty folder made for it, with no tools, MCP servers, settings files or saved session, the prompt on stdin"
+        Locate = fun () -> validate settings |> Result.bind (fun s -> machine.Find s.Command)
         Check = fun () -> checkWith machine settings
         CommandLine =
             fun request ->

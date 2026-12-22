@@ -295,7 +295,7 @@ without consent or without isolation.
 | T2 | **Reading and combining** (D8), with the fixtures (D9): the reader in `Instar.Report`, the fixtures script and the three fixtures | D8, D9 | Unit tests: the seven reports combine to 267 (211, 21, 21, 13, 1); schema 1, oldest 2 and 5.2.0 read; unknown versions, differing sources, missing keys and mixed CompileError refused with both reports named |
 | T3 | **The provider** (D3): the record, the `claude` value, the fixed flags, the checks and retries, parsing the CLI's JSON; the fake CLI for tests | D3 | Unit and process tests for criterion 5's isolation and every failure path; one smoke call on a benchmark site after the owner's go-ahead (under $0.05) |
 | T4 | **Consent and the dry run** (D2): the consent store, the question, `--consent`, `--withdraw-consent`, `exclude`, the dry run's prompts and summary | D2, T3 | Criterion 4's tests on every command path, with and without a terminal |
-| T5 | **Ranking and its output** (D1, D4, D5, D7): the prompt builder for F# and C#, the order, the caps, `ranking.json`, the console, the HTML copies; `instar rank` and `run --rank` | T1–T4 | Unit tests for the prompt (limits included), the order, both caps and the not-ranked list; criterion 6; a dry run over the C# fixtures ranks exactly the 21; a few smoke calls on the benchmark after the go-ahead (under $1) |
+| T5 | **Ranking and its output** (D1, D4, D5, D7), in the two seams T4 left in `instar rank` and `run --rank` ([T4's results](#t4s-results)): D4's prompt builder for F# and C# in place of T4's minimal one; after consent, the order, the caps (on the command line too), 4 calls at a time, `ranking.json`, the console, the HTML copies | T1–T4 | Unit tests for the prompt (limits included), the order, both caps and the not-ranked list; criterion 6; a dry run over the C# fixtures ranks exactly the 21; a few smoke calls on the benchmark after the go-ahead (under $1) |
 | T6 | **The cache** (D6) | T5 | Unit tests: a hit for an identical prompt, a miss after any change to file, tests, prompt version, model or effort; `--no-cache`; a cached run makes no call |
 | T7 | **Stryker.NET's versions** (D9): the nightly job (disabled with the rest of CI until 2027-01-01) and its script, run once on the laptop with the latest release | T2, T5 | The latest release's reports combine and rank (fake provider) as 5.2.0's; its version and result recorded here |
 | Pilot | **Measured usage** (D10): 10 of the 100 acceptance survivors, spread across the four repositories and file sizes, and 5 benchmark sites, once each on Haiku, Sonnet and Opus: 45 calls, about $2 at API rates, after the owner's go-ahead (it sends acceptance code too) | T1, T3 | Tokens in and out, the reported cost, time per call and failures recorded here per model; the full evaluation's calls and cost estimated again from them; the owner settles D10 (A, B or C) |
@@ -533,6 +533,169 @@ of its own, the process tests have a 30 s limit, and they check that each call r
 - **T4:** the CLI made a Haiku call of its own of 3,183 tokens in, more than the prompt. The JSON doesn't show what it
   carried, so the consent summary should say the command may use the provider's other models, not only the one named.
 - **T5:** `total_cost_usd` comes as a binary float (`0.023194799999999998`), so round it for display.
+
+## T4's results
+
+Consent and the dry run (D2), with the command paths they guard. Before T4 started, the owner chose (2026-12-22) to
+build `instar rank` and `run --rank` in T4, with two seams that T5 fills in, rather than move criterion 4's process tests
+to T5. The code:
+
+- `src/Instar.Ai/Consent.fs`: the store, its key, and the decision.
+- `src/Instar.Cli/Rank.fs`: the reports, the survivors, `ai.exclude`, the prompts, the dry run's folder and summary,
+  the gate, and the calls after it.
+- `src/Instar.Cli/CommandLine.fs`: `instar rank [<report>...] [--dry-run] [--consent] [--withdraw-consent]`
+  (`--config` and `--output` too), and `--rank`, `--dry-run` and `--consent` on `run`. Reports are paths or globs; with
+  none, the last run's report is ranked.
+- `src/Instar.Config`: instar.json's `ai` object, which T5 shares. It has `command` (default `claude`), `model`
+  (default `claude-sonnet-5-5`, provisional until T8 applies D10's rule), `effort` (`medium`), `maxCalls` (100),
+  `maxCostUsd` (5) and `exclude`. A `command` with a folder in it is relative to instar.json's folder.
+- `Provider.Locate` (new): the command's full path, found without starting it.
+
+**Where consent is kept, and how it's keyed:**
+
+- It's kept in `consent.json` in the user's configuration folder, never the repository: `$HOME/Library/Application
+  Support/Instar` on macOS, `$XDG_CONFIG_HOME/instar` or `~/.config/instar` on Linux, and `%APPDATA%\Instar` on
+  Windows. The folder comes from these variables, not from .NET's special folders, which on macOS ignore HOME.
+- The file is mode 600 in a folder of mode 700, and is written whole through a new file moved over the old one.
+- Each entry is keyed by the repository's root and the provider command's full path, and records when consent was
+  given. The root is the nearest folder with `.git` (a folder or a file), else the working folder, with links resolved
+  and each folder in its true case. The command is as found on PATH or as `ai.command` gives it, so another command,
+  or `claude` found elsewhere on PATH, asks again.
+- A file that can't be read gives no consent. The message names the file and says to delete it, and the file isn't
+  overwritten.
+- `instar rank --withdraw-consent` removes every entry for the repository, whatever its command, in any case on macOS
+  and Windows. It does nothing else.
+
+**Each path:**
+
+| Command | No terminal | Terminal, no consent kept | Terminal, consent kept |
+|---|---|---|---|
+| `rank` | Nothing sent, exit 4; the store isn't read | Asks; yes sends and keeps it; no, an empty line, the end of input or Ctrl+C sends nothing, exit 4 | Sends without asking |
+| `rank --consent` | Sends; nothing kept | Sends without asking; nothing kept | Sends |
+| `rank --dry-run` | Writes the prompts and summary, sends nothing, exit 0 | The same, no question | The same |
+| `run` | Never ranks | Never ranks | Never ranks |
+| `run --rank` | Warns before the run; nothing sent after it | Asks after the run | Sends after the run |
+| `run --rank --consent` | Sends after the run | Sends after the run | Sends after the run |
+| `run --rank --dry-run` | Writes, sends nothing | Writes, sends nothing | Writes, sends nothing |
+
+- **"A terminal"** means standard input and output are both terminals. Without one, only `--consent` gives consent,
+  so on a CI machine no file can give it, and `instar rank | tee log` needs `--consent` too.
+- **Nothing is started without consent.** Before consent, no process of the provider runs, not even its
+  `--version`: the command is only looked up on PATH. `Check` runs once consent is given, then the calls.
+- **`run --rank` keeps the run's exit code,** whatever ranking does (criterion 6). The consent it uses must have been
+  kept both before the run and after it, so the run's own tests, which run the repository's code, can't give consent
+  by writing to the store, and a withdrawal during the run counts.
+- **instar.json can't give consent.** `consent`, `enabled`, `optIn` and similar keys, in `ai` or at the top, are
+  errors that say why (exit 2), before anything runs.
+- **A command not on PATH:** `rank` exits 4 naming `ai.command`; `run --rank` warns before and after the run.
+- **Options that don't go together** are usage errors: `--dry-run` or `--consent` on `run` without `--rank`,
+  `--dry-run` with `--consent`, and `--withdraw-consent` with reports, `--dry-run` or `--consent`.
+- **Files that can't be written** (a full disk, a folder without permission): `rank` exits 4, and `run --rank` warns.
+
+**What the dry run writes and prints.** A real ranking writes and prints the same before the gate, so what is sent is
+always on disk. Everything goes in `.instar/rank/<time>/`:
+
+- `prompts/0001.txt` and on: each is exactly the bytes a call sends on stdin, in call order.
+- `prompts/index.tsv`: each call's report, mutant id, file, line and mutator.
+- `prompts/system-fsharp.txt` and `system-csharp.txt`: the system prompts used.
+- `schema.json`, `command-line.txt` and `summary.txt`.
+
+The summary, printed and kept, gives:
+
+- the reports and their survivors (NoCoverage mutants are counted apart and not sent);
+- the command line: the full path found, the fixed flags, and the system prompt and schema shown by their files;
+- the provider's description;
+- the model and effort, and that the CLI may also use its provider's other models for its own work, with what it
+  sends them not shown (T3's smoke call);
+- the calls and both caps: 100 calls, $5, and $0.50 a call;
+- the survivors not sent, by reason (`ai.exclude`, over the call cap, no prompt possible);
+- the files whose code goes out: the first 20 printed, and all of them in `summary.txt`;
+- the bytes: the prompts, plus the system prompt and schema sent with each call.
+
+Over the C# benchmark's seven 5.2.0 reports, the dry run plans exactly the 21 combined survivors. That is 12 files and
+59,999 bytes, 39,524 of them prompts.
+
+**`ai.exclude`:**
+
+- Survivors in a file it names are listed as not sent.
+- A prompt that would carry an excluded file is refused, which covers T5's test excerpts too: a builder gets
+  `maySend`, and must list every file it puts in a prompt.
+- A file is matched under every spelling of its path: relative to the pattern's folder, the same with links resolved,
+  and the report's relative path.
+- A file outside that folder, such as a report's path from another machine or checkout, is also matched on each tail
+  of its path, so `src/Secret/**` excludes `/home/runner/work/repo/src/Secret/Keys.cs`. This errs towards excluding
+  more, never less.
+
+**The seams for T5:**
+
+- `Rank.minimalPrompt`: the system prompt for the file's language, the file whole with line numbers, and the changed
+  lines before and after. The file is named relative to the report's project root, else the repository's, and never
+  by a full path, which would carry the user's folders. T5 adds `statusReason`, the tests' names and excerpts, and the
+  64 KB limit.
+- `Rank.judgeAll`: one call per survivor in report order, each with a ceiling of $0.50 or what is left of
+  `ai.maxCostUsd` if less. A killed call's ceiling counts as spent (`UnreportedUpToUsd`), and three failures in a row
+  stop it. It prints each verdict. T5 adds D7's order, 4 calls at a time, `ranking.json`, the console's order and the
+  HTML copies.
+
+**The tests,** counted as test cases, all in the full `dotnet test` (796, all passing):
+
+- `ConsentTests` (29): the folder on each platform, the repository root (`.git` folder or file, true case), the
+  store's key, replacing and withdrawing, the file's modes, six kinds of unreadable file, the decision on every
+  combination, the answers, and that `Locate` starts nothing.
+- `ConfigFileTests` and `SettingsTests` (7): the `ai` object, its checks, the consent keys refused, and the defaults
+  and paths.
+- `RankTests` (43): every path above through `CommandLine.runWith`. Each runs on a machine that records every process
+  the provider would start, and the mutation run is replaced by one that writes a fixture report (`tiny-report.json`,
+  its root rewritten to `/work/tiny`). They also cover:
+  - each call's stdin matching its prompt file, byte for byte;
+  - the files the dry run writes;
+  - the 21 C# survivors;
+  - the call cap and `ai.exclude`, links included;
+  - consent written or withdrawn during the run;
+  - an unreadable store and unwritable files.
+- `ConsentProcessTests` (7, about 50 s): the built CLI as its own process, with the fake `claude` first on PATH, every
+  other PATH folder holding a `claude` left out, and HOME in a temporary folder.
+  - They cover `rank`, `rank --dry-run`, `run`, `run --rank` and `run --rank --dry-run`, without a terminal and on one.
+    A terminal is a pseudo-terminal made with python3, which answers the question.
+  - `run` runs on `tests/Instar.Cli.Tests/fixtures/Tiny`, an F# solution of 5 mutants and 2 survivors that runs in
+    about 6 s.
+  - Each "not started" case has a matching case with consent where the fake is started. There, each call's stdin is
+    its saved prompt, and its folder was empty and is gone after.
+  - They skip on Windows (the fake is a POSIX script) and without python3.
+- `scripts/test-install.sh` (run by `scripts/benchmark.sh`): the installed tool with the fake first on PATH. `rank`
+  without consent and with `--dry-run` doesn't start it; `rank --consent` asks it about both survivors.
+- A check that the tests catch a broken gate: making the decision send without a terminal failed 3 unit tests and 2
+  process tests.
+
+**The review** (high, twice). The first found four bugs:
+
+- `ai.exclude` missed a report's absolute path when its folders were spelled differently from the configuration's
+  (links, or another machine), so that code would have been sent.
+- On macOS and Windows, the repository key kept the case typed in `cd`, so `--withdraw-consent` could miss an entry
+  that still sent without asking.
+- I/O errors crashed `run --rank` and lost the run's exit code.
+- Two usage errors printed a literal `\n`.
+
+The second review found that report globs skipped dot folders, `.instar` among them. All are fixed, each with a test.
+
+**At the task's end** (criterion 7, SDK 10):
+
+- `scripts/benchmark.sh`: EdgeCases 91.75% (279 of 297 correct, no false kills or survivors), and EdgeCasesPaket 3 of
+  5 correct, as at M6's close. The installed tool's consent checks pass.
+- The full `dotnet test`: 796 passed, none failed or skipped.
+- `tools/poc-parity` on edgecases and edgecasespaket: the same sites and generated files.
+
+**For later tasks:**
+
+- **T5:** a Stryker.NET report's project root is the project's folder, so the prompt names `Arithmetic.cs`, not
+  `src/EdgeCases.Core/Arithmetic.cs`. T5 may prefer the repository's root.
+- **T5:** `rank` exits 0 after its calls whatever they gave; T5 decides what failures mean for the exit code. D7's caps
+  aren't on the command line yet.
+- **T5:** the question waits for Enter. A first Ctrl+C makes the answer no once Enter is pressed, and a second ends
+  Instar.
+- **T8:** `ai.model`'s default, `claude-sonnet-5-5`, is provisional (criterion 1's model) until D10's rule picks one.
+- **T9 (README):** what a terminal means here, where consent is kept, and that `--consent` is for this run only.
+- **Windows:** the process tests skip, so `%APPDATA%` and the question there are untested until CI returns.
 
 ## Facts checked on 2026-12-21
 

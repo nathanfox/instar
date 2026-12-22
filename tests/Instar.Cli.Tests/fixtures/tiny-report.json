@@ -1,0 +1,348 @@
+{
+  "schemaVersion": "2",
+  "thresholds": {
+    "high": 80,
+    "low": 60
+  },
+  "projectRoot": "/work/tiny",
+  "files": {
+    "src/Tiny/Library.fs": {
+      "language": "fsharp",
+      "source": "module Tiny.Library\n\nlet add (a: int) (b: int) = a + b\n\nlet clamp (lo: int) (hi: int) (n: int) =\n    if n < lo then lo\n    elif n > hi then hi\n    else n\n",
+      "mutants": [
+        {
+          "id": "1",
+          "mutatorName": "Arithmetic",
+          "replacement": "-",
+          "location": {
+            "start": {
+              "line": 3,
+              "column": 31
+            },
+            "end": {
+              "line": 3,
+              "column": 32
+            }
+          },
+          "status": "Killed",
+          "statusReason": "1 tests, 1 failed",
+          "coveredBy": [
+            "1"
+          ],
+          "killedBy": [
+            "1"
+          ],
+          "duration": 2,
+          "testsCompleted": 1,
+          "instar": {
+            "binding": "add",
+            "costs": [
+              {
+                "testProject": "tests/Tiny.Tests/Tiny.Tests.fsproj",
+                "class": "warm",
+                "run": {
+                  "mode": "warm",
+                  "status": "Killed",
+                  "tests": 1,
+                  "selected": 1,
+                  "expected": 5,
+                  "limit": 3000,
+                  "stallLimit": 10664,
+                  "silence": 2,
+                  "duration": 2,
+                  "check": 3,
+                  "elapsed": 5
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "2",
+          "mutatorName": "Comparison",
+          "replacement": "<=",
+          "location": {
+            "start": {
+              "line": 6,
+              "column": 10
+            },
+            "end": {
+              "line": 6,
+              "column": 11
+            }
+          },
+          "status": "Survived",
+          "statusReason": "2 tests, 0 failed",
+          "coveredBy": [
+            "2",
+            "3"
+          ],
+          "duration": 1,
+          "testsCompleted": 2,
+          "instar": {
+            "binding": "clamp",
+            "costs": [
+              {
+                "testProject": "tests/Tiny.Tests/Tiny.Tests.fsproj",
+                "class": "warmWide",
+                "run": {
+                  "mode": "warm",
+                  "status": "Survived",
+                  "tests": 2,
+                  "selected": 2,
+                  "expected": 4,
+                  "limit": 3000,
+                  "stallLimit": 10664,
+                  "silence": 1,
+                  "duration": 1,
+                  "elapsed": 2
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "3",
+          "mutatorName": "Comparison",
+          "replacement": ">=",
+          "location": {
+            "start": {
+              "line": 6,
+              "column": 10
+            },
+            "end": {
+              "line": 6,
+              "column": 11
+            }
+          },
+          "status": "Killed",
+          "statusReason": "2 tests, 2 failed",
+          "coveredBy": [
+            "2",
+            "3"
+          ],
+          "killedBy": [
+            "3"
+          ],
+          "duration": 2,
+          "testsCompleted": 2,
+          "instar": {
+            "binding": "clamp",
+            "costs": [
+              {
+                "testProject": "tests/Tiny.Tests/Tiny.Tests.fsproj",
+                "class": "warmWide",
+                "run": {
+                  "mode": "warm",
+                  "status": "Killed",
+                  "tests": 2,
+                  "selected": 2,
+                  "expected": 4,
+                  "limit": 3000,
+                  "stallLimit": 10664,
+                  "silence": 2,
+                  "duration": 2,
+                  "check": 1,
+                  "elapsed": 3
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "4",
+          "mutatorName": "Comparison",
+          "replacement": ">=",
+          "location": {
+            "start": {
+              "line": 7,
+              "column": 12
+            },
+            "end": {
+              "line": 7,
+              "column": 13
+            }
+          },
+          "status": "Survived",
+          "statusReason": "1 tests, 0 failed",
+          "coveredBy": [
+            "2"
+          ],
+          "duration": 1,
+          "testsCompleted": 1,
+          "instar": {
+            "binding": "clamp",
+            "costs": [
+              {
+                "testProject": "tests/Tiny.Tests/Tiny.Tests.fsproj",
+                "class": "warm",
+                "run": {
+                  "mode": "warm",
+                  "status": "Survived",
+                  "tests": 1,
+                  "selected": 1,
+                  "expected": 2,
+                  "limit": 3000,
+                  "stallLimit": 10664,
+                  "silence": 1,
+                  "duration": 1,
+                  "elapsed": 1
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "5",
+          "mutatorName": "Comparison",
+          "replacement": "<=",
+          "location": {
+            "start": {
+              "line": 7,
+              "column": 12
+            },
+            "end": {
+              "line": 7,
+              "column": 13
+            }
+          },
+          "status": "Killed",
+          "statusReason": "1 tests, 1 failed",
+          "coveredBy": [
+            "2"
+          ],
+          "killedBy": [
+            "2"
+          ],
+          "duration": 11,
+          "testsCompleted": 1,
+          "instar": {
+            "binding": "clamp",
+            "costs": [
+              {
+                "testProject": "tests/Tiny.Tests/Tiny.Tests.fsproj",
+                "class": "warm",
+                "run": {
+                  "mode": "warm",
+                  "status": "Killed",
+                  "tests": 1,
+                  "selected": 1,
+                  "expected": 2,
+                  "limit": 3000,
+                  "stallLimit": 10664,
+                  "silence": 10,
+                  "duration": 11,
+                  "check": 3,
+                  "elapsed": 16
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "testFiles": {
+    "tests/Tiny.Tests/Tiny.Tests.fsproj": {
+      "tests": [
+        {
+          "id": "1",
+          "name": "Tiny.LibraryTests.add adds"
+        },
+        {
+          "id": "2",
+          "name": "Tiny.LibraryTests.clamp keeps a value within the bounds"
+        },
+        {
+          "id": "3",
+          "name": "Tiny.LibraryTests.clamp raises a value below the bounds"
+        }
+      ]
+    }
+  },
+  "performance": {
+    "setup": 5265,
+    "initialRun": 183,
+    "mutation": 566
+  },
+  "instar": {
+    "build": {
+      "configuration": "Debug",
+      "sdk": "10.0.405"
+    },
+    "estimate": {
+      "after": 5770,
+      "point": 5770,
+      "low": 5770,
+      "high": 5770
+    },
+    "hotspots": [
+      {
+        "file": "src/Tiny/Library.fs",
+        "binding": "clamp",
+        "mutants": 4,
+        "elapsed": 22
+      },
+      {
+        "file": "src/Tiny/Library.fs",
+        "binding": "add",
+        "mutants": 1,
+        "elapsed": 5
+      }
+    ],
+    "testProjects": [
+      {
+        "name": "tests/Tiny.Tests/Tiny.Tests.fsproj",
+        "tests": 3,
+        "coverageRun": 165,
+        "warmStart": 253,
+        "warmBaseline": 140,
+        "testMap": 11,
+        "freshMap": 0,
+        "freshUnits": 0,
+        "peakMemory": 212992,
+        "restarts": 0,
+        "mutants": 28
+      }
+    ]
+  },
+  "framework": {
+    "name": "Instar",
+    "version": "0.1.0-alpha.159",
+    "dependencies": {
+      "FSharp.Compiler.Service": "43.14.102-servicing.26569.104",
+      "mutation-testing-elements": "3.9.0"
+    }
+  },
+  "system": {
+    "ci": false,
+    "os": {
+      "description": "macOS 26.7.3",
+      "platform": "darwin",
+      "version": "26.7.3"
+    },
+    "cpu": {
+      "logicalCores": 10
+    },
+    "ram": {
+      "total": 16384
+    }
+  },
+  "config": {
+    "full": true,
+    "mutate": [],
+    "tests": [],
+    "configuration": "Debug",
+    "mutators": {},
+    "thresholds": {
+      "high": 80,
+      "low": 60,
+      "break": 0
+    },
+    "timeouts": {
+      "baselineSeconds": 600,
+      "extraSeconds": 30
+    },
+    "parallel": 5
+  }
+}
