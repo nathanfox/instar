@@ -35,8 +35,12 @@ let rec private commentSafe (text: string) =
     else
         text
 
-/// The page for a report. `title` goes after the viewer's own heading and in the browser's tab.
-let page (title: string) (report: Report) =
+/// The page for a report given as a script expression (JSON escaped for a `<script>` element: no `<`, `>` or `&`).
+/// `title` goes after the viewer's own heading and in the browser's tab.
+let pageWith (title: string) (reportScript: string) =
+    if reportScript.IndexOfAny [| '<'; '>'; '&' |] >= 0 then
+        invalidArg (nameof reportScript) "The report's JSON must have <, > and & escaped to sit in a <script> element."
+
     let script = bundle.Value
 
     // The bundle sits in a <script> element: it must not close it, nor open a nested one that changes how the HTML
@@ -77,9 +81,12 @@ let page (title: string) (report: Report) =
             "const followTheme = () => { document.body.style.backgroundColor = app.themeBackgroundColor; };"
             "app.addEventListener('theme-changed', followTheme);"
             "followTheme();"
-            $"app.report = {Json.script report};"
+            $"app.report = {reportScript};"
             "</script>"
             "</body>"
             "</html>"
             ""
         ]
+
+/// The page for a report. `title` goes after the viewer's own heading and in the browser's tab.
+let page (title: string) (report: Report) = pageWith title (Json.script report)

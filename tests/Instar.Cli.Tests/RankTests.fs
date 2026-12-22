@@ -22,7 +22,7 @@ let strykerReports =
     |> Array.sort
     |> List.ofArray
 
-let private withTempDir (prefix: string) (f: string -> 'a) =
+let withTempDir (prefix: string) (f: string -> 'a) =
     let dir = Directory.CreateTempSubdirectory(prefix).FullName
 
     try
@@ -41,7 +41,7 @@ type Seen =
         Input: string
     }
 
-let private finished (output: string) : Command.Finished =
+let finished (output: string) : Command.Finished =
     {
         ExitCode = 0
         StandardOutput = output
@@ -51,7 +51,7 @@ let private finished (output: string) : Command.Finished =
     }
 
 /// An answer in the CLI's JSON, from the model the call asked for.
-let private answer (arguments: string list) =
+let answer (arguments: string list) =
     let model =
         arguments
         |> List.pairwise
@@ -104,6 +104,10 @@ type Scene =
         NoConsentFolder: bool
         /// Copies of the tiny report in the repository, at these relative paths.
         Reports: string list
+        /// The provider's answer to a call, from its arguments and stdin (M4 T5). It runs on the call's own thread.
+        Reply: string list -> string -> Result<Command.Finished, string>
+        /// What stops the command, as Ctrl+C would.
+        Interrupt: CancellationToken
     }
 
 let scene =
@@ -117,6 +121,8 @@ let scene =
         During = fun _ _ -> ()
         NoConsentFolder = false
         Reports = []
+        Reply = fun arguments _ -> Ok(answer arguments)
+        Interrupt = CancellationToken.None
     }
 
 /// Runs `args` in a new repository (a folder with `.git`), with the scene's terminal, consent and PATH.
@@ -147,17 +153,21 @@ let instar (scene: Scene) (args: string list) : Outcome =
         let machine: Claude.Machine =
             {
                 Run =
-                    fun program arguments _ input _ _ ->
-                        seen.Add
-                            {
-                                Program = program
-                                Arguments = arguments
-                                Input = input
-                            }
+                    fun program arguments _ input _ stop ->
+                        // Calls run 4 at a time (D7).
+                        lock seen (fun () ->
+                            seen.Add
+                                {
+                                    Program = program
+                                    Arguments = arguments
+                                    Input = input
+                                })
 
                         match arguments with
                         | [ "--version" ] -> Ok(finished "2.1.319 (Claude Code)\n")
-                        | _ -> Ok(answer arguments)
+                        | _ ->
+                            stop.ThrowIfCancellationRequested()
+                            scene.Reply arguments input
                 Find = fun _ -> scene.Found
             }
 
@@ -199,13 +209,7 @@ let instar (scene: Scene) (args: string list) : Outcome =
         use err = new StringWriter()
 
         let code =
-            CommandLine.runWith
-                { Rank = world; Mutate = mutate }
-                CancellationToken.None
-                repo
-                out
-                err
-                (Array.ofList args)
+            CommandLine.runWith { Rank = world; Mutate = mutate } scene.Interrupt repo out err (Array.ofList args)
 
         {
             Code = code
@@ -262,7 +266,7 @@ let ``rank --consent without a terminal sends, and keeps nothing`` () =
     Assert.Contains("Ranked 2 of 2", o.Out)
 
 [<Fact>]
-let ``each call's stdin is byte for byte its saved prompt, and the prompts are numbered in call order`` () =
+let ``each call's stdin is byte for byte its saved prompt, and each prompt is sent once`` () =
     withTempDir "instar-rank-out-" (fun outputs ->
         let o = instar scene (rank @ [ "--consent"; "--output"; outputs ])
 
@@ -274,10 +278,24 @@ let ``each call's stdin is byte for byte its saved prompt, and the prompts are n
         let sent = o.Seen |> List.filter (fun s -> s.Arguments <> [ "--version" ])
         Assert.Equal(2, sent.Length)
 
+        // Calls run 4 at a time, so they may start in any order: each prompt is sent once.
+        let saved =
+            [
+                for i in 1..2 ->
+                    File.ReadAllBytes(Path.Combine(prompts, $"{i:D4}.txt"))
+                    |> Convert.ToBase64String
+            ]
+            |> List.sort
+
+        let stdins =
+            sent
+            |> List.map (fun s -> UTF8Encoding(false).GetBytes s.Input |> Convert.ToBase64String)
+            |> List.sort
+
+        Assert.Equal<string list>(saved, stdins)
+
         sent
-        |> List.iteri (fun i s ->
-            let saved = File.ReadAllBytes(Path.Combine(prompts, $"{i + 1:D4}.txt"))
-            Assert.Equal<byte array>(saved, UTF8Encoding(false).GetBytes s.Input)
+        |> List.iter (fun s ->
             // The system prompt sent is the one saved.
             let systemPrompt =
                 s.Arguments
@@ -478,7 +496,7 @@ let ``the cap on calls limits the prompts written and sent`` () =
     let config = Some """{ "ai": { "maxCalls": 1 } }"""
     let o = instar { scene with Config = config } (rank @ [ "--consent" ])
     Assert.Equal(2, o.Seen.Length)
-    Assert.Contains("Not sent:  1 over the cap of 1 calls (ai.maxCalls)", o.Out)
+    Assert.Contains("Not sent:  1 over the cap of 1 calls (ai.maxCalls or --max-calls)", o.Out)
 
 [<Fact>]
 let ``ai.exclude: no code of the files it names goes out, and their survivors are listed as not sent`` () =

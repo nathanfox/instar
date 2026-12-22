@@ -118,6 +118,10 @@ type CommandLineSettings =
         /// What happens when a mutant's run goes silent: "stop", "ignore" or "check" (M2 decision D3; for checks). None: stop.
         Stalls: string option
         Verbose: bool
+        /// `--max-calls`: overrides `ai.maxCalls` (M4 decision D7).
+        MaxCalls: int option
+        /// `--max-cost-usd`: overrides `ai.maxCostUsd`.
+        MaxCostUsd: decimal option
     }
 
 let noCommandLineSettings =
@@ -140,6 +144,8 @@ let noCommandLineSettings =
         FreshTests = None
         Stalls = None
         Verbose = false
+        MaxCalls = None
+        MaxCostUsd = None
     }
 
 let defaultThresholds = { High = 80; Low = 60; Break = 0 }
@@ -285,8 +291,14 @@ let merge (workingDirectory: string) (configFile: string option) (file: FileSett
                         | None -> "claude"
                     Model = file.Ai.Model |> Option.defaultValue DefaultModel
                     Effort = file.Ai.Effort |> Option.defaultValue DefaultEffort
-                    MaxCalls = file.Ai.MaxCalls |> Option.defaultValue DefaultMaxCalls
-                    MaxCostUsd = file.Ai.MaxCostUsd |> Option.defaultValue defaultMaxCostUsd
+                    MaxCalls =
+                        cli.MaxCalls
+                        |> Option.orElse file.Ai.MaxCalls
+                        |> Option.defaultValue DefaultMaxCalls
+                    MaxCostUsd =
+                        cli.MaxCostUsd
+                        |> Option.orElse file.Ai.MaxCostUsd
+                        |> Option.defaultValue defaultMaxCostUsd
                     Exclude = file.Ai.Exclude |> Option.defaultValue [] |> patterns fileBase
                 }
         }
@@ -343,6 +355,14 @@ let merge (workingDirectory: string) (configFile: string option) (file: FileSett
                     $"--sample-class must be warm, warmWide or fresh, not {c}"
             if not cli.SampleClasses.IsEmpty && cli.SamplePerClass.IsNone then
                 "--sample-class only applies with --sample-per-class"
+            // As instar.json's ai.maxCalls and ai.maxCostUsd allow.
+            match cli.MaxCalls with
+            | Some n when n < 1 || n > 100000 -> $"--max-calls must be from 1 to 100000, not {n}"
+            | _ -> ()
+            match cli.MaxCostUsd with
+            | Some d when d <= 0m || d > 1000m ->
+                $"--max-cost-usd must be a number of US dollars above 0 and at most 1000, not {d}"
+            | _ -> ()
         ]
 
     if List.isEmpty problems then

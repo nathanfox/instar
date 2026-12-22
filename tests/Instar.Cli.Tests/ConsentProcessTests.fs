@@ -232,8 +232,8 @@ let private kept (box: Box) =
         }
     |> Result.defaultWith failwith
 
-/// The fake was checked once and asked once per survivor; each call's stdin is its saved prompt, byte for byte, and
-/// its working folder was empty and is gone.
+/// The fake was checked once and asked once per survivor; each saved prompt is one call's stdin, byte for byte, and
+/// each call's working folder was empty and is gone.
 let private sent (box: Box) (survivors: int) =
     let versions, calls = started box
     Assert.Equal(1, versions.Length)
@@ -245,10 +245,24 @@ let private sent (box: Box) (survivors: int) =
         |> Array.last
         |> fun folder -> Path.Combine(folder, "prompts")
 
+    // Calls run 4 at a time, so they may start in any order: each saved prompt is one call's stdin.
+    let saved =
+        [
+            for i in 1..survivors ->
+                File.ReadAllBytes(Path.Combine(prompts, $"{i:D4}.txt"))
+                |> Convert.ToBase64String
+        ]
+        |> List.sort
+
+    let stdins =
+        calls
+        |> List.map (fun call -> File.ReadAllBytes(Path.Combine(call, "stdin")) |> Convert.ToBase64String)
+        |> List.sort
+
+    Assert.Equal<string list>(saved, stdins)
+
     calls
-    |> List.iteri (fun i call ->
-        let saved = File.ReadAllBytes(Path.Combine(prompts, $"{i + 1:D4}.txt"))
-        Assert.Equal<byte array>(saved, File.ReadAllBytes(Path.Combine(call, "stdin")))
+    |> List.iter (fun call ->
         Assert.Equal("", File.ReadAllText(Path.Combine(call, "listing")))
         Assert.False(Directory.Exists(File.ReadAllText(Path.Combine(call, "cwd")).TrimEnd '\n'))
         Assert.True(File.Exists(Path.Combine(call, "ended"))))

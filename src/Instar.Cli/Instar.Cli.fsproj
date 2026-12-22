@@ -16,6 +16,8 @@
     <Compile Include="Follow.fs" />
     <Compile Include="Paths.fs" />
     <Compile Include="Run.fs" />
+    <Compile Include="RankPrompt.fs" />
+    <Compile Include="RankOutput.fs" />
     <Compile Include="Rank.fs" />
     <Compile Include="CommandLine.fs" />
     <Compile Include="Program.fs" />

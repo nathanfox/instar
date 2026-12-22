@@ -2,9 +2,9 @@
 /// sent and to which command, and consent, which every path that sends goes through. No process of the provider is
 /// started before consent is given, not even its `--version`: until then the command is only looked up on PATH.
 ///
-/// Two parts are seams that M4's T5 fills in: the prompt (`minimalPrompt`: the file and the change; T5 adds D4's test
-/// excerpts, `statusReason` and limits) and what follows consent (`judgeAll`: one call per survivor in report order;
-/// T5 adds D5's output, D7's order and 4 calls at a time).
+/// After consent (D5 and D7): cached verdicts first, then the rest in report order up to the caps, 4 calls at a time,
+/// each call's ceiling the smaller of $0.50 and what is left of the cost cap; then `ranking.json`, the console's order
+/// and the HTML copies (RankOutput). The prompts are D4's (RankPrompt).
 module Instar.Cli.Rank
 
 open System
@@ -12,6 +12,7 @@ open System.Globalization
 open System.IO
 open System.Text
 open System.Threading
+open System.Threading.Tasks
 open Instar.Ai
 open Instar.Ai.Provider
 open Instar.Config
@@ -20,6 +21,8 @@ open Instar.Report
 open Instar.Report.Model
 open Instar.Report.Read
 open Instar.Report.Combine
+open Instar.Cli.RankPrompt
+open Instar.Cli.RankOutput
 
 /// How ranking was asked for: `--dry-run`, `--consent`.
 type Options = { DryRun: bool; Consent: bool }
@@ -65,54 +68,25 @@ let perCallCeilingUsd = 0.50m
 /// Survivors failing in a row that stop the ranking (D3: a login that expired, a plan limit).
 let failuresInARow = 3
 
-// ---------------------------------------------------------------- the survivors
+/// Calls at once (D7).
+let callsAtOnce = 4
 
-/// A survivor of the combined reports.
-type Survivor =
+/// Verdicts already given to the same question (D6). M4's T6 makes it; until then nothing is cached.
+type Cache =
     {
-        File: CombinedFile
-        Mutant: CombinedMutant
-        /// The first report that has it.
-        Report: InputReport
-        /// Its id in that report.
-        Id: string
-        /// The file's full path: as the report gives it when absolute (Stryker.NET), else under the report's project
-        /// root (Instar), else under the working folder.
-        FullPath: string
+        /// The verdict for a system prompt and prompt, if one is kept.
+        Find: string -> string -> Answer option
+        /// Keeps a verdict.
+        Keep: string -> string -> Answer -> unit
     }
 
-let private fullPath (workingDirectory: string) (report: InputReport) (path: string) =
-    if Path.IsPathRooted path then
-        Path.GetFullPath path
-    else
-        Path.GetFullPath(Path.Combine(report.ProjectRoot |> Option.defaultValue workingDirectory, path))
+let noCache =
+    {
+        Find = fun _ _ -> None
+        Keep = fun _ _ _ -> ()
+    }
 
-let survivors (workingDirectory: string) (combined: Combined) =
-    Combine.survivors combined
-    |> List.map (fun (file, m) ->
-        let report, mutant = List.head m.From
-
-        {
-            File = file
-            Mutant = m
-            Report = report
-            Id = mutant.Id
-            FullPath = fullPath workingDirectory report file.Path
-        })
-
-/// A path as messages show it: relative to the working folder when under it (D5), with `/`.
-let shown (workingDirectory: string) (path: string) =
-    let relative = Path.GetRelativePath(workingDirectory, path)
-
-    if
-        relative = ".."
-        || relative.StartsWith("../")
-        || relative.StartsWith("..\\")
-        || Path.IsPathRooted relative
-    then
-        path.Replace('\\', '/')
-    else
-        relative.Replace('\\', '/')
+// ---------------------------------------------------------------- ai.exclude
 
 /// A file's path with the links in its folders resolved; as it is when its folder doesn't exist here.
 let private physicalFile (full: string) =
@@ -163,139 +137,19 @@ let isExcluded (settings: Settings) (full: string) (asGiven: string option) =
 
         candidates |> List.exists (Glob.isMatch Run.ignoreCase p.Pattern))
 
-// ---------------------------------------------------------------- the prompt (T5's seam)
-
-/// What one call sends.
-type Prompt =
-    {
-        SystemPrompt: string
-        /// Sent on stdin, as it stands.
-        Text: string
-        /// The full paths of the files whose code is in the prompt.
-        Files: string list
-    }
-
-/// Builds a survivor's prompt; `maySend` says whether a file's code may go into it (`ai.exclude`). Error: why the
-/// survivor can't be asked about.
-type Builder = (string -> bool) -> Survivor -> Result<Prompt, string>
-
-let private languageOf (language: string) =
-    match language.ToLowerInvariant() with
-    | "fsharp"
-    | "fs"
-    | "f#" -> Some SystemPrompt.FSharp
-    | "csharp"
-    | "cs"
-    | "c#" -> Some SystemPrompt.CSharp
-    | _ -> None
-
-/// A file's lines, without the empty one after its final line end.
-let private lines (text: string) =
-    let all = text.Replace("\r\n", "\n").Split('\n')
-
-    if all.Length > 1 && Array.last all = "" then
-        all[.. all.Length - 2]
-    else
-        all
-
-let private numbered (ls: string array) =
-    ls |> Array.mapi (fun i l -> sprintf "%4d  %s" (i + 1) l) |> String.concat "\n"
-
-/// Lines without their common indentation.
-let private dedent (ls: string array) =
-    let indent =
-        match ls |> Array.filter (fun l -> l.Trim() <> "") with
-        | [||] -> 0
-        | some -> some |> Array.map (fun l -> l.Length - l.TrimStart().Length) |> Array.min
-
-    ls
-    |> Array.map (fun l ->
-        if l.Length >= indent then
-            l.Substring indent
-        else
-            l.TrimStart())
-
-/// The path the prompt names a file by: relative to the report's project root, else to the repository's, else the
-/// file's name. Never a full path, which would carry the machine's folders and the user's name.
-let private promptPath (repository: string) (s: Survivor) =
-    let under (root: string) =
-        let relative = Path.GetRelativePath(root, s.FullPath)
-
-        if relative.StartsWith ".." || Path.IsPathRooted relative then
-            None
-        else
-            Some(relative.Replace('\\', '/'))
-
-    s.Report.ProjectRoot
-    |> Option.bind under
-    |> Option.orElse (under repository)
-    |> Option.defaultValue (Path.GetFileName s.FullPath)
-
-/// T4's prompt, the part of D4's that the dry run and consent need: the system prompt for the file's language, the
-/// file whole with line numbers, and the mutant's lines before and after. T5 makes it D4's (statusReason, the tests'
-/// names and excerpts, the 64 KB limit).
-let minimalPrompt (repository: string) : Builder =
-    fun maySend s ->
-        let m = s.Mutant
-        let start, finish = m.Key.Start, m.Key.End
-        let source = lines s.File.Source
-
-        match languageOf s.File.Language, m.Key.Replacement with
-        | None, _ -> Error $"its file is {s.File.Language}: Instar ranks F# and C#"
-        | _, None -> Error "the report gives no replacement for it"
-        | _ when not (maySend s.FullPath) -> Error "its file is in ai.exclude"
-        | _ when
-            start.Line < 1
-            || finish.Line > source.Length
-            || finish.Line < start.Line
-            || start.Column < 1
-            || start.Column - 1 > source[start.Line - 1].Length
-            ->
-            Error "its location is outside its file's source"
-        | Some language, Some replacement ->
-            let before = source[start.Line - 1 .. finish.Line - 1]
-            let prefix = source[start.Line - 1].Substring(0, start.Column - 1)
-            let last = source[finish.Line - 1]
-            let suffix = last.Substring(min last.Length (max 0 (finish.Column - 1)))
-            let after = lines (prefix + replacement + suffix)
-
-            let fence =
-                match language with
-                | SystemPrompt.FSharp -> "fsharp"
-                | SystemPrompt.CSharp -> "csharp"
-
-            let where =
-                if start.Line = finish.Line then
-                    $"line {start.Line}"
-                else
-                    $"lines {start.Line} to {finish.Line}"
-
-            let diff =
-                Array.append
-                    (dedent before |> Array.map (fun l -> "- " + l))
-                    (dedent after |> Array.map (fun l -> "+ " + l))
-                |> String.concat "\n"
-
-            Ok
-                {
-                    SystemPrompt = SystemPrompt.forLanguage language
-                    Text =
-                        $"Source file `{promptPath repository s}` (with line numbers):\n\n```{fence}\n{numbered source}\n```"
-                        + $"\n\nThe mutant ({m.Key.Mutator}) changes {where}:\n\n```diff\n{diff}\n```"
-                    Files = [ s.FullPath ]
-                }
-
 // ---------------------------------------------------------------- the plan
 
-/// One call to make.
+/// One call to make, or a verdict the cache has.
 type Call =
     {
-        /// From 1, in the order the calls are made.
+        /// From 1: cached verdicts first, then the calls in the order they start.
         Number: int
         Survivor: Survivor
         Prompt: Prompt
         /// Where its prompt is saved: the exact bytes sent on stdin.
         PromptFile: string
+        /// The verdict the cache has for this prompt: no call is made (D6, D7).
+        Cached: Answer option
     }
 
 /// A survivor not asked about, and why.
@@ -307,10 +161,15 @@ type Plan =
         Calls: Call list
         NotSent: NotSent list
         /// NoCoverage mutants: untested, not sent (D1).
-        NoCoverage: int
+        Untested: (CombinedFile * CombinedMutant) list
         /// `.instar/rank/<time>/`.
         Folder: string
     }
+
+module Plan =
+    /// The calls that go to the provider: those without a cached verdict.
+    let toSend (plan: Plan) =
+        plan.Calls |> List.filter (fun c -> c.Cached.IsNone)
 
 /// Claims `<output>/rank/<local time>/`: a second ranking in the same second gets the next suffix.
 let private claimFolder (output: string) (now: DateTime) =
@@ -329,9 +188,10 @@ let private claimFolder (output: string) (now: DateTime) =
 
 let private utf8 = UTF8Encoding(false)
 
-/// Plans the ranking and writes every prompt it would send to `<folder>/prompts/`: survivors whose files
-/// `ai.exclude` names, or that a prompt can't be made for, aren't sent; nor are those over `ai.maxCalls`.
-let plan (settings: Settings) (now: DateTime) (build: Builder) (combined: Combined) : Plan =
+/// Plans the ranking and writes every prompt it would send to `<folder>/prompts/` (D7): survivors whose files
+/// `ai.exclude` names, or that a prompt can't be made for, aren't sent. Cached verdicts come first and are free; the
+/// rest go in report order, up to `ai.maxCalls`.
+let plan (settings: Settings) (now: DateTime) (cache: Cache) (build: Builder) (combined: Combined) : Plan =
     let all = survivors settings.WorkingDirectory combined
     let maySend (file: string) = not (isExcluded settings file None)
 
@@ -348,7 +208,10 @@ let plan (settings: Settings) (now: DateTime) (build: Builder) (combined: Combin
 
     let sendable =
         built
-        |> List.choose (fun (s, r) -> r |> Result.toOption |> Option.map (fun p -> s, p))
+        |> List.choose (fun (s, r) ->
+            r
+            |> Result.toOption
+            |> Option.map (fun p -> s, p, cache.Find p.SystemPrompt p.Text))
 
     let unsendable =
         built
@@ -357,15 +220,18 @@ let plan (settings: Settings) (now: DateTime) (build: Builder) (combined: Combin
             | Error reason -> Some { Survivor = s; Reason = reason }
             | Ok _ -> None)
 
+    let cached = sendable |> List.filter (fun (_, _, c) -> c.IsSome)
+    let uncached = sendable |> List.filter (fun (_, _, c) -> c.IsNone)
+
     let within, over =
-        sendable |> List.splitAt (min settings.Ai.MaxCalls sendable.Length)
+        uncached |> List.splitAt (min settings.Ai.MaxCalls uncached.Length)
 
     let folder = claimFolder settings.Output now
     let prompts = Path.Combine(folder, "prompts")
 
     let calls =
-        within
-        |> List.mapi (fun i (s, p) ->
+        cached @ within
+        |> List.mapi (fun i (s, p, c) ->
             let file = Path.Combine(prompts, $"{i + 1:D4}.txt")
             File.WriteAllText(file, p.Text, utf8)
 
@@ -374,6 +240,7 @@ let plan (settings: Settings) (now: DateTime) (build: Builder) (combined: Combin
                 Survivor = s
                 Prompt = p
                 PromptFile = file
+                Cached = c
             })
 
     {
@@ -382,15 +249,12 @@ let plan (settings: Settings) (now: DateTime) (build: Builder) (combined: Combin
         NotSent =
             unsendable
             @ (over
-               |> List.map (fun (s, _) ->
+               |> List.map (fun (s, _, _) ->
                    {
                        Survivor = s
-                       Reason = $"over the cap of {settings.Ai.MaxCalls} calls (ai.maxCalls)"
+                       Reason = $"over the cap of {settings.Ai.MaxCalls} calls (ai.maxCalls or --max-calls)"
                    }))
-        NoCoverage =
-            Combine.mutants combined
-            |> List.filter (fun (_, m) -> m.Status = NoCoverage)
-            |> List.length
+        Untested = Combine.mutants combined |> List.filter (fun (_, m) -> m.Status = NoCoverage)
         Folder = folder
     }
 
@@ -453,7 +317,9 @@ let private commandLine (plan: Plan) (provider: Provider) (call: Call) =
 /// What would be sent and to which command, as printed before anything is (D2), and kept in `summary.txt`.
 let summary (settings: Settings) (provider: Provider) (located: Result<string, string>) (plan: Plan) =
     let here = shown settings.WorkingDirectory
-    let calls = plan.Calls
+    // Only what goes to the provider: a cached verdict sends nothing.
+    let calls = Plan.toSend plan
+    let cached = plan.Calls.Length - calls.Length
 
     let files =
         calls
@@ -474,11 +340,46 @@ let summary (settings: Settings) (provider: Provider) (located: Result<string, s
         |> List.countBy (fun n -> n.Reason)
         |> List.map (fun (reason, n) -> $"{count n} {reason}")
 
+    let untested =
+        if plan.Untested.IsEmpty then
+            ""
+        else
+            $"; {count plan.Untested.Length} without coverage, untested, aren't sent"
+
+    let expected =
+        let bytes =
+            calls
+            |> List.map (fun c ->
+                utf8.GetByteCount c.Prompt.Text
+                + utf8.GetByteCount c.Prompt.SystemPrompt
+                + utf8.GetByteCount Verdict.schema)
+
+        match Rates.forModel settings.Ai.Model with
+        | _ when calls.IsEmpty -> "nothing to pay for: no call is made"
+        | Some rate ->
+            let total = bytes |> List.sumBy (Rates.expectedCostUsd rate)
+
+            let capped =
+                if total > settings.Ai.MaxCostUsd then
+                    $", more than the cost cap, which stops the calls at {usd settings.Ai.MaxCostUsd}"
+                else
+                    ""
+
+            let perMillion (d: decimal) =
+                d.ToString("0.00##", CultureInfo.InvariantCulture)
+
+            // An estimate, to the cent.
+            let about =
+                if total < 0.005m then
+                    "less than $0.01"
+                else
+                    $"about {usd (Math.Round(total, 2))}"
+
+            $"{about} expected at {settings.Ai.Model}'s API rates (${perMillion rate.InputPerMillion} and ${perMillion rate.OutputPerMillion} per million tokens in and out), an estimate{capped}"
+        | None -> $"no rates known for {settings.Ai.Model}, so no estimate: the cost cap bounds it"
+
     [
-        $"""Survivors: {count (calls.Length + plan.NotSent.Length)} in {plural plan.Reports.Length "report"}{(if plan.NoCoverage > 0 then
-                                                                                                                  $"; {count plan.NoCoverage} without coverage, untested, aren't sent"
-                                                                                                              else
-                                                                                                                  "")}:"""
+        $"""Survivors: {count (plan.Calls.Length + plan.NotSent.Length)} in {plural plan.Reports.Length "report"}{untested}:"""
         // The reports' paths are as messages show them already.
         for r in plan.Reports do
             $"             {r.Path}"
@@ -488,7 +389,10 @@ let summary (settings: Settings) (provider: Provider) (located: Result<string, s
         | Error e, _ -> $"Command:   none found: {e}"
         $"           {provider.Description}"
         $"Model:     {settings.Ai.Model} at {settings.Ai.Effort} effort. The CLI may also use its provider's other models for its own work, with what it sends them not shown, so code may reach them too."
-        $"Calls:     {count calls.Length}, one per survivor (caps: {count settings.Ai.MaxCalls} calls and {usd settings.Ai.MaxCostUsd}, ai.maxCalls and ai.maxCostUsd; each call at most {usd perCallCeilingUsd})"
+        $"Calls:     {count calls.Length}, one per survivor (caps: {count settings.Ai.MaxCalls} calls and {usd settings.Ai.MaxCostUsd}, ai.maxCalls and ai.maxCostUsd or --max-calls and --max-cost-usd; each call at most {usd perCallCeilingUsd}; {callsAtOnce} at a time)"
+        if cached > 0 then
+            $"Cached:    {count cached} verdicts from the cache, which send nothing"
+        $"Cost:      {expected}"
         if not notSent.IsEmpty then
             $"""Not sent:  {String.Join("; ", notSent)}"""
         $"""Files:     {plural files.Length "file"} whose code goes out:"""
@@ -540,57 +444,322 @@ let private writeRecord
 
     File.WriteAllText(Path.Combine(plan.Folder, "prompts", "index.tsv"), String.concat "\n" index + "\n", utf8)
 
-// ---------------------------------------------------------------- after consent (T5's seam)
+// ---------------------------------------------------------------- after consent
 
-/// Asks the provider about each call in order (T4's step; T5 makes it D5's and D7's): each call's ceiling is the
-/// smaller of $0.50 and what is left of `ai.maxCostUsd`, what a killed call may have spent counts as spent, and three
-/// failures in a row stop it.
-let judgeAll (settings: Settings) (provider: Provider) (plan: Plan) (interrupt: CancellationToken) (out: TextWriter) =
+/// No call starts with less than this left of the cost cap: it would stop at its ceiling having spent it for nothing.
+let minimumCeilingUsd = 0.01m
+
+/// What the calls gave.
+type Judged =
+    {
+        /// Each call's outcome, by its number.
+        Outcomes: Map<int, Outcome>
+        /// Calls made to the provider: cached verdicts aren't.
+        Made: int
+        /// What the calls cost, as the provider reported it.
+        CostUsd: decimal
+        /// What calls killed while they ran may have spent besides: their ceilings (D3).
+        UnreportedUpToUsd: decimal
+        /// Calls that gave no verdict.
+        Failed: int
+        /// Why calls stopped before every one was made, if they did.
+        Stopped: string option
+        Interrupted: bool
+    }
+
+type private Running =
+    {
+        Call: Call
+        /// Its ceiling, held back from what is left until it ends.
+        Ceiling: decimal
+        Task: Task<Result<Answer, JudgeError>>
+    }
+
+type private State =
+    {
+        Waiting: Call list
+        Running: Running list
+        Spent: decimal
+        Unreported: decimal
+        InARow: int
+        Completed: int
+        Judged: Judged
+    }
+
+/// Asks the provider about each call without a cached verdict (D7): in their order, 4 at a time. Each call's ceiling
+/// is the smaller of $0.50 and what is left of the cost cap after what is spent, what killed calls may have spent, and
+/// the ceilings of the calls still running, so the calls together can't pass the cap. Three failures in a row (in the
+/// order calls end) stop new calls; those running end as they will. Ctrl+C cancels the calls running. The calls not
+/// made are listed with the reason.
+let judgeAll
+    (settings: Settings)
+    (provider: Provider)
+    (cache: Cache)
+    (plan: Plan)
+    (interrupt: CancellationToken)
+    (out: TextWriter)
+    : Judged =
     let here = shown settings.WorkingDirectory
+    let cap = settings.Ai.MaxCostUsd
     let total = plan.Calls.Length
 
     let place (s: Survivor) =
         $"{here s.FullPath}:{s.Mutant.Key.Start.Line} {s.Mutant.Key.Mutator}"
 
-    let rec go (calls: Call list) (spent: decimal) (inARow: int) (ranked: int) (failed: int) =
-        let left = settings.Ai.MaxCostUsd - spent
+    let progress (completed: int) (call: Call) (text: string) =
+        out.WriteLine $"[{completed}/{total}] {place call.Survivor}: {text}"
 
-        match calls with
-        | [] -> ranked, failed, 0, spent
-        | _ when inARow >= failuresInARow ->
-            out.WriteLine $"Stopped after {failuresInARow} failures in a row: the rest aren't ranked."
-            ranked, failed, calls.Length, spent
-        | _ when left <= 0m ->
-            out.WriteLine
-                $"The cost cap, {usd settings.Ai.MaxCostUsd} (ai.maxCostUsd), is spent: the rest aren't ranked."
+    let verdictText (a: Answer) =
+        let j = a.Judgement
+        $"{Verdict.name j.Verdict} {f2 j.Confidence}: {j.DistinguishingInput}"
 
-            ranked, failed, calls.Length, spent
-        | call :: rest ->
-            interrupt.ThrowIfCancellationRequested()
+    let start (call: Call) (ceiling: decimal) =
+        let request =
+            {
+                SystemPrompt = call.Prompt.SystemPrompt
+                Prompt = call.Prompt.Text
+                MaxCostUsd = ceiling
+            }
 
-            let request =
-                {
-                    SystemPrompt = call.Prompt.SystemPrompt
-                    Prompt = call.Prompt.Text
-                    MaxCostUsd = min perCallCeilingUsd left
+        {
+            Call = call
+            Ceiling = ceiling
+            // A thread of its own: the call blocks while the CLI runs.
+            Task =
+                Task.Factory.StartNew(
+                    (fun () -> provider.Judge request interrupt),
+                    CancellationToken.None,
+                    TaskCreationOptions.LongRunning,
+                    TaskScheduler.Default
+                )
+        }
+
+    let outcome (st: State) (number: int) (o: Outcome) =
+        { st.Judged with
+            Outcomes = st.Judged.Outcomes.Add(number, o)
+        }
+
+    let finish (st: State) (r: Running) =
+        let st =
+            { st with
+                Running = st.Running |> List.filter (fun x -> not (obj.ReferenceEquals(x.Task, r.Task)))
+                Completed = st.Completed + 1
+            }
+
+        let failed (st: State) (reason: string) (cost: decimal) (unreported: decimal) =
+            progress st.Completed r.Call $"not ranked: {reason}"
+
+            { st with
+                Spent = st.Spent + cost
+                Unreported = st.Unreported + unreported
+                InARow = st.InARow + 1
+                Judged =
+                    { outcome st r.Call.Number (NotRanked $"the call failed: {reason}") with
+                        Failed = st.Judged.Failed + 1
+                    }
+            }
+
+        match r.Task.Status with
+        | TaskStatus.RanToCompletion ->
+            match r.Task.Result with
+            | Ok answer ->
+                cache.Keep r.Call.Prompt.SystemPrompt r.Call.Prompt.Text answer
+                progress st.Completed r.Call (verdictText answer)
+
+                { st with
+                    Spent = st.Spent + answer.CostUsd
+                    InARow = 0
+                    Judged = outcome st r.Call.Number (Ranked(answer, false))
+                }
+            | Error e -> failed st (JudgeError.message e) e.CostUsd e.UnreportedUpToUsd
+        | _ ->
+            // Cancelled while it ran: what it spent is unknown, so its ceiling counts as spent (D3).
+            let interrupted () =
+                { st with
+                    Unreported = st.Unreported + r.Ceiling
+                    Judged =
+                        { outcome st r.Call.Number (NotRanked "interrupted") with
+                            Interrupted = true
+                        }
                 }
 
-            match provider.Judge request interrupt with
-            | Ok answer ->
-                let j = answer.Judgement
+            match r.Task.Exception with
+            | null -> interrupted ()
+            | e when e.InnerExceptions |> Seq.forall (fun x -> x :? OperationCanceledException) -> interrupted ()
+            // Not foreseen: the call may have run, so its ceiling counts as spent.
+            | e -> failed st $"it failed unexpectedly: {e.InnerException.Message}" 0m r.Ceiling
 
-                out.WriteLine
-                    $"[{call.Number}/{total}] {place call.Survivor}: {Verdict.name j.Verdict} {j.Confidence:F2}: {j.DistinguishingInput}"
+    let rec loop (st: State) =
+        let left =
+            cap - st.Spent - st.Unreported - (st.Running |> List.sumBy (fun r -> r.Ceiling))
 
-                go rest (spent + answer.CostUsd) 0 (ranked + 1) failed
-            | Error e ->
-                out.WriteLine $"[{call.Number}/{total}] {place call.Survivor}: not ranked: {JudgeError.message e}"
-                go rest (spent + e.CostUsd + e.UnreportedUpToUsd) (inARow + 1) ranked (failed + 1)
+        let stopping =
+            st.Judged.Stopped.IsSome
+            || st.Judged.Interrupted
+            || interrupt.IsCancellationRequested
 
-    let ranked, failed, stopped, spent = go plan.Calls 0m 0 0 0
+        match st.Waiting with
+        | _ :: _ when not stopping && st.InARow >= failuresInARow ->
+            loop
+                { st with
+                    Judged =
+                        { st.Judged with
+                            Stopped = Some $"the ranking stopped after {failuresInARow} calls failed in a row"
+                        }
+                }
+        | call :: rest when not stopping && st.Running.Length < callsAtOnce && left >= minimumCeilingUsd ->
+            loop
+                { st with
+                    Waiting = rest
+                    Running = st.Running @ [ start call (min perCallCeilingUsd left) ]
+                    Judged =
+                        { st.Judged with
+                            Made = st.Judged.Made + 1
+                        }
+                }
+        | _ :: _ when not stopping && st.Running.IsEmpty ->
+            loop
+                { st with
+                    Judged =
+                        { st.Judged with
+                            Stopped = Some $"over the cost cap of {usd cap} (ai.maxCostUsd or --max-cost-usd)"
+                        }
+                }
+        | _ when not st.Running.IsEmpty ->
+            let ended =
+                Task.WaitAny(st.Running |> List.map (fun r -> r.Task :> Task) |> Array.ofList)
+
+            loop (finish st st.Running[ended])
+        | waiting ->
+            let interrupted = st.Judged.Interrupted || interrupt.IsCancellationRequested
+
+            let reason =
+                match st.Judged.Stopped with
+                | _ when interrupted -> "not asked: the ranking was interrupted"
+                | Some stopped when stopped.StartsWith "over" -> stopped
+                | Some stopped -> $"not asked: {stopped}"
+                | None -> "not asked"
+
+            { st.Judged with
+                Outcomes =
+                    waiting
+                    |> List.fold (fun (o: Map<int, Outcome>) c -> o.Add(c.Number, NotRanked reason)) st.Judged.Outcomes
+                CostUsd = st.Spent
+                UnreportedUpToUsd = st.Unreported
+                Interrupted = interrupted
+            }
+
+    // Cached verdicts first: free, and no call (D7).
+    let fromCache =
+        plan.Calls
+        |> List.choose (fun c -> c.Cached |> Option.map (fun a -> c.Number, Ranked(a, true)))
+        |> Map.ofList
+
+    loop
+        {
+            Waiting = Plan.toSend plan
+            Running = []
+            Spent = 0m
+            Unreported = 0m
+            InARow = 0
+            Completed = fromCache.Count
+            Judged =
+                {
+                    Outcomes = fromCache
+                    Made = 0
+                    CostUsd = 0m
+                    UnreportedUpToUsd = 0m
+                    Failed = 0
+                    Stopped = None
+                    Interrupted = false
+                }
+        }
+
+/// The ranking's record, for its output: every survivor of the plan, in report order, with its outcome.
+let record
+    (settings: Settings)
+    (provider: Provider)
+    (command: string option)
+    (cliVersion: string option)
+    (started: DateTime)
+    (texts: Map<string, string>)
+    (plan: Plan)
+    (judged: Judged)
+    : Record =
+    let relative (file: string) =
+        Path.GetRelativePath(plan.Folder, file).Replace('\\', '/')
+
+    let entries =
+        [
+            for c in plan.Calls ->
+                {
+                    Survivor = c.Survivor
+                    PromptFile = Some(relative c.PromptFile)
+                    Outcome = judged.Outcomes.TryFind c.Number |> Option.defaultValue (NotRanked "not asked")
+                }
+            for n in plan.NotSent ->
+                {
+                    Survivor = n.Survivor
+                    PromptFile = None
+                    Outcome = NotRanked n.Reason
+                }
+        ]
+        |> List.sortBy (fun e ->
+            let k = e.Survivor.Mutant.Key
+            shown settings.WorkingDirectory e.Survivor.FullPath, k.Start.Line, k.Start.Column, k.Mutator)
+
+    {
+        Folder = plan.Folder
+        Started = started
+        WorkingDirectory = settings.WorkingDirectory
+        Provider = provider.Name
+        Command = command
+        CliVersion = cliVersion
+        Model = settings.Ai.Model
+        Effort = settings.Ai.Effort
+        MaxCalls = settings.Ai.MaxCalls
+        MaxCostUsd = settings.Ai.MaxCostUsd
+        PerCallUsd = perCallCeilingUsd
+        Reports = plan.Reports |> List.map (fun r -> r, texts[r.Path])
+        Entries = entries
+        Untested = plan.Untested
+        Calls = judged.Made
+        CostUsd = judged.CostUsd
+        UnreportedUpToUsd = judged.UnreportedUpToUsd
+        Stopped = judged.Stopped
+    }
+
+/// Writes the ranking's output and prints the order and the totals.
+let report (settings: Settings) (record: Record) (out: TextWriter) =
+    RankOutput.write record
+    let here = shown settings.WorkingDirectory
+    out.WriteLine ""
+
+    for line in consoleLines record do
+        out.WriteLine line
+
+    let ranked =
+        record.Entries
+        |> List.filter (fun e ->
+            match e.Outcome with
+            | Ranked _ -> true
+            | NotRanked _ -> false)
+        |> List.length
+
+    let unreported =
+        if record.UnreportedUpToUsd > 0m then
+            $", and up to {usdShown record.UnreportedUpToUsd} more that calls killed while they ran may have spent"
+        else
+            ""
+
+    let calls = plural record.Calls "call"
+    out.WriteLine ""
 
     out.WriteLine
-        $"Ranked {count ranked} of {count total}; {count (failed + stopped)} not ranked; {usd (Math.Round(spent, 4))} spent, as the provider reported."
+        $"Ranked {count ranked} of {count record.Entries.Length}; {count (record.Entries.Length - ranked)} not ranked; {usdShown record.CostUsd} spent in {calls}, as the provider reported{unreported}."
+
+    out.WriteLine
+        $"""Advice only: no report was changed. The order is in {here (Path.Combine(record.Folder, "ranking.json"))}, and the reports with each survivor's verdict in {here (Path.Combine(record.Folder, "html"))}/."""
 
 // ---------------------------------------------------------------- the commands
 
@@ -598,6 +767,8 @@ let judgeAll (settings: Settings) (provider: Provider) (plan: Plan) (interrupt: 
 type Ended =
     /// Ranked, or a dry run.
     | Done
+    /// Ranked, but some calls gave no verdict: listed as not ranked, with the reason.
+    | Partial
     /// Nothing was sent, for want of consent: the reason, printed already.
     | Refused
     /// It couldn't start: the problems.
@@ -683,11 +854,17 @@ let reportsFor (settings: Settings) (names: string list) : Result<string list, s
 let private combined (settings: Settings) (reports: string list) =
     let here = shown settings.WorkingDirectory
 
+    // Each report's text is kept for its HTML copy, so the copy is of the report as it was read.
     let read =
         reports
         |> List.map (fun path ->
-            Read.readFile path
-            |> Result.map (fun (r: InputReport) -> { r with Path = here r.Path })
+            (try
+                Ok(File.ReadAllText path)
+             with
+             | :? IOException as e -> Error(CannotRead(path, e.Message))
+             | :? UnauthorizedAccessException as e -> Error(CannotRead(path, e.Message)))
+            |> Result.bind (fun text -> Read.parse path text |> Result.map (fun r -> r, text))
+            |> Result.map (fun (r: InputReport, text) -> { r with Path = here r.Path }, text)
             |> Result.mapError ReadError.message)
 
     match
@@ -698,7 +875,10 @@ let private combined (settings: Settings) (reports: string list) =
             | Ok _ -> None)
     with
     | [] ->
-        Combine.combine (read |> List.choose Result.toOption)
+        let read = read |> List.choose Result.toOption
+
+        Combine.combine (read |> List.map fst)
+        |> Result.map (fun c -> c, read |> List.map (fun (r, text) -> r.Path, text) |> Map.ofList)
         |> Result.mapError (fun e -> [ CombineError.message e ])
     | problems -> Error problems
 
@@ -734,9 +914,14 @@ let private executeUnguarded
     | Ok _ ->
         match combined settings reports with
         | Error problems -> Failed problems
-        | Ok combined ->
+        | Ok(combined, texts) ->
             let repository = Consent.repositoryRoot settings.WorkingDirectory
-            let plan = plan settings (world.Now()) (minimalPrompt repository) combined
+            let started = world.Now()
+            // T6 makes the cache; until then every verdict is asked for.
+            let cache = noCache
+
+            let plan =
+                plan settings started cache (builder (naming repository combined)) combined
             // A PATH lookup only: nothing is started yet.
             let located = claude.Locate()
             let lines, more = summary settings claude located plan
@@ -756,8 +941,18 @@ let private executeUnguarded
             if options.DryRun then
                 out.WriteLine "Dry run: nothing was sent."
                 Done
-            elif plan.Calls.IsEmpty then
+            elif (Plan.toSend plan).IsEmpty then
                 out.WriteLine "Nothing to send."
+
+                // Every survivor is still listed: cached, or not ranked with the reason.
+                if not (plan.Calls.IsEmpty && plan.NotSent.IsEmpty) then
+                    let judged = judgeAll settings claude cache plan interrupt out
+
+                    report
+                        settings
+                        (record settings claude (Result.toOption located) None started texts plan judged)
+                        out
+
                 Done
             else
                 match located with
@@ -790,11 +985,24 @@ let private executeUnguarded
                         | Ok available ->
                             out.WriteLine $"Sending to {available.Command} ({available.Version})."
 
-                            try
-                                judgeAll settings claude plan interrupt out
-                                Done
-                            with :? OperationCanceledException ->
-                                Interrupted
+                            let judged = judgeAll settings claude cache plan interrupt out
+
+                            report
+                                settings
+                                (record
+                                    settings
+                                    claude
+                                    (Some command)
+                                    (Some available.Version)
+                                    started
+                                    texts
+                                    plan
+                                    judged)
+                                out
+
+                            if judged.Interrupted then Interrupted
+                            elif judged.Failed > 0 then Partial
+                            else Done
 
                     match Consent.decide asked kept with
                     | Consent.DryRun -> Done
@@ -868,7 +1076,8 @@ let withdraw (world: World) (settings: Settings) (out: TextWriter) (err: TextWri
 
         ExitCode.Success
 
-/// `instar rank [<report>...]`: its exit code. Without consent nothing is sent and it exits 4 (cannot run).
+/// `instar rank [<report>...]`: its exit code. Without consent nothing is sent and it exits 4 (cannot run); so it does
+/// when a call gives no verdict, after listing its survivor as not ranked. Survivors over a cap aren't failures.
 let rank
     (world: World)
     (settings: Settings)
@@ -889,6 +1098,11 @@ let rank
     | Ok reports ->
         match execute world settings options (fun _ -> true) reports interrupt out with
         | Done -> ExitCode.Success
+        | Partial ->
+            err.WriteLine
+                "ERROR: some calls gave no verdict: their survivors are listed as not ranked, with the reason."
+
+            ExitCode.CannotRun
         | Refused -> ExitCode.CannotRun
         | Failed problems -> failed problems
         | Interrupted ->
@@ -946,6 +1160,7 @@ let afterRun
                  Failed [ $"ranking failed unexpectedly: {e.Message}" ])
         with
         | Done
+        | Partial
         | Refused
         | Interrupted -> ()
         | Failed problems ->

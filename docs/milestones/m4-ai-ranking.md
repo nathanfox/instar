@@ -697,6 +697,220 @@ The second review found that report globs skipped dot folders, `.instar` among t
 - **T9 (README):** what a terminal means here, where consent is kept, and that `--consent` is for this run only.
 - **Windows:** the process tests skip, so `%APPDATA%` and the question there are untested until CI returns.
 
+## T5's results
+
+Ranking and its output (D1, D4, D5, D7), in the two seams T4 left. The code:
+
+- `src/Instar.Cli/RankPrompt.fs`: the survivors and D4's prompt builder, in place of T4's `minimalPrompt`.
+- `src/Instar.Cli/RankOutput.fs`: the order, `ranking.json`, the console and the HTML copies.
+- `src/Instar.Cli/Rank.fs`: the plan, with a seam for T6's cache, the expected cost, and the calls after consent, in
+  place of T4's `judgeAll`.
+- `src/Instar.Ai/Rates.fs`: the models' API rates, for the expected cost.
+- `src/Instar.Report/Html.fs`: `pageWith`, the viewer's page for a report's JSON as it stands.
+- `--max-calls` and `--max-cost-usd` on `rank`, and on `run` with `--rank`. They override `ai.maxCalls` and
+  `ai.maxCostUsd`, with the same ranges.
+
+**What a prompt holds** (prompt version 1, recorded with each verdict beside the system prompt's version 1):
+
+- The survivor's file whole, with line numbers, from the report's `source`. Over 64 KB, the mutant's lines with 200
+  lines either side, saying so and giving the file's size.
+- The change as its lines before and after, and the mutator.
+- How it ran: the report's `statusReason`.
+- The covering tests' names, the first 50, with how many there are.
+- Excerpts of those tests, up to 16 KB, in test order:
+  - C#: each covering test's source at its location, from `testFiles` in every report where the mutant survived.
+  - F#: found in the covering test projects' `<Compile>` sources by each test's name, 4 lines either side, then by the
+    binding's mentions, the files already shown first. The test projects are looked for under the report's project
+    root, then under the repository's root, for a report from CI or another checkout.
+  - When not even the first window fits, its first lines that do. The review found that one test over 16 KB on its
+    own dropped every excerpt.
+- What is missing, said in the prompt: no test reaching the code, no excerpt found, excerpts cut at 16 KB, test files
+  left out for `ai.exclude`.
+
+Test files that `ai.exclude` names are left out of the excerpts. Every file a prompt carries, test files included, is
+in `Prompt.Files`, so the plan's check that no prompt carries an excluded file covers them too.
+
+**How files are named** (T4's question): relative to the repository's root when the file is under it. Otherwise as an
+Instar report names it, relative to its project root. Otherwise relative to the folder that all the input reports'
+absolute paths share, unless that folder is the file system's root or holds the user's home. Failing all of those, by
+the file's name.
+
+- The repository's root, not a Stryker.NET report's project root. That root is the mutated project's folder, and the
+  test files aren't under it: the excerpts would have been named `../../tests/...`.
+- For the C# fixtures, whose root is rewritten to `/work/instar`, the prompts name `src/EdgeCases.Core/Async.cs` and
+  `tests/EdgeCases.Tests.NUnit/AsyncTests.cs`. No prompt holds a full path.
+
+**Against T1's prompts:**
+
+- The product's builder was run on the 100 acceptance survivors, with T1's rebuilt test sources, by a one-off script
+  that sends nothing and isn't kept. 90 of its prompts are T1's byte for byte.
+- The other 10 differ by one blank line. T1's excerpts counted the empty string after a test file's last line end as a
+  line; the product's don't.
+- The C# benchmark's prompts are T1's, but for the benchmark's comment stripping. That is D4's internal option for
+  T8's evaluation, not built in T5.
+
+**The order and the caps (D7):**
+
+- **Cached verdicts first,** free and outside the call cap, then the rest in report order: path as shown, then line,
+  column and mutator. The cache is a seam (`Rank.Cache`, empty until T6).
+- **The call cap** cuts the uncached in report order. The rest are listed as "over the cap of N calls (ai.maxCalls or
+  --max-calls)", and get no prompt file.
+- **4 calls at a time,** each on a thread of its own.
+- **Each call's ceiling** is the smaller of $0.50 and what is left. What is left is the cap, less what is spent, what
+  killed or cancelled calls may have spent (their ceilings, D3), and the ceilings of the calls still running. Read
+  literally, "what is left" would let 4 calls start at $0.50 each with $0.60 left. Holding back the running calls'
+  ceilings means the calls together can't pass the cap.
+- **No call starts with less than $0.01 left:** it would stop at its ceiling, having spent it for nothing. Once the cap
+  is reached, the rest are listed as "over the cost cap of $X (ai.maxCostUsd or --max-cost-usd)", so a later ranking
+  can carry on through the cache.
+- **Three failures in a row,** in the order calls end, stop new calls. The calls already running end as they will, so
+  at 4 at a time up to 6 fail before the ranking stops. The rest: "not asked: the ranking stopped after 3 calls
+  failed in a row".
+- **Ctrl+C** cancels the calls running and writes the output so far, and `rank` exits 130. The calls cancelled count
+  their ceilings as possibly spent; the rest: "not asked: the ranking was interrupted".
+- **The expected cost** is in the plan printed before any call, and in `summary.txt`: "about $X expected at the
+  model's API rates (in and out per million tokens), an estimate". It says so when the estimate passes the cost cap,
+  and an unknown model gets "no rates known".
+  - Each call is estimated as the bytes sent at 3.5 a token, plus 2,300 tokens the CLI adds of its own. That input is
+    counted twice, since the CLI writes it to the one-hour prompt cache at twice the input rate (T3's smoke call's
+    cost matches that), plus 1,000 tokens of output.
+  - The smoke calls below cost about a third less than estimated: the CLI's own part is read from the cache.
+- **Costs are shown rounded** to four places, since the CLI reports a binary float (T3), and the estimate to the cent.
+
+**Exit codes:**
+
+- `rank` exits 0 when every call made gave a verdict. Survivors over a cap or in `ai.exclude` aren't failures.
+- It exits 4 when a call gave no verdict, after listing its survivor as not ranked with the error, and saying "some
+  calls gave no verdict" on stderr. That includes a ranking stopped by three failures in a row.
+- It exits 130 when interrupted.
+- `run --rank` keeps the run's exit code whatever ranking does (criterion 6).
+
+**`ranking.json`** (format version 1), in `.instar/rank/<time>/` beside the prompts:
+
+- For the ranking:
+  - when it started, the two prompt versions and the caps;
+  - the provider: its name, the command's full path, the CLI's version, the model and the effort;
+  - the counts of survivors, ranked and not ranked;
+  - the calls made, the cost reported, what killed calls may have spent besides, and why calls stopped early, if
+    they did;
+  - each report, with its HTML copy.
+- `order`: each ranked survivor in the order, with:
+  - its rank, report, file, mutant id, location, mutator, original and replacement;
+  - the verdict, confidence, probability of a gap, distinguishing input and reason;
+  - the model that answered, and every model the CLI reported with its tokens and cost (for the pilot);
+  - the two prompt versions, whether it was cached, the prompt file, the cost, the attempts and the time.
+- `notRanked`: the same fields for the survivor, the reason, and the prompt file if one was written.
+- `untested`: the NoCoverage mutants, listed apart (D1).
+
+**The console**, after a progress line for each call as it ends:
+
+- "Likely real gaps (n), the most likely first", then "Likely equivalent (n), the least sure first", numbered on.
+- Each entry is ``file:line mutator: `before` -> `after`: verdict confidence``, then its distinguishing input.
+- "Not ranked (n)", each with its reason, then the untested counted.
+- The totals ("Ranked 5 of 23; 18 not ranked; $0.0954 spent in 6 calls, as the provider reported"), that no report
+  was changed, and where the output is.
+
+**The HTML copies:**
+
+- One for each input report, in `html/<report's name>.html`, numbered when names repeat: the report's JSON as read,
+  with each survivor's `description` set to the advice.
+- The advice gives the rank, the verdict and confidence, the probability of a gap, the model, the distinguishing input
+  and the reason, then the report's own description.
+- It is set in every report that has the mutant, whatever its status there. In the C# fixtures a combined survivor is
+  NoCoverage in some reports.
+- Nothing else in the JSON changes, and it is escaped for the page. Each copy of the C# fixtures is about 400 KB.
+
+**The dry run over the C# fixtures** plans exactly the 21 combined survivors (RankTests, and by hand). That is 21
+calls, 28 files (12 source and 16 test files) and 73,116 bytes, about $0.49 expected at Sonnet's rates. T4's 12 files
+and 59,999 bytes had no test excerpts.
+
+**Criterion 6,** as tested over the C# fixtures with `--max-calls 5`:
+
+- Every survivor of the inputs is in `ranking.json`, ranked or not ranked with the reason (21 = 5 + 16), and the
+  untested mutant apart.
+- The seven reports' bytes are unchanged.
+- Each HTML copy has the same mutants and statuses as its report; only descriptions are added.
+- `run --rank` keeps the run's exit code when every call fails.
+
+**The smoke calls** (2026-12-22, after the owner's go-ahead): 9 calls, Claude Sonnet 5.5 at medium effort, CLI
+2.1.319, benchmark code only.
+
+- **F# benchmark,** the first 6 survivors in report order (`--max-calls 6 --max-cost-usd 0.40`), on the reports of
+  that day's `scripts/benchmark.sh`. The calls ran 4 at a time, one attempt each, 2.8 to 6.4 s, for $0.0954 (estimated
+  $0.15). 5 verdicts, all agreeing with the "for any input" truth:
+  - `Arithmetic.fs:14` not_equivalent at 0.95 (`clamp 5 3 5`) and `:15` equivalent at 0.97;
+  - `Collections.fs:21` not_equivalent at 0.97;
+  - `Expressions.fs:20` not_equivalent at 0.99 and `:38` equivalent at 0.98.
+- **One answer refused by T3's model check:** `Collections.fs:5`, "the CLI reports claude-haiku-5-5,
+  claude-sonnet-5-5, not claude-sonnet-5-5, the model asked for". The check wants the model asked for to have the most
+  output, and here the CLI's own Haiku had more. A wrong model isn't tried again, so the survivor wasn't ranked and
+  `rank` exited 4. T3 flagged this for the pilot (see below).
+- **C# fixtures,** the first 3 (`--max-calls 3 --max-cost-usd 0.20`): 5.2 to 7.7 s, for $0.0502 (estimated $0.07). 3
+  verdicts, all agreeing with the "for any input" truth:
+  - `Arithmetic.cs:18` not_equivalent at 0.95 (`Arithmetic.Clamp(5, 3, 5)`) and `:19` equivalent at 0.99;
+  - `Async.cs:11` not_equivalent at 0.70: without the yield, the task completes synchronously.
+- **In all,** $0.1456 for 9 calls. The prompts carried the benchmark's comments, which state the answers. So these
+  calls check the path from report to output, not the ranking's quality, which T8 measures with the comments stripped.
+- **Tokens:**
+  - Sonnet's input arrives as cache writes (2,019 to 3,980 tokens), plus 755 read from the cache: the CLI's own part,
+    cached across calls.
+  - The CLI's Haiku read 2,244 to 3,452 tokens a call and wrote 25 to 355; Sonnet wrote 206 to 725.
+
+**The tests:** 39 new, run in the full `dotnet test` (835, all passing):
+
+- `RankPromptTests` (17) cover what a prompt holds, for F# and C#:
+  - the 64 KB limit and its window, the first 50 names, and the 16 KB cut, an oversized first test included;
+  - excerpts by name before the binding's, and a test project not on this machine;
+  - `ai.exclude` on test files and on the survivor's own file;
+  - the naming rules, home and root included;
+  - the C# fixtures' prompts, report order, and the rates.
+- `RankingTests` (22 cases) cover, through `CommandLine.runWith`:
+  - the order over 15 verdicts with ties, and the console's lines;
+  - 4 calls at a time;
+  - the ceilings and costs never passing the cap, and the rest listed over it;
+  - a call killed at its time limit, three failures in a row, one failed call, and `run --rank` with every call
+    failing;
+  - Ctrl+C;
+  - the caps on the command line, and their usage errors;
+  - the expected cost;
+  - criterion 6, `ranking.json`'s fields, and the HTML copy's escaping;
+  - no output from a dry run, and everything excluded.
+- **A check that the tests catch faults:** dropping the running calls' ceilings from what is left, or running 5 at a
+  time, failed 3 `RankingTests`.
+- **T4's tests changed on purpose:**
+  - `RankTests`' "the prompts are numbered in call order" (now "each prompt is sent once") and `ConsentProcessTests`'
+    `sent`: calls run 4 at a time, so the i-th call no longer matches the i-th prompt file. Each saved prompt is now
+    matched to exactly one call's stdin, byte for byte.
+  - `RankTests`' call-cap message now ends "(ai.maxCalls or --max-calls)".
+  - The in-process harness's recorder takes a lock, since calls come from 4 threads, and a test can set its answers
+    and Ctrl+C.
+  - `scripts/test-install.sh` is unchanged and passes.
+
+**The review** (medium) found two bugs, each fixed with a test:
+
+- Ctrl+C didn't count the cancelled calls' ceilings, so `ranking.json` could under-report what was spent.
+- A first test window over 16 KB on its own dropped every excerpt, and the prompt then said none was found.
+
+**At the task's end** (criterion 7, SDK 10):
+
+- `scripts/benchmark.sh`: EdgeCases 91.75% (279 of 297 correct, no false kills or survivors) and EdgeCasesPaket 3
+  of 5, as at M6's close. The installed tool's consent checks pass.
+- The full `dotnet test`: 835 passed, none failed or skipped.
+- `tools/poc-parity` on edgecases and edgecasespaket: the same sites and generated files.
+
+**For later tasks:**
+
+- **The owner, before the pilot:** T3's model check refused 1 of the 9 smoke answers, because the CLI's own Haiku
+  wrote more than Sonnet. In the 8 that passed, Haiku wrote up to 86% as much as Sonnet, so it will recur, and three
+  in a row would stop a ranking. A rule that held on every smoke call is "the model asked for is the one that read the
+  prompt": it alone has cache-write tokens (Sonnet 2,019 to 3,980, Haiku 0). That changes T3's settled check.
+- **T6:** the cache goes in `Rank.Cache`, which finds and keeps a verdict by system prompt and prompt. The key adds
+  the command, model and effort (D6). The plan already puts cached verdicts first, free and outside the call cap.
+  With every verdict cached nothing is sent, and the gate isn't reached; T6 should confirm that is right.
+- **T8:** the benchmark's comment stripping and leak check (D4's internal option) are T8's to add to the builder. The
+  pilot's measured tokens replace the estimate's constants in `Rates.fs`.
+- **T9 (README):** the exit codes, `ranking.json`, the HTML copies and the caps' options.
+
 ## Facts checked on 2026-12-21
 
 - **PoC 4's results** (`poc/ai-judge/results/20261207-180259/score.md` and `calls.jsonl`): AUC against "any input"

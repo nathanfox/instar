@@ -9,5 +9,6 @@
     <Compile Include="Command.fs" />
     <Compile Include="Claude.fs" />
     <Compile Include="Consent.fs" />
+    <Compile Include="Rates.fs" />
   </ItemGroup>
 </Project>

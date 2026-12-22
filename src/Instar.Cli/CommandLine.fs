@@ -33,6 +33,8 @@ type RunArguments =
     | [<Unique>] Rank
     | [<Unique>] Dry_Run
     | [<Unique>] Consent
+    | [<Unique>] Max_Calls of count: int
+    | [<Unique>] Max_Cost_Usd of usd: decimal
 
     interface IArgParserTemplate with
         member this.Usage =
@@ -42,6 +44,9 @@ type RunArguments =
             | Dry_Run -> "with --rank: write the prompts and say what would be sent, and send nothing."
             | Consent ->
                 "with --rank: send without asking, this time only. Without a terminal, only this gives consent."
+            | Max_Calls _ -> "with --rank: the most calls the ranking makes. Overrides \"ai.maxCalls\" (default: 100)."
+            | Max_Cost_Usd _ ->
+                "with --rank: the most the ranking may cost, in US dollars at the provider's reported rates. Overrides \"ai.maxCostUsd\" (default: 5)."
             | Project _ -> "mutate only these projects: a path or glob; repeat for more. Overrides \"mutate\"."
             | Mutate _ ->
                 "mutate only these projects (.fsproj) or source files: a path or glob; repeat for more. Overrides \"mutate\"."
@@ -109,6 +114,8 @@ type RankArguments =
     | [<Unique>] Dry_Run
     | [<Unique>] Consent
     | [<Unique>] Withdraw_Consent
+    | [<Unique>] Max_Calls of count: int
+    | [<Unique>] Max_Cost_Usd of usd: decimal
 
     interface IArgParserTemplate with
         member this.Usage =
@@ -122,6 +129,10 @@ type RankArguments =
             | Consent ->
                 "send without asking, this time only. Without a terminal, only this gives consent; on one, the first ranking of a repository asks."
             | Withdraw_Consent -> "remove the consent kept for this repository, and do nothing else."
+            | Max_Calls _ ->
+                "the most calls this ranking makes; the rest are listed as not ranked. Overrides \"ai.maxCalls\" (default: 100)."
+            | Max_Cost_Usd _ ->
+                "the most this ranking may cost, in US dollars at the provider's reported rates; the rest are listed as not ranked. Overrides \"ai.maxCostUsd\" (default: 5)."
 
 /// What Argu parses. Each command is a subcommand; M1+ give them options of their own.
 [<RequireQualifiedAccess; HelpFlags("--help", "-h")>]
@@ -201,6 +212,8 @@ let private runSettings (r: ParseResults<RunArguments>) : CommandLineSettings =
         FreshTests = r.TryGetResult RunArguments.Fresh_Tests
         Stalls = r.TryGetResult RunArguments.Stalls
         Verbose = r.Contains RunArguments.Verbose
+        MaxCalls = r.TryGetResult RunArguments.Max_Calls
+        MaxCostUsd = r.TryGetResult RunArguments.Max_Cost_Usd
     }
 
 let private estimateSettings (r: ParseResults<EstimateArguments>) : CommandLineSettings =
@@ -229,8 +242,16 @@ let parse (argv: string array) : ParseOutcome =
             let dryRun = r.Contains RunArguments.Dry_Run
             let consent = r.Contains RunArguments.Consent
 
-            if (dryRun || consent) && not ranked then
-                let option = if dryRun then "--dry-run" else "--consent"
+            let capped =
+                r.Contains RunArguments.Max_Calls || r.Contains RunArguments.Max_Cost_Usd
+
+            if (dryRun || consent || capped) && not ranked then
+                let option =
+                    if dryRun then "--dry-run"
+                    elif consent then "--consent"
+                    elif r.Contains RunArguments.Max_Calls then "--max-calls"
+                    else "--max-cost-usd"
+
                 Invalid($"ERROR: {option} applies only with --rank.\n" + parser.PrintUsage())
             elif dryRun && consent then
                 Invalid
@@ -254,9 +275,12 @@ let parse (argv: string array) : ParseOutcome =
             let withdraw = r.Contains RankArguments.Withdraw_Consent
             let reports = r.GetResults RankArguments.Reports |> List.concat
 
-            if withdraw && (dryRun || consent || not reports.IsEmpty) then
+            let capped =
+                r.Contains RankArguments.Max_Calls || r.Contains RankArguments.Max_Cost_Usd
+
+            if withdraw && (dryRun || consent || capped || not reports.IsEmpty) then
                 Invalid
-                    $"ERROR: --withdraw-consent does nothing else: give it without reports, --dry-run or --consent.\n{parser.PrintUsage()}"
+                    $"ERROR: --withdraw-consent does nothing else: give it without reports, --dry-run, --consent or caps.\n{parser.PrintUsage()}"
             elif dryRun && consent then
                 Invalid
                     $"ERROR: --dry-run and --consent can't be combined: a dry run sends nothing.\n{parser.PrintUsage()}"
@@ -268,6 +292,8 @@ let parse (argv: string array) : ParseOutcome =
                                 { noCommandLineSettings with
                                     Config = r.TryGetResult RankArguments.Config
                                     Output = r.TryGetResult RankArguments.Output
+                                    MaxCalls = r.TryGetResult RankArguments.Max_Calls
+                                    MaxCostUsd = r.TryGetResult RankArguments.Max_Cost_Usd
                                 }
                             Reports = reports
                             Options =
