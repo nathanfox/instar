@@ -5,8 +5,8 @@ An *instar* is each stage between an insect's moults: the same creature in a cha
 A side project exploring mechanisms for a mutation testing framework: F# first, ideally
 "universal" across .NET languages and possibly beyond.
 
-Status: building v0.1. M0, the foundations, M1, the F# engine as a product, M2, cost control, and M6, new mutators, are
-done; M4, AI survivor ranking, is next ([milestones](docs/milestones/)). The proofs of concept are in `poc/<name>/`, their synthesis in
+Status: building v0.1. M0, the foundations, M1, the F# engine as a product, M2, cost control, M6, new mutators, and M4,
+AI survivor ranking, are done; M5, hardening and the release, is next ([milestones](docs/milestones/)). The proofs of concept are in `poc/<name>/`, their synthesis in
 [docs/synthesis.md](docs/synthesis.md), and the product plan in [docs/product-plan.md](docs/product-plan.md). The
 original ideas are in [docs/brainstorm.md](docs/brainstorm.md).
 
@@ -169,7 +169,135 @@ supported yet.
 
 **Not yet:** a full run of a large suite still takes one to two and a half hours on a 16-vCPU machine (FSharpLint's
 2,895 mutants 138 min, FSharpx.Collections' 4,396 93 min): `instar estimate` says beforehand, and `--budget` and Ctrl+C keep the verdicts
-so far. No AI survivor ranking yet (M4), for Instar's survivors and those in Stryker.NET's reports for C#.
+so far.
+
+## Ranking survivors with AI
+
+`instar rank` asks a model about each surviving mutant: is it a real gap in the tests, or equivalent to the original,
+so that no test could ever fail on it? You get one list, F# and C#, likely real gaps first, each with a reason and an
+input that would tell the two apart. It's advice: no survivor is hidden, no status changes, and the reports are left
+as they are. It's off until you ask for it, and no code leaves your machine without your consent.
+
+```sh
+instar rank                     # the last run's report
+instar rank --dry-run           # what would be sent, sent nowhere
+instar run --rank               # mutate, then rank the run's survivors
+instar rank .instar/runs/*/mutation-report.json "StrykerOutput/**/mutation-report.json"
+```
+
+Reports are paths or globs; with none, the last run's report is ranked. A glob also searches dot folders, but never
+the ranking's own files.
+
+**Consent** belongs to you, for this repository and this command. The first time, on a terminal, `instar rank` prints
+what it would send and to which command, then asks. A yes is kept in your configuration folder, never in the
+repository:
+- macOS: `~/Library/Application Support/Instar/consent.json`;
+- Linux: `$XDG_CONFIG_HOME/instar` or `~/.config/instar`;
+- Windows: `%APPDATA%\Instar`.
+
+Another command, or `claude` found somewhere else on PATH, asks again. Without a terminal (standard input and output
+both one), as in CI or `instar rank | tee`, only `--consent` gives consent, for that run only, and nothing is kept.
+`instar rank --withdraw-consent` removes what was kept. `instar.json` can't give consent: a key that tries is an
+error. Until there is consent, nothing of the provider runs, not even its `--version`.
+
+**What is sent, and to which command:** one call per survivor, to the `claude` CLI (Claude Code), with
+`claude -p --model <id> --effort <level> --output-format stream-json --verbose --json-schema <schema>
+--system-prompt <prompt> --tools "" --strict-mcp-config --setting-sources "" --no-session-persistence
+--max-budget-usd <ceiling>`. Those flags can't be changed. Each call runs in an empty folder made for it and deleted
+after, with no tools, MCP servers, settings files or saved session. The prompt goes on stdin. It holds:
+- the survivor's source file whole, with line numbers and its comments (past 64 KB, the 200 lines either side);
+- the change, as its lines before and after, and the mutator;
+- how the mutant ran;
+- the names of the first 50 tests that reach it, and excerpts of those tests, up to 16 KB. C# excerpts come from the
+  report's test files. F# excerpts come from your test projects' sources, found by the tests' names.
+
+The CLI may also use its provider's other models for its own work, and what it sends them isn't shown. An answer that
+didn't come from the model asked for is refused.
+
+**The dry run** (`--dry-run`) sends nothing and asks nothing. It writes every prompt to `.instar/rank/<time>/prompts/`,
+as the exact bytes a call would send, beside `summary.txt`, `command-line.txt` and `schema.json`. It prints the
+command, the model, the calls and caps, the expected cost, the files whose code would go out, and the bytes. A real
+ranking prints and writes the same before anything is sent.
+
+**Settings** go in `instar.json`'s `ai` object:
+- `command`: default `claude`. A path with a folder in it is relative to `instar.json`.
+- `model`: a full model id, default `claude-sonnet-5-5`.
+- `effort`: `low` to `max`, default `medium`.
+- `maxCalls`: default 100.
+- `maxCostUsd`: default 5.
+- `exclude`: files whose code is never sent, as paths or globs relative to `instar.json`. A path without wildcards
+  names a file or a folder, and everything under it.
+
+`--max-calls` and `--max-cost-usd` override the caps for one ranking. Each call may cost at most $0.50, and 4 run at
+a time. No call starts that could take the ranking past its cost cap. Three failures in a row stop the ranking.
+Survivors left over are listed as not ranked, with the reason.
+
+```json
+{ "ai": { "model": "claude-sonnet-5-5", "maxCostUsd": 2, "exclude": [ "src/Secrets", "**/Generated/**" ] } }
+```
+
+**What you get:** the console lists the survivors in order. Likely real gaps come first, by the probability of a gap,
+then likely equivalents, then those not ranked. Each shows its file and line, the mutator, the change, the verdict,
+the confidence and the distinguishing input. In `.instar/rank/<time>/` there are two more outputs:
+- `ranking.json`, a versioned format. For each survivor it has the report, file, location, change, verdict,
+  confidence, input, reason, model, prompt file and cost. For the ranking, the command, CLI version, combined counts,
+  calls, cost, and the survivors not ranked with their reasons.
+- `html/`, a copy of each report's page with each survivor's verdict and reason in its details.
+
+Mutants without coverage are listed as untested and never sent.
+
+**The cache:** a verdict is kept in `.instar/cache/rank.jsonl` and reused when exactly the same question would be
+asked again. The key is a SHA-256 of what is sent, with the provider, the command as configured, the model, the
+effort and the prompts' versions. A change to the survivor's file or to a test excerpted asks again. `--no-cache`
+asks again and keeps the new answers; deleting the file clears the cache. CI can keep `.instar/cache` between runs.
+When every verdict is cached, nothing is started and no consent is needed.
+
+**Exit codes** of `instar rank`:
+- 0: ranked, or a dry run. Survivors over a cap are listed as not ranked;
+- 2: the command line or configuration is invalid;
+- 4: no consent without a terminal, the command not found, a report that can't be read or combined, or files that
+  can't be written. Also when a call gave no verdict: the rest are ranked and written;
+- 130: interrupted, with what was ranked written.
+
+`run --rank` keeps the run's own exit code, whatever ranking does.
+
+**Which model:** the default, Claude Sonnet 5.5, was chosen by M4's evaluation
+([results](docs/milestones/m4-ai-ranking.md#t8s-results)). It's the cheapest model that met both bars:
+- on the F# benchmark (AUC 0.95, and 0.9 precision on "equivalent"), Sonnet scored AUC 0.99, with "equivalent" right
+  91% of the time;
+- on 100 surviving mutants of four open-source F# repositories, audited by hand (AUC 0.85, precision 0.8), it scored
+  AUC 0.99, with "equivalent" right 89% of the time. It found 79% of the equivalents.
+
+Claude Haiku 5.5 costs about a tenth as much, but its "equivalent" was right only 65% of the time on those 100.
+Claude Opus 5.5 was right every time, at about four times Sonnet's cost. A wrong "equivalent" is the costly mistake,
+since it buries a real gap: hence ordering, never hiding.
+
+**Cost and time** at medium effort, at API rates: Sonnet about $0.03 a survivor in real code (prompts of 20 to
+70 KB) and about $0.01 in small files; Opus about $0.12 and $0.03; Haiku under half a cent. A ranking repeated within
+the hour costs about a quarter, as the CLI reads its prompt cache. On a subscription login the calls count against
+the plan's limits instead. A call takes 3 to 10 s, 4 at a time. The plan printed before any call gives the expected
+cost.
+
+**Stryker.NET's reports** for C#: run Stryker.NET with `--reporter json` and name its
+`StrykerOutput/<time>/reports/mutation-report.json`, beside Instar's reports for a mixed solution. Stryker.NET run
+once per test project puts every mutant of the library in each report. Instar combines reports of the same files
+by mutant:
+- detected in any is detected, so a mutant one test project kills isn't ranked;
+- else survived in any is survived.
+
+Name one Stryker.NET run's reports: reports from different runs of the same code may not fit together. Reports that
+don't fit together are refused, naming both. That's a file whose source differs between them, a mutant
+one has and the other lacks (another Stryker.NET version or mutator settings), or a compile error or ignored mutant
+in one that has another status in the other.
+
+**Supported releases:** Instar reads reports of schema versions 1 (`"1.3"` included) and 2, which every Stryker.NET
+release has written, and refuses others, naming the report (exit 4). Tested on the C# benchmark:
+- 5.2.0 and 5.1.0, every test project;
+- 4.9.0, the oldest release that runs on .NET 10 SDK projects, with the MSTest project. 4.0.0 to 4.8.1 crash reading
+  them, so they're untested.
+
+Schema `"1"` (Stryker.NET 3.x) is tested on a hand-written report. A nightly CI job checks the latest release once CI
+runs again.
 
 ## Licence
 

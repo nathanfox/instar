@@ -1,9 +1,10 @@
 # M4: AI survivor ranking
 
 - **Date:** 2026-12-21
-- **Status:** decisions D1–D9, the exit criteria and the review levels settled 2026-12-21, every recommendation
-  accepted; D10 settled as option A after the pilot, 2026-12-23 ([D10](#d10-the-evaluation)), with T8's calls
-  approved up to $45
+- **Status:** done 2026-12-23: exit criteria 1 and 3 to 7 met, 2 measured, the default model Sonnet 5.5
+  ([Results](#results)). Decisions D1–D9, the exit criteria and the review levels settled 2026-12-21, every
+  recommendation accepted; D10 settled as option A after the pilot, 2026-12-23 ([D10](#d10-the-evaluation)), with
+  T8's calls approved up to $45
 - **Parent:** [product plan §5](../product-plan.md#5-milestones), milestone M4 (size M),
   [§7](../product-plan.md#7-ai-survivor-ranking) (AI survivor ranking) and [§8](../product-plan.md#8-strykernet-reports)
   (Stryker.NET reports)
@@ -1584,6 +1585,110 @@ With stripping turned off, 2 tests failed; with the leak check off, 1.
   `claude-opus-5-5` $4/$20, Fable 5.2 `claude-fable-5-2` $8/$40, per million tokens in and out.
 - **Code:** `src/Instar.Ai/Placeholder.fs` and `tests/Instar.Ai.Tests/SmokeTests.fs` only; `instar rank` parses as a
   command planned for M4 (`src/Instar.Cli/CommandLine.fs`).
+
+## Results
+
+M4 closed 2026-12-23. Exit criteria, checked at T9 (SDK 10, macOS) on the evidence of each task:
+
+| # | Criterion | Result | Evidence |
+|---|---|---|---|
+| 1 | The benchmark's bar: Sonnet on the F# benchmark, 3 runs pooled, AUC ≥ 0.95 against "any input", precision on "equivalent" ≥ 0.9, no planted gap called equivalent | **Met** | [T8](#t8s-results): AUC 0.99 (0.97 to 1.00), precision 0.91 (21 of 23), no planted gap called equivalent, every survivor ranked. Stable on 22 of 23: `EdgeCases#269` (`equiv-given`: equivalent on sorted input only) was called equivalent in 2 runs of 3, the only wrong "equivalent" |
+| 2 | Real code measured: on the 100 audited survivors, each model's AUC with its interval, precision and recall, every real gap called equivalent, equivalents in the last 20; the default by D10's rule | **Measured; default Sonnet 5.5** | [T8](#t8s-results): Haiku AUC 0.96 (0.92 to 0.99), precision 0.65, recall 0.81, 18 wrong calls on 7 survivors; Sonnet 0.99 (0.97 to 1.00), 0.89, 0.79, 4 wrong calls on 3 survivors at 0.60 to 0.78, 13 to 14 of the 14 equivalents in the last 20; Opus 1.00, 1.00, 0.93, none wrong, 14 of 14. Sonnet is the cheapest that meets D10's rule, so the stop for the owner wasn't needed |
+| 3 | C# through Stryker.NET's reports: the seven 5.2.0 reports combine to 267 and exactly the 21 survivors are ranked; quality recorded; the schema 1, oldest schema 2 and 5.2.0 fixtures read; other schema versions and differing sources refused, naming the reports | **Met** | [T8](#t8s-results): every one of the 7 C# runs combined 267 mutants and ranked exactly the 21 (Sonnet AUC 1.00, precision 1.00, no bar). [T2](#t2s-results): the reader and combining tests (schema 1, 4.9.0 and 5.2.0 read; unknown versions, differing sources, missing keys and mixed CompileError refused with both reports named). [T7](#t7s-results): the latest release (5.2.0) and 5.1.0 read, combine and rank the same |
+| 4 | Consent tested: nothing reaches the provider without it, on every command path, with and without a terminal; instar.json can't give it; the dry run writes the exact prompts | **Met** | [T4](#t4s-results): every path in `RankTests` with a machine recording every process, and in `ConsentProcessTests` with the fake `claude` first on PATH, on a pseudo-terminal and without one; nothing of the provider starts before consent, not even `--version`; consent keys in instar.json refused; each call's stdin is its saved prompt, byte for byte. A gate made to send without a terminal failed 3 unit and 2 process tests. [T6](#t6s-results): with every verdict cached nothing is started, and that's the only case consent isn't needed. The installed tool is checked by `scripts/test-install.sh` |
+| 5 | Isolation tested: an empty folder made and deleted for each call, the fixed flags, stdin byte for byte the saved prompt; a missing CLI, a failing call and output that isn't the expected JSON handled | **Met** | [T3](#t3s-results): 15 process tests with the fake CLI (the folder empty, under the temporary folder, gone after; the arguments exactly the fixed ones; stdin the prompt's UTF-8 for CR LF, non-ASCII, quotes, `$(...)` and 320 KB; each failure path), and 51 unit tests of the provider's logic. [After T5](#the-providers-model-check-after-t5): the stream and the model check, on a real stream as a fixture. The pilot's 45 and T8's 1,008 real calls all went through it |
+| 6 | Advisory only: every survivor in the output, ranked or not ranked with the reason; no report changes; ranking never changes `run`'s exit code | **Met** | [T5](#t5s-results): criterion 6's test over the C# fixtures with `--max-calls 5` (21 = 5 ranked + 16 not ranked, with reasons; every report's SHA-256 unchanged); `run --rank` keeps the run's exit code for every outcome of the run and of ranking, every call failing included |
+| 7 | Nothing lost elsewhere: `scripts/benchmark.sh`, the full `dotnet test` and `tools/poc-parity` as at M6's close (SDK 10) | **Met** | At T9's end: EdgeCases 177 of 177 sites, 279 of 297 correct, no false kills or survivors, 91.75%; EdgeCasesPaket 3 of 5 (60%), as at M6's close; the full `dotnet test` 888 passed; `tools/poc-parity` the same sites and generated files on both suites |
+
+**What M4 built:**
+
+- `instar rank` and `instar run --rank`: consent (D2), the dry run, the prompt (D4), the output (D5), the cache (D6) and
+  the caps (D7).
+- One reader for Instar's and Stryker.NET's reports, and the combining of several reports of one library (D8).
+- The provider, the `claude` CLI with PoC 4's isolation (D3).
+- The evaluation, with its sets, pilot, driver and scorer, and the nightly check of Stryker.NET's latest release
+  (D9).
+- The milestone's real calls, all after the owner's go-ahead: about 60 smoke and pilot calls, and T8's 1,008, for
+  about $27 in all at API rates ($24.41 of it T8's, against the $45 approved).
+
+**The closing review** (medium, over all of M4's code since 30b26e6: about 15,000 lines of src, tests, scripts and
+tools, fixtures and data left out) found five problems. Each is fixed with a test:
+
+- **`ai.exclude` with a folder's name excluded nothing.** `src/Secrets` matched only a file of that name, so the code
+  under it would have been sent. A path without wildcards now names a file or a folder, and everything under it,
+  with or without a final `/`. The schema's description says so. Tested with seven entries.
+- **An answer written whole before a call was killed at its time limit was lost,** and the call's whole ceiling
+  counted as spent. That would happen if the CLI printed its result and then hung (on shutdown, say). Now such a
+  call gives its verdict, at the cost the CLI reported. Anything less, such as a result that's an error, another
+  model's answer or a stream cut short, is still a failed call of unknown cost, not tried again, as T3 settled.
+- **A report glob took the ranking's own files:** `**/*.json` matched `.instar/rank/` and `.instar/cache/`. A glob now
+  leaves out the files a ranking wrote: those in a ranking's folder (`<output>/rank/<time>/`, known by its
+  `summary.txt`) and the cache (`<output>/cache/rank.jsonl`). A file there named on its own is read as given, and
+  Instar's runs' reports under `<output>/runs/` are found as before.
+- **`evaluate.sh`'s spending guard left out `unreportedUpToUsd`,** the ceilings of calls stopped before they said what
+  they cost. It now adds them. In T8 there were none, so its $24.41 stands.
+- **`score.fsx` scored only the survivors a run ranked,** so a model could pass by failing on the hard ones. Survivors
+  not ranked now fail criterion 1 and D10's rule, and the table counts them. In T8 every survivor was ranked, so no
+  result changes.
+
+The review of those fixes (medium) found three more:
+
+- **`ai.exclude` naming its own folder** (`.`, `./` or the folder's full path) still excluded nothing: the pattern is
+  empty once made relative. It now excludes everything in it, with three more test cases.
+- **The glob's filter compared paths as written,** so an output folder reached by another spelling (`/tmp` and
+  `/private/tmp` on macOS) wasn't recognised. The paths are now compared with their links resolved. That's checked by
+  hand on macOS: with the output folder spelled either way, `.instar/**/*.json` finds the one report. The build
+  without the filter fails on the ranking's `schema.json`.
+- **The evaluation's guard now counts a killed call's ceiling as spent,** which could stop an evaluation early. That's
+  the intent, as D7 counts it in the product, since the owner's approval is a ceiling. The script's comment now says
+  so.
+
+A last review of the final diff (medium) found two:
+
+- **The glob's filter left out whole `rank/` and `cache/` folders,** so with `--output .` a user's own reports in
+  folders of those names were dropped. It now leaves out only what a ranking wrote, as above. Tested with `--output .`
+  and reports in `cache/` and `rank/` folders.
+- **`ai.exclude: ["."]` also excludes a report's files outside the configuration's folder** (`../lib/A.fs`), through
+  the path tails T4 added for reports from another checkout. That's kept: it errs towards not sending, T4's policy
+  for `ai.exclude` ("matching more is the safe side").
+
+**Docs:**
+
+- **The README:** a section on ranking. It covers consent and where it's kept, what is sent and to which command, the
+  dry run, the `ai` settings and caps, the output, the cache, the exit codes, the model and its measured figures,
+  cost and time, Stryker.NET's reports and the supported range. The status line now says M4 is done.
+- **The product plan:** §5's milestone list, and §7 and §8 as built (§7's cache key as D6 settled it, and the default
+  model).
+
+### To M5 and later
+
+- **Windows is untested for ranking:**
+  - the process tests and `test-install.sh`'s ranking checks skip there, as the fake `claude` is a POSIX script;
+  - the consent store's `%APPDATA%` folder and the question on a Windows terminal haven't run;
+  - npm's `claude.cmd` is refused, and the message says to point `ai.command` at `claude.exe`.
+
+  M5's acceptance on three systems needs a fake that runs on Windows.
+- **CI:**
+  - the `stryker-latest` job's first run is the first night after the schedule returns. A full run is estimated at 5
+    to 10 Linux minutes, a quiet night at about 1;
+  - the rank and consent tests have run on macOS only.
+- **`instar doctor`** (M5) could check the provider: whether `ai.command` is found, and its version. It needs no
+  consent, as it sends nothing.
+- **`exclude` and `--mutate`** (M1's, for mutation) still match a plain path only as a whole file, where `ai.exclude`
+  now also names a folder. Making them alike is M5's call. Nothing is sent either way.
+- **Costs:**
+  - Haiku's are understated by `Rates.fs`, as the CLI's own Haiku bills under the same name (about 1.6 times the
+    estimate in the pilot). Per-model constants would fix it;
+  - a ranking repeated within an hour costs about a quarter, from the CLI's prompt cache, which the estimate doesn't
+    know.
+- **Large rankings:** a report of 1,000 survivors (FSharpLint's full run) would cost about $30 with Sonnet, past the
+  default $5 cap. The rest are listed as not ranked, and a later ranking continues from the cache. `run --rank` ranks
+  the run's own scope, by default the changed code, which is the usual case.
+- **The cache file only grows,** by 1 to 2 KB an answer. Deleting it clears it.
+- **Measured on F# real code only:** the C# side's quality was measured on the benchmark's 21 synthetic survivors, not
+  on real C# code.
+- **The benchmark's comment stripping is PoC 4's rule,** comment lines only. One trailing comment reaches one F#
+  benchmark prompt ([T8](#t8s-results)).
 
 ## Progress
 

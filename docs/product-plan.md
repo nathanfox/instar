@@ -125,7 +125,7 @@ out of M1 (M1 decision D1) so that M1 stays a port: any verdict change against t
 then a bug, not a new mutator's effect.
 
 Each milestone gets its own document in [`milestones/`](milestones/) with its decisions, tasks and progress:
-[M0](milestones/m0-foundations.md) (done 2026-12-10), [M1](milestones/m1-fsharp-engine.md) (done 2026-12-12), [M2](milestones/m2-cost-control.md) (done 2026-12-18), [M3](milestones/m3-stryker-merge.md) (proposed and dropped 2026-12-18; its facts serve M4), [M6](milestones/m6-mutators.md) (done 2026-12-21), [M4](milestones/m4-ai-ranking.md) (proposed 2026-12-21; D1–D9 and the exit criteria settled the same day, D10 after a pilot).
+[M0](milestones/m0-foundations.md) (done 2026-12-10), [M1](milestones/m1-fsharp-engine.md) (done 2026-12-12), [M2](milestones/m2-cost-control.md) (done 2026-12-18), [M3](milestones/m3-stryker-merge.md) (proposed and dropped 2026-12-18; its facts serve M4), [M6](milestones/m6-mutators.md) (done 2026-12-21), [M4](milestones/m4-ai-ranking.md) (done 2026-12-23).
 
 ## 6. Engine work
 
@@ -223,19 +223,31 @@ Common migration traps to document: MTP's generated entry point and `RootNamespa
 
 ## 7. AI survivor ranking
 
+*As built in M4 (done 2026-12-23; [M4](milestones/m4-ai-ranking.md)):* `instar rank` and `instar run --rank`.
+
 - **Providers:** a record of functions (not an F# interface), with one implementation in v0.1: the user's agent
-  CLI. The command is configurable; the default is `claude -p` with PoC 4's isolation flags (empty working folder,
-  no tools, no MCP, no settings files, no session persistence, a fixed system prompt). An API-key provider can
-  follow as another value of the same record type.
-- **Consent:** off by default. Enabling it shows exactly what is sent (the source file, the mutant as before/after,
-  excerpts of the covering tests) and to which command. No code leaves the machine otherwise.
+  CLI. The command is configurable (`ai.command`); the default is `claude -p` with PoC 4's isolation, which no
+  setting changes: an empty folder made for each call and deleted after, no tools, no MCP servers, no settings
+  files, no saved session, a fixed system prompt, the prompt on stdin. The CLI's stream is read so that only an
+  answer from the model asked for counts. An API-key provider can follow as another value of the same record type.
+- **Consent:** off by default, and the person's, per repository and command, kept in their configuration folder,
+  never in the repository: a question on a terminal, or `--consent` for one run without one (CI). `instar.json` can't
+  give it, and nothing of the provider runs before it. The dry run writes every prompt and shows exactly what is sent
+  (the source file, the mutant as before/after, how it ran, the covering tests' names and excerpts) and to which
+  command; `ai.exclude` names files whose code is never sent. No code leaves the machine otherwise.
 - **Prompt and output:** as PoC 4: a verdict (likely gap or likely equivalent), a confidence, a distinguishing input,
-  and a reason. Comments are kept for real users (PoC 4 stripped them only to stop the benchmark leaking answers).
-- **Advisory only:** survivors are ordered, never removed. The report shows the verdict, the reason, and the model
-  and prompt used.
-- **Caching:** keyed by a stable mutant fingerprint (file, enclosing member, mutator, original text) plus the
-  model, so re-runs don't re-ask about unchanged code.
-- **Cost guard:** a configurable cap on calls per run; ranking runs after mutation, so it never slows the engine.
+  and a reason. Comments are kept for real users; only M4's evaluation of the benchmark strips them, through an
+  internal option, as PoC 4 did to stop the benchmark leaking answers.
+- **Advisory only:** survivors are ordered, never removed, and no report changes. `ranking.json` and an HTML copy of
+  each report show the verdict, the reason, and the model and prompt used.
+- **Caching:** keyed by a hash of exactly what is sent (the system prompt, the prompt with the file and the tests'
+  excerpts, the schema), with the provider, the command, the model, the effort and the prompts' versions (M4 D6).
+  Unchanged code isn't asked again; any change to the file or the tests excerpted is.
+- **Cost guard:** caps on calls (100) and cost ($5) per ranking, $0.50 a call, the expected cost printed before any
+  call; ranking runs after mutation, so it never slows the engine.
+- **The default model:** Claude Sonnet 5.5, by M4's evaluation (D10): the cheapest model with AUC ≥ 0.85 and
+  precision on "equivalent" ≥ 0.8 on 100 audited survivors of real code (0.99 and 0.89), besides the benchmark's bar.
+  Haiku 5.5's precision was 0.65.
 - **For C# survivors:** the same prompt, built from the Stryker.NET report's source and covering tests.
 
 ## 8. Stryker.NET reports
@@ -253,9 +265,10 @@ to M4. The [M3 document](milestones/m3-stryker-merge.md) keeps the facts and the
   projects), so a mutant one test project kills isn't ranked as a survivor; a file whose source differs between them is
   refused.
 - **Version policy:** Instar depends on the report schema, not on a Stryker.NET release: users run whichever they like.
-  Test against a hand-written schema 1 report, the oldest release that writes schema 2, the pinned one, and the current
-  one in CI; reject unknown schema versions with a clear message; allow every optional field to be absent; keep fields
-  Instar doesn't know.
+  Test against a hand-written schema 1 report, the oldest release that writes schema 2 and runs on the benchmark
+  (4.9.0; 4.0.0 to 4.8.1 crash on SDK 10's projects), the pinned one (5.2.0), and the current one in CI (a nightly job,
+  `bench/stryker-latest.sh`, from when CI runs again); reject unknown schema versions with a clear message; allow every
+  optional field to be absent; ignore fields Instar doesn't know (a ranking never rewrites a report). Built in M4.
 - **Not in v0.1:** one merged report, HTML view or score; launching Stryker.NET; reconciling configuration between the
   two tools.
 - **Third-party notice:** the HTML view bundles `mutation-testing-elements` (Apache-2.0); its licence and notice
