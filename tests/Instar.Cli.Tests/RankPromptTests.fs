@@ -499,7 +499,29 @@ let ``a benchmark prompt that still holds a leak word isn't built, and names the
         | Error e -> Assert.Equal("the benchmark's text contains 'gap' (PoC 4's leak check)", e)
 
         // The option alone runs the check.
-        promptWith builder dir r |> ok |> ignore)
+        promptWith builder dir r |> ok |> ignore
+
+        // Anything the prompt carries but its closing question: here, how the mutant ran.
+        let ran =
+            fsharpRepository dir twoTests
+            |> fun r ->
+                { r with
+                    Files =
+                        r.Files
+                        |> Map.map (fun _ f ->
+                            { f with
+                                Mutants =
+                                    f.Mutants
+                                    |> List.map (fun m ->
+                                        { m with
+                                            StatusReason = Some "it survived"
+                                        })
+                            })
+                }
+
+        match promptWith benchmarkBuilder dir ran with
+        | Ok _ -> failwith "expected the leak check to look at how the mutant ran"
+        | Error e -> Assert.Equal("the benchmark's text contains 'surviv' (PoC 4's leak check)", e))
 
 [<Fact>]
 let ``the C# fixtures' benchmark prompts hold no marker or leak word, and keep every line where it was`` () =

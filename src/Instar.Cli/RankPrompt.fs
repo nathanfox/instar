@@ -629,6 +629,10 @@ let stripComments (ls: string array) =
 /// PoC 4's leak check: words in the benchmark's text that would give the answer away.
 let leakWords = [ "equiv"; "planted"; "gap"; "never tested"; "surviv"; "//@" ]
 
+/// The question every prompt ends with.
+let private question =
+    "No test failed on this mutant. Is it equivalent to the original, or not_equivalent?"
+
 /// The first leak word in what a prompt takes from the benchmark, if any.
 let leak (material: string) =
     let lower = material.ToLowerInvariant()
@@ -707,31 +711,21 @@ let private build (benchmark: bool) (naming: Naming) : Builder =
                 let sourceBytes = size (String.concat "\n" source)
                 let start, finish = m.Key.Start, m.Key.End
 
-                let shownLines, sourcePart =
+                let note =
+                    if benchmark then
+                        "comments removed, line numbers kept"
+                    else
+                        "with line numbers"
+
+                let sourcePart =
                     if sourceBytes > fileLimit then
                         let a = max 1 (start.Line - windowLines)
                         let b = min source.Length (finish.Line + windowLines)
-                        let shown = numbered a shownSource[a - 1 .. b - 1]
 
-                        let note =
-                            if benchmark then
-                                "comments removed, line numbers kept"
-                            else
-                                "with line numbers"
-
-                        shown,
                         $"Lines {a} to {b} of source file `{fileName}` ({sourceBytes / 1024} KB in all), around the mutant, {note}:\n\n"
-                        + $"```{fence}\n{shown}\n```"
+                        + $"```{fence}\n{numbered a shownSource[a - 1 .. b - 1]}\n```"
                     else
-                        let shown = numbered 1 shownSource
-
-                        let note =
-                            if benchmark then
-                                "comments removed, line numbers kept"
-                            else
-                                "with line numbers"
-
-                        shown, $"Source file `{fileName}` ({note}):\n\n```{fence}\n{shown}\n```"
+                        $"Source file `{fileName}` ({note}):\n\n```{fence}\n{numbered 1 shownSource}\n```"
 
                 let where =
                     if start.Line = finish.Line then
@@ -884,22 +878,14 @@ let private build (benchmark: bool) (naming: Naming) : Builder =
                     + namesPart
                     + "\n\n"
                     + excerptPart
-                    + "\n\nNo test failed on this mutant. Is it equivalent to the original, or not_equivalent?"
+                    + "\n\n"
+                    + question
 
-                // Over what the prompt takes from the benchmark, not its own words ("equivalent").
+                // Over the whole prompt but its closing question, whose "equivalent" is the builder's own: the file's
+                // name, how the mutant ran and the mutator included, not only the code and tests.
                 let leaked =
                     if benchmark then
-                        leak (
-                            String.concat
-                                "\n"
-                                [
-                                    shownLines
-                                    String.concat "\n" before
-                                    String.concat "\n" after
-                                    String.concat "\n" names
-                                    excerpt
-                                ]
-                        )
+                        leak (text.Substring(0, text.Length - question.Length))
                     else
                         None
 
