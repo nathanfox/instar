@@ -24,10 +24,21 @@ open Instar.Report.Combine
 open Instar.Cli.RankPrompt
 open Instar.Cli.RankOutput
 
-/// How ranking was asked for: `--dry-run`, `--consent`.
-type Options = { DryRun: bool; Consent: bool }
+/// How ranking was asked for: `--dry-run`, `--consent`, `--no-cache`.
+type Options =
+    {
+        DryRun: bool
+        Consent: bool
+        /// Ask again regardless of the cache (D6); the answers are kept in place of those before.
+        NoCache: bool
+    }
 
-let noOptions = { DryRun = false; Consent = false }
+let noOptions =
+    {
+        DryRun = false
+        Consent = false
+        NoCache = false
+    }
 
 /// The terminal Instar runs on, if it does: where the question is asked and answered.
 type Terminal =
@@ -70,21 +81,6 @@ let failuresInARow = 3
 
 /// Calls at once (D7).
 let callsAtOnce = 4
-
-/// Verdicts already given to the same question (D6). M4's T6 makes it; until then nothing is cached.
-type Cache =
-    {
-        /// The verdict for a system prompt and prompt, if one is kept.
-        Find: string -> string -> Answer option
-        /// Keeps a verdict.
-        Keep: string -> string -> Answer -> unit
-    }
-
-let noCache =
-    {
-        Find = fun _ _ -> None
-        Keep = fun _ _ _ -> ()
-    }
 
 // ---------------------------------------------------------------- ai.exclude
 
@@ -149,7 +145,7 @@ type Call =
         /// Where its prompt is saved: the exact bytes sent on stdin.
         PromptFile: string
         /// The verdict the cache has for this prompt: no call is made (D6, D7).
-        Cached: Answer option
+        Cached: RankCache.Cached option
     }
 
 /// A survivor not asked about, and why.
@@ -191,7 +187,7 @@ let private utf8 = UTF8Encoding(false)
 /// Plans the ranking and writes every prompt it would send to `<folder>/prompts/` (D7): survivors whose files
 /// `ai.exclude` names, or that a prompt can't be made for, aren't sent. Cached verdicts come first and are free; the
 /// rest go in report order, up to `ai.maxCalls`.
-let plan (settings: Settings) (now: DateTime) (cache: Cache) (build: Builder) (combined: Combined) : Plan =
+let plan (settings: Settings) (now: DateTime) (cache: RankCache.Cache) (build: Builder) (combined: Combined) : Plan =
     let all = survivors settings.WorkingDirectory combined
     let maySend (file: string) = not (isExcluded settings file None)
 
@@ -315,7 +311,13 @@ let private commandLine (plan: Plan) (provider: Provider) (call: Call) =
     |> String.concat " "
 
 /// What would be sent and to which command, as printed before anything is (D2), and kept in `summary.txt`.
-let summary (settings: Settings) (provider: Provider) (located: Result<string, string>) (plan: Plan) =
+let summary
+    (settings: Settings)
+    (provider: Provider)
+    (located: Result<string, string>)
+    (cache: RankCache.Cache)
+    (plan: Plan)
+    =
     let here = shown settings.WorkingDirectory
     // Only what goes to the provider: a cached verdict sends nothing.
     let calls = Plan.toSend plan
@@ -391,7 +393,11 @@ let summary (settings: Settings) (provider: Provider) (located: Result<string, s
         $"Model:     {settings.Ai.Model} at {settings.Ai.Effort} effort. The CLI may also use its provider's other models for its own work, with what it sends them not shown, so code may reach them too."
         $"Calls:     {count calls.Length}, one per survivor (caps: {count settings.Ai.MaxCalls} calls and {usd settings.Ai.MaxCostUsd}, ai.maxCalls and ai.maxCostUsd or --max-calls and --max-cost-usd; each call at most {usd perCallCeilingUsd}; {callsAtOnce} at a time)"
         if cached > 0 then
-            $"Cached:    {count cached} verdicts from the cache, which send nothing"
+            $"""Cached:    {plural cached "verdict"} from {here cache.File}, which send nothing"""
+        if not cache.Read then
+            "Cache:     not read (--no-cache): every survivor is asked, and the answers are kept in place of those before"
+        for problem in cache.Problems do
+            $"Cache:     {here cache.File}: {problem}"
         $"Cost:      {expected}"
         if not notSent.IsEmpty then
             $"""Not sent:  {String.Join("; ", notSent)}"""
@@ -486,17 +492,19 @@ type private State =
         InARow: int
         Completed: int
         Judged: Judged
+        /// A verdict couldn't be kept in the cache: said once, and no more are kept.
+        KeepFailed: bool
     }
 
 /// Asks the provider about each call without a cached verdict (D7): in their order, 4 at a time. Each call's ceiling
 /// is the smaller of $0.50 and what is left of the cost cap after what is spent, what killed calls may have spent, and
 /// the ceilings of the calls still running, so the calls together can't pass the cap. Three failures in a row (in the
 /// order calls end) stop new calls; those running end as they will. Ctrl+C cancels the calls running. The calls not
-/// made are listed with the reason.
+/// made are listed with the reason. `keep` keeps each verdict given in the cache (D6); failed calls aren't kept.
 let judgeAll
     (settings: Settings)
     (provider: Provider)
-    (cache: Cache)
+    (keep: string -> string -> Answer -> Result<unit, string>)
     (plan: Plan)
     (interrupt: CancellationToken)
     (out: TextWriter)
@@ -585,13 +593,25 @@ let judgeAll
         | TaskStatus.RanToCompletion ->
             match r.Task.Result with
             | Ok answer ->
-                cache.Keep r.Call.Prompt.SystemPrompt r.Call.Prompt.Text answer
                 progress st.Completed r.Call (verdictText answer)
+
+                // A verdict not kept is asked again next time: the ranking goes on, keeping no more, so a cache that
+                // can't be written doesn't wait for its lock on every call.
+                let keepFailed =
+                    st.KeepFailed
+                    || match keep r.Call.Prompt.SystemPrompt r.Call.Prompt.Text answer with
+                       | Ok() -> false
+                       | Error e ->
+                           out.WriteLine
+                               $"WARNING: {e}. The ranking goes on without keeping its verdicts: the next asks about them again."
+
+                           true
 
                 { st with
                     Spent = st.Spent + answer.CostUsd
                     InARow = 0
-                    Judged = outcome st r.Call.Number (Ranked(answer, false))
+                    Judged = outcome st r.Call.Number (Ranked(answer, None))
+                    KeepFailed = keepFailed
                 }
             | Error e -> failed st (JudgeError.message e) e.CostUsd e.UnreportedUpToUsd e.Output
         | _ ->
@@ -674,7 +694,7 @@ let judgeAll
     // Cached verdicts first: free, and no call (D7).
     let fromCache =
         plan.Calls
-        |> List.choose (fun c -> c.Cached |> Option.map (fun a -> c.Number, Ranked(a, true)))
+        |> List.choose (fun c -> c.Cached |> Option.map (fun a -> c.Number, Ranked(a.Answer, Some a.Kept)))
         |> Map.ofList
 
     loop
@@ -696,6 +716,7 @@ let judgeAll
                     Stopped = None
                     Interrupted = false
                 }
+            KeepFailed = false
         }
 
 /// The ranking's record, for its output: every survivor of the plan, in report order, with its outcome.
@@ -706,6 +727,7 @@ let record
     (cliVersion: string option)
     (started: DateTime)
     (texts: Map<string, string>)
+    (cache: RankCache.Cache)
     (plan: Plan)
     (judged: Judged)
     : Record =
@@ -748,6 +770,7 @@ let record
         Reports = plan.Reports |> List.map (fun r -> r, texts[r.Path])
         Entries = entries
         Untested = plan.Untested
+        Cache = cache.File, cache.Read
         Calls = judged.Made
         CostUsd = judged.CostUsd
         UnreportedUpToUsd = judged.UnreportedUpToUsd
@@ -763,13 +786,21 @@ let report (settings: Settings) (record: Record) (out: TextWriter) =
     for line in consoleLines record do
         out.WriteLine line
 
-    let ranked =
+    let ranked, fromCache =
         record.Entries
-        |> List.filter (fun e ->
-            match e.Outcome with
-            | Ranked _ -> true
-            | NotRanked _ -> false)
-        |> List.length
+        |> List.fold
+            (fun (ranked, fromCache) e ->
+                match e.Outcome with
+                | Ranked(_, Some _) -> ranked + 1, fromCache + 1
+                | Ranked(_, None) -> ranked + 1, fromCache
+                | NotRanked _ -> ranked, fromCache)
+            (0, 0)
+
+    let cached =
+        if fromCache > 0 then
+            $" ({count fromCache} from the cache)"
+        else
+            ""
 
     let unreported =
         if record.UnreportedUpToUsd > 0m then
@@ -781,7 +812,7 @@ let report (settings: Settings) (record: Record) (out: TextWriter) =
     out.WriteLine ""
 
     out.WriteLine
-        $"Ranked {count ranked} of {count record.Entries.Length}; {count (record.Entries.Length - ranked)} not ranked; {usdShown record.CostUsd} spent in {calls}, as the provider reported{unreported}."
+        $"Ranked {count ranked} of {count record.Entries.Length}{cached}; {count (record.Entries.Length - ranked)} not ranked; {usdShown record.CostUsd} spent in {calls}, as the provider reported{unreported}."
 
     out.WriteLine
         $"""Advice only: no report was changed. The order is in {here (Path.Combine(record.Folder, "ranking.json"))}, and the reports with each survivor's verdict in {here (Path.Combine(record.Folder, "html"))}/."""
@@ -918,6 +949,37 @@ let private claudeSettings (settings: Settings) =
 let provider (world: World) (settings: Settings) =
     Claude.providerWith world.Machine (claudeSettings settings)
 
+/// The cache's key besides what is sent (D6): the provider, its command as configured (a path under the repository
+/// relative to its root, so a checkout elsewhere shares the cache), the model, the effort and the prompts' versions.
+let private cacheContext (repository: string) (settings: Settings) (provider: Provider) : RankCache.Context =
+    let command =
+        let c = settings.Ai.Command
+
+        if Path.IsPathRooted c then
+            let relative = Path.GetRelativePath(repository, c)
+
+            if
+                relative = ".."
+                || relative.StartsWith "../"
+                || relative.StartsWith "..\\"
+                || Path.IsPathRooted relative
+            then
+                c
+            else
+                relative.Replace('\\', '/')
+        else
+            c
+
+    {
+        Provider = provider.Name
+        Command = command
+        Model = settings.Ai.Model
+        Effort = settings.Ai.Effort
+        Schema = Verdict.schema
+        SystemPromptVersion = SystemPrompt.version
+        PromptVersion = RankPrompt.version
+    }
+
 /// The consent store's entries as they are before a run, for `run --rank` (which needs them then and after).
 type Prior = Consent.Key -> bool
 
@@ -942,14 +1004,15 @@ let private executeUnguarded
         | Ok(combined, texts) ->
             let repository = Consent.repositoryRoot settings.WorkingDirectory
             let started = world.Now()
-            // T6 makes the cache; until then every verdict is asked for.
-            let cache = noCache
+            // Read now, before anything is sent; nothing is written to it before a verdict is given (D6).
+            let cache =
+                RankCache.at settings.Output (cacheContext repository settings claude) (not options.NoCache) world.Now
 
             let plan =
                 plan settings started cache (builder (naming repository combined)) combined
             // A PATH lookup only: nothing is started yet.
             let located = claude.Locate()
-            let lines, more = summary settings claude located plan
+            let lines, more = summary settings claude located cache plan
             writeRecord settings claude plan lines more
 
             let header =
@@ -969,13 +1032,14 @@ let private executeUnguarded
             elif (Plan.toSend plan).IsEmpty then
                 out.WriteLine "Nothing to send."
 
-                // Every survivor is still listed: cached, or not ranked with the reason.
+                // Every survivor is still listed: cached, or not ranked with the reason. Nothing is sent, so
+                // consent isn't asked for, and nothing of the provider is started.
                 if not (plan.Calls.IsEmpty && plan.NotSent.IsEmpty) then
-                    let judged = judgeAll settings claude cache plan interrupt out
+                    let judged = judgeAll settings claude (fun _ _ _ -> Ok()) plan interrupt out
 
                     report
                         settings
-                        (record settings claude (Result.toOption located) None started texts plan judged)
+                        (record settings claude (Result.toOption located) None started texts cache plan judged)
                         out
 
                 Done
@@ -1010,7 +1074,8 @@ let private executeUnguarded
                         | Ok available ->
                             out.WriteLine $"Sending to {available.Command} ({available.Version})."
 
-                            let judged = judgeAll settings claude cache plan interrupt out
+                            let judged =
+                                judgeAll settings claude (cache.Keep available.Version) plan interrupt out
 
                             report
                                 settings
@@ -1021,6 +1086,7 @@ let private executeUnguarded
                                     (Some available.Version)
                                     started
                                     texts
+                                    cache
                                     plan
                                     judged)
                                 out

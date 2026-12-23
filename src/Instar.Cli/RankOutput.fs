@@ -25,8 +25,8 @@ let formatVersion = 1
 
 /// What became of a survivor.
 type Outcome =
-    /// A verdict, and whether it came from the cache.
-    | Ranked of Answer * cached: bool
+    /// A verdict, and when it was kept if it came from the cache (D6).
+    | Ranked of Answer * cached: RankCache.Kept option
     /// Why there is none: excluded, over a cap, a failed call...
     | NotRanked of reason: string
 
@@ -63,6 +63,8 @@ type Record =
         Entries: Entry list
         /// NoCoverage mutants: untested, never sent (D1).
         Untested: (CombinedFile * CombinedMutant) list
+        /// The cache's file, and whether it was read (not with `--no-cache`).
+        Cache: string * bool
         /// Calls made to the provider (cached verdicts aren't).
         Calls: int
         /// What the calls cost, as the provider reported it.
@@ -228,6 +230,21 @@ let json (record: Record) =
      w.WriteNumber("survivors", record.Entries.Length)
      w.WriteNumber("ranked", gaps.Length + equivalents.Length)
      w.WriteNumber("notRanked", notRanked.Length)
+
+     w.WriteNumber(
+         "fromCache",
+         record.Entries
+         |> List.filter (fun e ->
+             match e.Outcome with
+             | Ranked(_, Some _) -> true
+             | _ -> false)
+         |> List.length
+     )
+
+     w.WriteStartObject "cache"
+     w.WriteString("file", shown wd (fst record.Cache))
+     w.WriteBoolean("read", snd record.Cache)
+     w.WriteEndObject()
      w.WriteNumber("calls", record.Calls)
      w.WriteNumber("costUsd", money record.CostUsd)
      w.WriteNumber("unreportedUpToUsd", money record.UnreportedUpToUsd)
@@ -249,9 +266,9 @@ let json (record: Record) =
          let j = a.Judgement
 
          let cached =
-             (match e.Outcome with
-              | Ranked(_, c) -> c
-              | NotRanked _ -> false)
+             match e.Outcome with
+             | Ranked(_, c) -> c
+             | NotRanked _ -> None
 
          w.WriteStartObject()
          w.WriteNumber("rank", i + 1)
@@ -277,7 +294,17 @@ let json (record: Record) =
          w.WriteEndArray()
          w.WriteNumber("systemPromptVersion", SystemPrompt.version)
          w.WriteNumber("promptVersion", RankPrompt.version)
-         w.WriteBoolean("cached", cached)
+         w.WriteBoolean("cached", cached.IsSome)
+
+         // When and from which CLI a cached verdict was kept: its cost, attempts, time and models are that call's.
+         match cached with
+         | Some kept ->
+             w.WriteStartObject "cache"
+             w.WriteString("kept", kept.On.ToString("yyyy-MM-ddTHH:mm:ssZ", invariant))
+             w.WriteString("cliVersion", kept.CliVersion)
+             w.WriteEndObject()
+         | None -> w.WriteNull "cache"
+
          optional w "prompt" e.PromptFile
          w.WriteNumber("costUsd", money a.CostUsd)
          w.WriteNumber("attempts", a.Attempts)
@@ -338,12 +365,16 @@ let description (rank: int option) (total: int) (e: Entry) (own: string option) 
                 | NotEquivalent -> "likely a real gap"
                 | Equivalent -> "likely equivalent"
 
-            let cachedNote = if cached then " (cached)" else ""
+            let cachedNote =
+                match cached with
+                | Some kept -> $""" (cached, asked {kept.On.ToLocalTime().ToString("yyyy-MM-dd", invariant)})"""
+                | None -> ""
 
             let by =
                 answeredBy a
-                |> Option.map (fun m -> $", by {m}{cachedNote}")
+                |> Option.map (fun m -> $", by {m}")
                 |> Option.defaultValue ""
+                |> fun by -> by + cachedNote
 
             $"Instar's ranking, advice only: #{r} of {total}, {likely}: {Verdict.name j.Verdict} at {f2 j.Confidence} confidence (a gap's probability {f2 (gapProbability j)}){by}.\n"
             + $"Distinguishing input: {j.DistinguishingInput}\n"
@@ -428,7 +459,7 @@ let consoleLines (record: Record) =
 
         let cached =
             match e.Outcome with
-            | Ranked(_, true) -> " (cached)"
+            | Ranked(_, Some _) -> " (cached)"
             | _ -> ""
 
         [

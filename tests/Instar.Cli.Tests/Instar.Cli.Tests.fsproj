@@ -10,6 +10,7 @@
     <Compile Include="RankTests.fs" />
     <Compile Include="RankPromptTests.fs" />
     <Compile Include="RankingTests.fs" />
+    <Compile Include="RankCacheTests.fs" />
     <Compile Include="ConsentProcessTests.fs" />
   </ItemGroup>
   <ItemGroup>

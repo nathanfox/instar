@@ -201,7 +201,10 @@ The plan (§7) keys it by a mutant fingerprint (file, enclosing member, mutator,
 | B. The plan's fingerprint plus the model | Fewer calls after unrelated edits | A verdict kept when the surrounding code or the tests changed, which can make it wrong |
 | C. No cache in v0.1 | Simplest | Every re-run pays again for unchanged code, against the plan |
 
-With A the plan's §7 bullet changes from the fingerprint to the prompt's hash; T9 updates it.
+With A the plan's §7 bullet changes from the fingerprint to the prompt's hash; T9 updates it. T6 settled what the key
+holds ([T6's results](#t6s-results)), so the bullet should say: keyed by a hash of what is sent (the system prompt, the
+prompt and the schema), the command as configured, the model, the effort and the prompts' versions, with `--no-cache` to
+ask again and keep the new answers.
 
 ### D7. The cost guard
 
@@ -1000,6 +1003,158 @@ by the call's empty folder, so no project memory is loaded.
 - `tools/poc-parity`: the same sites and generated files.
 - No call was made through the changed provider; the real stream is tested as the fixture. The pilot's calls are the
   first through it.
+
+## T6's results
+
+The cache (D6), in T5's seam. The code:
+
+- `src/Instar.Cli/RankCache.fs` (new): the key, the file, reading it and keeping a verdict.
+- `src/Instar.Cli/Rank.fs`: the cache is read before the plan and given each verdict as it comes. T5's `Rank.Cache`
+  and `noCache` give way to `RankCache.Cache` and `RankCache.none`, and `judgeAll` takes the function that keeps.
+- `src/Instar.Cli/RankOutput.fs`: cached verdicts in `ranking.json`, the console and the HTML copies.
+- `--no-cache` on `rank`, and on `run` with `--rank`.
+
+**The key** is a SHA-256 of these, as a JSON array in this order, so no two questions give the same text:
+
+- the cache's format version (1) and the provider's name (`claude`);
+- the command as configured, the model and the effort;
+- the system prompt's version and the prompt's version;
+- the system prompt, the schema and the prompt: exactly what is sent.
+
+Notes on what is in it, and what isn't:
+
+- **The command as configured, not its full path.** `ai.command` as written (`claude`), or a path relative to the
+  repository's root when the command is under it; a full path otherwise. Consent is keyed by the full path, because it
+  is about where code goes. The cache only records which question was asked of which model, and the model and effort
+  say that. A full path would make a cache restored by CI on another runner miss. It would also hide cached verdicts
+  whenever the command isn't on PATH. Each entry records the CLI's version instead.
+- **The prompts' versions,** though a change of layout changes the text anyway. A version bump also covers a change
+  of meaning that leaves the text as it was.
+- **Not in it:** each call's ceiling and Instar's fixed flags, which don't change the question. If a change to the
+  flags could change the answers, the cache's format version goes up.
+
+**The file** is `.instar/cache/rank.jsonl`, in the output folder (`--output`'s when given). Each line holds:
+
+- the format's version, the key, when it was kept (UTC) and the CLI's version;
+- the model and effort asked for, for whoever reads the file (the key holds them already);
+- the model that answered (`Answer.AnsweredBy`), and the answer in the schema's own names, read back by the schema's
+  parser;
+- the cost, the attempts, the time and each model's tokens and cost.
+
+**Two writers at once:**
+
+- Within one ranking, verdicts are kept by the loop that handles finished calls, one at a time, so the 4 calls at once
+  never write together. A lock guards it as well.
+- Between Instar processes, each line goes in with one write, while the file is held exclusively (`FileShare.None`:
+  `flock` on macOS and Linux, a share mode on Windows). A writer waits up to 5 s for the file, and a reader retries the
+  same way. When a key has several lines, the last wins.
+- A file that doesn't end with a line's end (a write cut short) gets one first, so the cut line can't swallow the next.
+- **A verdict that can't be kept,** because the file stayed held for 5 s or can't be written: one warning, and the
+  ranking goes on without keeping any more. So an unwritable cache waits for the file once, not on every call.
+
+**A line that can't be read** (cut short, edited, of another format, or with an answer outside the schema) is passed
+over, so its survivor is asked again. The summary printed before any call counts the lines, for example
+`Cache: .instar/cache/rank.jsonl: 1 line couldn't be read and was passed over: its survivor is asked again`.
+Instar never rewrites the file. A file that can't be read at all is reported the same way, and every survivor is asked,
+within the caps.
+
+**What is kept:** only answers accepted as verdicts. Calls that failed, were refused (another model answered), were
+killed at their time limit or were cancelled are never kept. A verdict that came back before Ctrl+C is kept.
+
+**How cached verdicts show:**
+
+- **The summary,** before any call: `Cached: 2 verdicts from .instar/cache/rank.jsonl, which send nothing`. Cached
+  verdicts aren't in the calls, the cost, the files or the bytes. Their prompt files are still written, in call order
+  as before, so what each verdict answered can be read.
+- **The console:** `(cached)` after each cached verdict's confidence, as T5 had it, and the totals say how many came
+  from the cache: `Ranked 2 of 2 (2 from the cache); 0 not ranked; $0.00 spent in 0 calls`.
+- **`ranking.json`:**
+  - at the top, `fromCache` and `cache` (`file`, and `read`, which is false with `--no-cache`);
+  - on each entry, `cached`, and `cache` (`kept`, `cliVersion`) or null;
+  - a cached entry's cost, attempts, time and models are those of the call that gave it;
+  - the ranking's `calls` and `costUsd` count only this ranking's calls.
+
+  The format stays version 1: the fields are new, and no field's meaning changed.
+- **The HTML copies:** `by claude-sonnet-5-5 (cached, asked 2026-12-22)`.
+
+**`--no-cache`:**
+
+- On `rank`, and on `run` with `--rank`. The cache isn't read, and the answers are kept in place of those before (the
+  last line for a key wins). So it is also the way to refresh a verdict.
+- It's a usage error on `run` without `--rank`, and with `--withdraw-consent`, which does nothing else.
+- **The dry run** reads the cache, and plans cached survivors as cached. It never writes the cache, and makes no file
+  or folder for it. With `--no-cache` it plans every survivor as a call.
+- **Withdrawing consent** leaves the cache alone. Cached verdicts send nothing, so they are still shown after.
+
+**With every verdict cached** (T5's question): nothing is sent and the consent gate isn't reached. I think that's
+right, and T6 keeps it. Consent guards sending code and starting the provider, and a ranking with every verdict
+cached does neither: not even `--version` runs. The tests check this without a terminal, on a terminal with no consent
+kept, with the command not on PATH, as a real process (`ConsentProcessTests`) and with the installed tool
+(`scripts/test-install.sh`). One case is left as T4 had it: some verdicts cached, others to send, and no consent. Then
+nothing is sent, nothing is shown and `rank` exits 4, so the cached verdicts aren't shown either. Showing them would
+change T4's refused path, so I left it.
+
+**The tests:** 28 new test cases in `RankCacheTests`, run in the full `dotnet test`:
+
+- **A hit:** a second ranking of the same reports makes no call and starts nothing, without consent. Cached verdicts
+  are the answers as given, with the date and CLI version they were kept with, in `ranking.json` and the HTML copy.
+  `run --rank` uses the cache too.
+- **Misses:**
+  - a change to the survivor's file;
+  - a change to a test excerpted, and a covering test renamed in the report;
+  - another model, effort or command, each then cached on its own beside the first;
+  - another prompt version or system prompt version;
+  - the key changing with each of its parts, and with nothing else.
+- **`--no-cache`:** it asks again and its answers replace those kept. The dry run reads the cache but never writes it.
+  The usage errors.
+- **What is kept:** failed calls and refused answers aren't kept. Under the call cap, the next ranking asks about the
+  rest, and with some verdicts cached and no consent nothing is started.
+- **The file:**
+  - a line that reads back exactly, on one line, and the kinds of line that read as nothing;
+  - a line cut short, passed over, with the next line starting on a line of its own;
+  - the summary's count of lines passed over, and a file that can't be read;
+  - a cache that can't be written: one warning, at most one wait, and the ranking unharmed;
+  - two caches on one file, 8 threads keeping 200 verdicts at once, losing none;
+  - a write waiting for another hold on the file.
+- **A check that the tests catch faults,** one fault at a time: each fault below made the new tests fail.
+  - leaving the model out of the key failed 2;
+  - never finding a verdict failed 11;
+  - writing no line end after a cut line failed 1;
+  - writing without the exclusive hold failed 1;
+  - sending a fully cached ranking through the gate failed 6.
+
+**T4's and T5's tests changed on purpose:**
+
+- `ConsentProcessTests`' "rank on a terminal: no is not started, yes is started and kept, kept is started without
+  asking": it ranked the same report again in the same folder, which now comes from the cache. Its rankings after the
+  first that sends take `--no-cache`, so it still checks that kept consent sends without asking, and that a withdrawal
+  asks again. A new step checks that a ranking with every verdict cached asks nothing and starts nothing, on a
+  terminal and off.
+- `RankTests`' harness overwrites the run's report, since runs sharing an output folder write the same run folder.
+  Nothing it checks changed.
+- `scripts/test-install.sh` ranks once more after `--consent`, with neither consent nor a terminal, and checks that the
+  installed tool starts nothing and ranks from the cache.
+- `--withdraw-consent`'s usage error now names `--no-cache`. The tests match the message's start, which is unchanged.
+
+**The review** (medium): no important findings.
+
+**At the task's end** (criterion 7, SDK 10):
+
+- `scripts/benchmark.sh`: EdgeCases 91.75% (279 of 297 correct, no false kills or survivors), and EdgeCasesPaket 3
+  of 5, as at M6's close. The installed tool's consent checks pass, and so does the new check that a ranking with
+  every verdict cached starts nothing.
+- The full `dotnet test`: 868 passed, none failed or skipped (840 before, and 28 new).
+- `tools/poc-parity` on edgecases and edgecasespaket: the same sites and generated files.
+
+**For later tasks:**
+
+- **The pilot and T8:** repeated rankings of the same survivors with the same model hit the cache. T8's repeated runs
+  (3 each for Haiku and Sonnet) need `--no-cache` or an `--output` of their own each. With `--no-cache`, the last run's
+  answers are the ones left cached. `ranking.json`'s `cache.read` says which a ranking did.
+- **T9 (README):** where the cache is, what its key holds, `--no-cache`, that deleting the file clears it, and that CI
+  can keep `.instar/cache` between runs. The product plan's §7 bullet: see [D6](#d6-the-cache).
+- **Later, not M4:** the file only grows, by a line of about 1 to 2 KB per answer (most of it the reason). Nothing
+  compacts it; deleting it clears the cache.
 
 ## Facts checked on 2026-12-21
 

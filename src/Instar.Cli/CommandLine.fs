@@ -33,6 +33,7 @@ type RunArguments =
     | [<Unique>] Rank
     | [<Unique>] Dry_Run
     | [<Unique>] Consent
+    | [<Unique>] No_Cache
     | [<Unique>] Max_Calls of count: int
     | [<Unique>] Max_Cost_Usd of usd: decimal
 
@@ -44,6 +45,8 @@ type RunArguments =
             | Dry_Run -> "with --rank: write the prompts and say what would be sent, and send nothing."
             | Consent ->
                 "with --rank: send without asking, this time only. Without a terminal, only this gives consent."
+            | No_Cache ->
+                "with --rank: ask about every survivor again, whatever the cache has; the answers replace those kept."
             | Max_Calls _ -> "with --rank: the most calls the ranking makes. Overrides \"ai.maxCalls\" (default: 100)."
             | Max_Cost_Usd _ ->
                 "with --rank: the most the ranking may cost, in US dollars at the provider's reported rates. Overrides \"ai.maxCostUsd\" (default: 5)."
@@ -114,6 +117,7 @@ type RankArguments =
     | [<Unique>] Dry_Run
     | [<Unique>] Consent
     | [<Unique>] Withdraw_Consent
+    | [<Unique>] No_Cache
     | [<Unique>] Max_Calls of count: int
     | [<Unique>] Max_Cost_Usd of usd: decimal
 
@@ -129,6 +133,8 @@ type RankArguments =
             | Consent ->
                 "send without asking, this time only. Without a terminal, only this gives consent; on one, the first ranking of a repository asks."
             | Withdraw_Consent -> "remove the consent kept for this repository, and do nothing else."
+            | No_Cache ->
+                $"ask about every survivor again, whatever the cache has ({DefaultOutput}/cache/rank.jsonl); the answers replace those kept."
             | Max_Calls _ ->
                 "the most calls this ranking makes; the rest are listed as not ranked. Overrides \"ai.maxCalls\" (default: 100)."
             | Max_Cost_Usd _ ->
@@ -241,14 +247,16 @@ let parse (argv: string array) : ParseOutcome =
             let ranked = r.Contains RunArguments.Rank
             let dryRun = r.Contains RunArguments.Dry_Run
             let consent = r.Contains RunArguments.Consent
+            let noCache = r.Contains RunArguments.No_Cache
 
             let capped =
                 r.Contains RunArguments.Max_Calls || r.Contains RunArguments.Max_Cost_Usd
 
-            if (dryRun || consent || capped) && not ranked then
+            if (dryRun || consent || noCache || capped) && not ranked then
                 let option =
                     if dryRun then "--dry-run"
                     elif consent then "--consent"
+                    elif noCache then "--no-cache"
                     elif r.Contains RunArguments.Max_Calls then "--max-calls"
                     else "--max-cost-usd"
 
@@ -263,6 +271,7 @@ let parse (argv: string array) : ParseOutcome =
                             {
                                 Rank.DryRun = dryRun
                                 Rank.Consent = consent
+                                Rank.NoCache = noCache
                             }
                     else
                         None
@@ -273,14 +282,15 @@ let parse (argv: string array) : ParseOutcome =
             let dryRun = r.Contains RankArguments.Dry_Run
             let consent = r.Contains RankArguments.Consent
             let withdraw = r.Contains RankArguments.Withdraw_Consent
+            let noCache = r.Contains RankArguments.No_Cache
             let reports = r.GetResults RankArguments.Reports |> List.concat
 
             let capped =
                 r.Contains RankArguments.Max_Calls || r.Contains RankArguments.Max_Cost_Usd
 
-            if withdraw && (dryRun || consent || capped || not reports.IsEmpty) then
+            if withdraw && (dryRun || consent || noCache || capped || not reports.IsEmpty) then
                 Invalid
-                    $"ERROR: --withdraw-consent does nothing else: give it without reports, --dry-run, --consent or caps.\n{parser.PrintUsage()}"
+                    $"ERROR: --withdraw-consent does nothing else: give it without reports, --dry-run, --consent, --no-cache or caps.\n{parser.PrintUsage()}"
             elif dryRun && consent then
                 Invalid
                     $"ERROR: --dry-run and --consent can't be combined: a dry run sends nothing.\n{parser.PrintUsage()}"
@@ -300,6 +310,7 @@ let parse (argv: string array) : ParseOutcome =
                                 {
                                     Rank.DryRun = dryRun
                                     Rank.Consent = consent
+                                    Rank.NoCache = noCache
                                 }
                             Withdraw = withdraw
                         }

@@ -332,8 +332,18 @@ let ``rank on a terminal: no is not started, yes is started and kept, kept is st
         Assert.True(kept box)
         sent box 2
 
-        // Kept: no question, and two more calls.
-        let code, out = instar box (Some "n") rank
+        // Every verdict cached (M4 T6): nothing to send, so no question and nothing started, on a terminal or not.
+        for answer in [ Some "n"; None ] do
+            let code, out = instar box answer rank
+            Assert.Equal(ExitCode.Success, code)
+            Assert.DoesNotContain("[y/N]", out)
+            Assert.Contains("Ranked 2 of 2 (2 from the cache)", out)
+            let versions, calls = started box
+            Assert.Equal(1, versions.Length)
+            Assert.Equal(2, calls.Length)
+
+        // Kept: no question, and two more calls (--no-cache, so there is something to send).
+        let code, out = instar box (Some "n") (rank @ [ "--no-cache" ])
         Assert.Equal(ExitCode.Success, code)
         Assert.DoesNotContain("[y/N]", out)
         let _, calls = started box
@@ -344,7 +354,7 @@ let ``rank on a terminal: no is not started, yes is started and kept, kept is st
         Assert.Equal(ExitCode.Success, code)
         Assert.Contains("Consent withdrawn for", out)
         Assert.False(kept box)
-        let _, out = instar box (Some "n") rank
+        let _, out = instar box (Some "n") (rank @ [ "--no-cache" ])
         Assert.Contains("[y/N]", out)
         let _, calls = started box
         Assert.Equal(4, calls.Length))

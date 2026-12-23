@@ -88,6 +88,11 @@ case "$(uname -s)" in
     rank 0 --consent
     [ "$(ls "$fake/calls" | wc -l | tr -d ' ')" = 2 ] || fail "instar rank --consent didn't ask the fake claude about the 2 survivors"
     echo "ok: instar rank --consent asks the claude CLI about each survivor"
+    rank 0
+    [ "$(ls "$fake/calls" | wc -l | tr -d ' ')" = 2 ] && [ "$(ls "$fake/versions" | wc -l | tr -d ' ')" = 1 ] \
+      || fail "instar rank with every verdict cached started the fake claude"
+    grep -q "Ranked 2 of 2 (2 from the cache)" "$work/rank.txt" || fail "instar rank didn't rank from the cache: $(cat "$work/rank.txt")"
+    echo "ok: instar rank with every verdict cached starts nothing and needs no consent"
     ;;
 esac
 

@@ -215,7 +215,8 @@ let instar (scene: Scene) (args: string list) : Outcome =
             let folder = Path.Combine(settings.Output, "runs", "20261222-100000")
             Directory.CreateDirectory folder |> ignore
             let report = Path.Combine(folder, "mutation-report.json")
-            File.Copy(tinyReport, report)
+            // Overwritten: runs sharing an output folder (M4 T6's cache) write the same run's folder.
+            File.Copy(tinyReport, report, true)
             scene.During store repo
             out.WriteLine "(the run)"
 
