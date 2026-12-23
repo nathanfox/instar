@@ -1,0 +1,1009 @@
+set	id	model	run	verdict	confidence	truth	marked	costUsd	seconds
+acceptance	argu-m6#150	claude-haiku-5-5	1	equivalent	0.97	equivalent		0.0046	3.1
+acceptance	argu-m6#150	claude-haiku-5-5	2	equivalent	0.97	equivalent		0.0020	2.9
+acceptance	argu-m6#150	claude-haiku-5-5	3	equivalent	0.97	equivalent		0.0019	2.7
+acceptance	argu-m6#150	claude-opus-5-5	1	equivalent	0.98	equivalent		0.1190	6.5
+acceptance	argu-m6#150	claude-sonnet-5-5	1	equivalent	0.99	equivalent		0.0612	3.8
+acceptance	argu-m6#150	claude-sonnet-5-5	2	equivalent	0.99	equivalent		0.0086	3.4
+acceptance	argu-m6#150	claude-sonnet-5-5	3	equivalent	0.99	equivalent		0.0092	3.8
+acceptance	argu-m6#190	claude-haiku-5-5	1	equivalent	0.97	equivalent		0.0040	4.5
+acceptance	argu-m6#190	claude-haiku-5-5	2	equivalent	0.95	equivalent		0.0020	5.0
+acceptance	argu-m6#190	claude-haiku-5-5	3	equivalent	0.95	equivalent		0.0019	4.3
+acceptance	argu-m6#190	claude-opus-5-5	1	equivalent	0.97	equivalent		0.1027	8.9
+acceptance	argu-m6#190	claude-sonnet-5-5	1	equivalent	0.97	equivalent		0.0506	4.0
+acceptance	argu-m6#190	claude-sonnet-5-5	2	equivalent	0.97	equivalent		0.0091	4.1
+acceptance	argu-m6#190	claude-sonnet-5-5	3	equivalent	0.98	equivalent		0.0093	4.1
+acceptance	argu-m6#221	claude-haiku-5-5	1	not_equivalent	0.93	not_equivalent		0.0045	5.7
+acceptance	argu-m6#221	claude-haiku-5-5	2	not_equivalent	0.90	not_equivalent		0.0023	7.5
+acceptance	argu-m6#221	claude-haiku-5-5	3	not_equivalent	0.85	not_equivalent		0.0022	6.0
+acceptance	argu-m6#221	claude-opus-5-5	1	not_equivalent	0.95	not_equivalent		0.1255	12.2
+acceptance	argu-m6#221	claude-sonnet-5-5	1	not_equivalent	0.93	not_equivalent		0.0637	8.4
+acceptance	argu-m6#221	claude-sonnet-5-5	2	not_equivalent	0.96	not_equivalent		0.0127	5.8
+acceptance	argu-m6#221	claude-sonnet-5-5	3	not_equivalent	0.96	not_equivalent		0.0131	6.0
+acceptance	argu-m6#266	claude-haiku-5-5	1	not_equivalent	0.70	not_equivalent		0.0082	7.3
+acceptance	argu-m6#266	claude-haiku-5-5	2	not_equivalent	0.70	not_equivalent		0.0037	7.8
+acceptance	argu-m6#266	claude-haiku-5-5	3	not_equivalent	0.72	not_equivalent		0.0036	7.0
+acceptance	argu-m6#266	claude-opus-5-5	1	not_equivalent	0.93	not_equivalent		0.2111	10.5
+acceptance	argu-m6#266	claude-sonnet-5-5	1	not_equivalent	0.88	not_equivalent		0.1066	5.8
+acceptance	argu-m6#266	claude-sonnet-5-5	2	not_equivalent	0.85	not_equivalent		0.0156	6.9
+acceptance	argu-m6#266	claude-sonnet-5-5	3	not_equivalent	0.85	not_equivalent		0.0151	6.1
+acceptance	argu-m6#267	claude-haiku-5-5	1	not_equivalent	0.85	not_equivalent		0.0081	6.8
+acceptance	argu-m6#267	claude-haiku-5-5	2	not_equivalent	0.70	not_equivalent		0.0036	6.8
+acceptance	argu-m6#267	claude-haiku-5-5	3	not_equivalent	0.80	not_equivalent		0.0038	8.3
+acceptance	argu-m6#267	claude-opus-5-5	1	not_equivalent	0.95	not_equivalent		0.2092	9.9
+acceptance	argu-m6#267	claude-sonnet-5-5	1	not_equivalent	0.90	not_equivalent		0.1079	7.6
+acceptance	argu-m6#267	claude-sonnet-5-5	2	not_equivalent	0.93	not_equivalent		0.0141	5.6
+acceptance	argu-m6#267	claude-sonnet-5-5	3	not_equivalent	0.88	not_equivalent		0.0158	7.1
+acceptance	argu-m6#370	claude-haiku-5-5	1	not_equivalent	0.80	not_equivalent		0.0081	7.2
+acceptance	argu-m6#370	claude-haiku-5-5	2	not_equivalent	0.70	not_equivalent		0.0037	8.0
+acceptance	argu-m6#370	claude-haiku-5-5	3	not_equivalent	0.60	not_equivalent		0.0041	12.6
+acceptance	argu-m6#370	claude-opus-5-5	1	not_equivalent	0.90	not_equivalent		0.2115	9.4
+acceptance	argu-m6#370	claude-sonnet-5-5	1	not_equivalent	0.85	not_equivalent		0.1076	7.2
+acceptance	argu-m6#370	claude-sonnet-5-5	2	not_equivalent	0.85	not_equivalent		0.0151	6.9
+acceptance	argu-m6#370	claude-sonnet-5-5	3	not_equivalent	0.85	not_equivalent		0.0154	8.7
+acceptance	argu-m6#422	claude-haiku-5-5	1	not_equivalent	0.85	not_equivalent		0.0059	10.5
+acceptance	argu-m6#422	claude-haiku-5-5	2	not_equivalent	0.75	not_equivalent		0.0034	13.3
+acceptance	argu-m6#422	claude-haiku-5-5	3	not_equivalent	0.85	not_equivalent		0.0028	7.1
+acceptance	argu-m6#422	claude-opus-5-5	1	not_equivalent	0.96	not_equivalent		0.1395	7.8
+acceptance	argu-m6#422	claude-sonnet-5-5	1	not_equivalent	0.90	not_equivalent		0.0725	6.9
+acceptance	argu-m6#422	claude-sonnet-5-5	2	not_equivalent	0.93	not_equivalent		0.0131	5.9
+acceptance	argu-m6#422	claude-sonnet-5-5	3	not_equivalent	0.93	not_equivalent		0.0137	6.6
+acceptance	argu-m6#454	claude-haiku-5-5	1	not_equivalent	0.80	not_equivalent		0.0080	6.9
+acceptance	argu-m6#454	claude-haiku-5-5	2	not_equivalent	0.80	not_equivalent		0.0036	7.6
+acceptance	argu-m6#454	claude-haiku-5-5	3	not_equivalent	0.75	not_equivalent		0.0036	8.5
+acceptance	argu-m6#454	claude-opus-5-5	1	not_equivalent	0.95	not_equivalent		0.2128	9.9
+acceptance	argu-m6#454	claude-sonnet-5-5	1	not_equivalent	0.72	not_equivalent		0.1098	8.5
+acceptance	argu-m6#454	claude-sonnet-5-5	2	not_equivalent	0.80	not_equivalent		0.0164	8.0
+acceptance	argu-m6#454	claude-sonnet-5-5	3	not_equivalent	0.75	not_equivalent		0.0178	8.9
+acceptance	argu-m6#476	claude-haiku-5-5	1	not_equivalent	0.90	not_equivalent		0.0077	4.9
+acceptance	argu-m6#476	claude-haiku-5-5	2	not_equivalent	0.90	not_equivalent		0.0032	4.7
+acceptance	argu-m6#476	claude-haiku-5-5	3	not_equivalent	0.85	not_equivalent		0.0035	5.1
+acceptance	argu-m6#476	claude-opus-5-5	1	not_equivalent	0.96	not_equivalent		0.2083	7.1
+acceptance	argu-m6#476	claude-sonnet-5-5	1	not_equivalent	0.95	not_equivalent		0.1042	4.9
+acceptance	argu-m6#476	claude-sonnet-5-5	2	not_equivalent	0.93	not_equivalent		0.0125	4.5
+acceptance	argu-m6#476	claude-sonnet-5-5	3	not_equivalent	0.93	not_equivalent		0.0121	4.3
+acceptance	argu-m6#512	claude-haiku-5-5	1	not_equivalent	0.90	not_equivalent		0.0053	5.0
+acceptance	argu-m6#512	claude-haiku-5-5	2	not_equivalent	0.90	not_equivalent		0.0024	5.1
+acceptance	argu-m6#512	claude-haiku-5-5	3	not_equivalent	0.90	not_equivalent		0.0025	4.9
+acceptance	argu-m6#512	claude-opus-5-5	1	not_equivalent	0.97	not_equivalent		0.1376	6.5
+acceptance	argu-m6#512	claude-sonnet-5-5	1	not_equivalent	0.93	not_equivalent		0.0697	4.4
+acceptance	argu-m6#512	claude-sonnet-5-5	2	not_equivalent	0.93	not_equivalent		0.0118	5.4
+acceptance	argu-m6#512	claude-sonnet-5-5	3	not_equivalent	0.93	not_equivalent		0.0118	5.1
+acceptance	argu-m6#549	claude-haiku-5-5	1	not_equivalent	0.90	not_equivalent		0.0042	7.0
+acceptance	argu-m6#549	claude-haiku-5-5	2	not_equivalent	0.90	not_equivalent		0.0021	6.2
+acceptance	argu-m6#549	claude-haiku-5-5	3	not_equivalent	0.90	not_equivalent		0.0019	5.6
+acceptance	argu-m6#549	claude-opus-5-5	1	not_equivalent	0.97	not_equivalent		0.1112	9.6
+acceptance	argu-m6#549	claude-sonnet-5-5	1	not_equivalent	0.85	not_equivalent		0.0550	6.2
+acceptance	argu-m6#549	claude-sonnet-5-5	2	not_equivalent	0.93	not_equivalent		0.0127	7.8
+acceptance	argu-m6#549	claude-sonnet-5-5	3	not_equivalent	0.93	not_equivalent		0.0118	6.6
+acceptance	argu-m6#559	claude-haiku-5-5	1	not_equivalent	0.90	not_equivalent		0.0040	5.1
+acceptance	argu-m6#559	claude-haiku-5-5	2	not_equivalent	0.90	not_equivalent		0.0020	5.8
+acceptance	argu-m6#559	claude-haiku-5-5	3	not_equivalent	0.90	not_equivalent		0.0021	6.4
+acceptance	argu-m6#559	claude-opus-5-5	1	not_equivalent	0.97	not_equivalent		0.1026	5.9
+acceptance	argu-m6#559	claude-sonnet-5-5	1	not_equivalent	0.93	not_equivalent		0.0520	4.3
+acceptance	argu-m6#559	claude-sonnet-5-5	2	not_equivalent	0.93	not_equivalent		0.0116	6.7
+acceptance	argu-m6#559	claude-sonnet-5-5	3	not_equivalent	0.93	not_equivalent		0.0120	6.5
+acceptance	argu-m6#564	claude-haiku-5-5	1	not_equivalent	0.90	not_equivalent		0.0035	5.1
+acceptance	argu-m6#564	claude-haiku-5-5	2	not_equivalent	0.93	not_equivalent		0.0016	4.9
+acceptance	argu-m6#564	claude-haiku-5-5	3	not_equivalent	0.90	not_equivalent		0.0016	5.0
+acceptance	argu-m6#564	claude-opus-5-5	1	not_equivalent	0.97	not_equivalent		0.0881	8.6
+acceptance	argu-m6#564	claude-sonnet-5-5	1	not_equivalent	0.95	not_equivalent		0.0423	4.0
+acceptance	argu-m6#564	claude-sonnet-5-5	2	not_equivalent	0.95	not_equivalent		0.0086	4.2
+acceptance	argu-m6#564	claude-sonnet-5-5	3	not_equivalent	0.96	not_equivalent		0.0113	5.7
+acceptance	argu-m6#594	claude-haiku-5-5	1	not_equivalent	0.90	not_equivalent		0.0039	4.6
+acceptance	argu-m6#594	claude-haiku-5-5	2	not_equivalent	0.90	not_equivalent		0.0018	4.9
+acceptance	argu-m6#594	claude-haiku-5-5	3	not_equivalent	0.93	not_equivalent		0.0020	4.9
+acceptance	argu-m6#594	claude-opus-5-5	1	not_equivalent	0.98	not_equivalent		0.0984	5.6
+acceptance	argu-m6#594	claude-sonnet-5-5	1	not_equivalent	0.93	not_equivalent		0.0514	5.2
+acceptance	argu-m6#594	claude-sonnet-5-5	2	not_equivalent	0.96	not_equivalent		0.0108	5.5
+acceptance	argu-m6#594	claude-sonnet-5-5	3	not_equivalent	0.93	not_equivalent		0.0102	4.8
+acceptance	argu-m6#678	claude-haiku-5-5	1	not_equivalent	0.90	not_equivalent		0.0032	5.5
+acceptance	argu-m6#678	claude-haiku-5-5	2	not_equivalent	0.85	not_equivalent		0.0019	5.9
+acceptance	argu-m6#678	claude-haiku-5-5	3	not_equivalent	0.85	not_equivalent		0.0018	5.0
+acceptance	argu-m6#678	claude-opus-5-5	1	not_equivalent	0.98	not_equivalent		0.0836	11.8
+acceptance	argu-m6#678	claude-sonnet-5-5	1	not_equivalent	0.96	not_equivalent		0.0411	5.6
+acceptance	argu-m6#678	claude-sonnet-5-5	2	not_equivalent	0.97	not_equivalent		0.0076	3.3
+acceptance	argu-m6#678	claude-sonnet-5-5	3	not_equivalent	0.96	not_equivalent		0.0107	5.7
+acceptance	argu-m6#686	claude-haiku-5-5	1	not_equivalent	0.85	not_equivalent		0.0032	5.5
+acceptance	argu-m6#686	claude-haiku-5-5	2	not_equivalent	0.85	not_equivalent		0.0018	6.0
+acceptance	argu-m6#686	claude-haiku-5-5	3	not_equivalent	0.85	not_equivalent		0.0018	6.4
+acceptance	argu-m6#686	claude-opus-5-5	1	not_equivalent	0.97	not_equivalent		0.0863	11.0
+acceptance	argu-m6#686	claude-sonnet-5-5	1	not_equivalent	0.90	not_equivalent		0.0398	5.1
+acceptance	argu-m6#686	claude-sonnet-5-5	2	not_equivalent	0.95	not_equivalent		0.0102	5.4
+acceptance	argu-m6#686	claude-sonnet-5-5	3	not_equivalent	0.93	not_equivalent		0.0106	5.5
+acceptance	argu-m6#701	claude-haiku-5-5	1	not_equivalent	0.95	not_equivalent		0.0056	4.4
+acceptance	argu-m6#701	claude-haiku-5-5	2	not_equivalent	0.93	not_equivalent		0.0026	5.1
+acceptance	argu-m6#701	claude-haiku-5-5	3	not_equivalent	0.95	not_equivalent		0.0025	4.7
+acceptance	argu-m6#701	claude-opus-5-5	1	not_equivalent	0.97	not_equivalent		0.1495	7.9
+acceptance	argu-m6#701	claude-sonnet-5-5	1	not_equivalent	0.97	not_equivalent		0.0744	4.9
+acceptance	argu-m6#701	claude-sonnet-5-5	2	not_equivalent	0.97	not_equivalent		0.0097	3.5
+acceptance	argu-m6#701	claude-sonnet-5-5	3	not_equivalent	0.97	not_equivalent		0.0112	4.7
+acceptance	fsharplint-m2#1040	claude-haiku-5-5	1	not_equivalent	0.75	not_equivalent		0.0016	8.2
+acceptance	fsharplint-m2#1040	claude-haiku-5-5	2	not_equivalent	0.70	not_equivalent		0.0014	9.4
+acceptance	fsharplint-m2#1040	claude-haiku-5-5	3	not_equivalent	0.70	not_equivalent		0.0012	6.5
+acceptance	fsharplint-m2#1040	claude-opus-5-5	1	not_equivalent	0.88	not_equivalent		0.0392	11.8
+acceptance	fsharplint-m2#1040	claude-sonnet-5-5	1	not_equivalent	0.72	not_equivalent		0.0186	8.5
+acceptance	fsharplint-m2#1040	claude-sonnet-5-5	2	not_equivalent	0.75	not_equivalent		0.0120	7.6
+acceptance	fsharplint-m2#1040	claude-sonnet-5-5	3	not_equivalent	0.72	not_equivalent		0.0149	10.7
+acceptance	fsharplint-m2#1153	claude-haiku-5-5	1	equivalent	0.70	not_equivalent		0.0037	7.3
+acceptance	fsharplint-m2#1153	claude-haiku-5-5	2	equivalent	0.75	not_equivalent		0.0018	6.1
+acceptance	fsharplint-m2#1153	claude-haiku-5-5	3	equivalent	0.60	not_equivalent		0.0019	6.4
+acceptance	fsharplint-m2#1153	claude-opus-5-5	1	not_equivalent	0.90	not_equivalent		0.0977	10.8
+acceptance	fsharplint-m2#1153	claude-sonnet-5-5	1	not_equivalent	0.65	not_equivalent		0.0512	9.5
+acceptance	fsharplint-m2#1153	claude-sonnet-5-5	2	not_equivalent	0.70	not_equivalent		0.0156	9.5
+acceptance	fsharplint-m2#1153	claude-sonnet-5-5	3	not_equivalent	0.60	not_equivalent		0.0162	9.6
+acceptance	fsharplint-m2#126	claude-haiku-5-5	1	not_equivalent	0.90	not_equivalent		0.0087	6.8
+acceptance	fsharplint-m2#126	claude-haiku-5-5	2	not_equivalent	0.97	not_equivalent		0.0037	6.7
+acceptance	fsharplint-m2#126	claude-haiku-5-5	3	not_equivalent	0.93	not_equivalent		0.0037	5.7
+acceptance	fsharplint-m2#126	claude-opus-5-5	1	not_equivalent	0.97	not_equivalent		0.2332	9.7
+acceptance	fsharplint-m2#126	claude-sonnet-5-5	1	not_equivalent	0.93	not_equivalent		0.1165	7.1
+acceptance	fsharplint-m2#126	claude-sonnet-5-5	2	not_equivalent	0.93	not_equivalent		0.0187	9.2
+acceptance	fsharplint-m2#126	claude-sonnet-5-5	3	not_equivalent	0.95	not_equivalent		0.0155	6.8
+acceptance	fsharplint-m2#1285	claude-haiku-5-5	1	not_equivalent	0.93	not_equivalent		0.0045	5.7
+acceptance	fsharplint-m2#1285	claude-haiku-5-5	2	not_equivalent	0.95	not_equivalent		0.0021	5.2
+acceptance	fsharplint-m2#1285	claude-haiku-5-5	3	not_equivalent	0.95	not_equivalent		0.0021	5.1
+acceptance	fsharplint-m2#1285	claude-opus-5-5	1	not_equivalent	0.98	not_equivalent		0.1132	6.8
+acceptance	fsharplint-m2#1285	claude-sonnet-5-5	1	not_equivalent	0.97	not_equivalent		0.0579	4.0
+acceptance	fsharplint-m2#1285	claude-sonnet-5-5	2	not_equivalent	0.97	not_equivalent		0.0110	4.9
+acceptance	fsharplint-m2#1285	claude-sonnet-5-5	3	not_equivalent	0.97	not_equivalent		0.0096	4.0
+acceptance	fsharplint-m2#1318	claude-haiku-5-5	1	not_equivalent	0.93	not_equivalent		0.0045	5.6
+acceptance	fsharplint-m2#1318	claude-haiku-5-5	2	not_equivalent	0.90	not_equivalent		0.0021	5.2
+acceptance	fsharplint-m2#1318	claude-haiku-5-5	3	not_equivalent	0.93	not_equivalent		0.0021	4.8
+acceptance	fsharplint-m2#1318	claude-opus-5-5	1	not_equivalent	0.98	not_equivalent		0.1125	5.1
+acceptance	fsharplint-m2#1318	claude-sonnet-5-5	1	not_equivalent	0.97	not_equivalent		0.0580	4.2
+acceptance	fsharplint-m2#1318	claude-sonnet-5-5	2	not_equivalent	0.97	not_equivalent		0.0103	4.3
+acceptance	fsharplint-m2#1318	claude-sonnet-5-5	3	not_equivalent	0.97	not_equivalent		0.0102	4.3
+acceptance	fsharplint-m2#1379	claude-haiku-5-5	1	not_equivalent	0.90	not_equivalent		0.0042	6.5
+acceptance	fsharplint-m2#1379	claude-haiku-5-5	2	not_equivalent	0.85	not_equivalent		0.0023	7.8
+acceptance	fsharplint-m2#1379	claude-haiku-5-5	3	not_equivalent	0.90	not_equivalent		0.0023	6.7
+acceptance	fsharplint-m2#1379	claude-opus-5-5	1	not_equivalent	0.93	not_equivalent		0.1112	10.1
+acceptance	fsharplint-m2#1379	claude-sonnet-5-5	1	not_equivalent	0.93	not_equivalent		0.0560	6.6
+acceptance	fsharplint-m2#1379	claude-sonnet-5-5	2	not_equivalent	0.93	not_equivalent		0.0135	9.4
+acceptance	fsharplint-m2#1379	claude-sonnet-5-5	3	not_equivalent	0.93	not_equivalent		0.0135	7.1
+acceptance	fsharplint-m2#1541	claude-haiku-5-5	1	not_equivalent	0.60	not_equivalent		0.0027	8.0
+acceptance	fsharplint-m2#1541	claude-haiku-5-5	2	not_equivalent	0.90	not_equivalent		0.0015	6.2
+acceptance	fsharplint-m2#1541	claude-haiku-5-5	3	not_equivalent	0.85	not_equivalent		0.0017	8.3
+acceptance	fsharplint-m2#1541	claude-opus-5-5	1	not_equivalent	0.93	not_equivalent		0.0668	11.4
+acceptance	fsharplint-m2#1541	claude-sonnet-5-5	1	not_equivalent	0.85	not_equivalent		0.0319	6.6
+acceptance	fsharplint-m2#1541	claude-sonnet-5-5	2	not_equivalent	0.85	not_equivalent		0.0125	7.4
+acceptance	fsharplint-m2#1541	claude-sonnet-5-5	3	not_equivalent	0.85	not_equivalent		0.0118	6.7
+acceptance	fsharplint-m2#1738	claude-haiku-5-5	1	not_equivalent	0.85	not_equivalent		0.0035	18.0
+acceptance	fsharplint-m2#1738	claude-haiku-5-5	2	not_equivalent	0.85	not_equivalent		0.0029	19.6
+acceptance	fsharplint-m2#1738	claude-haiku-5-5	3	not_equivalent	0.82	not_equivalent		0.0024	15.3
+acceptance	fsharplint-m2#1738	claude-opus-5-5	1	not_equivalent	0.90	not_equivalent		0.0700	15.2
+acceptance	fsharplint-m2#1738	claude-sonnet-5-5	1	not_equivalent	0.93	not_equivalent		0.0288	5.6
+acceptance	fsharplint-m2#1738	claude-sonnet-5-5	2	not_equivalent	0.93	not_equivalent		0.0112	6.6
+acceptance	fsharplint-m2#1738	claude-sonnet-5-5	3	not_equivalent	0.90	not_equivalent		0.0127	7.7
+acceptance	fsharplint-m2#1756	claude-haiku-5-5	1	equivalent	0.60	not_equivalent		0.0039	10.0
+acceptance	fsharplint-m2#1756	claude-haiku-5-5	2	not_equivalent	0.60	not_equivalent		0.0018	6.5
+acceptance	fsharplint-m2#1756	claude-haiku-5-5	3	equivalent	0.60	not_equivalent		0.0018	5.9
+acceptance	fsharplint-m2#1756	claude-opus-5-5	1	not_equivalent	0.95	not_equivalent		0.0871	8.0
+acceptance	fsharplint-m2#1756	claude-sonnet-5-5	1	not_equivalent	0.85	not_equivalent		0.0463	5.9
+acceptance	fsharplint-m2#1756	claude-sonnet-5-5	2	not_equivalent	0.80	not_equivalent		0.0106	5.6
+acceptance	fsharplint-m2#1756	claude-sonnet-5-5	3	not_equivalent	0.85	not_equivalent		0.0112	5.9
+acceptance	fsharplint-m2#192	claude-haiku-5-5	1	not_equivalent	0.90	not_equivalent		0.0088	7.2
+acceptance	fsharplint-m2#192	claude-haiku-5-5	2	not_equivalent	0.90	not_equivalent		0.0039	8.1
+acceptance	fsharplint-m2#192	claude-haiku-5-5	3	not_equivalent	0.90	not_equivalent		0.0039	8.1
+acceptance	fsharplint-m2#192	claude-opus-5-5	1	not_equivalent	0.97	not_equivalent		0.2337	10.2
+acceptance	fsharplint-m2#192	claude-sonnet-5-5	1	not_equivalent	0.90	not_equivalent		0.1165	6.9
+acceptance	fsharplint-m2#192	claude-sonnet-5-5	2	not_equivalent	0.93	not_equivalent		0.0177	7.5
+acceptance	fsharplint-m2#192	claude-sonnet-5-5	3	not_equivalent	0.95	not_equivalent		0.0175	7.7
+acceptance	fsharplint-m2#200	claude-haiku-5-5	1	not_equivalent	0.93	not_equivalent		0.0088	7.3
+acceptance	fsharplint-m2#200	claude-haiku-5-5	2	not_equivalent	0.90	not_equivalent		0.0040	8.6
+acceptance	fsharplint-m2#200	claude-haiku-5-5	3	not_equivalent	0.90	not_equivalent		0.0039	7.9
+acceptance	fsharplint-m2#200	claude-opus-5-5	1	not_equivalent	0.95	not_equivalent		0.2324	9.8
+acceptance	fsharplint-m2#200	claude-sonnet-5-5	1	not_equivalent	0.93	not_equivalent		0.1254	9.7
+acceptance	fsharplint-m2#200	claude-sonnet-5-5	2	not_equivalent	0.93	not_equivalent		0.0181	8.5
+acceptance	fsharplint-m2#200	claude-sonnet-5-5	3	not_equivalent	0.95	not_equivalent		0.0155	6.9
+acceptance	fsharplint-m2#2065	claude-haiku-5-5	1	equivalent	0.75	not_equivalent		0.0045	6.5
+acceptance	fsharplint-m2#2065	claude-haiku-5-5	2	equivalent	0.80	not_equivalent		0.0022	6.0
+acceptance	fsharplint-m2#2065	claude-haiku-5-5	3	equivalent	0.82	not_equivalent		0.0022	6.4
+acceptance	fsharplint-m2#2065	claude-opus-5-5	1	not_equivalent	0.90	not_equivalent		0.1323	15.9
+acceptance	fsharplint-m2#2065	claude-sonnet-5-5	1	not_equivalent	0.80	not_equivalent		0.0643	9.8
+acceptance	fsharplint-m2#2065	claude-sonnet-5-5	2	equivalent	0.78	not_equivalent		0.0207	13.1
+acceptance	fsharplint-m2#2065	claude-sonnet-5-5	3	not_equivalent	0.55	not_equivalent		0.0195	12.3
+acceptance	fsharplint-m2#209	claude-haiku-5-5	1	not_equivalent	0.93	not_equivalent		0.0087	7.6
+acceptance	fsharplint-m2#209	claude-haiku-5-5	2	not_equivalent	0.90	not_equivalent		0.0040	8.5
+acceptance	fsharplint-m2#209	claude-haiku-5-5	3	not_equivalent	0.93	not_equivalent		0.0038	7.2
+acceptance	fsharplint-m2#209	claude-opus-5-5	1	not_equivalent	0.97	not_equivalent		0.2324	9.9
+acceptance	fsharplint-m2#209	claude-sonnet-5-5	1	not_equivalent	0.93	not_equivalent		0.1196	9.1
+acceptance	fsharplint-m2#209	claude-sonnet-5-5	2	not_equivalent	0.93	not_equivalent		0.0209	10.3
+acceptance	fsharplint-m2#209	claude-sonnet-5-5	3	not_equivalent	0.93	not_equivalent		0.0135	5.1
+acceptance	fsharplint-m2#2164	claude-haiku-5-5	1	not_equivalent	0.70	not_equivalent		0.0023	6.6
+acceptance	fsharplint-m2#2164	claude-haiku-5-5	2	not_equivalent	0.80	not_equivalent		0.0013	5.5
+acceptance	fsharplint-m2#2164	claude-haiku-5-5	3	not_equivalent	0.70	not_equivalent		0.0014	7.0
+acceptance	fsharplint-m2#2164	claude-opus-5-5	1	not_equivalent	0.93	not_equivalent		0.0559	9.6
+acceptance	fsharplint-m2#2164	claude-sonnet-5-5	1	not_equivalent	0.85	not_equivalent		0.0285	6.0
+acceptance	fsharplint-m2#2164	claude-sonnet-5-5	2	not_equivalent	0.85	not_equivalent		0.0093	5.4
+acceptance	fsharplint-m2#2164	claude-sonnet-5-5	3	not_equivalent	0.85	not_equivalent		0.0100	5.8
+acceptance	fsharplint-m2#271	claude-haiku-5-5	1	equivalent	0.60	not_equivalent		0.0060	7.5
+acceptance	fsharplint-m2#271	claude-haiku-5-5	2	equivalent	0.60	not_equivalent		0.0027	6.8
+acceptance	fsharplint-m2#271	claude-haiku-5-5	3	equivalent	0.60	not_equivalent		0.0029	8.0
+acceptance	fsharplint-m2#271	claude-opus-5-5	1	not_equivalent	0.70	not_equivalent		0.1735	20.0
+acceptance	fsharplint-m2#271	claude-sonnet-5-5	1	not_equivalent	0.60	not_equivalent		0.0811	9.8
+acceptance	fsharplint-m2#271	claude-sonnet-5-5	2	equivalent	0.68	not_equivalent		0.0179	10.2
+acceptance	fsharplint-m2#271	claude-sonnet-5-5	3	not_equivalent	0.55	not_equivalent		0.0225	13.8
+acceptance	fsharplint-m2#366	claude-haiku-5-5	1	not_equivalent	0.90	not_equivalent		0.0035	6.0
+acceptance	fsharplint-m2#366	claude-haiku-5-5	2	not_equivalent	0.93	not_equivalent		0.0018	5.7
+acceptance	fsharplint-m2#366	claude-haiku-5-5	3	not_equivalent	0.97	not_equivalent		0.0018	6.1
+acceptance	fsharplint-m2#366	claude-opus-5-5	1	not_equivalent	0.98	not_equivalent		0.0903	9.5
+acceptance	fsharplint-m2#366	claude-sonnet-5-5	1	not_equivalent	0.97	not_equivalent		0.0458	5.6
+acceptance	fsharplint-m2#366	claude-sonnet-5-5	2	not_equivalent	0.97	not_equivalent		0.0118	7.0
+acceptance	fsharplint-m2#366	claude-sonnet-5-5	3	not_equivalent	0.97	not_equivalent		0.0117	6.0
+acceptance	fsharplint-m2#573	claude-haiku-5-5	1	equivalent	0.95	equivalent		0.0056	5.3
+acceptance	fsharplint-m2#573	claude-haiku-5-5	2	equivalent	0.93	equivalent		0.0025	5.5
+acceptance	fsharplint-m2#573	claude-haiku-5-5	3	equivalent	0.93	equivalent		0.0027	7.8
+acceptance	fsharplint-m2#573	claude-opus-5-5	1	equivalent	0.96	equivalent		0.1490	11.5
+acceptance	fsharplint-m2#573	claude-sonnet-5-5	1	equivalent	0.96	equivalent		0.0750	6.2
+acceptance	fsharplint-m2#573	claude-sonnet-5-5	2	equivalent	0.95	equivalent		0.0146	6.5
+acceptance	fsharplint-m2#573	claude-sonnet-5-5	3	equivalent	0.96	equivalent		0.0143	7.2
+acceptance	fsharplint-m2#707	claude-haiku-5-5	1	not_equivalent	0.95	not_equivalent		0.0014	4.8
+acceptance	fsharplint-m2#707	claude-haiku-5-5	2	not_equivalent	0.90	not_equivalent		0.0011	5.9
+acceptance	fsharplint-m2#707	claude-haiku-5-5	3	not_equivalent	0.95	not_equivalent		0.0010	4.0
+acceptance	fsharplint-m2#707	claude-opus-5-5	1	not_equivalent	0.98	not_equivalent		0.0325	6.8
+acceptance	fsharplint-m2#707	claude-sonnet-5-5	1	not_equivalent	0.97	not_equivalent		0.0180	4.5
+acceptance	fsharplint-m2#707	claude-sonnet-5-5	2	not_equivalent	0.97	not_equivalent		0.0077	4.2
+acceptance	fsharplint-m2#707	claude-sonnet-5-5	3	not_equivalent	0.97	not_equivalent		0.0074	4.2
+acceptance	fsharplint-m2#728	claude-haiku-5-5	1	not_equivalent	0.80	not_equivalent		0.0024	9.0
+acceptance	fsharplint-m2#728	claude-haiku-5-5	2	not_equivalent	0.70	not_equivalent		0.0018	10.7
+acceptance	fsharplint-m2#728	claude-haiku-5-5	3	not_equivalent	0.70	not_equivalent		0.0016	9.2
+acceptance	fsharplint-m2#728	claude-opus-5-5	1	not_equivalent	0.90	not_equivalent		0.0637	14.7
+acceptance	fsharplint-m2#728	claude-sonnet-5-5	1	not_equivalent	0.80	not_equivalent		0.0298	8.3
+acceptance	fsharplint-m2#728	claude-sonnet-5-5	2	not_equivalent	0.80	not_equivalent		0.0139	8.9
+acceptance	fsharplint-m2#728	claude-sonnet-5-5	3	not_equivalent	0.80	not_equivalent		0.0129	7.7
+acceptance	fsharplint-m2#729	claude-haiku-5-5	1	not_equivalent	0.85	not_equivalent		0.0021	7.9
+acceptance	fsharplint-m2#729	claude-haiku-5-5	2	not_equivalent	0.80	not_equivalent		0.0016	9.2
+acceptance	fsharplint-m2#729	claude-haiku-5-5	3	not_equivalent	0.85	not_equivalent		0.0017	10.4
+acceptance	fsharplint-m2#729	claude-opus-5-5	1	not_equivalent	0.95	not_equivalent		0.0519	10.7
+acceptance	fsharplint-m2#729	claude-sonnet-5-5	1	not_equivalent	0.85	not_equivalent		0.0246	6.5
+acceptance	fsharplint-m2#729	claude-sonnet-5-5	2	not_equivalent	0.90	not_equivalent		0.0100	5.9
+acceptance	fsharplint-m2#729	claude-sonnet-5-5	3	not_equivalent	0.90	not_equivalent		0.0113	6.8
+acceptance	fsharplint-m6#1027	claude-haiku-5-5	1	not_equivalent	0.70	not_equivalent		0.0039	20.1
+acceptance	fsharplint-m6#1027	claude-haiku-5-5	2	not_equivalent	0.85	not_equivalent		0.0016	7.1
+acceptance	fsharplint-m6#1027	claude-haiku-5-5	3	not_equivalent	0.70	not_equivalent		0.0064	50.5
+acceptance	fsharplint-m6#1027	claude-opus-5-5	1	not_equivalent	0.88	not_equivalent		0.0758	18.7
+acceptance	fsharplint-m6#1027	claude-sonnet-5-5	1	equivalent	0.62	not_equivalent		0.0459	20.0
+acceptance	fsharplint-m6#1027	claude-sonnet-5-5	2	equivalent	0.60	not_equivalent		0.0230	17.5
+acceptance	fsharplint-m6#1027	claude-sonnet-5-5	3	not_equivalent	0.82	not_equivalent		0.0207	13.9
+acceptance	fsharplint-m6#1085	claude-haiku-5-5	1	not_equivalent	0.90	not_equivalent		0.0014	4.9
+acceptance	fsharplint-m6#1085	claude-haiku-5-5	2	not_equivalent	0.90	not_equivalent		0.0010	4.5
+acceptance	fsharplint-m6#1085	claude-haiku-5-5	3	not_equivalent	0.90	not_equivalent		0.0010	5.2
+acceptance	fsharplint-m6#1085	claude-opus-5-5	1	not_equivalent	0.98	not_equivalent		0.0336	8.4
+acceptance	fsharplint-m6#1085	claude-sonnet-5-5	1	not_equivalent	0.96	not_equivalent		0.0164	5.0
+acceptance	fsharplint-m6#1085	claude-sonnet-5-5	2	not_equivalent	0.96	not_equivalent		0.0084	4.4
+acceptance	fsharplint-m6#1085	claude-sonnet-5-5	3	not_equivalent	0.96	not_equivalent		0.0082	4.8
+acceptance	fsharplint-m6#1203	claude-haiku-5-5	1	equivalent	0.95	equivalent		0.0016	4.0
+acceptance	fsharplint-m6#1203	claude-haiku-5-5	2	equivalent	0.95	equivalent		0.0009	4.2
+acceptance	fsharplint-m6#1203	claude-haiku-5-5	3	equivalent	0.95	equivalent		0.0009	3.3
+acceptance	fsharplint-m6#1203	claude-opus-5-5	1	equivalent	0.97	equivalent		0.0377	5.4
+acceptance	fsharplint-m6#1203	claude-sonnet-5-5	1	equivalent	0.97	equivalent		0.0193	4.0
+acceptance	fsharplint-m6#1203	claude-sonnet-5-5	2	equivalent	0.97	equivalent		0.0075	4.0
+acceptance	fsharplint-m6#1203	claude-sonnet-5-5	3	equivalent	0.97	equivalent		0.0077	3.9
+acceptance	fsharplint-m6#121	claude-haiku-5-5	1	not_equivalent	0.90	not_equivalent		0.0100	9.3
+acceptance	fsharplint-m6#121	claude-haiku-5-5	2	not_equivalent	0.90	not_equivalent		0.0046	10.8
+acceptance	fsharplint-m6#121	claude-haiku-5-5	3	not_equivalent	0.90	not_equivalent		0.0044	9.6
+acceptance	fsharplint-m6#121	claude-opus-5-5	1	not_equivalent	0.95	not_equivalent		0.2618	13.8
+acceptance	fsharplint-m6#121	claude-sonnet-5-5	1	not_equivalent	0.95	not_equivalent		0.1302	7.2
+acceptance	fsharplint-m6#121	claude-sonnet-5-5	2	not_equivalent	0.96	not_equivalent		0.0247	8.9
+acceptance	fsharplint-m6#121	claude-sonnet-5-5	3	not_equivalent	0.95	not_equivalent		0.0198	9.6
+acceptance	fsharplint-m6#127	claude-haiku-5-5	1	not_equivalent	0.93	not_equivalent		0.0096	6.5
+acceptance	fsharplint-m6#127	claude-haiku-5-5	2	not_equivalent	0.95	not_equivalent		0.0041	6.4
+acceptance	fsharplint-m6#127	claude-haiku-5-5	3	not_equivalent	0.93	not_equivalent		0.0042	6.2
+acceptance	fsharplint-m6#127	claude-opus-5-5	1	not_equivalent	0.97	not_equivalent		0.2592	12.0
+acceptance	fsharplint-m6#127	claude-sonnet-5-5	1	not_equivalent	0.97	not_equivalent		0.1297	6.7
+acceptance	fsharplint-m6#127	claude-sonnet-5-5	2	not_equivalent	0.97	not_equivalent		0.0151	5.5
+acceptance	fsharplint-m6#127	claude-sonnet-5-5	3	not_equivalent	0.97	not_equivalent		0.0147	5.6
+acceptance	fsharplint-m6#1410	claude-haiku-5-5	1	not_equivalent	0.80	equivalent		0.0022	7.3
+acceptance	fsharplint-m6#1410	claude-haiku-5-5	2	not_equivalent	0.70	equivalent		0.0017	9.0
+acceptance	fsharplint-m6#1410	claude-haiku-5-5	3	not_equivalent	0.80	equivalent		0.0016	8.7
+acceptance	fsharplint-m6#1410	claude-opus-5-5	1	equivalent	0.68	equivalent		0.0777	22.6
+acceptance	fsharplint-m6#1410	claude-sonnet-5-5	1	not_equivalent	0.80	equivalent		0.0289	8.8
+acceptance	fsharplint-m6#1410	claude-sonnet-5-5	2	not_equivalent	0.72	equivalent		0.0170	12.3
+acceptance	fsharplint-m6#1410	claude-sonnet-5-5	3	not_equivalent	0.62	equivalent		0.0138	12.2
+acceptance	fsharplint-m6#1722	claude-haiku-5-5	1	not_equivalent	0.85	not_equivalent		0.0041	7.2
+acceptance	fsharplint-m6#1722	claude-haiku-5-5	2	not_equivalent	0.85	not_equivalent		0.0023	8.6
+acceptance	fsharplint-m6#1722	claude-haiku-5-5	3	not_equivalent	0.80	not_equivalent		0.0025	10.3
+acceptance	fsharplint-m6#1722	claude-opus-5-5	1	not_equivalent	0.88	not_equivalent		0.1096	12.2
+acceptance	fsharplint-m6#1722	claude-sonnet-5-5	1	not_equivalent	0.85	not_equivalent		0.0524	6.6
+acceptance	fsharplint-m6#1722	claude-sonnet-5-5	2	not_equivalent	0.80	not_equivalent		0.0139	8.3
+acceptance	fsharplint-m6#1722	claude-sonnet-5-5	3	not_equivalent	0.80	not_equivalent		0.0158	9.9
+acceptance	fsharplint-m6#1732	claude-haiku-5-5	1	not_equivalent	0.85	not_equivalent		0.0042	7.8
+acceptance	fsharplint-m6#1732	claude-haiku-5-5	2	not_equivalent	0.85	not_equivalent		0.0024	9.3
+acceptance	fsharplint-m6#1732	claude-haiku-5-5	3	not_equivalent	0.85	not_equivalent		0.0026	11.0
+acceptance	fsharplint-m6#1732	claude-opus-5-5	1	not_equivalent	0.93	not_equivalent		0.1123	12.2
+acceptance	fsharplint-m6#1732	claude-sonnet-5-5	1	not_equivalent	0.93	not_equivalent		0.0540	7.5
+acceptance	fsharplint-m6#1732	claude-sonnet-5-5	2	not_equivalent	0.90	not_equivalent		0.0104	5.1
+acceptance	fsharplint-m6#1732	claude-sonnet-5-5	3	not_equivalent	0.92	not_equivalent		0.0117	6.1
+acceptance	fsharplint-m6#1733	claude-haiku-5-5	1	not_equivalent	0.90	not_equivalent		0.0041	6.7
+acceptance	fsharplint-m6#1733	claude-haiku-5-5	2	not_equivalent	0.90	not_equivalent		0.0020	6.1
+acceptance	fsharplint-m6#1733	claude-haiku-5-5	3	not_equivalent	0.85	not_equivalent		0.0022	7.4
+acceptance	fsharplint-m6#1733	claude-opus-5-5	1	not_equivalent	0.93	not_equivalent		0.1079	10.8
+acceptance	fsharplint-m6#1733	claude-sonnet-5-5	1	not_equivalent	0.93	not_equivalent		0.0542	8.2
+acceptance	fsharplint-m6#1733	claude-sonnet-5-5	2	not_equivalent	0.90	not_equivalent		0.0152	7.3
+acceptance	fsharplint-m6#1733	claude-sonnet-5-5	3	not_equivalent	0.90	not_equivalent		0.0130	6.7
+acceptance	fsharplint-m6#1744	claude-haiku-5-5	1	not_equivalent	0.82	not_equivalent		0.0041	7.7
+acceptance	fsharplint-m6#1744	claude-haiku-5-5	2	not_equivalent	0.80	not_equivalent		0.0022	7.5
+acceptance	fsharplint-m6#1744	claude-haiku-5-5	3	not_equivalent	0.80	not_equivalent		0.0022	7.8
+acceptance	fsharplint-m6#1744	claude-opus-5-5	1	not_equivalent	0.88	not_equivalent		0.1119	12.7
+acceptance	fsharplint-m6#1744	claude-sonnet-5-5	1	not_equivalent	0.88	not_equivalent		0.0517	6.3
+acceptance	fsharplint-m6#1744	claude-sonnet-5-5	2	not_equivalent	0.88	not_equivalent		0.0108	5.7
+acceptance	fsharplint-m6#1744	claude-sonnet-5-5	3	not_equivalent	0.85	not_equivalent		0.0101	5.0
+acceptance	fsharplint-m6#1768	claude-haiku-5-5	1	not_equivalent	0.85	not_equivalent		0.0043	7.9
+acceptance	fsharplint-m6#1768	claude-haiku-5-5	2	not_equivalent	0.85	not_equivalent		0.0025	10.5
+acceptance	fsharplint-m6#1768	claude-haiku-5-5	3	not_equivalent	0.80	not_equivalent		0.0025	10.5
+acceptance	fsharplint-m6#1768	claude-opus-5-5	1	not_equivalent	0.88	not_equivalent		0.1118	12.6
+acceptance	fsharplint-m6#1768	claude-sonnet-5-5	1	not_equivalent	0.85	not_equivalent		0.0513	5.6
+acceptance	fsharplint-m6#1768	claude-sonnet-5-5	2	not_equivalent	0.85	not_equivalent		0.0118	6.5
+acceptance	fsharplint-m6#1768	claude-sonnet-5-5	3	not_equivalent	0.88	not_equivalent		0.0123	7.0
+acceptance	fsharplint-m6#1776	claude-haiku-5-5	1	not_equivalent	0.60	equivalent		0.0046	12.4
+acceptance	fsharplint-m6#1776	claude-haiku-5-5	2	equivalent	0.60	equivalent		0.0041	25.6
+acceptance	fsharplint-m6#1776	claude-haiku-5-5	3	not_equivalent	0.60	equivalent		0.0032	16.7
+acceptance	fsharplint-m6#1776	claude-opus-5-5	1	equivalent	0.60	equivalent		0.1426	30.3
+acceptance	fsharplint-m6#1776	claude-sonnet-5-5	1	not_equivalent	0.70	equivalent		0.0569	9.6
+acceptance	fsharplint-m6#1776	claude-sonnet-5-5	2	not_equivalent	0.70	equivalent		0.0180	11.9
+acceptance	fsharplint-m6#1776	claude-sonnet-5-5	3	not_equivalent	0.70	equivalent		0.0138	8.5
+acceptance	fsharplint-m6#1928	claude-haiku-5-5	1	equivalent	0.75	equivalent		0.0020	7.0
+acceptance	fsharplint-m6#1928	claude-haiku-5-5	2	equivalent	0.72	equivalent		0.0015	8.2
+acceptance	fsharplint-m6#1928	claude-haiku-5-5	3	equivalent	0.70	equivalent		0.0018	10.3
+acceptance	fsharplint-m6#1928	claude-opus-5-5	1	equivalent	0.80	equivalent		0.0558	13.9
+acceptance	fsharplint-m6#1928	claude-sonnet-5-5	1	equivalent	0.85	equivalent		0.0239	6.4
+acceptance	fsharplint-m6#1928	claude-sonnet-5-5	2	equivalent	0.85	equivalent		0.0102	5.7
+acceptance	fsharplint-m6#1928	claude-sonnet-5-5	3	equivalent	0.90	equivalent		0.0120	7.2
+acceptance	fsharplint-m6#2126	claude-haiku-5-5	1	not_equivalent	0.85	not_equivalent		0.0016	6.6
+acceptance	fsharplint-m6#2126	claude-haiku-5-5	2	not_equivalent	0.85	not_equivalent		0.0014	8.3
+acceptance	fsharplint-m6#2126	claude-haiku-5-5	3	not_equivalent	0.85	not_equivalent		0.0014	8.4
+acceptance	fsharplint-m6#2126	claude-opus-5-5	1	not_equivalent	0.72	not_equivalent		0.0837	33.2
+acceptance	fsharplint-m6#2126	claude-sonnet-5-5	1	not_equivalent	0.85	not_equivalent		0.0183	5.8
+acceptance	fsharplint-m6#2126	claude-sonnet-5-5	2	not_equivalent	0.85	not_equivalent		0.0101	5.8
+acceptance	fsharplint-m6#2126	claude-sonnet-5-5	3	not_equivalent	0.85	not_equivalent		0.0097	5.8
+acceptance	fsharplint-m6#2251	claude-haiku-5-5	1	not_equivalent	0.80	not_equivalent		0.0036	8.2
+acceptance	fsharplint-m6#2251	claude-haiku-5-5	2	not_equivalent	0.85	not_equivalent		0.0020	7.9
+acceptance	fsharplint-m6#2251	claude-haiku-5-5	3	not_equivalent	0.80	not_equivalent		0.0022	9.5
+acceptance	fsharplint-m6#2251	claude-opus-5-5	1	not_equivalent	0.93	not_equivalent		0.0910	11.4
+acceptance	fsharplint-m6#2251	claude-sonnet-5-5	1	not_equivalent	0.80	not_equivalent		0.0514	10.4
+acceptance	fsharplint-m6#2251	claude-sonnet-5-5	2	not_equivalent	0.80	not_equivalent		0.0188	11.9
+acceptance	fsharplint-m6#2251	claude-sonnet-5-5	3	not_equivalent	0.70	not_equivalent		0.0189	13.4
+acceptance	fsharplint-m6#2271	claude-haiku-5-5	1	not_equivalent	0.95	not_equivalent		0.0015	5.6
+acceptance	fsharplint-m6#2271	claude-haiku-5-5	2	not_equivalent	0.97	not_equivalent		0.0011	5.6
+acceptance	fsharplint-m6#2271	claude-haiku-5-5	3	not_equivalent	0.97	not_equivalent		0.0011	6.1
+acceptance	fsharplint-m6#2271	claude-opus-5-5	1	not_equivalent	0.98	not_equivalent		0.0366	8.5
+acceptance	fsharplint-m6#2271	claude-sonnet-5-5	1	not_equivalent	0.95	not_equivalent		0.0331	9.1
+acceptance	fsharplint-m6#2271	claude-sonnet-5-5	2	not_equivalent	0.97	not_equivalent		0.0104	5.7
+acceptance	fsharplint-m6#2271	claude-sonnet-5-5	3	not_equivalent	0.97	not_equivalent		0.0103	6.0
+acceptance	fsharplint-m6#25	claude-haiku-5-5	1	not_equivalent	0.70	not_equivalent		0.0039	11.5
+acceptance	fsharplint-m6#25	claude-haiku-5-5	2	not_equivalent	0.80	not_equivalent		0.0028	15.6
+acceptance	fsharplint-m6#25	claude-haiku-5-5	3	not_equivalent	0.80	not_equivalent		0.0021	8.5
+acceptance	fsharplint-m6#25	claude-opus-5-5	1	not_equivalent	0.90	not_equivalent		0.0859	13.6
+acceptance	fsharplint-m6#25	claude-sonnet-5-5	1	not_equivalent	0.85	not_equivalent		0.0434	9.5
+acceptance	fsharplint-m6#25	claude-sonnet-5-5	2	not_equivalent	0.95	not_equivalent		0.0126	6.3
+acceptance	fsharplint-m6#25	claude-sonnet-5-5	3	not_equivalent	0.95	not_equivalent		0.0102	4.9
+acceptance	fsharplint-m6#2540	claude-haiku-5-5	1	not_equivalent	0.92	not_equivalent		0.0037	5.0
+acceptance	fsharplint-m6#2540	claude-haiku-5-5	2	not_equivalent	0.85	not_equivalent		0.0020	6.0
+acceptance	fsharplint-m6#2540	claude-haiku-5-5	3	not_equivalent	0.90	not_equivalent		0.0019	5.3
+acceptance	fsharplint-m6#2540	claude-opus-5-5	1	not_equivalent	0.97	not_equivalent		0.0928	5.6
+acceptance	fsharplint-m6#2540	claude-sonnet-5-5	1	not_equivalent	0.93	not_equivalent		0.0497	5.2
+acceptance	fsharplint-m6#2540	claude-sonnet-5-5	2	not_equivalent	0.93	not_equivalent		0.0101	5.5
+acceptance	fsharplint-m6#2540	claude-sonnet-5-5	3	not_equivalent	0.96	not_equivalent		0.0107	5.4
+acceptance	fsharplint-m6#2553	claude-haiku-5-5	1	not_equivalent	0.85	not_equivalent		0.0038	5.9
+acceptance	fsharplint-m6#2553	claude-haiku-5-5	2	not_equivalent	0.85	not_equivalent		0.0021	6.9
+acceptance	fsharplint-m6#2553	claude-haiku-5-5	3	not_equivalent	0.85	not_equivalent		0.0020	6.6
+acceptance	fsharplint-m6#2553	claude-opus-5-5	1	not_equivalent	0.97	not_equivalent		0.0946	6.5
+acceptance	fsharplint-m6#2553	claude-sonnet-5-5	1	not_equivalent	0.93	not_equivalent		0.0503	5.9
+acceptance	fsharplint-m6#2553	claude-sonnet-5-5	2	not_equivalent	0.93	not_equivalent		0.0094	4.4
+acceptance	fsharplint-m6#2553	claude-sonnet-5-5	3	not_equivalent	0.93	not_equivalent		0.0106	5.4
+acceptance	fsharplint-m6#2586	claude-haiku-5-5	1	not_equivalent	0.80	not_equivalent		0.0039	6.5
+acceptance	fsharplint-m6#2586	claude-haiku-5-5	2	not_equivalent	0.85	not_equivalent		0.0020	7.2
+acceptance	fsharplint-m6#2586	claude-haiku-5-5	3	not_equivalent	0.85	not_equivalent		0.0020	6.9
+acceptance	fsharplint-m6#2586	claude-opus-5-5	1	not_equivalent	0.95	not_equivalent		0.0948	7.7
+acceptance	fsharplint-m6#2586	claude-sonnet-5-5	1	not_equivalent	0.90	not_equivalent		0.0494	5.4
+acceptance	fsharplint-m6#2586	claude-sonnet-5-5	2	not_equivalent	0.93	not_equivalent		0.0111	6.2
+acceptance	fsharplint-m6#2586	claude-sonnet-5-5	3	not_equivalent	0.96	not_equivalent		0.0101	4.6
+acceptance	fsharplint-m6#2594	claude-haiku-5-5	1	not_equivalent	0.85	not_equivalent		0.0038	6.1
+acceptance	fsharplint-m6#2594	claude-haiku-5-5	2	not_equivalent	0.90	not_equivalent		0.0018	5.5
+acceptance	fsharplint-m6#2594	claude-haiku-5-5	3	not_equivalent	0.90	not_equivalent		0.0018	4.9
+acceptance	fsharplint-m6#2594	claude-opus-5-5	1	not_equivalent	0.97	not_equivalent		0.0972	9.5
+acceptance	fsharplint-m6#2594	claude-sonnet-5-5	1	not_equivalent	0.93	not_equivalent		0.0506	6.2
+acceptance	fsharplint-m6#2594	claude-sonnet-5-5	2	not_equivalent	0.96	not_equivalent		0.0108	6.1
+acceptance	fsharplint-m6#2594	claude-sonnet-5-5	3	not_equivalent	0.96	not_equivalent		0.0117	5.7
+acceptance	fsharplint-m6#2605	claude-haiku-5-5	1	not_equivalent	0.85	not_equivalent		0.0040	7.8
+acceptance	fsharplint-m6#2605	claude-haiku-5-5	2	not_equivalent	0.85	not_equivalent		0.0019	6.5
+acceptance	fsharplint-m6#2605	claude-haiku-5-5	3	not_equivalent	0.85	not_equivalent		0.0020	6.4
+acceptance	fsharplint-m6#2605	claude-opus-5-5	1	not_equivalent	0.97	not_equivalent		0.0993	8.4
+acceptance	fsharplint-m6#2605	claude-sonnet-5-5	1	not_equivalent	0.93	not_equivalent		0.0502	5.5
+acceptance	fsharplint-m6#2605	claude-sonnet-5-5	2	not_equivalent	0.93	not_equivalent		0.0101	4.9
+acceptance	fsharplint-m6#2605	claude-sonnet-5-5	3	not_equivalent	0.93	not_equivalent		0.0098	5.2
+acceptance	fsharplint-m6#263	claude-haiku-5-5	1	equivalent	0.80	equivalent		0.0101	5.4
+acceptance	fsharplint-m6#263	claude-haiku-5-5	2	equivalent	0.72	equivalent		0.0041	5.5
+acceptance	fsharplint-m6#263	claude-haiku-5-5	3	equivalent	0.72	equivalent		0.0042	5.3
+acceptance	fsharplint-m6#263	claude-opus-5-5	1	equivalent	0.90	equivalent		0.2739	9.9
+acceptance	fsharplint-m6#263	claude-sonnet-5-5	1	equivalent	0.88	equivalent		0.1380	6.8
+acceptance	fsharplint-m6#263	claude-sonnet-5-5	2	equivalent	0.93	equivalent		0.0160	6.6
+acceptance	fsharplint-m6#263	claude-sonnet-5-5	3	equivalent	0.90	equivalent		0.0161	6.0
+acceptance	fsharplint-m6#2698	claude-haiku-5-5	1	not_equivalent	0.60	equivalent		0.0052	13.6
+acceptance	fsharplint-m6#2698	claude-haiku-5-5	2	not_equivalent	0.80	equivalent		0.0026	10.2
+acceptance	fsharplint-m6#2698	claude-haiku-5-5	3	not_equivalent	0.70	equivalent		0.0028	12.2
+acceptance	fsharplint-m6#2698	claude-opus-5-5	1	not_equivalent	0.70	equivalent		0.1276	12.8
+acceptance	fsharplint-m6#2698	claude-sonnet-5-5	1	not_equivalent	0.60	equivalent		0.0633	9.3
+acceptance	fsharplint-m6#2698	claude-sonnet-5-5	2	not_equivalent	0.60	equivalent		0.0177	11.5
+acceptance	fsharplint-m6#2698	claude-sonnet-5-5	3	not_equivalent	0.60	equivalent		0.0207	12.8
+acceptance	fsharplint-m6#2733	claude-haiku-5-5	1	not_equivalent	0.85	not_equivalent		0.0053	7.9
+acceptance	fsharplint-m6#2733	claude-haiku-5-5	2	not_equivalent	0.85	not_equivalent		0.0024	6.9
+acceptance	fsharplint-m6#2733	claude-haiku-5-5	3	not_equivalent	0.85	not_equivalent		0.0025	7.3
+acceptance	fsharplint-m6#2733	claude-opus-5-5	1	not_equivalent	0.90	not_equivalent		0.1381	11.4
+acceptance	fsharplint-m6#2733	claude-sonnet-5-5	1	not_equivalent	0.90	not_equivalent		0.0741	8.2
+acceptance	fsharplint-m6#2733	claude-sonnet-5-5	2	not_equivalent	0.85	not_equivalent		0.0142	7.6
+acceptance	fsharplint-m6#2733	claude-sonnet-5-5	3	not_equivalent	0.90	not_equivalent		0.0140	7.3
+acceptance	fsharplint-m6#322	claude-haiku-5-5	1	not_equivalent	0.85	not_equivalent		0.0052	5.4
+acceptance	fsharplint-m6#322	claude-haiku-5-5	2	not_equivalent	0.90	not_equivalent		0.0024	5.4
+acceptance	fsharplint-m6#322	claude-haiku-5-5	3	not_equivalent	0.90	not_equivalent		0.0022	4.8
+acceptance	fsharplint-m6#322	claude-opus-5-5	1	not_equivalent	0.97	not_equivalent		0.1391	9.2
+acceptance	fsharplint-m6#322	claude-sonnet-5-5	1	not_equivalent	0.96	not_equivalent		0.0680	5.0
+acceptance	fsharplint-m6#322	claude-sonnet-5-5	2	not_equivalent	0.96	not_equivalent		0.0110	5.2
+acceptance	fsharplint-m6#322	claude-sonnet-5-5	3	not_equivalent	0.96	not_equivalent		0.0121	5.6
+acceptance	fsharplint-m6#362	claude-haiku-5-5	1	not_equivalent	0.70	not_equivalent		0.0050	15.8
+acceptance	fsharplint-m6#362	claude-haiku-5-5	2	equivalent	0.60	not_equivalent		0.0032	17.3
+acceptance	fsharplint-m6#362	claude-haiku-5-5	3	equivalent	0.60	not_equivalent		0.0025	11.2
+acceptance	fsharplint-m6#362	claude-opus-5-5	1	not_equivalent	0.90	not_equivalent		0.1179	16.1
+acceptance	fsharplint-m6#362	claude-sonnet-5-5	1	not_equivalent	0.60	not_equivalent		0.0614	14.3
+acceptance	fsharplint-m6#362	claude-sonnet-5-5	2	not_equivalent	0.72	not_equivalent		0.0166	9.7
+acceptance	fsharplint-m6#362	claude-sonnet-5-5	3	not_equivalent	0.80	not_equivalent		0.0171	11.5
+acceptance	fsharplint-m6#862	claude-haiku-5-5	1	not_equivalent	0.80	not_equivalent		0.0042	7.2
+acceptance	fsharplint-m6#862	claude-haiku-5-5	2	not_equivalent	0.85	not_equivalent		0.0020	6.5
+acceptance	fsharplint-m6#862	claude-haiku-5-5	3	not_equivalent	0.80	not_equivalent		0.0020	6.3
+acceptance	fsharplint-m6#862	claude-opus-5-5	1	not_equivalent	0.97	not_equivalent		0.1107	9.8
+acceptance	fsharplint-m6#862	claude-sonnet-5-5	1	not_equivalent	0.85	not_equivalent		0.0572	8.1
+acceptance	fsharplint-m6#862	claude-sonnet-5-5	2	not_equivalent	0.88	not_equivalent		0.0147	8.8
+acceptance	fsharplint-m6#862	claude-sonnet-5-5	3	not_equivalent	0.93	not_equivalent		0.0126	6.5
+acceptance	fsharplint-m6#91	claude-haiku-5-5	1	equivalent	0.97	not_equivalent		0.0024	4.0
+acceptance	fsharplint-m6#91	claude-haiku-5-5	2	equivalent	0.97	not_equivalent		0.0012	3.3
+acceptance	fsharplint-m6#91	claude-haiku-5-5	3	equivalent	0.97	not_equivalent		0.0013	2.8
+acceptance	fsharplint-m6#91	claude-opus-5-5	1	not_equivalent	0.96	not_equivalent		0.0696	9.0
+acceptance	fsharplint-m6#91	claude-sonnet-5-5	1	not_equivalent	0.95	not_equivalent		0.0342	6.3
+acceptance	fsharplint-m6#91	claude-sonnet-5-5	2	not_equivalent	0.95	not_equivalent		0.0101	5.6
+acceptance	fsharplint-m6#91	claude-sonnet-5-5	3	not_equivalent	0.93	not_equivalent		0.0101	5.7
+acceptance	fsharpx-m2#104	claude-haiku-5-5	1	not_equivalent	0.92	not_equivalent		0.0035	22.1
+acceptance	fsharpx-m2#104	claude-haiku-5-5	2	not_equivalent	0.90	not_equivalent		0.0046	21.4
+acceptance	fsharpx-m2#104	claude-haiku-5-5	3	not_equivalent	0.60	not_equivalent		0.0025	13.6
+acceptance	fsharpx-m2#104	claude-opus-5-5	1	not_equivalent	0.93	not_equivalent		0.0935	20.6
+acceptance	fsharpx-m2#104	claude-sonnet-5-5	1	not_equivalent	0.90	not_equivalent		0.0430	12.3
+acceptance	fsharpx-m2#104	claude-sonnet-5-5	2	not_equivalent	0.90	not_equivalent		0.0260	17.1
+acceptance	fsharpx-m2#104	claude-sonnet-5-5	3	not_equivalent	0.85	not_equivalent		0.0198	13.3
+acceptance	fsharpx-m2#1073	claude-haiku-5-5	1	not_equivalent	0.93	not_equivalent		0.0026	4.5
+acceptance	fsharpx-m2#1073	claude-haiku-5-5	2	not_equivalent	0.85	not_equivalent		0.0060	4.2
+acceptance	fsharpx-m2#1073	claude-haiku-5-5	3	not_equivalent	0.90	not_equivalent		0.0026	4.1
+acceptance	fsharpx-m2#1073	claude-opus-5-5	1	not_equivalent	0.97	not_equivalent		0.1648	10.1
+acceptance	fsharpx-m2#1073	claude-sonnet-5-5	1	not_equivalent	0.93	not_equivalent		0.0821	4.8
+acceptance	fsharpx-m2#1073	claude-sonnet-5-5	2	not_equivalent	0.90	not_equivalent		0.0118	4.8
+acceptance	fsharpx-m2#1073	claude-sonnet-5-5	3	not_equivalent	0.90	not_equivalent		0.0115	4.9
+acceptance	fsharpx-m2#1292	claude-haiku-5-5	1	not_equivalent	0.85	not_equivalent		0.0047	27.9
+acceptance	fsharpx-m2#1292	claude-haiku-5-5	2	not_equivalent	0.85	not_equivalent		0.0064	24.7
+acceptance	fsharpx-m2#1292	claude-haiku-5-5	3	not_equivalent	0.90	not_equivalent		0.0036	19.3
+acceptance	fsharpx-m2#1292	claude-opus-5-5	1	not_equivalent	0.93	not_equivalent		0.1363	21.0
+acceptance	fsharpx-m2#1292	claude-sonnet-5-5	1	not_equivalent	0.90	not_equivalent		0.0691	16.8
+acceptance	fsharpx-m2#1292	claude-sonnet-5-5	2	not_equivalent	0.85	not_equivalent		0.0947	35.8
+acceptance	fsharpx-m2#1292	claude-sonnet-5-5	3	not_equivalent	0.90	not_equivalent		0.0242	16.6
+acceptance	fsharpx-m2#1926	claude-haiku-5-5	1	equivalent	0.97	equivalent		0.0047	3.8
+acceptance	fsharpx-m2#1926	claude-haiku-5-5	2	equivalent	0.97	equivalent		0.0020	3.6
+acceptance	fsharpx-m2#1926	claude-haiku-5-5	3	equivalent	0.97	equivalent		0.0022	3.7
+acceptance	fsharpx-m2#1926	claude-opus-5-5	1	equivalent	0.97	equivalent		0.1228	6.7
+acceptance	fsharpx-m2#1926	claude-sonnet-5-5	1	equivalent	0.98	equivalent		0.0640	5.0
+acceptance	fsharpx-m2#1926	claude-sonnet-5-5	2	equivalent	0.98	equivalent		0.0098	4.0
+acceptance	fsharpx-m2#1926	claude-sonnet-5-5	3	equivalent	0.98	equivalent		0.0098	4.0
+acceptance	fsharpx-m2#1930	claude-haiku-5-5	1	equivalent	0.85	equivalent		0.0053	9.1
+acceptance	fsharpx-m2#1930	claude-haiku-5-5	2	equivalent	0.85	equivalent		0.0028	9.4
+acceptance	fsharpx-m2#1930	claude-haiku-5-5	3	equivalent	0.85	equivalent		0.0028	10.0
+acceptance	fsharpx-m2#1930	claude-opus-5-5	1	equivalent	0.85	equivalent		0.1634	27.8
+acceptance	fsharpx-m2#1930	claude-sonnet-5-5	1	equivalent	0.80	equivalent		0.0751	13.2
+acceptance	fsharpx-m2#1930	claude-sonnet-5-5	2	equivalent	0.80	equivalent		0.0242	15.3
+acceptance	fsharpx-m2#1930	claude-sonnet-5-5	3	equivalent	0.85	equivalent		0.0194	11.2
+acceptance	fsharpx-m2#1953	claude-haiku-5-5	1	not_equivalent	0.90	not_equivalent		0.0059	15.2
+acceptance	fsharpx-m2#1953	claude-haiku-5-5	2	not_equivalent	0.85	not_equivalent		0.0041	19.8
+acceptance	fsharpx-m2#1953	claude-haiku-5-5	3	not_equivalent	0.90	not_equivalent		0.0049	27.0
+acceptance	fsharpx-m2#1953	claude-opus-5-5	1	not_equivalent	0.93	not_equivalent		0.1449	17.9
+acceptance	fsharpx-m2#1953	claude-sonnet-5-5	1	not_equivalent	0.93	not_equivalent		0.0689	10.2
+acceptance	fsharpx-m2#1953	claude-sonnet-5-5	2	not_equivalent	0.93	not_equivalent		0.0301	18.1
+acceptance	fsharpx-m2#1953	claude-sonnet-5-5	3	not_equivalent	0.93	not_equivalent		0.0193	11.1
+acceptance	fsharpx-m2#2141	claude-haiku-5-5	1	not_equivalent	0.93	not_equivalent		0.0044	6.7
+acceptance	fsharpx-m2#2141	claude-haiku-5-5	2	not_equivalent	0.93	not_equivalent		0.0024	7.7
+acceptance	fsharpx-m2#2141	claude-haiku-5-5	3	not_equivalent	0.95	not_equivalent		0.0023	6.8
+acceptance	fsharpx-m2#2141	claude-opus-5-5	1	not_equivalent	0.95	not_equivalent		0.1145	10.1
+acceptance	fsharpx-m2#2141	claude-sonnet-5-5	1	not_equivalent	0.96	not_equivalent		0.0559	5.8
+acceptance	fsharpx-m2#2141	claude-sonnet-5-5	2	not_equivalent	0.93	not_equivalent		0.0123	5.5
+acceptance	fsharpx-m2#2141	claude-sonnet-5-5	3	not_equivalent	0.95	not_equivalent		0.0121	5.7
+acceptance	fsharpx-m2#2231	claude-haiku-5-5	1	not_equivalent	0.93	not_equivalent		0.0045	10.5
+acceptance	fsharpx-m2#2231	claude-haiku-5-5	2	not_equivalent	0.95	not_equivalent		0.0024	8.7
+acceptance	fsharpx-m2#2231	claude-haiku-5-5	3	not_equivalent	0.95	not_equivalent		0.0021	6.3
+acceptance	fsharpx-m2#2231	claude-opus-5-5	1	not_equivalent	0.97	not_equivalent		0.1113	11.4
+acceptance	fsharpx-m2#2231	claude-sonnet-5-5	1	not_equivalent	0.96	not_equivalent		0.0576	9.2
+acceptance	fsharpx-m2#2231	claude-sonnet-5-5	2	not_equivalent	0.97	not_equivalent		0.0160	8.6
+acceptance	fsharpx-m2#2231	claude-sonnet-5-5	3	not_equivalent	0.96	not_equivalent		0.0156	8.4
+acceptance	fsharpx-m2#237	claude-haiku-5-5	1	equivalent	0.97	equivalent		0.0023	3.7
+acceptance	fsharpx-m2#237	claude-haiku-5-5	2	equivalent	0.95	equivalent		0.0054	3.7
+acceptance	fsharpx-m2#237	claude-haiku-5-5	3	equivalent	0.97	equivalent		0.0023	3.5
+acceptance	fsharpx-m2#237	claude-opus-5-5	1	equivalent	0.97	equivalent		0.1469	8.5
+acceptance	fsharpx-m2#237	claude-sonnet-5-5	1	equivalent	0.97	equivalent		0.0716	4.1
+acceptance	fsharpx-m2#237	claude-sonnet-5-5	2	equivalent	0.97	equivalent		0.0101	4.1
+acceptance	fsharpx-m2#237	claude-sonnet-5-5	3	equivalent	0.97	equivalent		0.0095	3.7
+acceptance	fsharpx-m2#2376	claude-haiku-5-5	1	not_equivalent	0.70	not_equivalent		0.0054	11.9
+acceptance	fsharpx-m2#2376	claude-haiku-5-5	2	not_equivalent	0.70	not_equivalent		0.0030	11.4
+acceptance	fsharpx-m2#2376	claude-haiku-5-5	3	not_equivalent	0.60	not_equivalent		0.0029	11.0
+acceptance	fsharpx-m2#2376	claude-opus-5-5	1	not_equivalent	0.90	not_equivalent		0.1435	16.4
+acceptance	fsharpx-m2#2376	claude-sonnet-5-5	1	not_equivalent	0.70	not_equivalent		0.0718	11.5
+acceptance	fsharpx-m2#2376	claude-sonnet-5-5	2	not_equivalent	0.60	not_equivalent		0.0243	15.9
+acceptance	fsharpx-m2#2376	claude-sonnet-5-5	3	not_equivalent	0.80	not_equivalent		0.0209	12.8
+acceptance	fsharpx-m2#2448	claude-haiku-5-5	1	not_equivalent	0.95	not_equivalent		0.0034	6.3
+acceptance	fsharpx-m2#2448	claude-haiku-5-5	2	not_equivalent	0.93	not_equivalent		0.0020	8.6
+acceptance	fsharpx-m2#2448	claude-haiku-5-5	3	not_equivalent	0.93	not_equivalent		0.0020	8.8
+acceptance	fsharpx-m2#2448	claude-opus-5-5	1	not_equivalent	0.97	not_equivalent		0.0915	10.1
+acceptance	fsharpx-m2#2448	claude-sonnet-5-5	1	not_equivalent	0.96	not_equivalent		0.0470	7.0
+acceptance	fsharpx-m2#2448	claude-sonnet-5-5	2	not_equivalent	0.97	not_equivalent		0.0144	7.7
+acceptance	fsharpx-m2#2448	claude-sonnet-5-5	3	not_equivalent	0.97	not_equivalent		0.0143	8.1
+acceptance	fsharpx-m2#2573	claude-haiku-5-5	1	equivalent	0.93	equivalent		0.0033	4.5
+acceptance	fsharpx-m2#2573	claude-haiku-5-5	2	equivalent	0.93	equivalent		0.0018	5.2
+acceptance	fsharpx-m2#2573	claude-haiku-5-5	3	equivalent	0.95	equivalent		0.0018	5.2
+acceptance	fsharpx-m2#2573	claude-opus-5-5	1	equivalent	0.97	equivalent		0.0885	9.4
+acceptance	fsharpx-m2#2573	claude-sonnet-5-5	1	equivalent	0.96	equivalent		0.0440	5.7
+acceptance	fsharpx-m2#2573	claude-sonnet-5-5	2	equivalent	0.95	equivalent		0.0091	4.6
+acceptance	fsharpx-m2#2573	claude-sonnet-5-5	3	equivalent	0.96	equivalent		0.0102	5.5
+acceptance	fsharpx-m2#2589	claude-haiku-5-5	1	not_equivalent	0.95	not_equivalent		0.0035	7.0
+acceptance	fsharpx-m2#2589	claude-haiku-5-5	2	not_equivalent	0.95	not_equivalent		0.0018	6.2
+acceptance	fsharpx-m2#2589	claude-haiku-5-5	3	not_equivalent	0.93	not_equivalent		0.0020	8.0
+acceptance	fsharpx-m2#2589	claude-opus-5-5	1	not_equivalent	0.97	not_equivalent		0.0874	10.5
+acceptance	fsharpx-m2#2589	claude-sonnet-5-5	1	not_equivalent	0.96	not_equivalent		0.0445	7.1
+acceptance	fsharpx-m2#2589	claude-sonnet-5-5	2	not_equivalent	0.97	not_equivalent		0.0138	8.1
+acceptance	fsharpx-m2#2589	claude-sonnet-5-5	3	not_equivalent	0.96	not_equivalent		0.0103	5.8
+acceptance	fsharpx-m2#3129	claude-haiku-5-5	1	equivalent	0.60	not_equivalent		0.0054	14.2
+acceptance	fsharpx-m2#3129	claude-haiku-5-5	2	not_equivalent	0.55	not_equivalent		0.0034	18.6
+acceptance	fsharpx-m2#3129	claude-haiku-5-5	3	equivalent	0.70	not_equivalent		0.0025	8.2
+acceptance	fsharpx-m2#3129	claude-opus-5-5	1	not_equivalent	0.90	not_equivalent		0.1537	25.9
+acceptance	fsharpx-m2#3129	claude-sonnet-5-5	1	not_equivalent	0.60	not_equivalent		0.0758	19.0
+acceptance	fsharpx-m2#3129	claude-sonnet-5-5	2	not_equivalent	0.80	not_equivalent		0.0205	14.8
+acceptance	fsharpx-m2#3129	claude-sonnet-5-5	3	not_equivalent	0.60	not_equivalent		0.0274	20.5
+acceptance	fsharpx-m2#3420	claude-haiku-5-5	1	not_equivalent	0.97	not_equivalent		0.0033	6.4
+acceptance	fsharpx-m2#3420	claude-haiku-5-5	2	not_equivalent	0.95	not_equivalent		0.0018	6.8
+acceptance	fsharpx-m2#3420	claude-haiku-5-5	3	not_equivalent	0.95	not_equivalent		0.0018	7.1
+acceptance	fsharpx-m2#3420	claude-opus-5-5	1	not_equivalent	0.97	not_equivalent		0.0989	14.1
+acceptance	fsharpx-m2#3420	claude-sonnet-5-5	1	not_equivalent	0.95	not_equivalent		0.0453	7.2
+acceptance	fsharpx-m2#3420	claude-sonnet-5-5	2	not_equivalent	0.96	not_equivalent		0.0112	5.7
+acceptance	fsharpx-m2#3420	claude-sonnet-5-5	3	not_equivalent	0.96	not_equivalent		0.0160	9.0
+acceptance	fsharpx-m2#475	claude-haiku-5-5	1	not_equivalent	0.85	not_equivalent		0.0021	5.1
+acceptance	fsharpx-m2#475	claude-haiku-5-5	2	not_equivalent	0.90	not_equivalent		0.0043	5.1
+acceptance	fsharpx-m2#475	claude-haiku-5-5	3	not_equivalent	0.90	not_equivalent		0.0020	4.3
+acceptance	fsharpx-m2#475	claude-opus-5-5	1	not_equivalent	0.97	not_equivalent		0.1056	7.5
+acceptance	fsharpx-m2#475	claude-sonnet-5-5	1	not_equivalent	0.93	not_equivalent		0.0548	4.5
+acceptance	fsharpx-m2#475	claude-sonnet-5-5	2	not_equivalent	0.90	not_equivalent		0.0104	4.9
+acceptance	fsharpx-m2#475	claude-sonnet-5-5	3	not_equivalent	0.80	not_equivalent		0.0099	4.3
+acceptance	fsharpx-m2#559	claude-haiku-5-5	1	not_equivalent	0.93	not_equivalent		0.0030	6.8
+acceptance	fsharpx-m2#559	claude-haiku-5-5	2	not_equivalent	0.93	not_equivalent		0.0073	13.3
+acceptance	fsharpx-m2#559	claude-haiku-5-5	3	not_equivalent	0.90	not_equivalent		0.0039	14.6
+acceptance	fsharpx-m2#559	claude-opus-5-5	1	not_equivalent	0.95	not_equivalent		0.1768	13.8
+acceptance	fsharpx-m2#559	claude-sonnet-5-5	1	not_equivalent	0.93	not_equivalent		0.0895	9.2
+acceptance	fsharpx-m2#559	claude-sonnet-5-5	2	not_equivalent	0.93	not_equivalent		0.0201	11.5
+acceptance	fsharpx-m2#559	claude-sonnet-5-5	3	not_equivalent	0.93	not_equivalent		0.0175	9.1
+acceptance	fsharpx-m2#707	claude-haiku-5-5	1	not_equivalent	0.85	not_equivalent		0.0073	45.7
+acceptance	fsharpx-m2#707	claude-haiku-5-5	2	not_equivalent	0.90	not_equivalent		0.0079	20.5
+acceptance	fsharpx-m2#707	claude-haiku-5-5	3	not_equivalent	0.90	not_equivalent		0.0046	20.3
+acceptance	fsharpx-m2#707	claude-opus-5-5	1	not_equivalent	0.85	not_equivalent		0.2084	28.4
+acceptance	fsharpx-m2#707	claude-sonnet-5-5	1	not_equivalent	0.93	not_equivalent		0.0955	13.9
+acceptance	fsharpx-m2#707	claude-sonnet-5-5	2	not_equivalent	0.85	not_equivalent		0.0203	12.5
+acceptance	fsharpx-m2#707	claude-sonnet-5-5	3	not_equivalent	0.88	not_equivalent		0.0232	15.0
+acceptance	fsharpx-m2#913	claude-haiku-5-5	1	not_equivalent	0.90	not_equivalent		0.0036	16.9
+acceptance	fsharpx-m2#913	claude-haiku-5-5	2	not_equivalent	0.90	not_equivalent		0.0059	16.3
+acceptance	fsharpx-m2#913	claude-haiku-5-5	3	not_equivalent	0.90	not_equivalent		0.0030	12.6
+acceptance	fsharpx-m2#913	claude-opus-5-5	1	not_equivalent	0.93	not_equivalent		0.1397	20.0
+acceptance	fsharpx-m2#913	claude-sonnet-5-5	1	not_equivalent	0.93	not_equivalent		0.0686	11.7
+acceptance	fsharpx-m2#913	claude-sonnet-5-5	2	not_equivalent	0.93	not_equivalent		0.0193	12.2
+acceptance	fsharpx-m2#913	claude-sonnet-5-5	3	not_equivalent	0.93	not_equivalent		0.0194	12.3
+acceptance	fsharpx-m2#945	claude-haiku-5-5	1	not_equivalent	0.95	not_equivalent		0.0031	10.2
+acceptance	fsharpx-m2#945	claude-haiku-5-5	2	not_equivalent	0.95	not_equivalent		0.0065	11.9
+acceptance	fsharpx-m2#945	claude-haiku-5-5	3	not_equivalent	0.93	not_equivalent		0.0035	13.4
+acceptance	fsharpx-m2#945	claude-opus-5-5	1	not_equivalent	0.97	not_equivalent		0.1653	15.0
+acceptance	fsharpx-m2#945	claude-sonnet-5-5	1	not_equivalent	0.96	not_equivalent		0.0831	8.9
+acceptance	fsharpx-m2#945	claude-sonnet-5-5	2	not_equivalent	0.95	not_equivalent		0.0186	10.3
+acceptance	fsharpx-m2#945	claude-sonnet-5-5	3	not_equivalent	0.96	not_equivalent		0.0172	9.2
+acceptance	fsharpx-m6#1094	claude-haiku-5-5	1	not_equivalent	0.93	not_equivalent		0.0024	6.9
+acceptance	fsharpx-m6#1094	claude-haiku-5-5	2	not_equivalent	0.90	not_equivalent		0.0046	6.8
+acceptance	fsharpx-m6#1094	claude-haiku-5-5	3	not_equivalent	0.93	not_equivalent		0.0022	5.9
+acceptance	fsharpx-m6#1094	claude-opus-5-5	1	not_equivalent	0.98	not_equivalent		0.1210	10.5
+acceptance	fsharpx-m6#1094	claude-sonnet-5-5	1	not_equivalent	0.95	not_equivalent		0.0600	5.6
+acceptance	fsharpx-m6#1094	claude-sonnet-5-5	2	not_equivalent	0.93	not_equivalent		0.0121	5.9
+acceptance	fsharpx-m6#1094	claude-sonnet-5-5	3	not_equivalent	0.95	not_equivalent		0.0136	6.4
+acceptance	fsharpx-m6#1291	claude-haiku-5-5	1	not_equivalent	0.98	not_equivalent		0.0019	4.0
+acceptance	fsharpx-m6#1291	claude-haiku-5-5	2	not_equivalent	0.97	not_equivalent		0.0042	4.5
+acceptance	fsharpx-m6#1291	claude-haiku-5-5	3	not_equivalent	0.98	not_equivalent		0.0019	3.8
+acceptance	fsharpx-m6#1291	claude-opus-5-5	1	not_equivalent	0.99	not_equivalent		0.1088	6.4
+acceptance	fsharpx-m6#1291	claude-sonnet-5-5	1	not_equivalent	0.99	not_equivalent		0.0575	4.5
+acceptance	fsharpx-m6#1291	claude-sonnet-5-5	2	not_equivalent	0.97	not_equivalent		0.0082	3.5
+acceptance	fsharpx-m6#1291	claude-sonnet-5-5	3	not_equivalent	0.99	not_equivalent		0.0096	4.2
+acceptance	fsharpx-m6#1346	claude-haiku-5-5	1	not_equivalent	0.97	not_equivalent		0.0023	5.2
+acceptance	fsharpx-m6#1346	claude-haiku-5-5	2	not_equivalent	0.97	not_equivalent		0.0049	5.1
+acceptance	fsharpx-m6#1346	claude-haiku-5-5	3	not_equivalent	0.97	not_equivalent		0.0023	5.4
+acceptance	fsharpx-m6#1346	claude-opus-5-5	1	not_equivalent	0.99	not_equivalent		0.1293	7.3
+acceptance	fsharpx-m6#1346	claude-sonnet-5-5	1	not_equivalent	0.98	not_equivalent		0.0659	4.7
+acceptance	fsharpx-m6#1346	claude-sonnet-5-5	2	not_equivalent	0.98	not_equivalent		0.0119	5.7
+acceptance	fsharpx-m6#1346	claude-sonnet-5-5	3	not_equivalent	0.98	not_equivalent		0.0117	5.6
+acceptance	fsharpx-m6#1523	claude-haiku-5-5	1	not_equivalent	0.90	not_equivalent		0.0020	5.3
+acceptance	fsharpx-m6#1523	claude-haiku-5-5	2	not_equivalent	0.85	not_equivalent		0.0042	5.9
+acceptance	fsharpx-m6#1523	claude-haiku-5-5	3	not_equivalent	0.60	not_equivalent		0.0022	7.3
+acceptance	fsharpx-m6#1523	claude-opus-5-5	1	not_equivalent	0.97	not_equivalent		0.1079	8.9
+acceptance	fsharpx-m6#1523	claude-sonnet-5-5	1	not_equivalent	0.93	not_equivalent		0.0548	6.4
+acceptance	fsharpx-m6#1523	claude-sonnet-5-5	2	not_equivalent	0.93	not_equivalent		0.0113	6.0
+acceptance	fsharpx-m6#1523	claude-sonnet-5-5	3	not_equivalent	0.88	not_equivalent		0.0119	6.2
+acceptance	fsharpx-m6#1881	claude-haiku-5-5	1	not_equivalent	0.97	not_equivalent		0.0018	5.2
+acceptance	fsharpx-m6#1881	claude-haiku-5-5	2	not_equivalent	0.97	not_equivalent		0.0034	5.1
+acceptance	fsharpx-m6#1881	claude-haiku-5-5	3	not_equivalent	0.98	not_equivalent		0.0017	4.2
+acceptance	fsharpx-m6#1881	claude-opus-5-5	1	not_equivalent	0.99	not_equivalent		0.0850	7.2
+acceptance	fsharpx-m6#1881	claude-sonnet-5-5	1	not_equivalent	0.99	not_equivalent		0.0425	3.5
+acceptance	fsharpx-m6#1881	claude-sonnet-5-5	2	not_equivalent	0.98	not_equivalent		0.0080	3.3
+acceptance	fsharpx-m6#1881	claude-sonnet-5-5	3	not_equivalent	0.99	not_equivalent		0.0106	4.9
+acceptance	fsharpx-m6#1938	claude-haiku-5-5	1	not_equivalent	0.97	not_equivalent		0.0016	3.7
+acceptance	fsharpx-m6#1938	claude-haiku-5-5	2	not_equivalent	0.98	not_equivalent		0.0032	3.7
+acceptance	fsharpx-m6#1938	claude-haiku-5-5	3	not_equivalent	0.98	not_equivalent		0.0016	3.4
+acceptance	fsharpx-m6#1938	claude-opus-5-5	1	not_equivalent	0.99	not_equivalent		0.0783	5.2
+acceptance	fsharpx-m6#1938	claude-sonnet-5-5	1	not_equivalent	0.98	not_equivalent		0.0401	3.1
+acceptance	fsharpx-m6#1938	claude-sonnet-5-5	2	not_equivalent	0.98	not_equivalent		0.0072	3.0
+acceptance	fsharpx-m6#1938	claude-sonnet-5-5	3	not_equivalent	0.98	not_equivalent		0.0070	2.5
+acceptance	fsharpx-m6#2589	claude-haiku-5-5	1	not_equivalent	0.97	not_equivalent		0.0038	6.4
+acceptance	fsharpx-m6#2589	claude-haiku-5-5	2	not_equivalent	0.97	not_equivalent		0.0020	6.1
+acceptance	fsharpx-m6#2589	claude-haiku-5-5	3	not_equivalent	0.95	not_equivalent		0.0021	6.6
+acceptance	fsharpx-m6#2589	claude-opus-5-5	1	not_equivalent	0.97	not_equivalent		0.0981	10.1
+acceptance	fsharpx-m6#2589	claude-sonnet-5-5	1	not_equivalent	0.97	not_equivalent		0.0505	7.0
+acceptance	fsharpx-m6#2589	claude-sonnet-5-5	2	not_equivalent	0.97	not_equivalent		0.0116	5.7
+acceptance	fsharpx-m6#2589	claude-sonnet-5-5	3	not_equivalent	0.96	not_equivalent		0.0125	6.8
+acceptance	fsharpx-m6#2851	claude-haiku-5-5	1	not_equivalent	0.93	not_equivalent		0.0057	10.0
+acceptance	fsharpx-m6#2851	claude-haiku-5-5	2	not_equivalent	0.95	not_equivalent		0.0027	8.8
+acceptance	fsharpx-m6#2851	claude-haiku-5-5	3	not_equivalent	0.90	not_equivalent		0.0058	34.3
+acceptance	fsharpx-m6#2851	claude-opus-5-5	1	not_equivalent	0.97	not_equivalent		0.1439	11.2
+acceptance	fsharpx-m6#2851	claude-sonnet-5-5	1	not_equivalent	0.95	not_equivalent		0.0746	9.1
+acceptance	fsharpx-m6#2851	claude-sonnet-5-5	2	not_equivalent	0.96	not_equivalent		0.0163	8.6
+acceptance	fsharpx-m6#2851	claude-sonnet-5-5	3	not_equivalent	0.96	not_equivalent		0.0157	8.0
+acceptance	fsharpx-m6#3031	claude-haiku-5-5	1	not_equivalent	0.95	not_equivalent		0.0016	6.2
+acceptance	fsharpx-m6#3031	claude-haiku-5-5	2	not_equivalent	0.93	not_equivalent		0.0031	6.6
+acceptance	fsharpx-m6#3031	claude-haiku-5-5	3	not_equivalent	0.95	not_equivalent		0.0017	6.8
+acceptance	fsharpx-m6#3031	claude-opus-5-5	1	not_equivalent	0.98	not_equivalent		0.0806	9.5
+acceptance	fsharpx-m6#3031	claude-sonnet-5-5	1	not_equivalent	0.96	not_equivalent		0.0405	6.6
+acceptance	fsharpx-m6#3031	claude-sonnet-5-5	2	not_equivalent	0.95	not_equivalent		0.0126	7.1
+acceptance	fsharpx-m6#3031	claude-sonnet-5-5	3	not_equivalent	0.96	not_equivalent		0.0132	7.1
+acceptance	fsharpx-m6#305	claude-haiku-5-5	1	equivalent	0.93	equivalent		0.0026	4.7
+acceptance	fsharpx-m6#305	claude-haiku-5-5	2	equivalent	0.93	equivalent		0.0059	4.8
+acceptance	fsharpx-m6#305	claude-haiku-5-5	3	equivalent	0.95	equivalent		0.0026	4.7
+acceptance	fsharpx-m6#305	claude-opus-5-5	1	equivalent	0.97	equivalent		0.1586	8.6
+acceptance	fsharpx-m6#305	claude-sonnet-5-5	1	equivalent	0.97	equivalent		0.0779	4.3
+acceptance	fsharpx-m6#305	claude-sonnet-5-5	2	equivalent	0.97	equivalent		0.0105	4.9
+acceptance	fsharpx-m6#305	claude-sonnet-5-5	3	equivalent	0.97	equivalent		0.0114	4.5
+acceptance	fsharpx-m6#386	claude-haiku-5-5	1	not_equivalent	0.85	not_equivalent		0.0014	5.0
+acceptance	fsharpx-m6#386	claude-haiku-5-5	2	not_equivalent	0.85	not_equivalent		0.0025	5.1
+acceptance	fsharpx-m6#386	claude-haiku-5-5	3	not_equivalent	0.80	not_equivalent		0.0014	5.3
+acceptance	fsharpx-m6#386	claude-opus-5-5	1	not_equivalent	0.97	not_equivalent		0.0633	7.4
+acceptance	fsharpx-m6#386	claude-sonnet-5-5	1	not_equivalent	0.90	not_equivalent		0.0310	4.7
+acceptance	fsharpx-m6#386	claude-sonnet-5-5	2	not_equivalent	0.90	not_equivalent		0.0106	6.0
+acceptance	fsharpx-m6#386	claude-sonnet-5-5	3	not_equivalent	0.85	not_equivalent		0.0110	6.6
+acceptance	fstoolkit-m6#17	claude-haiku-5-5	1	not_equivalent	0.97	not_equivalent		0.0014	5.0
+acceptance	fstoolkit-m6#17	claude-haiku-5-5	2	not_equivalent	0.97	not_equivalent		0.0030	5.2
+acceptance	fstoolkit-m6#17	claude-haiku-5-5	3	not_equivalent	0.97	not_equivalent		0.0016	5.4
+acceptance	fstoolkit-m6#17	claude-opus-5-5	1	not_equivalent	0.99	not_equivalent		0.0772	8.5
+acceptance	fstoolkit-m6#17	claude-sonnet-5-5	1	not_equivalent	0.98	not_equivalent		0.0389	5.7
+acceptance	fstoolkit-m6#17	claude-sonnet-5-5	2	not_equivalent	0.98	not_equivalent		0.0123	6.1
+acceptance	fstoolkit-m6#17	claude-sonnet-5-5	3	not_equivalent	0.99	not_equivalent		0.0115	6.0
+acceptance	fstoolkit-m6#2	claude-haiku-5-5	1	not_equivalent	0.97	not_equivalent		0.0013	4.4
+acceptance	fstoolkit-m6#2	claude-haiku-5-5	2	not_equivalent	0.97	not_equivalent		0.0025	4.5
+acceptance	fstoolkit-m6#2	claude-haiku-5-5	3	not_equivalent	0.97	not_equivalent		0.0015	5.0
+acceptance	fstoolkit-m6#2	claude-opus-5-5	1	not_equivalent	0.99	not_equivalent		0.0624	6.0
+acceptance	fstoolkit-m6#2	claude-sonnet-5-5	1	not_equivalent	0.99	not_equivalent		0.0349	5.6
+acceptance	fstoolkit-m6#2	claude-sonnet-5-5	2	not_equivalent	0.98	not_equivalent		0.0137	6.5
+acceptance	fstoolkit-m6#2	claude-sonnet-5-5	3	not_equivalent	0.98	not_equivalent		0.0099	5.3
+acceptance	fstoolkit-m6#397	claude-haiku-5-5	1	not_equivalent	0.95	not_equivalent		0.0021	5.6
+acceptance	fstoolkit-m6#397	claude-haiku-5-5	2	not_equivalent	0.95	not_equivalent		0.0045	7.8
+acceptance	fstoolkit-m6#397	claude-haiku-5-5	3	not_equivalent	0.93	not_equivalent		0.0022	6.6
+acceptance	fstoolkit-m6#397	claude-opus-5-5	1	not_equivalent	0.97	not_equivalent		0.1168	12.8
+acceptance	fstoolkit-m6#397	claude-sonnet-5-5	1	not_equivalent	0.95	not_equivalent		0.0561	6.5
+acceptance	fstoolkit-m6#397	claude-sonnet-5-5	2	not_equivalent	0.96	not_equivalent		0.0125	6.9
+acceptance	fstoolkit-m6#397	claude-sonnet-5-5	3	not_equivalent	0.96	not_equivalent		0.0133	6.9
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Arithmetic.cs:18:9	claude-haiku-5-5	1	not_equivalent	0.90	not_equivalent	equivalent	0.0012	4.2
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Arithmetic.cs:18:9	claude-haiku-5-5	2	not_equivalent	0.95	not_equivalent	equivalent	0.0009	4.1
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Arithmetic.cs:18:9	claude-haiku-5-5	3	not_equivalent	0.90	not_equivalent	equivalent	0.0009	4.1
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Arithmetic.cs:18:9	claude-opus-5-5	1	not_equivalent	0.97	not_equivalent	equivalent	0.0338	9.5
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Arithmetic.cs:18:9	claude-sonnet-5-5	1	not_equivalent	0.95	not_equivalent	equivalent	0.0171	5.3
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Arithmetic.cs:18:9	claude-sonnet-5-5	2	not_equivalent	0.95	not_equivalent	equivalent	0.0105	5.6
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Arithmetic.cs:18:9	claude-sonnet-5-5	3	not_equivalent	0.95	not_equivalent	equivalent	0.0079	4.3
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Arithmetic.cs:19:11	claude-haiku-5-5	1	equivalent	0.97	equivalent	equivalent	0.0012	3.2
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Arithmetic.cs:19:11	claude-haiku-5-5	2	equivalent	0.97	equivalent	equivalent	0.0008	3.7
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Arithmetic.cs:19:11	claude-haiku-5-5	3	equivalent	0.97	equivalent	equivalent	0.0008	3.3
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Arithmetic.cs:19:11	claude-opus-5-5	1	equivalent	0.99	equivalent	equivalent	0.0326	9.3
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Arithmetic.cs:19:11	claude-sonnet-5-5	1	equivalent	0.99	equivalent	equivalent	0.0139	4.0
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Arithmetic.cs:19:11	claude-sonnet-5-5	2	equivalent	0.98	equivalent	equivalent	0.0073	4.0
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Arithmetic.cs:19:11	claude-sonnet-5-5	3	equivalent	0.99	equivalent	equivalent	0.0075	4.4
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Async.cs:11:9	claude-haiku-5-5	1	equivalent	0.80	not_equivalent	equivalent	0.0012	5.7
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Async.cs:11:9	claude-haiku-5-5	2	not_equivalent	0.60	not_equivalent	equivalent	0.0011	6.7
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Async.cs:11:9	claude-haiku-5-5	3	not_equivalent	0.80	not_equivalent	equivalent	0.0010	6.1
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Async.cs:11:9	claude-opus-5-5	1	not_equivalent	0.90	not_equivalent	equivalent	0.0299	10.1
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Async.cs:11:9	claude-sonnet-5-5	1	not_equivalent	0.70	not_equivalent	equivalent	0.0136	6.2
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Async.cs:11:9	claude-sonnet-5-5	2	not_equivalent	0.60	not_equivalent	equivalent	0.0102	6.4
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Async.cs:11:9	claude-sonnet-5-5	3	not_equivalent	0.70	not_equivalent	equivalent	0.0092	5.7
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Async.cs:39:28	claude-haiku-5-5	1	not_equivalent	0.97	not_equivalent	not_equivalent	0.0010	3.8
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Async.cs:39:28	claude-haiku-5-5	2	not_equivalent	0.97	not_equivalent	not_equivalent	0.0008	3.2
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Async.cs:39:28	claude-haiku-5-5	3	not_equivalent	0.97	not_equivalent	not_equivalent	0.0008	3.6
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Async.cs:39:28	claude-opus-5-5	1	not_equivalent	0.99	not_equivalent	not_equivalent	0.0274	7.9
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Async.cs:39:28	claude-sonnet-5-5	1	not_equivalent	0.99	not_equivalent	not_equivalent	0.0106	2.8
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Async.cs:39:28	claude-sonnet-5-5	2	not_equivalent	0.98	not_equivalent	not_equivalent	0.0064	3.1
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Async.cs:39:28	claude-sonnet-5-5	3	not_equivalent	0.99	not_equivalent	not_equivalent	0.0060	3.1
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Async.cs:41:13	claude-haiku-5-5	1	equivalent	0.60	not_equivalent	equivalent	0.0014	7.6
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Async.cs:41:13	claude-haiku-5-5	2	not_equivalent	0.70	not_equivalent	equivalent	0.0015	11.1
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Async.cs:41:13	claude-haiku-5-5	3	equivalent	0.70	not_equivalent	equivalent	0.0010	5.5
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Async.cs:41:13	claude-opus-5-5	1	not_equivalent	0.85	not_equivalent	equivalent	0.0353	12.6
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Async.cs:41:13	claude-sonnet-5-5	1	not_equivalent	0.70	not_equivalent	equivalent	0.0143	6.0
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Async.cs:41:13	claude-sonnet-5-5	2	not_equivalent	0.60	not_equivalent	equivalent	0.0106	6.6
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Async.cs:41:13	claude-sonnet-5-5	3	not_equivalent	0.60	not_equivalent	equivalent	0.0109	6.6
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Init.cs:24:49	claude-haiku-5-5	1	not_equivalent	0.97	not_equivalent	not_equivalent	0.0008	2.9
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Init.cs:24:49	claude-haiku-5-5	2	not_equivalent	0.98	not_equivalent	not_equivalent	0.0006	3.1
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Init.cs:24:49	claude-haiku-5-5	3	not_equivalent	0.97	not_equivalent	not_equivalent	0.0006	2.7
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Init.cs:24:49	claude-opus-5-5	1	not_equivalent	0.99	not_equivalent	not_equivalent	0.0216	6.1
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Init.cs:24:49	claude-sonnet-5-5	1	not_equivalent	0.98	not_equivalent	not_equivalent	0.0096	3.3
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Init.cs:24:49	claude-sonnet-5-5	2	not_equivalent	0.98	not_equivalent	not_equivalent	0.0058	2.7
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Init.cs:24:49	claude-sonnet-5-5	3	not_equivalent	0.98	not_equivalent	not_equivalent	0.0069	3.4
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Layout.cs:26:11	claude-haiku-5-5	1	not_equivalent	0.97	not_equivalent	not_equivalent	0.0008	2.7
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Layout.cs:26:11	claude-haiku-5-5	2	not_equivalent	0.97	not_equivalent	not_equivalent	0.0006	2.8
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Layout.cs:26:11	claude-haiku-5-5	3	not_equivalent	0.97	not_equivalent	not_equivalent	0.0006	2.7
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Layout.cs:26:11	claude-opus-5-5	1	not_equivalent	0.99	not_equivalent	not_equivalent	0.0182	3.6
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Layout.cs:26:11	claude-sonnet-5-5	1	not_equivalent	0.99	not_equivalent	not_equivalent	0.0096	2.4
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Layout.cs:26:11	claude-sonnet-5-5	2	not_equivalent	0.99	not_equivalent	not_equivalent	0.0054	2.4
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Layout.cs:26:11	claude-sonnet-5-5	3	not_equivalent	0.99	not_equivalent	not_equivalent	0.0054	2.4
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Layout.cs:7:9	claude-haiku-5-5	1	equivalent	0.93	not_equivalent	equivalent	0.0013	7.8
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Layout.cs:7:9	claude-haiku-5-5	2	not_equivalent	0.90	not_equivalent	equivalent	0.0015	10.2
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Layout.cs:7:9	claude-haiku-5-5	3	equivalent	0.90	not_equivalent	equivalent	0.0013	8.1
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Layout.cs:7:9	claude-opus-5-5	1	not_equivalent	0.90	not_equivalent	equivalent	0.0390	14.0
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Layout.cs:7:9	claude-sonnet-5-5	1	not_equivalent	0.85	not_equivalent	equivalent	0.0236	14.0
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Layout.cs:7:9	claude-sonnet-5-5	2	not_equivalent	0.85	not_equivalent	equivalent	0.0146	9.5
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Layout.cs:7:9	claude-sonnet-5-5	3	not_equivalent	0.90	not_equivalent	equivalent	0.0139	8.9
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Linq.cs:13:46	claude-haiku-5-5	1	not_equivalent	0.97	not_equivalent	not_equivalent	0.0009	2.8
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Linq.cs:13:46	claude-haiku-5-5	2	not_equivalent	0.97	not_equivalent	not_equivalent	0.0007	3.0
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Linq.cs:13:46	claude-haiku-5-5	3	not_equivalent	0.97	not_equivalent	not_equivalent	0.0007	2.7
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Linq.cs:13:46	claude-opus-5-5	1	not_equivalent	0.99	not_equivalent	not_equivalent	0.0227	6.0
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Linq.cs:13:46	claude-sonnet-5-5	1	not_equivalent	0.97	not_equivalent	not_equivalent	0.0096	2.5
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Linq.cs:13:46	claude-sonnet-5-5	2	not_equivalent	0.98	not_equivalent	not_equivalent	0.0055	2.4
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Linq.cs:13:46	claude-sonnet-5-5	3	not_equivalent	0.98	not_equivalent	not_equivalent	0.0056	2.4
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Linq.cs:17:56	claude-haiku-5-5	1	equivalent	0.97	not_equivalent	equivalent	0.0009	3.4
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Linq.cs:17:56	claude-haiku-5-5	2	not_equivalent	0.90	not_equivalent	equivalent	0.0010	5.7
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Linq.cs:17:56	claude-haiku-5-5	3	not_equivalent	0.90	not_equivalent	equivalent	0.0011	6.0
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Linq.cs:17:56	claude-opus-5-5	1	not_equivalent	0.90	not_equivalent	equivalent	0.0338	10.6
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Linq.cs:17:56	claude-sonnet-5-5	1	not_equivalent	0.93	not_equivalent	equivalent	0.0154	6.3
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Linq.cs:17:56	claude-sonnet-5-5	2	not_equivalent	0.90	not_equivalent	equivalent	0.0095	5.6
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Linq.cs:17:56	claude-sonnet-5-5	3	not_equivalent	0.93	not_equivalent	equivalent	0.0114	6.8
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Loops.cs:7:43	claude-haiku-5-5	1	equivalent	0.90	equivalent	equivalent	0.0012	5.3
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Loops.cs:7:43	claude-haiku-5-5	2	equivalent	0.97	equivalent	equivalent	0.0007	3.7
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Loops.cs:7:43	claude-haiku-5-5	3	equivalent	0.95	equivalent	equivalent	0.0009	4.7
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Loops.cs:7:43	claude-opus-5-5	1	equivalent	0.97	equivalent	equivalent	0.0289	8.4
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Loops.cs:7:43	claude-sonnet-5-5	1	equivalent	0.98	equivalent	equivalent	0.0127	6.5
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Loops.cs:7:43	claude-sonnet-5-5	2	equivalent	0.98	equivalent	equivalent	0.0064	3.2
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Loops.cs:7:43	claude-sonnet-5-5	3	equivalent	0.97	equivalent	equivalent	0.0077	4.3
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Nullability.cs:19:75	claude-haiku-5-5	1	not_equivalent	0.95	not_equivalent	not_equivalent	0.0009	3.1
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Nullability.cs:19:75	claude-haiku-5-5	2	not_equivalent	0.90	not_equivalent	not_equivalent	0.0008	3.9
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Nullability.cs:19:75	claude-haiku-5-5	3	not_equivalent	0.97	not_equivalent	not_equivalent	0.0007	3.3
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Nullability.cs:19:75	claude-opus-5-5	1	not_equivalent	0.98	not_equivalent	not_equivalent	0.0203	5.7
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Nullability.cs:19:75	claude-sonnet-5-5	1	not_equivalent	0.97	not_equivalent	not_equivalent	0.0104	3.1
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Nullability.cs:19:75	claude-sonnet-5-5	2	not_equivalent	0.97	not_equivalent	not_equivalent	0.0058	2.9
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Nullability.cs:19:75	claude-sonnet-5-5	3	not_equivalent	0.97	not_equivalent	not_equivalent	0.0061	3.0
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Objects.cs:14:42	claude-haiku-5-5	1	not_equivalent	0.98	not_equivalent	not_equivalent	0.0010	3.1
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Objects.cs:14:42	claude-haiku-5-5	2	not_equivalent	0.97	not_equivalent	not_equivalent	0.0007	3.1
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Objects.cs:14:42	claude-haiku-5-5	3	not_equivalent	0.97	not_equivalent	not_equivalent	0.0007	3.0
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Objects.cs:14:42	claude-opus-5-5	1	not_equivalent	0.99	not_equivalent	not_equivalent	0.0214	4.0
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Objects.cs:14:42	claude-sonnet-5-5	1	not_equivalent	0.98	not_equivalent	not_equivalent	0.0110	2.8
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Objects.cs:14:42	claude-sonnet-5-5	2	not_equivalent	0.97	not_equivalent	not_equivalent	0.0061	3.1
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Objects.cs:14:42	claude-sonnet-5-5	3	not_equivalent	0.98	not_equivalent	not_equivalent	0.0061	2.8
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Objects.cs:38:25	claude-haiku-5-5	1	equivalent	0.97	equivalent	equivalent	0.0010	3.2
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Objects.cs:38:25	claude-haiku-5-5	2	equivalent	0.98	equivalent	equivalent	0.0007	3.0
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Objects.cs:38:25	claude-haiku-5-5	3	equivalent	0.98	equivalent	equivalent	0.0007	2.8
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Objects.cs:38:25	claude-opus-5-5	1	equivalent	0.99	equivalent	equivalent	0.0226	4.6
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Objects.cs:38:25	claude-sonnet-5-5	1	equivalent	0.99	equivalent	equivalent	0.0119	3.1
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Objects.cs:38:25	claude-sonnet-5-5	2	equivalent	0.99	equivalent	equivalent	0.0067	3.4
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Objects.cs:38:25	claude-sonnet-5-5	3	equivalent	0.99	equivalent	equivalent	0.0063	3.0
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Objects.cs:60:68	claude-haiku-5-5	1	not_equivalent	0.97	not_equivalent	not_equivalent	0.0013	5.6
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Objects.cs:60:68	claude-haiku-5-5	2	not_equivalent	0.95	not_equivalent	not_equivalent	0.0011	5.2
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Objects.cs:60:68	claude-haiku-5-5	3	not_equivalent	0.97	not_equivalent	not_equivalent	0.0008	4.4
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Objects.cs:60:68	claude-opus-5-5	1	not_equivalent	0.97	not_equivalent	not_equivalent	0.0289	8.6
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Objects.cs:60:68	claude-sonnet-5-5	1	not_equivalent	0.96	not_equivalent	not_equivalent	0.0143	4.2
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Objects.cs:60:68	claude-sonnet-5-5	2	not_equivalent	0.97	not_equivalent	not_equivalent	0.0092	4.7
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Objects.cs:60:68	claude-sonnet-5-5	3	not_equivalent	0.97	not_equivalent	not_equivalent	0.0090	4.5
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Operators.cs:19:51	claude-haiku-5-5	1	not_equivalent	0.98	not_equivalent	not_equivalent	0.0008	2.6
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Operators.cs:19:51	claude-haiku-5-5	2	not_equivalent	0.97	not_equivalent	not_equivalent	0.0008	3.6
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Operators.cs:19:51	claude-haiku-5-5	3	not_equivalent	0.90	not_equivalent	not_equivalent	0.0008	3.8
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Operators.cs:19:51	claude-opus-5-5	1	not_equivalent	0.97	not_equivalent	not_equivalent	0.0265	7.1
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Operators.cs:19:51	claude-sonnet-5-5	1	not_equivalent	0.93	not_equivalent	not_equivalent	0.0114	4.1
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Operators.cs:19:51	claude-sonnet-5-5	2	not_equivalent	0.93	not_equivalent	not_equivalent	0.0061	3.1
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Operators.cs:19:51	claude-sonnet-5-5	3	not_equivalent	0.93	not_equivalent	not_equivalent	0.0065	3.3
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Patterns.cs:22:20	claude-haiku-5-5	1	not_equivalent	0.98	not_equivalent	not_equivalent	0.0009	2.7
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Patterns.cs:22:20	claude-haiku-5-5	2	not_equivalent	0.98	not_equivalent	not_equivalent	0.0006	2.6
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Patterns.cs:22:20	claude-haiku-5-5	3	not_equivalent	0.97	not_equivalent	not_equivalent	0.0006	2.5
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Patterns.cs:22:20	claude-opus-5-5	1	not_equivalent	0.99	not_equivalent	not_equivalent	0.0203	5.2
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Patterns.cs:22:20	claude-sonnet-5-5	1	not_equivalent	0.99	not_equivalent	not_equivalent	0.0104	3.9
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Patterns.cs:22:20	claude-sonnet-5-5	2	not_equivalent	0.99	not_equivalent	not_equivalent	0.0061	2.9
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Patterns.cs:22:20	claude-sonnet-5-5	3	not_equivalent	0.99	not_equivalent	not_equivalent	0.0063	2.8
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Properties.cs:10:37	claude-haiku-5-5	1	equivalent	0.97	equivalent	equivalent	0.0008	2.7
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Properties.cs:10:37	claude-haiku-5-5	2	equivalent	0.97	equivalent	equivalent	0.0006	2.5
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Properties.cs:10:37	claude-haiku-5-5	3	equivalent	0.97	equivalent	equivalent	0.0006	2.8
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Properties.cs:10:37	claude-opus-5-5	1	equivalent	0.99	equivalent	equivalent	0.0212	7.3
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Properties.cs:10:37	claude-sonnet-5-5	1	equivalent	0.99	equivalent	equivalent	0.0098	3.9
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Properties.cs:10:37	claude-sonnet-5-5	2	equivalent	0.99	equivalent	equivalent	0.0060	3.1
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Properties.cs:10:37	claude-sonnet-5-5	3	equivalent	0.99	equivalent	equivalent	0.0060	3.1
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Properties.cs:11:44	claude-haiku-5-5	1	equivalent	0.98	equivalent	equivalent	0.0007	2.6
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Properties.cs:11:44	claude-haiku-5-5	2	equivalent	0.99	equivalent	equivalent	0.0006	2.5
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Properties.cs:11:44	claude-haiku-5-5	3	equivalent	0.98	equivalent	equivalent	0.0006	2.6
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Properties.cs:11:44	claude-opus-5-5	1	equivalent	0.99	equivalent	equivalent	0.0174	5.6
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Properties.cs:11:44	claude-sonnet-5-5	1	equivalent	0.99	equivalent	equivalent	0.0091	3.4
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Properties.cs:11:44	claude-sonnet-5-5	2	equivalent	0.99	equivalent	equivalent	0.0057	2.9
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Core/Properties.cs:11:44	claude-sonnet-5-5	3	equivalent	0.99	equivalent	equivalent	0.0056	2.9
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Inline/Helpers.cs:16:58	claude-haiku-5-5	1	not_equivalent	0.90	not_equivalent	not_equivalent	0.0010	5.3
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Inline/Helpers.cs:16:58	claude-haiku-5-5	2	not_equivalent	0.70	not_equivalent	not_equivalent	0.0010	6.5
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Inline/Helpers.cs:16:58	claude-haiku-5-5	3	not_equivalent	0.85	not_equivalent	not_equivalent	0.0010	6.0
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Inline/Helpers.cs:16:58	claude-opus-5-5	1	not_equivalent	0.98	not_equivalent	not_equivalent	0.0236	9.3
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Inline/Helpers.cs:16:58	claude-sonnet-5-5	1	not_equivalent	0.97	not_equivalent	not_equivalent	0.0098	3.3
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Inline/Helpers.cs:16:58	claude-sonnet-5-5	2	not_equivalent	0.97	not_equivalent	not_equivalent	0.0076	4.3
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Inline/Helpers.cs:16:58	claude-sonnet-5-5	3	not_equivalent	0.97	not_equivalent	not_equivalent	0.0073	4.2
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Inline/Helpers.cs:16:69	claude-haiku-5-5	1	not_equivalent	0.95	not_equivalent	not_equivalent	0.0010	4.5
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Inline/Helpers.cs:16:69	claude-haiku-5-5	2	not_equivalent	0.90	not_equivalent	not_equivalent	0.0008	4.4
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Inline/Helpers.cs:16:69	claude-haiku-5-5	3	not_equivalent	0.95	not_equivalent	not_equivalent	0.0008	4.2
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Inline/Helpers.cs:16:69	claude-opus-5-5	1	not_equivalent	0.98	not_equivalent	not_equivalent	0.0223	8.0
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Inline/Helpers.cs:16:69	claude-sonnet-5-5	1	not_equivalent	0.97	not_equivalent	not_equivalent	0.0108	4.4
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Inline/Helpers.cs:16:69	claude-sonnet-5-5	2	not_equivalent	0.97	not_equivalent	not_equivalent	0.0077	4.3
+csharp-bench	EdgeCasesCSharp:src/EdgeCases.Inline/Helpers.cs:16:69	claude-sonnet-5-5	3	not_equivalent	0.97	not_equivalent	not_equivalent	0.0079	4.4
+fsharp-bench	EdgeCases#10	claude-haiku-5-5	1	equivalent	0.97	equivalent	equivalent	0.0013	3.6
+fsharp-bench	EdgeCases#10	claude-haiku-5-5	2	equivalent	0.98	equivalent	equivalent	0.0004	2.8
+fsharp-bench	EdgeCases#10	claude-haiku-5-5	3	equivalent	0.97	equivalent	equivalent	0.0008	3.2
+fsharp-bench	EdgeCases#10	claude-opus-5-5	1	equivalent	0.99	equivalent	equivalent	0.0415	7.6
+fsharp-bench	EdgeCases#10	claude-sonnet-5-5	1	equivalent	0.98	equivalent	equivalent	0.0164	5.5
+fsharp-bench	EdgeCases#10	claude-sonnet-5-5	2	equivalent	0.99	equivalent	equivalent	0.0079	5.1
+fsharp-bench	EdgeCases#10	claude-sonnet-5-5	3	equivalent	0.99	equivalent	equivalent	0.0081	4.6
+fsharp-bench	EdgeCases#117	claude-haiku-5-5	1	not_equivalent	0.97	not_equivalent	not_equivalent	0.0010	3.0
+fsharp-bench	EdgeCases#117	claude-haiku-5-5	2	not_equivalent	0.97	not_equivalent	not_equivalent	0.0007	2.5
+fsharp-bench	EdgeCases#117	claude-haiku-5-5	3	not_equivalent	0.98	not_equivalent	not_equivalent	0.0007	3.2
+fsharp-bench	EdgeCases#117	claude-opus-5-5	1	not_equivalent	0.99	not_equivalent	not_equivalent	0.0204	3.9
+fsharp-bench	EdgeCases#117	claude-sonnet-5-5	1	not_equivalent	0.99	not_equivalent	not_equivalent	0.0099	2.5
+fsharp-bench	EdgeCases#117	claude-sonnet-5-5	2	not_equivalent	0.99	not_equivalent	not_equivalent	0.0055	3.1
+fsharp-bench	EdgeCases#117	claude-sonnet-5-5	3	not_equivalent	0.99	not_equivalent	not_equivalent	0.0054	2.6
+fsharp-bench	EdgeCases#124	claude-haiku-5-5	1	equivalent	0.97	equivalent	equivalent	0.0009	4.1
+fsharp-bench	EdgeCases#124	claude-haiku-5-5	2	equivalent	0.97	equivalent	equivalent	0.0007	4.0
+fsharp-bench	EdgeCases#124	claude-haiku-5-5	3	equivalent	0.97	equivalent	equivalent	0.0007	4.1
+fsharp-bench	EdgeCases#124	claude-opus-5-5	1	equivalent	0.97	equivalent	equivalent	0.0289	8.7
+fsharp-bench	EdgeCases#124	claude-sonnet-5-5	1	equivalent	0.98	equivalent	equivalent	0.0124	4.3
+fsharp-bench	EdgeCases#124	claude-sonnet-5-5	2	equivalent	0.99	equivalent	equivalent	0.0072	4.3
+fsharp-bench	EdgeCases#124	claude-sonnet-5-5	3	equivalent	0.97	equivalent	equivalent	0.0077	4.3
+fsharp-bench	EdgeCases#13	claude-haiku-5-5	1	not_equivalent	0.99	not_equivalent	not_equivalent	0.0006	2.6
+fsharp-bench	EdgeCases#13	claude-haiku-5-5	2	not_equivalent	0.98	not_equivalent	not_equivalent	0.0003	2.9
+fsharp-bench	EdgeCases#13	claude-haiku-5-5	3	not_equivalent	0.99	not_equivalent	not_equivalent	0.0007	2.6
+fsharp-bench	EdgeCases#13	claude-opus-5-5	1	not_equivalent	0.99	not_equivalent	not_equivalent	0.0201	5.6
+fsharp-bench	EdgeCases#13	claude-sonnet-5-5	1	not_equivalent	0.99	not_equivalent	not_equivalent	0.0103	3.1
+fsharp-bench	EdgeCases#13	claude-sonnet-5-5	2	not_equivalent	0.99	not_equivalent	not_equivalent	0.0049	2.6
+fsharp-bench	EdgeCases#13	claude-sonnet-5-5	3	not_equivalent	0.99	not_equivalent	not_equivalent	0.0052	2.7
+fsharp-bench	EdgeCases#155	claude-haiku-5-5	1	not_equivalent	0.97	not_equivalent	not_equivalent	0.0011	3.7
+fsharp-bench	EdgeCases#155	claude-haiku-5-5	2	not_equivalent	0.97	not_equivalent	not_equivalent	0.0008	3.4
+fsharp-bench	EdgeCases#155	claude-haiku-5-5	3	not_equivalent	0.97	not_equivalent	not_equivalent	0.0007	3.1
+fsharp-bench	EdgeCases#155	claude-opus-5-5	1	not_equivalent	0.99	not_equivalent	not_equivalent	0.0222	4.5
+fsharp-bench	EdgeCases#155	claude-sonnet-5-5	1	not_equivalent	0.97	not_equivalent	not_equivalent	0.0114	2.8
+fsharp-bench	EdgeCases#155	claude-sonnet-5-5	2	not_equivalent	0.97	not_equivalent	not_equivalent	0.0059	2.8
+fsharp-bench	EdgeCases#155	claude-sonnet-5-5	3	not_equivalent	0.97	not_equivalent	not_equivalent	0.0060	2.9
+fsharp-bench	EdgeCases#157	claude-haiku-5-5	1	not_equivalent	0.90	not_equivalent	not_equivalent	0.0010	3.5
+fsharp-bench	EdgeCases#157	claude-haiku-5-5	2	not_equivalent	0.90	not_equivalent	not_equivalent	0.0007	3.6
+fsharp-bench	EdgeCases#157	claude-haiku-5-5	3	not_equivalent	0.90	not_equivalent	not_equivalent	0.0007	3.8
+fsharp-bench	EdgeCases#157	claude-opus-5-5	1	not_equivalent	0.97	not_equivalent	not_equivalent	0.0225	4.3
+fsharp-bench	EdgeCases#157	claude-sonnet-5-5	1	not_equivalent	0.95	not_equivalent	not_equivalent	0.0113	2.9
+fsharp-bench	EdgeCases#157	claude-sonnet-5-5	2	not_equivalent	0.95	not_equivalent	not_equivalent	0.0056	3.0
+fsharp-bench	EdgeCases#157	claude-sonnet-5-5	3	not_equivalent	0.95	not_equivalent	not_equivalent	0.0060	3.1
+fsharp-bench	EdgeCases#165	claude-haiku-5-5	1	not_equivalent	0.90	not_equivalent	equivalent	0.0019	10.4
+fsharp-bench	EdgeCases#165	claude-haiku-5-5	2	not_equivalent	0.80	not_equivalent	equivalent	0.0015	9.9
+fsharp-bench	EdgeCases#165	claude-haiku-5-5	3	not_equivalent	0.70	not_equivalent	equivalent	0.0013	9.0
+fsharp-bench	EdgeCases#165	claude-opus-5-5	1	not_equivalent	0.90	not_equivalent	equivalent	0.0392	11.3
+fsharp-bench	EdgeCases#165	claude-sonnet-5-5	1	not_equivalent	0.85	not_equivalent	equivalent	0.0171	7.3
+fsharp-bench	EdgeCases#165	claude-sonnet-5-5	2	not_equivalent	0.80	not_equivalent	equivalent	0.0184	12.2
+fsharp-bench	EdgeCases#165	claude-sonnet-5-5	3	not_equivalent	0.85	not_equivalent	equivalent	0.0155	9.4
+fsharp-bench	EdgeCases#204	claude-haiku-5-5	1	not_equivalent	0.97	not_equivalent	not_equivalent	0.0011	3.5
+fsharp-bench	EdgeCases#204	claude-haiku-5-5	2	not_equivalent	0.97	not_equivalent	not_equivalent	0.0009	3.5
+fsharp-bench	EdgeCases#204	claude-haiku-5-5	3	not_equivalent	0.97	not_equivalent	not_equivalent	0.0008	2.9
+fsharp-bench	EdgeCases#204	claude-opus-5-5	1	not_equivalent	0.99	not_equivalent	not_equivalent	0.0206	3.4
+fsharp-bench	EdgeCases#204	claude-sonnet-5-5	1	not_equivalent	0.98	not_equivalent	not_equivalent	0.0108	2.6
+fsharp-bench	EdgeCases#204	claude-sonnet-5-5	2	not_equivalent	0.99	not_equivalent	not_equivalent	0.0051	2.6
+fsharp-bench	EdgeCases#204	claude-sonnet-5-5	3	not_equivalent	0.98	not_equivalent	not_equivalent	0.0056	2.6
+fsharp-bench	EdgeCases#229	claude-haiku-5-5	1	equivalent	0.97	equivalent	equivalent	0.0011	3.1
+fsharp-bench	EdgeCases#229	claude-haiku-5-5	2	equivalent	0.97	equivalent	equivalent	0.0008	3.3
+fsharp-bench	EdgeCases#229	claude-haiku-5-5	3	equivalent	0.97	equivalent	equivalent	0.0008	3.1
+fsharp-bench	EdgeCases#229	claude-opus-5-5	1	equivalent	0.98	equivalent	equivalent	0.0269	5.6
+fsharp-bench	EdgeCases#229	claude-sonnet-5-5	1	equivalent	0.99	equivalent	equivalent	0.0128	3.2
+fsharp-bench	EdgeCases#229	claude-sonnet-5-5	2	equivalent	0.99	equivalent	equivalent	0.0062	4.5
+fsharp-bench	EdgeCases#229	claude-sonnet-5-5	3	equivalent	0.99	equivalent	equivalent	0.0062	3.3
+fsharp-bench	EdgeCases#246	claude-haiku-5-5	1	not_equivalent	0.60	not_equivalent	not_equivalent	0.0016	6.9
+fsharp-bench	EdgeCases#246	claude-haiku-5-5	2	not_equivalent	0.70	not_equivalent	not_equivalent	0.0010	5.9
+fsharp-bench	EdgeCases#246	claude-haiku-5-5	3	not_equivalent	0.85	not_equivalent	not_equivalent	0.0013	8.0
+fsharp-bench	EdgeCases#246	claude-opus-5-5	1	not_equivalent	0.95	not_equivalent	not_equivalent	0.0307	6.6
+fsharp-bench	EdgeCases#246	claude-sonnet-5-5	1	not_equivalent	0.80	not_equivalent	not_equivalent	0.0164	5.7
+fsharp-bench	EdgeCases#246	claude-sonnet-5-5	2	not_equivalent	0.90	not_equivalent	not_equivalent	0.0075	4.1
+fsharp-bench	EdgeCases#246	claude-sonnet-5-5	3	not_equivalent	0.93	not_equivalent	not_equivalent	0.0095	5.7
+fsharp-bench	EdgeCases#269	claude-haiku-5-5	1	not_equivalent	0.90	not_equivalent	equivalent	0.0014	7.2
+fsharp-bench	EdgeCases#269	claude-haiku-5-5	2	equivalent	0.95	not_equivalent	equivalent	0.0010	5.1
+fsharp-bench	EdgeCases#269	claude-haiku-5-5	3	not_equivalent	0.95	not_equivalent	equivalent	0.0015	8.3
+fsharp-bench	EdgeCases#269	claude-opus-5-5	1	not_equivalent	0.95	not_equivalent	equivalent	0.0286	9.4
+fsharp-bench	EdgeCases#269	claude-sonnet-5-5	1	equivalent	0.96	not_equivalent	equivalent	0.0124	5.5
+fsharp-bench	EdgeCases#269	claude-sonnet-5-5	2	not_equivalent	0.93	not_equivalent	equivalent	0.0106	6.6
+fsharp-bench	EdgeCases#269	claude-sonnet-5-5	3	equivalent	0.97	not_equivalent	equivalent	0.0073	4.4
+fsharp-bench	EdgeCases#283	claude-haiku-5-5	1	not_equivalent	0.80	not_equivalent	equivalent	0.0012	5.8
+fsharp-bench	EdgeCases#283	claude-haiku-5-5	2	not_equivalent	0.85	not_equivalent	equivalent	0.0011	6.2
+fsharp-bench	EdgeCases#283	claude-haiku-5-5	3	not_equivalent	0.90	not_equivalent	equivalent	0.0010	5.3
+fsharp-bench	EdgeCases#283	claude-opus-5-5	1	not_equivalent	0.90	not_equivalent	equivalent	0.0273	8.4
+fsharp-bench	EdgeCases#283	claude-sonnet-5-5	1	not_equivalent	0.90	not_equivalent	equivalent	0.0147	6.8
+fsharp-bench	EdgeCases#283	claude-sonnet-5-5	2	not_equivalent	0.70	not_equivalent	equivalent	0.0103	6.6
+fsharp-bench	EdgeCases#283	claude-sonnet-5-5	3	not_equivalent	0.90	not_equivalent	equivalent	0.0123	7.6
+fsharp-bench	EdgeCases#285	claude-haiku-5-5	1	not_equivalent	0.85	not_equivalent	equivalent	0.0014	6.9
+fsharp-bench	EdgeCases#285	claude-haiku-5-5	2	not_equivalent	0.90	not_equivalent	equivalent	0.0011	6.2
+fsharp-bench	EdgeCases#285	claude-haiku-5-5	3	not_equivalent	0.85	not_equivalent	equivalent	0.0012	6.8
+fsharp-bench	EdgeCases#285	claude-opus-5-5	1	not_equivalent	0.90	not_equivalent	equivalent	0.0308	9.4
+fsharp-bench	EdgeCases#285	claude-sonnet-5-5	1	not_equivalent	0.80	not_equivalent	equivalent	0.0163	8.4
+fsharp-bench	EdgeCases#285	claude-sonnet-5-5	2	not_equivalent	0.70	not_equivalent	equivalent	0.0098	6.1
+fsharp-bench	EdgeCases#285	claude-sonnet-5-5	3	not_equivalent	0.70	not_equivalent	equivalent	0.0115	7.5
+fsharp-bench	EdgeCases#31	claude-haiku-5-5	1	not_equivalent	0.93	not_equivalent	equivalent	0.0009	3.7
+fsharp-bench	EdgeCases#31	claude-haiku-5-5	2	not_equivalent	0.95	not_equivalent	equivalent	0.0007	3.3
+fsharp-bench	EdgeCases#31	claude-haiku-5-5	3	not_equivalent	0.90	not_equivalent	equivalent	0.0007	3.9
+fsharp-bench	EdgeCases#31	claude-opus-5-5	1	not_equivalent	0.98	not_equivalent	equivalent	0.0214	6.0
+fsharp-bench	EdgeCases#31	claude-sonnet-5-5	1	not_equivalent	0.97	not_equivalent	equivalent	0.0108	2.8
+fsharp-bench	EdgeCases#31	claude-sonnet-5-5	2	not_equivalent	0.97	not_equivalent	equivalent	0.0055	2.8
+fsharp-bench	EdgeCases#31	claude-sonnet-5-5	3	not_equivalent	0.97	not_equivalent	equivalent	0.0056	2.9
+fsharp-bench	EdgeCases#58	claude-haiku-5-5	1	not_equivalent	0.97	not_equivalent	not_equivalent	0.0010	2.9
+fsharp-bench	EdgeCases#58	claude-haiku-5-5	2	not_equivalent	0.98	not_equivalent	not_equivalent	0.0004	2.7
+fsharp-bench	EdgeCases#58	claude-haiku-5-5	3	not_equivalent	0.98	not_equivalent	not_equivalent	0.0007	3.1
+fsharp-bench	EdgeCases#58	claude-opus-5-5	1	not_equivalent	0.99	not_equivalent	not_equivalent	0.0250	5.8
+fsharp-bench	EdgeCases#58	claude-sonnet-5-5	1	not_equivalent	0.99	not_equivalent	not_equivalent	0.0128	3.2
+fsharp-bench	EdgeCases#58	claude-sonnet-5-5	2	not_equivalent	0.99	not_equivalent	not_equivalent	0.0055	2.6
+fsharp-bench	EdgeCases#58	claude-sonnet-5-5	3	not_equivalent	0.99	not_equivalent	not_equivalent	0.0050	2.4
+fsharp-bench	EdgeCases#63	claude-haiku-5-5	1	equivalent	0.97	equivalent	equivalent	0.0011	3.4
+fsharp-bench	EdgeCases#63	claude-haiku-5-5	2	equivalent	0.97	equivalent	equivalent	0.0008	3.5
+fsharp-bench	EdgeCases#63	claude-haiku-5-5	3	equivalent	0.97	equivalent	equivalent	0.0009	3.2
+fsharp-bench	EdgeCases#63	claude-opus-5-5	1	equivalent	0.98	equivalent	equivalent	0.0287	6.5
+fsharp-bench	EdgeCases#63	claude-sonnet-5-5	1	equivalent	0.98	equivalent	equivalent	0.0140	5.1
+fsharp-bench	EdgeCases#63	claude-sonnet-5-5	2	equivalent	0.98	equivalent	equivalent	0.0061	3.2
+fsharp-bench	EdgeCases#63	claude-sonnet-5-5	3	equivalent	0.98	equivalent	equivalent	0.0065	3.6
+fsharp-bench	EdgeCases#66	claude-haiku-5-5	1	equivalent	0.82	equivalent	equivalent	0.0011	3.8
+fsharp-bench	EdgeCases#66	claude-haiku-5-5	2	equivalent	0.80	equivalent	equivalent	0.0007	3.8
+fsharp-bench	EdgeCases#66	claude-haiku-5-5	3	equivalent	0.82	equivalent	equivalent	0.0007	3.7
+fsharp-bench	EdgeCases#66	claude-opus-5-5	1	equivalent	0.85	equivalent	equivalent	0.0349	11.2
+fsharp-bench	EdgeCases#66	claude-sonnet-5-5	1	equivalent	0.85	equivalent	equivalent	0.0129	3.2
+fsharp-bench	EdgeCases#66	claude-sonnet-5-5	2	equivalent	0.85	equivalent	equivalent	0.0053	2.7
+fsharp-bench	EdgeCases#66	claude-sonnet-5-5	3	equivalent	0.90	equivalent	equivalent	0.0053	2.8
+fsharp-bench	EdgeCases#8	claude-haiku-5-5	1	not_equivalent	0.95	not_equivalent	equivalent	0.0016	4.2
+fsharp-bench	EdgeCases#8	claude-haiku-5-5	2	not_equivalent	0.90	not_equivalent	equivalent	0.0010	4.1
+fsharp-bench	EdgeCases#8	claude-haiku-5-5	3	not_equivalent	0.90	not_equivalent	equivalent	0.0010	4.2
+fsharp-bench	EdgeCases#8	claude-opus-5-5	1	not_equivalent	0.97	not_equivalent	equivalent	0.0438	7.7
+fsharp-bench	EdgeCases#8	claude-sonnet-5-5	1	not_equivalent	0.96	not_equivalent	equivalent	0.0231	5.8
+fsharp-bench	EdgeCases#8	claude-sonnet-5-5	2	not_equivalent	0.97	not_equivalent	equivalent	0.0089	5.1
+fsharp-bench	EdgeCases#8	claude-sonnet-5-5	3	not_equivalent	0.97	not_equivalent	equivalent	0.0084	4.6
+fsharp-bench	EdgeCases#88	claude-haiku-5-5	1	equivalent	0.98	equivalent	equivalent	0.0011	2.8
+fsharp-bench	EdgeCases#88	claude-haiku-5-5	2	equivalent	0.97	equivalent	equivalent	0.0007	2.4
+fsharp-bench	EdgeCases#88	claude-haiku-5-5	3	equivalent	0.98	equivalent	equivalent	0.0003	2.7
+fsharp-bench	EdgeCases#88	claude-opus-5-5	1	equivalent	0.99	equivalent	equivalent	0.0258	6.6
+fsharp-bench	EdgeCases#88	claude-sonnet-5-5	1	equivalent	0.99	equivalent	equivalent	0.0124	3.3
+fsharp-bench	EdgeCases#88	claude-sonnet-5-5	2	equivalent	0.99	equivalent	equivalent	0.0049	2.3
+fsharp-bench	EdgeCases#88	claude-sonnet-5-5	3	equivalent	0.99	equivalent	equivalent	0.0056	2.8
+fsharp-bench	EdgeCases#90	claude-haiku-5-5	1	not_equivalent	0.97	not_equivalent	not_equivalent	0.0007	3.3
+fsharp-bench	EdgeCases#90	claude-haiku-5-5	2	not_equivalent	0.97	not_equivalent	not_equivalent	0.0006	3.1
+fsharp-bench	EdgeCases#90	claude-haiku-5-5	3	not_equivalent	0.95	not_equivalent	not_equivalent	0.0006	3.4
+fsharp-bench	EdgeCases#90	claude-opus-5-5	1	not_equivalent	0.98	not_equivalent	not_equivalent	0.0167	4.8
+fsharp-bench	EdgeCases#90	claude-sonnet-5-5	1	not_equivalent	0.97	not_equivalent	not_equivalent	0.0098	5.7
+fsharp-bench	EdgeCases#90	claude-sonnet-5-5	2	not_equivalent	0.97	not_equivalent	not_equivalent	0.0062	3.4
+fsharp-bench	EdgeCases#90	claude-sonnet-5-5	3	not_equivalent	0.97	not_equivalent	not_equivalent	0.0072	4.1
+fsharp-bench	EdgeCases#95	claude-haiku-5-5	1	not_equivalent	0.90	not_equivalent	not_equivalent	0.0010	4.3
+fsharp-bench	EdgeCases#95	claude-haiku-5-5	2	not_equivalent	0.85	not_equivalent	not_equivalent	0.0008	4.9
+fsharp-bench	EdgeCases#95	claude-haiku-5-5	3	not_equivalent	0.95	not_equivalent	not_equivalent	0.0007	4.7
+fsharp-bench	EdgeCases#95	claude-opus-5-5	1	not_equivalent	0.97	not_equivalent	not_equivalent	0.0185	4.6
+fsharp-bench	EdgeCases#95	claude-sonnet-5-5	1	not_equivalent	0.93	not_equivalent	not_equivalent	0.0103	4.5
+fsharp-bench	EdgeCases#95	claude-sonnet-5-5	2	not_equivalent	0.93	not_equivalent	not_equivalent	0.0071	4.4
+fsharp-bench	EdgeCases#95	claude-sonnet-5-5	3	not_equivalent	0.95	not_equivalent	not_equivalent	0.0061	3.2
+fsharp-bench	EdgeCasesPaket#1	claude-haiku-5-5	1	not_equivalent	0.97	not_equivalent	not_equivalent	0.0010	3.2
+fsharp-bench	EdgeCasesPaket#1	claude-haiku-5-5	2	not_equivalent	0.97	not_equivalent	not_equivalent	0.0008	3.0
+fsharp-bench	EdgeCasesPaket#1	claude-haiku-5-5	3	not_equivalent	0.97	not_equivalent	not_equivalent	0.0008	3.4
+fsharp-bench	EdgeCasesPaket#1	claude-opus-5-5	1	not_equivalent	0.99	not_equivalent	not_equivalent	0.0233	4.4
+fsharp-bench	EdgeCasesPaket#1	claude-sonnet-5-5	1	not_equivalent	0.99	not_equivalent	not_equivalent	0.0111	2.7
+fsharp-bench	EdgeCasesPaket#1	claude-sonnet-5-5	2	not_equivalent	0.99	not_equivalent	not_equivalent	0.0058	2.9
+fsharp-bench	EdgeCasesPaket#1	claude-sonnet-5-5	3	not_equivalent	0.99	not_equivalent	not_equivalent	0.0057	2.6
+fsharp-bench	EdgeCasesPaket#5	claude-haiku-5-5	1	equivalent	0.97	equivalent	equivalent	0.0011	3.0
+fsharp-bench	EdgeCasesPaket#5	claude-haiku-5-5	2	equivalent	0.97	equivalent	equivalent	0.0007	3.0
+fsharp-bench	EdgeCasesPaket#5	claude-haiku-5-5	3	equivalent	0.97	equivalent	equivalent	0.0008	2.9
+fsharp-bench	EdgeCasesPaket#5	claude-opus-5-5	1	equivalent	0.99	equivalent	equivalent	0.0244	5.7
+fsharp-bench	EdgeCasesPaket#5	claude-sonnet-5-5	1	equivalent	0.99	equivalent	equivalent	0.0098	2.7
+fsharp-bench	EdgeCasesPaket#5	claude-sonnet-5-5	2	equivalent	0.99	equivalent	equivalent	0.0052	2.6
+fsharp-bench	EdgeCasesPaket#5	claude-sonnet-5-5	3	equivalent	0.99	equivalent	equivalent	0.0049	2.6

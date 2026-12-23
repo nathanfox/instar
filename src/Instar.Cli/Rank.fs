@@ -58,6 +58,10 @@ type World =
         /// Runs and finds the provider's command.
         Machine: Claude.Machine
         Now: unit -> DateTime
+        /// D4's internal option, for M4's evaluation of the benchmark only (`INSTAR_RANK_BENCHMARK=1`): the
+        /// benchmark's comments stripped from what is sent, and PoC 4's leak check run. Not for users' code: only
+        /// `instar rank` takes it, never `run --rank`, and the plan printed before any call says when it's on.
+        Benchmark: bool
     }
 
 /// This machine: the console, the user's configuration folder, real processes.
@@ -71,6 +75,7 @@ let world =
         ConsentFolder = Consent.folder
         Machine = Claude.machine
         Now = fun () -> DateTime.Now
+        Benchmark = Environment.GetEnvironmentVariable "INSTAR_RANK_BENCHMARK" = "1"
     }
 
 /// Each call's own ceiling (D7): the smaller of this and what is left of the ranking's cap.
@@ -162,6 +167,8 @@ type Plan =
         Untested: (CombinedFile * CombinedMutant) list
         /// `.instar/rank/<time>/`.
         Folder: string
+        /// The prompts were built for the benchmark's evaluation (World.Benchmark).
+        Benchmark: bool
     }
 
 module Plan =
@@ -189,7 +196,12 @@ let private utf8 = UTF8Encoding(false)
 /// Plans the ranking and writes every prompt it would send to `<folder>/prompts/` (D7): survivors whose files
 /// `ai.exclude` names, or that a prompt can't be made for, aren't sent. Cached verdicts come first and are free; the
 /// rest go in report order, up to `ai.maxCalls`.
-let plan (settings: Settings) (now: DateTime) (cache: RankCache.Cache) (build: Builder) (combined: Combined) : Plan =
+let plan (settings: Settings) (now: DateTime) (cache: RankCache.Cache) (benchmark: bool) (combined: Combined) : Plan =
+    let build =
+        (if benchmark then benchmarkBuilder else builder) (
+            naming (Consent.repositoryRoot settings.WorkingDirectory) combined
+        )
+
     let all = survivors settings.WorkingDirectory combined
     let maySend (file: string) = not (isExcluded settings file None)
 
@@ -255,6 +267,7 @@ let plan (settings: Settings) (now: DateTime) (cache: RankCache.Cache) (build: B
                    }))
         Untested = Combine.mutants combined |> List.filter (fun (_, m) -> m.Status = NoCoverage)
         Folder = folder
+        Benchmark = benchmark
     }
 
 // ---------------------------------------------------------------- what is sent
@@ -394,6 +407,9 @@ let summary
         | Error e, _ -> $"Command:   none found: {e}"
         $"           {provider.Description}"
         $"Model:     {settings.Ai.Model} at {settings.Ai.Effort} effort. The CLI may also use its provider's other models for its own work, with what it sends them not shown, so code may reach them too."
+        if plan.Benchmark then
+            "Benchmark: comments stripped and PoC 4's leak check run (INSTAR_RANK_BENCHMARK=1, for M4's evaluation only)"
+
         $"Calls:     {count calls.Length}, one per survivor (caps: {count settings.Ai.MaxCalls} calls and {usd settings.Ai.MaxCostUsd}, ai.maxCalls and ai.maxCostUsd or --max-calls and --max-cost-usd; each call at most {usd perCallCeilingUsd}; {callsAtOnce} at a time)"
         if cached > 0 then
             $"""Cached:    {plural cached "verdict"} from {here cache.File}, which send nothing"""
@@ -760,6 +776,7 @@ let record
 
     {
         Folder = plan.Folder
+        Benchmark = plan.Benchmark
         Started = started
         WorkingDirectory = settings.WorkingDirectory
         Provider = provider.Name
@@ -1012,8 +1029,7 @@ let private executeUnguarded
             let cache =
                 RankCache.at settings.Output (cacheContext repository settings claude) (not options.NoCache) world.Now
 
-            let plan =
-                plan settings started cache (builder (naming repository combined)) combined
+            let plan = plan settings started cache world.Benchmark combined
             // A PATH lookup only: nothing is started yet.
             let located = claude.Locate()
             let lines, more = summary settings claude located cache plan
@@ -1247,10 +1263,11 @@ let afterRun
     | Some report ->
         out.WriteLine ""
 
-        // Whatever goes wrong, the run's exit code stands.
+        // Whatever goes wrong, the run's exit code stands. A run ranks the user's own code: never the benchmark's
+        // option, whatever the environment says.
         match
             (try
-                execute world settings options prior [ report ] interrupt out
+                execute { world with Benchmark = false } settings options prior [ report ] interrupt out
              with e ->
                  Failed [ $"ranking failed unexpectedly: {e.Message}" ])
         with

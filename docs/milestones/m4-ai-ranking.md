@@ -1370,6 +1370,181 @@ with this estimate.
 - Haiku's long call shows an occasional 12,000-token answer at medium effort. The $0.50 ceiling is far above that
   ($0.012).
 
+## T8's results
+
+D10's option A, run 2026-12-23 after the owner's go-ahead (calls up to $45): 1,008 calls, **$24.41** at API rates.
+Exit criteria 1 and 3 are met. Criterion 2 is measured, and by D10's rule the default model is **Sonnet 5.5**, as it
+already was.
+
+**What was built:**
+
+- **D4's internal option,** for the benchmark's evaluation only. With `INSTAR_RANK_BENCHMARK=1`, `instar rank`
+  builds its prompts with `RankPrompt.benchmarkBuilder`:
+  - PoC 4's rule (`stripComments`): comment lines become empty lines, so line numbers stay true, and `//@` markers
+    are cut off. It applies to the survivor's file, the change (taken from the file as it is, then stripped) and
+    the test excerpts, F# and C#. The prompt says "comments removed, line numbers kept" and "(comments removed)",
+    as T1's did.
+  - PoC 4's leak check (`leak`) over the whole prompt but its closing question. A prompt holding `equiv`,
+    `planted`, `gap`, `never tested`, `surviv` or `//@` isn't sent, and its survivor is listed as not ranked with
+    the word.
+  - The plan printed before any call says the option is on, and `ranking.json` has `benchmark` (true or false).
+  - Only `instar rank` takes it: `run --rank` ranks the user's own code and never does, whatever the environment
+    says. It's left out of `--help` and the README.
+- **`Rates.fs`** takes the pilot's constants: 2.44 bytes a token (was 3.5), 1,350 of the CLI's own tokens (was
+  2,300) and 650 out (was 1,000). The plan now expects $35.12 for the evaluation's 1,008 calls, against the pilot's
+  fit of $34.56. Each first run cost what it expected: Sonnet's first acceptance run $6.04 against $6.07, Opus's
+  $12.11 against $12.14.
+- **`tools/rank-eval/evaluate.sh`** (new) runs `instar rank` over each set:
+  - Inputs: the reports as the sets name them, checked by SHA-256. The F# benchmark's two are pointed at
+    `bench/<suite>`, so the excerpts read the real tests, and the C# set is T2's seven fixtures. The acceptance set
+    uses copies of its six reports, pointed at T1's rebuilt trees and keeping only the 100 audited survivors. They
+    are ranked in two groups, M2's reports and M6's, since reports of one repository from different runs can't be
+    combined.
+  - Each of the 28 runs has a folder, an instar.json (model, effort medium) and a cache of its own. It starts in a
+    scratch folder outside any repository, so files are named from the reports' roots, as T1 named them.
+  - Every run is planned with `--dry-run` first. Its cap is 1.25 times its expected cost (Haiku's 1.75, below), at
+    least $0.10. Nothing is sent unless the caps together are within `--max-total` (default $45). A run doesn't
+    start if what's spent plus its cap would pass it.
+  - It's resumable: a run with survivors not ranked is run again in its folder, where its cached verdicts are free.
+- **`tools/rank-eval/score.fsx`** (new), PoC 4's `score.fsx` extended:
+  - each run's survivors are matched to exactly one set entry, by file, start, mutator and replacement;
+  - per set and model: precision, recall and AUC with a 95% interval from 2,000 bootstrap samples of survivors
+    (seeded), against both truths;
+  - every real gap called equivalent, stability, the equivalents among the last 20, and cost and time;
+  - exit criteria 1 and 3, and D10's rule.
+
+  It writes `results/eval.md` and `results/eval-calls.tsv` (each verdict without the models' text, 1,008 lines).
+  The rankings are in `out/eval/t8/` (not in git).
+- `Settings.DefaultModel` stays `claude-sonnet-5-5`, its comment now giving D10's rule and the result.
+
+**The prompts checked** (dry runs, nothing sent):
+
+- **With the option on, T1's benchmark prompts:**
+  - F#: 14 of 23 identical, 9 a blank line apart (T5's known difference: T1 counted the empty string after a test
+    file's last line end as a line);
+  - C#: 18 of 21 identical. 2 list a parameterized test's name once where T1 repeated it per case (T5 de-duplicates
+    tests by file, name and place), and 1 lists the same two tests in `coveredBy`'s order.
+- **With it off, the acceptance prompts:** 90 of 100 identical to T1's, and 10 a blank line apart, as T5 found.
+- **After the review's fixes,** all 1,008 prompts sent are byte for byte what the committed builder writes.
+
+**Criterion 1** (the F# benchmark, 23 survivors, comments stripped, against "for any input"; runs pooled):
+
+| Model | Runs | AUC (95%) | Precision on "equivalent" | Recall | Planted gaps called equivalent | Stable |
+|---|---|---|---|---|---|---|
+| Haiku 5.5 | 3 | 1.00 (0.98 to 1.00) | 0.95 (21 of 22) | 1.00 | 0 | 22 of 23 |
+| **Sonnet 5.5** | 3 | **0.99** (0.97 to 1.00) | **0.91** (21 of 23) | 1.00 | **0** | 22 of 23 |
+| Opus 5.5 | 1 | 1.00 | 1.00 (7 of 7) | 1.00 | 0 | — |
+
+**Met** for Sonnet (AUC ≥ 0.95, precision ≥ 0.9, no planted gap called equivalent), and for the other two by the same
+bars.
+
+- Every wrong "equivalent" is `EdgeCases#269` (`Properties.fs:7`, PoC 4's site 6). It's marked `equiv-given`: it is
+  equivalent on sorted input only, and `insertSorted 1 [ 1; 0 ]` tells them apart. Sonnet called it equivalent in 2
+  of 3 runs, at 0.96 and 0.97; Haiku in 1 of 3. It's the one site unstable across runs, and the reason Sonnet's
+  precision is 0.91, not 1.00.
+- As marked (`equiv-given` counted equivalent), every "equivalent" verdict was right; AUC 0.92 to 0.95.
+
+**Criterion 2** (the 100 audited survivors, comments kept, against the audits: 86 real gaps, 14 equivalent):
+
+| Model | Runs | AUC (95%) | Precision | Recall | Real gaps called equivalent | Equivalents in the last 20, of 14 | Stable |
+|---|---|---|---|---|---|---|---|
+| Haiku 5.5 | 3 | 0.96 (0.92 to 0.99) | **0.65** (34 of 52) | 0.81 | 18 calls, on 7 survivors, up to 0.97 | 13, 12, 11 | 96 of 100 |
+| **Sonnet 5.5** | 3 | **0.99** (0.97 to 1.00) | **0.89** (33 of 37) | 0.79 | 4 calls, on 3 survivors, at 0.60 to 0.78 | 13, 14, 14 | 97 of 100 |
+| Opus 5.5 | 1 | 1.00 | 1.00 (13 of 13) | 0.93 | none | 14 | — |
+
+- **Haiku's misses** include `fsharplint-m6#91` (an `Empty` mutant in `Program.fs`), called equivalent at 0.97 in all
+  three runs. Its other misses are at 0.60 to 0.82.
+- **Sonnet's** are `fsharplint-m2#2065` (0.78) and `#271` (0.68), each in one run of three, and `fsharplint-m6#1027`
+  (0.62 and 0.60), in two. All four are at 0.60 to 0.78, below every one of its 33 right "equivalents" (0.80 and
+  up), so they rank above them, nearer the gaps.
+- **The hash-seed pair scored as equivalent:** AUC Haiku 0.93, Sonnet 0.95, Opus 0.92. Every model called both real
+  gaps, as the audit does.
+
+**D10's rule:** the cheapest model that meets criterion 1 and, on the 100, AUC ≥ 0.85 and precision ≥ 0.8. Haiku
+misses on precision (0.65). **Sonnet 5.5 meets it** (0.99 and 0.89), so it's the default, as `ai.model` already
+was. Opus is better on every measure, at about four times Sonnet's cost a survivor (below).
+
+**Criterion 3** (C# through Stryker.NET's reports): **met.**
+
+- Every one of the 7 C# runs combined the seven 5.2.0 reports to 267 mutants and ranked exactly the 21 survivors:
+  none not ranked, 1 untested, every ranked survivor one of the set's 21.
+- The 2 mutants one test project kills and another lets survive are Killed after combining (T2), so not among them.
+- Quality, with no bar:
+  - Sonnet: AUC 1.00, precision 1.00 (15 of 15) against "for any input"; 0.99 as marked;
+  - Opus: 1.00 and 1.00;
+  - Haiku: AUC 0.99 but precision 0.71. Its 6 wrong "equivalents" are on 4 survivors, two of them the
+    `OrderBy`/`Sum` pair that T1 found equivalent only without overflow.
+
+**Cost and time:**
+
+| Set | Haiku (3 runs) | Sonnet (3 runs) | Opus (1 run) |
+|---|---|---|---|
+| F# benchmark | $0.06, $0.0009 a call | $0.63, $0.0091 | $0.62, $0.0271 |
+| C# benchmark | $0.06, $0.0009 | $0.58, $0.0092 | $0.55, $0.0261 |
+| The 100 | $0.95, $0.0032 | $8.84, $0.0295 | $12.11, $0.1211 |
+
+- $24.41 in all, against $35.12 expected and $45 approved.
+- The difference is the prompt cache. The CLI writes each prompt to Anthropic's one-hour prompt cache, so Sonnet's
+  runs 2 and 3 on the 100 read it back and cost about a quarter of run 1: $1.44 and $1.35, against $6.04. Only the
+  input is cached; each answer is new, so the stability figures stand.
+- Median time a call: 3 to 4 s on the benchmarks (Opus 6 to 8 s); 6 to 7 s on the 100 (Opus 10 s), at most 51 s.
+- The calls ran 08:40 to 09:57, about 77 minutes. The runs go one after another, and the small ones don't fill the
+  4 calls at once.
+- **Haiku's first acceptance runs stopped at their caps,** with 21 survivors listed as not ranked: Haiku costs more
+  than the plan says, because the CLI's own Haiku bills under the same name. The review predicted it. Resuming ran
+  exactly those 21 calls, for $0.05. Haiku's cap is now 1.75 times its expected cost.
+
+**The tests:** 6 new (876 in all):
+
+- `stripComments`;
+- the option's prompt (comments, markers and test comments removed, line numbers kept, the notes), with the
+  default builder keeping them;
+- the leak check, in the code and in how the mutant ran;
+- the C# fixtures' 21 prompts with the option: no marker or leak word, every line where it was;
+- the option in the plan and in `ranking.json`, and only when it's on;
+- `run --rank` never taking it.
+
+With stripping turned off, 2 tests failed; with the leak check off, 1.
+
+**The review** (medium), twice:
+
+- **The first pass,** six findings:
+  - Haiku's caps were too low: as above.
+  - score.fsx's total missed a resumed run's earlier rankings: fixed, it sums every ranking.
+  - A resumed run that failed before ranking could be read from its earlier ranking.json: fixed, a run must write a
+    new one.
+  - The windowed source's heading didn't say comments were removed: fixed, though no benchmark file is that large.
+  - The option reached `run --rank`: fixed.
+  - Comments after code and block comments aren't stripped. That's PoC 4's rule, which criterion 1 names, so it's
+    kept. On the benchmark it leaves one comment in one prompt: "asymmetric, so an inverted predicate shows",
+    after a test in the excerpt of a `Collections.fs` survivor. T1's prompt had it too. The C# prompts hold no
+    comment.
+- **The second,** one: the leak check looked only at the code, the change, the tests' names and the excerpts, not
+  the file's name, how the mutant ran or the mutator. Now it covers the whole prompt but its closing question. None
+  of the 308 benchmark prompts sent holds a leak word anywhere else, so no result changes.
+
+**At the task's end** (criterion 7, SDK 10):
+
+- `scripts/benchmark.sh`: EdgeCases 91.75%, EdgeCasesPaket 3 of 5, as at M6's close; the installed tool's consent
+  and cache checks pass.
+- The full `dotnet test`: 876 passed, none failed or skipped.
+- `tools/poc-parity`: the same sites and generated files.
+- `scripts/ci-minutes.sh`: about 63 minutes left, unchanged.
+
+**For T9:**
+
+- **The README's model section:**
+  - The default is Sonnet 5.5, by D10's rule. On 100 audited real survivors it ranked with AUC 0.99, and its
+    "equivalent" verdicts were right 89% of the time (recall 0.79). That's why the ranking is advice, and nothing
+    is hidden.
+  - Haiku is cheaper (about a tenth a survivor) but its "equivalent" was right only 65% of the time.
+  - Opus was right every time on the 100, at about four times Sonnet's cost.
+- **Cost a survivor at medium effort,** at API rates: Sonnet about $0.03 for real code (prompts of 20 to 70 KB) and
+  about $0.01 for small files; Opus about $0.12 and $0.03. A ranking repeated within the hour costs about a quarter,
+  as the CLI's prompt cache is read.
+- **The internal option** stays undocumented for users: it's for M4's evaluation of the benchmark.
+- **Criteria 1 to 3** are recorded here; T9 checks 1 to 7.
+
 ## Facts checked on 2026-12-21
 
 - **PoC 4's results** (`poc/ai-judge/results/20261207-180259/score.md` and `calls.jsonl`): AUC against "any input"

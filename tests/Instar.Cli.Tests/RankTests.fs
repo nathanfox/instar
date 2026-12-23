@@ -127,6 +127,8 @@ type Scene =
         Reply: string list -> string -> Result<Command.Finished, string>
         /// What stops the command, as Ctrl+C would.
         Interrupt: CancellationToken
+        /// D4's internal option (INSTAR_RANK_BENCHMARK=1), as the World gives it.
+        Benchmark: bool
     }
 
 let scene =
@@ -142,6 +144,7 @@ let scene =
         Reports = []
         Reply = fun arguments _ -> Ok(answer arguments)
         Interrupt = CancellationToken.None
+        Benchmark = false
     }
 
 /// Runs `args` in a new repository (a folder with `.git`), with the scene's terminal, consent and PATH.
@@ -209,6 +212,7 @@ let instar (scene: Scene) (args: string list) : Outcome =
                             Ok(Path.Combine(dir, "home", "config", "instar"))
                 Machine = machine
                 Now = fun () -> DateTime(2026, 12, 22, 10, 0, 0)
+                Benchmark = scene.Benchmark
             }
 
         let mutate _ _ (settings: Instar.Config.Settings.Settings) _ (out: TextWriter) _ : Run.Outcome =
@@ -647,6 +651,16 @@ let ``run --rank --consent ranks the run's report and keeps the run's exit code`
         sentTwo o
         Assert.Equal(code, o.Code)
         Assert.Contains("Ranked 2 of 2", o.Out)
+
+[<Fact>]
+let ``run --rank never takes the benchmark's internal option: a run ranks the user's own code`` () =
+    let o = instar { scene with Benchmark = true } [ "run"; "--rank"; "--consent" ]
+    sentTwo o
+    Assert.Contains("Ranked 2 of 2", o.Out)
+    Assert.DoesNotContain("Benchmark:", o.Out)
+    // The same report through `rank` takes it.
+    let r = instar { scene with Benchmark = true } [ "rank"; tinyReport; "--consent" ]
+    Assert.Contains("Benchmark: comments stripped", r.Out)
 
 [<Fact>]
 let ``run --rank on a terminal: consent kept sends, none asks after the run, and no sends nothing`` () =

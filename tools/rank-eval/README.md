@@ -17,6 +17,9 @@ rules. Built in M4 T1 with no model calls; T8's evaluation reads them.
 | `sets.fsx`, `counterexamples.fsx`, `prompts.fsx` | The three steps below |
 | `judge-one.fsx` | One judge call on a saved prompt through the product's provider (`Instar.Ai`'s `claude`, with its isolation), after a `dotnet build src/Instar.Ai`; `--dry-run` sends nothing (M4 T3's smoke call) |
 | `pilot.fsx` | M4's pilot (D10): 15 survivors, each asked once of Haiku, Sonnet and Opus through the product's provider, one call at a time under a total cap; each call to `out/pilot/<time>/calls.jsonl`, the summary and the evaluation's estimate redone to `results/pilot.md` (`--dry-run` sends nothing; `--summarise` rebuilds the summary) |
+| `evaluate.sh` | M4's evaluation (T8, D10's option A): `instar rank` over each set with Haiku and Sonnet three times and Opus once, the benchmarks with `INSTAR_RANK_BENCHMARK=1` (comments stripped, the leak check run), the 100 from copies of their reports keeping only them; every run planned first, its cap 1.25 times its expected cost, nothing sent unless the caps fit `--max-total`; resumable (`--out` an earlier folder) |
+| `score.fsx` | Scores `evaluate.sh`'s rankings against the labels: PoC 4's measures with a bootstrap interval, stability, the last 20, cost and time, exit criteria 1 and 3, and D10's rule; writes `results/eval.md` and `results/eval-calls.tsv` |
+| `results/eval.md`, `results/eval-calls.tsv` | The evaluation's scores, and each verdict (without the models' text) |
 | `results/pilot.md` | The pilot's measures per model and per call, and the evaluation's calls, cost and time estimated again from them |
 | `out/` | Prompts, rebuilt test sources, counterexample builds and `judge-one.jsonl`, the pilot's calls (ignored by git) |
 

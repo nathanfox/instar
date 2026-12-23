@@ -429,6 +429,109 @@ let ``the Stryker.NET fixtures' prompts name the C# files from the benchmark's r
         let p = build (fun _ -> true) s |> ok
         Assert.DoesNotContain("/work/", p.Text)
 
+// ---------------------------------------------------------------- the benchmark's evaluation (D4's internal option)
+
+/// The prompt for the report's first survivor, built by `make`.
+let private promptWith (make: Naming -> Builder) (repository: string) (r: InputReport) =
+    let combined =
+        combine [ r ] |> Result.defaultWith (fun e -> failwith (CombineError.message e))
+
+    let s = survivors repository combined |> List.head
+    make (naming repository combined) (fun _ -> true) s
+
+/// The library with a comment line and a marker, as the benchmark's files have them.
+let private markedSource =
+    "module Lib\n// Keeps n within lo and hi.\nlet clamp lo hi n =\n    if n < lo then lo //@ cmp=survived\n    elif n > hi then hi\n    else n\n"
+
+let private withSource (source: string) (r: InputReport) =
+    { r with
+        Files = r.Files |> Map.map (fun _ f -> { f with Source = source })
+    }
+
+[<Fact>]
+let ``stripComments empties comment lines and cuts markers off, keeping every line`` () =
+    let ls =
+        [|
+            "let a = 1"
+            "  // a comment"
+            "let b = 2 //@ x=survived"
+            "let c = \"//\" // kept: not a comment line"
+        |]
+
+    Assert.Equal<string array>(
+        [| "let a = 1"; ""; "let b = 2"; "let c = \"//\" // kept: not a comment line" |],
+        stripComments ls
+    )
+
+[<Fact>]
+let ``the benchmark's prompt has its comments and markers removed, line numbers kept, and says so`` () =
+    RankTests.withTempDir "instar-prompt-" (fun dir ->
+        let r = fsharpRepository dir twoTests |> withSource markedSource
+        let p = promptWith benchmarkBuilder dir r |> ok
+
+        Assert.StartsWith(
+            "Source file `src/Lib.fs` (comments removed, line numbers kept):\n\n```fsharp\n   1  module Lib\n   2  \n   3  let clamp lo hi n =\n   4      if n < lo then lo\n   5  ",
+            p.Text
+        )
+
+        // The change is taken from the file as it is, then stripped.
+        Assert.Contains("```diff\n- if n < lo then lo\n+ if n <= lo then lo\n```", p.Text)
+        Assert.Contains("Excerpts of those tests (comments removed):", p.Text)
+        Assert.DoesNotContain("Far below the tests", p.Text)
+        Assert.DoesNotContain("//", p.Text)
+
+        // Users' comments are kept (D4): the same survivor without the option.
+        let kept = promptWith builder dir r |> ok
+        Assert.Contains("   2  // Keeps n within lo and hi.", kept.Text)
+        Assert.Contains("//@ cmp=survived", kept.Text)
+        Assert.Contains("// Far below the tests", kept.Text))
+
+[<Fact>]
+let ``a benchmark prompt that still holds a leak word isn't built, and names the word`` () =
+    RankTests.withTempDir "instar-prompt-" (fun dir ->
+        let leaky =
+            librarySource.Replace("let clamp lo hi n =", "let clamp lo hi n = // no gap here\nlet gapless = 0")
+
+        let r = fsharpRepository dir twoTests |> withSource leaky
+
+        match promptWith benchmarkBuilder dir r with
+        | Ok _ -> failwith "expected the leak check to refuse the prompt"
+        | Error e -> Assert.Equal("the benchmark's text contains 'gap' (PoC 4's leak check)", e)
+
+        // The option alone runs the check.
+        promptWith builder dir r |> ok |> ignore)
+
+[<Fact>]
+let ``the C# fixtures' benchmark prompts hold no marker or leak word, and keep every line where it was`` () =
+    let reports =
+        RankTests.strykerReports
+        |> List.map (fun p -> readFile p |> Result.defaultWith (fun e -> failwith (ReadError.message e)))
+
+    let combined =
+        combine reports
+        |> Result.defaultWith (fun e -> failwith (CombineError.message e))
+
+    let all = survivors "/nowhere" combined
+    let stripped = benchmarkBuilder (naming "/nowhere" combined)
+    let kept = builder (naming "/nowhere" combined)
+    let lineCount (t: string) = t.Split('\n').Length
+
+    let pairs =
+        all
+        |> List.map (fun s -> ok (stripped (fun _ -> true) s), ok (kept (fun _ -> true) s))
+
+    Assert.Equal(21, pairs.Length)
+    // The fixtures' markers would give the answers away.
+    Assert.Contains(pairs, fun (_, k) -> k.Text.Contains "//@")
+
+    for b, k in pairs do
+        Assert.DoesNotContain("//@", b.Text)
+
+        for word in [ "planted"; "surviv"; "never tested" ] do
+            Assert.DoesNotContain(word, b.Text.ToLowerInvariant())
+
+        Assert.Equal(lineCount k.Text, lineCount b.Text)
+
 [<Fact>]
 let ``the survivors come in report order: by path, then line`` () =
     let reports =
@@ -453,6 +556,6 @@ let ``the expected cost comes from the model's rates, and an unknown model has n
     Assert.Equal(Some sonnet, Rates.forModel "claude-sonnet-5-5-20261101")
     Assert.Equal(None, Rates.forModel "claude-sonnet-5")
     Assert.Equal(None, Rates.forModel "gpt-9")
-    // T3's smoke call: about 4.9 KB sent, $0.023 reported.
+    // EdgeCases#8, about 4.7 KB sent: $0.023 reported in T3's smoke call, $0.0174 in the pilot.
     let expected = Rates.expectedCostUsd sonnet 4_900
-    Assert.InRange(expected, 0.02m, 0.03m)
+    Assert.InRange(expected, 0.015m, 0.025m)

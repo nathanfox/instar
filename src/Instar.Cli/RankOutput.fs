@@ -45,6 +45,8 @@ type Record =
     {
         /// `.instar/rank/<time>/`.
         Folder: string
+        /// The prompts were built for the benchmark's evaluation: comments stripped, the leak check run (D4).
+        Benchmark: bool
         Started: DateTime
         WorkingDirectory: string
         Provider: string
@@ -224,6 +226,7 @@ let json (record: Record) =
      w.WriteEndObject()
      w.WriteNumber("systemPromptVersion", SystemPrompt.version)
      w.WriteNumber("promptVersion", RankPrompt.version)
+     w.WriteBoolean("benchmark", record.Benchmark)
      w.WriteStartObject "caps"
      w.WriteNumber("maxCalls", record.MaxCalls)
      w.WriteNumber("maxCostUsd", record.MaxCostUsd)

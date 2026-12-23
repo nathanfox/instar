@@ -612,8 +612,34 @@ let private projectFile (repository: string) (report: InputReport) (key: string)
         |> List.map (fun root -> Path.GetFullPath(Path.Combine(root, key)))
         |> List.tryFind File.Exists
 
-/// D4's prompt for F# and C# survivors. The builder reads each F# test project's sources once.
-let builder (naming: Naming) : Builder =
+// ---------------------------------------------------------------- the benchmark's evaluation (D4's internal option)
+
+/// PoC 4's rule, for the benchmark's evaluation only: comment lines become empty lines (so line numbers stay true) and
+/// `//@` markers are cut off. The benchmark's comments and markers state the answers; users' comments are kept (D4).
+let stripComments (ls: string array) =
+    ls
+    |> Array.map (fun l ->
+        if l.TrimStart().StartsWith "//" then
+            ""
+        else
+            match l.IndexOf "//@" with
+            | -1 -> l
+            | i -> l.Substring(0, i).TrimEnd())
+
+/// PoC 4's leak check: words in the benchmark's text that would give the answer away.
+let leakWords = [ "equiv"; "planted"; "gap"; "never tested"; "surviv"; "//@" ]
+
+/// The first leak word in what a prompt takes from the benchmark, if any.
+let leak (material: string) =
+    let lower = material.ToLowerInvariant()
+    leakWords |> List.tryFind lower.Contains
+
+/// D4's prompt for F# and C# survivors; with `benchmark`, the benchmark's comments stripped and the leak check run.
+/// The builder reads each F# test project's sources once.
+let private build (benchmark: bool) (naming: Naming) : Builder =
+    let strip (ls: string array) =
+        if benchmark then stripComments ls else ls
+
     let indexes = Dictionary<string, Index option>()
 
     /// A test project's F# sources (its <Compile> items) that `maySend` allows, indexed.
@@ -645,7 +671,7 @@ let builder (naming: Naming) : Builder =
                             {
                                 Full = f
                                 Name = nameOf naming f (root |> Option.bind (fun r -> under r f))
-                                Lines = lines (File.ReadAllText f)
+                                Lines = lines (File.ReadAllText f) |> strip
                             })
                         |> Array.ofList
                         |> index fsproj (allowed.Length < items.Length)
@@ -674,19 +700,38 @@ let builder (naming: Naming) : Builder =
                     | SystemPrompt.FSharp -> "fsharp"
                     | SystemPrompt.CSharp -> "csharp"
 
+                // The change is taken from the source as it is, then stripped like the rest.
+                let before, after = strip before, strip after
+                let shownSource = strip source
                 let fileName = nameOf naming s.FullPath (Some s.File.Path)
                 let sourceBytes = size (String.concat "\n" source)
                 let start, finish = m.Key.Start, m.Key.End
 
-                let sourcePart =
+                let shownLines, sourcePart =
                     if sourceBytes > fileLimit then
                         let a = max 1 (start.Line - windowLines)
                         let b = min source.Length (finish.Line + windowLines)
+                        let shown = numbered a shownSource[a - 1 .. b - 1]
 
-                        $"Lines {a} to {b} of source file `{fileName}` ({sourceBytes / 1024} KB in all), around the mutant, with line numbers:\n\n"
-                        + $"```{fence}\n{numbered a source[a - 1 .. b - 1]}\n```"
+                        let note =
+                            if benchmark then
+                                "comments removed, line numbers kept"
+                            else
+                                "with line numbers"
+
+                        shown,
+                        $"Lines {a} to {b} of source file `{fileName}` ({sourceBytes / 1024} KB in all), around the mutant, {note}:\n\n"
+                        + $"```{fence}\n{shown}\n```"
                     else
-                        $"Source file `{fileName}` (with line numbers):\n\n```{fence}\n{numbered 1 source}\n```"
+                        let shown = numbered 1 shownSource
+
+                        let note =
+                            if benchmark then
+                                "comments removed, line numbers kept"
+                            else
+                                "with line numbers"
+
+                        shown, $"Source file `{fileName}` ({note}):\n\n```{fence}\n{shown}\n```"
 
                 let where =
                     if start.Line = finish.Line then
@@ -742,7 +787,7 @@ let builder (naming: Naming) : Builder =
 
                         allowed
                         |> List.map (fun (t, src, a, full) ->
-                            let ls = lines src
+                            let ls = lines src |> strip
                             let b = t.Test.End |> Option.defaultValue a
 
                             {
@@ -804,6 +849,8 @@ let builder (naming: Naming) : Builder =
                 let excerptPart =
                     let notes =
                         [
+                            if benchmark then
+                                "comments removed"
                             if cut then
                                 $"cut at {excerptLimit / 1024} KB"
                             if leftOut then
@@ -839,9 +886,36 @@ let builder (naming: Naming) : Builder =
                     + excerptPart
                     + "\n\nNo test failed on this mutant. Is it equivalent to the original, or not_equivalent?"
 
-                Ok
-                    {
-                        SystemPrompt = SystemPrompt.forLanguage language
-                        Text = text
-                        Files = s.FullPath :: (used |> List.map (fun w -> w.Full) |> List.distinct)
-                    }
+                // Over what the prompt takes from the benchmark, not its own words ("equivalent").
+                let leaked =
+                    if benchmark then
+                        leak (
+                            String.concat
+                                "\n"
+                                [
+                                    shownLines
+                                    String.concat "\n" before
+                                    String.concat "\n" after
+                                    String.concat "\n" names
+                                    excerpt
+                                ]
+                        )
+                    else
+                        None
+
+                match leaked with
+                | Some word -> Error $"the benchmark's text contains '{word}' (PoC 4's leak check)"
+                | None ->
+                    Ok
+                        {
+                            SystemPrompt = SystemPrompt.forLanguage language
+                            Text = text
+                            Files = s.FullPath :: (used |> List.map (fun w -> w.Full) |> List.distinct)
+                        }
+
+/// D4's prompt for F# and C# survivors, comments kept, as users' are.
+let builder (naming: Naming) : Builder = build false naming
+
+/// For the benchmark's evaluation only (`INSTAR_RANK_BENCHMARK=1`): the benchmark's comments and markers stripped,
+/// and a prompt that still holds a leak word not sent.
+let benchmarkBuilder (naming: Naming) : Builder = build true naming

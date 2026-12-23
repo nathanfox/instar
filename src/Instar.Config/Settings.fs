@@ -159,7 +159,9 @@ let defaultTimeouts =
 [<Literal>]
 let DefaultConfigFile = "instar.json"
 
-/// The model until M4's evaluation chooses the default by D10's rule (T8): provisional, the model of exit criterion 1.
+/// D10's rule, applied by M4's evaluation (T8): the cheapest model that meets exit criterion 1 on the benchmark and,
+/// on the 100 audited survivors, AUC ≥ 0.85 and precision on "equivalent" ≥ 0.8. Haiku 5.5 missed the precision
+/// (0.65); Sonnet 5.5 met it (AUC 0.99, precision 0.89).
 [<Literal>]
 let DefaultModel = "claude-sonnet-5-5"
 

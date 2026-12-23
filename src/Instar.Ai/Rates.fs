@@ -46,18 +46,19 @@ let forModel (model: string) =
         || model.StartsWith(id + "[", StringComparison.Ordinal))
     |> Option.map snd
 
-/// Code's bytes per token, as M4 T1 estimated them (no tokenizer without a call).
-let bytesPerToken = 3.5m
+/// Code's bytes per token, as M4's pilot measured them: 45 calls, Sonnet's and Opus's input against the bytes sent
+/// (T1 had estimated 3.5).
+let bytesPerToken = 2.44m
 
-/// What the claude CLI adds of its own to each call's input, in tokens. M4 T3's smoke call wrote 3,716 tokens to the
-/// prompt cache for about 1,400 of its own.
-let cliTokens = 2_300m
+/// What the claude CLI adds of its own to each call's input, in tokens: the pilot's fit (T5 had 2,300).
+let cliTokens = 1_350m
 
 /// The CLI writes the input to the prompt cache, billed at twice the input rate: T3's smoke call's cost matches that.
 let cacheWriteFactor = 2m
 
-/// Output a call is expected to give, thinking included, at medium effort. T3's smoke call gave 784.
-let outputTokens = 1_000m
+/// Output a call is expected to give, thinking included, at medium effort: the pilot's medians were 566 (Sonnet) and
+/// 657 (Opus). Haiku's run higher, as the CLI's own Haiku bills under the same name.
+let outputTokens = 650m
 
 /// A call's expected cost, from the bytes it sends (system prompt, prompt and schema).
 let expectedCostUsd (rate: Rate) (bytesSent: int) =

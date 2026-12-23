@@ -608,6 +608,15 @@ let ``ranking.json gives the combined mutants by status: the seven C# reports' 2
         Assert.Equal(1, (items r "untested").Length))
 
 [<Fact>]
+let ``the benchmark's internal option shows in the plan and in ranking.json, and only when it's on`` () =
+    for on in [ true; false ] do
+        ranked { scene with Benchmark = on } csharp (fun o folder ->
+            Assert.Equal(0, o.Code)
+            Assert.Equal(on, o.Out.Contains "Benchmark: comments stripped and PoC 4's leak check run")
+            Assert.Equal(on, (rankingJson folder).GetProperty("benchmark").GetBoolean())
+            Assert.Equal(21, (rankingJson folder).GetProperty("ranked").GetInt32()))
+
+[<Fact>]
 let ``the HTML copy's descriptions escape the model's text for the page`` () =
     let reply (arguments: string list) (_: string) =
         Ok(replyWith "equivalent" 0.75 0.01m arguments)
