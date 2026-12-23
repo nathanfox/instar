@@ -188,3 +188,10 @@ let mutants (c: Combined) =
 /// The survivors M4 ranks: Survived after combining.
 let survivors (c: Combined) =
     mutants c |> List.filter (fun (_, m) -> m.Status = Survived)
+
+/// How many combined mutants have each status, every status listed (in the schema's order), 0 included.
+let counts (c: Combined) =
+    let all = mutants c |> List.countBy (fun (_, m) -> m.Status) |> Map.ofList
+
+    MutantStatus.all
+    |> List.map (fun s -> s, all.TryFind s |> Option.defaultValue 0)

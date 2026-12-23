@@ -154,6 +154,8 @@ type NotSent = { Survivor: Survivor; Reason: string }
 type Plan =
     {
         Reports: InputReport list
+        /// How many combined mutants have each status (Combine.counts).
+        Statuses: (MutantStatus * int) list
         Calls: Call list
         NotSent: NotSent list
         /// NoCoverage mutants: untested, not sent (D1).
@@ -241,6 +243,7 @@ let plan (settings: Settings) (now: DateTime) (cache: RankCache.Cache) (build: B
 
     {
         Reports = combined.Reports
+        Statuses = Combine.counts combined
         Calls = calls
         NotSent =
             unsendable
@@ -768,6 +771,7 @@ let record
         MaxCostUsd = settings.Ai.MaxCostUsd
         PerCallUsd = perCallCeilingUsd
         Reports = plan.Reports |> List.map (fun r -> r, texts[r.Path])
+        Statuses = plan.Statuses
         Entries = entries
         Untested = plan.Untested
         Cache = cache.File, cache.Read

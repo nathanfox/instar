@@ -41,6 +41,18 @@ let ``the seven 5.2.0 reports combine to 267 mutants: 211 detected, 21 survived,
     Assert.Equal(258, all |> List.filter (fun (_, m) -> m.From.Length > 1) |> List.length)
 
 [<Fact>]
+let ``counts gives every status in the schema's order, 0 included, summing to the mutants`` () =
+    let c = combined (combine (seven ()))
+    let counts = counts c
+    Assert.Equal<MutantStatus list>(MutantStatus.all, counts |> List.map fst)
+    Assert.Equal((mutants c).Length, counts |> List.sumBy snd)
+
+    for status, n in counts do
+        Assert.Equal(mutants c |> List.filter (fun (_, m) -> m.Status = status) |> List.length, n)
+
+    Assert.Equal(0, counts |> List.find (fst >> (=) Pending) |> snd)
+
+[<Fact>]
 let ``no mutant that a test project kills is a survivor, nor one that one kills and another lets survive`` () =
     let c = combined (combine (seven ()))
 

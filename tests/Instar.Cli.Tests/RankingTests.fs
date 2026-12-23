@@ -557,6 +557,57 @@ let ``ranking.json records each verdict with its survivor, model, prompt and cos
         Assert.Equal(120L, model.GetProperty("outputTokens").GetInt64()))
 
 [<Fact>]
+let ``ranking.json gives the combined mutants by status: the seven C# reports' 267, as T2 combined them`` () =
+    ranked scene csharp (fun o folder ->
+        Assert.Equal(0, o.Code)
+        // No name twice in an object: readers differ on which one they take.
+        let r =
+            JsonDocument
+                .Parse(
+                    File.ReadAllText(Path.Combine(folder, "ranking.json")),
+                    JsonDocumentOptions(AllowDuplicateProperties = false)
+                )
+                .RootElement
+
+        Assert.Equal(267, r.GetProperty("mutants").GetInt32())
+
+        let statuses =
+            r.GetProperty("statuses").EnumerateObject()
+            |> Seq.map (fun p -> p.Name, p.Value.GetInt32())
+            |> List.ofSeq
+
+        // Every status, in the schema's order, 0 included.
+        Assert.Equal<string list>(
+            [
+                "Killed"
+                "Survived"
+                "NoCoverage"
+                "CompileError"
+                "RuntimeError"
+                "Timeout"
+                "Ignored"
+                "Pending"
+            ],
+            statuses |> List.map fst
+        )
+
+        let count name =
+            statuses |> List.find (fst >> (=) name) |> snd
+
+        Assert.Equal(267, statuses |> List.sumBy snd)
+        Assert.Equal(211, count "Killed" + count "Timeout" + count "RuntimeError")
+        Assert.Equal(21, count "Survived")
+        Assert.Equal(1, count "NoCoverage")
+        Assert.Equal(13, count "CompileError")
+        Assert.Equal(21, count "Ignored")
+        Assert.Equal(0, count "Pending")
+        // The survivors ranked are the Survived, and the untested the NoCoverage.
+        Assert.Equal(21, r.GetProperty("survivors").GetInt32())
+        Assert.Equal(21, r.GetProperty("ranked").GetInt32())
+        Assert.Empty(items r "notRanked")
+        Assert.Equal(1, (items r "untested").Length))
+
+[<Fact>]
 let ``the HTML copy's descriptions escape the model's text for the page`` () =
     let reply (arguments: string list) (_: string) =
         Ok(replyWith "equivalent" 0.75 0.01m arguments)

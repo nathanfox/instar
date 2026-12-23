@@ -145,3 +145,47 @@ jobs:
           name: benchmark-${{ matrix.os }}-sdk${{ matrix.sdk }}
           path: benchmark-results
           if-no-files-found: ignore
+
+  # M4 D9 (T7): the latest Stryker.NET release's reports of the C# benchmark, read, combined and ranked with the fake
+  # claude CLI (no model call), by bench/stryker-latest.sh. Nightly only: never on a push, a pull request or an
+  # on-demand run. And only on a night when main changed or the release is less than 49 hours old, so each new release
+  # is tried at least twice; other nights the job stops after finding the release. A release that Instar can't read,
+  # combine or rank fails the job; counts that differ from the pinned 5.2.0's are warnings.
+  stryker-latest:
+    name: The latest Stryker.NET's reports
+    needs: changes
+    if: ${{ !cancelled() && github.event_name == 'schedule' && needs.changes.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # MinVer counts commits since the last version tag
+
+      - name: Find the latest release
+        id: latest
+        shell: bash # with pipefail: a failure to find it fails the step
+        run: bench/stryker-latest.sh --latest | tee -a "$GITHUB_OUTPUT"
+
+      # SDK 10 builds Instar (global.json) and the C# suite (its own global.json).
+      - uses: actions/setup-dotnet@v6
+        if: needs.changes.outputs.recent == 'true' || steps.latest.outputs.new == 'true'
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Run it on the C# benchmark and rank its survivors
+        if: needs.changes.outputs.recent == 'true' || steps.latest.outputs.new == 'true'
+        env:
+          VERSION: ${{ steps.latest.outputs.version }}
+        run: bench/stryker-latest.sh --version "$VERSION" --out stryker-latest
+
+      - name: Upload the reports, the ranking and the check
+        if: ${{ !cancelled() && (needs.changes.outputs.recent == 'true' || steps.latest.outputs.new == 'true') }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: stryker-latest
+          path: stryker-latest
+          if-no-files-found: ignore

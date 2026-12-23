@@ -59,6 +59,8 @@ type Record =
         PerCallUsd: decimal
         /// Each input report, with its JSON as read.
         Reports: (InputReport * string) list
+        /// How many of the combined mutants have each status, every status listed (Combine.counts).
+        Statuses: (Model.MutantStatus * int) list
         /// Every survivor, in report order.
         Entries: Entry list
         /// NoCoverage mutants: untested, never sent (D1).
@@ -227,9 +229,17 @@ let json (record: Record) =
      w.WriteNumber("maxCostUsd", record.MaxCostUsd)
      w.WriteNumber("perCallUsd", record.PerCallUsd)
      w.WriteEndObject()
+     // The reports' mutants, combined (D8): a reader can check what combining gave, as the nightly check of
+     // Stryker.NET's latest release does (bench/stryker-latest.sh).
+     w.WriteNumber("mutants", record.Statuses |> List.sumBy snd)
+     w.WriteStartObject "statuses"
+
+     for status, n in record.Statuses do
+         w.WriteNumber(Model.MutantStatus.name status, n)
+
+     w.WriteEndObject()
      w.WriteNumber("survivors", record.Entries.Length)
      w.WriteNumber("ranked", gaps.Length + equivalents.Length)
-     w.WriteNumber("notRanked", notRanked.Length)
 
      w.WriteNumber(
          "fromCache",

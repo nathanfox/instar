@@ -1156,6 +1156,118 @@ change T4's refused path, so I left it.
 - **Later, not M4:** the file only grows, by a line of about 1 to 2 KB per answer (most of it the reason). Nothing
   compacts it; deleting it clears the cache.
 
+## T7's results
+
+D9's nightly check and its script, run once on the laptop. No model was called: ranking used the fake CLI.
+
+**What was built:**
+
+- `bench/stryker-latest.sh` (new): finds the latest release, or takes `--version`, then:
+  - runs the release over the C# benchmark's seven pairs with T2's `bench/stryker-fixtures.sh`, which installs it
+    under a temporary tool path and rewrites the machine's root to `/work/instar`;
+  - ranks the seven reports with `instar rank --consent`, with `tests/fake-claude/claude` first on PATH and HOME in
+    a temporary folder, so nothing is kept;
+  - checks ranking.json and writes `check.txt`, and in GitHub Actions the job's summary.
+
+  `--latest` only prints the release (`version=`, `published=`, `new=`) for CI.
+- `stryker-latest` in `.github/workflows/ci.yml` (new job): runs the script nightly and uploads its folder.
+- **`ranking.json` gives what combining gave:**
+  - `mutants` (the total) and `statuses` (the count of each status, all eight in the schema's order, 0 included),
+    from `Combine.counts`, which is new, with `MutantStatus.all`;
+  - the console is unchanged, and the format stays version 1, as T6's new fields did.
+
+  The nightly checks the counts from the tool's own output, with no second combiner in the script.
+- **A bug in T5's ranking.json, fixed:** the top-level `notRanked` was written twice, as a count and then as the
+  list. Readers differ on which one they take (jq and .NET's `GetProperty` take the last; others refuse the file).
+  Nothing read the count, so it's gone: the list's length gives it, as `order`'s gives `ranked`. The new test
+  parses `ranking.json` with duplicate names refused.
+- `bench/README.md` names the script.
+
+**The decisions:**
+
+- **"As 5.2.0's"** means the reports read and combine with no refusal (rank exits 0), and every survivor is ranked
+  or listed as not ranked with a reason. The survivors must equal the combined Survived, the untested the
+  NoCoverage, and there must be one call to the fake per call recorded.
+  - Counts that differ from 5.2.0's (267: 211, 21, 21, 13, 1) are listed in `check.txt`, and are warnings in CI.
+    They don't fail the check: a new release that adds a mutator isn't a reading bug.
+  - The exact counts stay a unit test on the committed 5.2.0 fixtures (T2's), where they can't drift.
+- **The job is in `ci.yml`,** with `if: github.event_name == 'schedule'`. It can't run before 2027-01-01 for three
+  reasons: the workflow is disabled (`disabled_manually`), its schedule is commented out, and the job runs only on
+  `schedule`. So it stays off after the workflow is re-enabled, until the schedule line returns. A workflow file of
+  its own would have been active from its first push.
+  - When it does run, it runs fully only on a night when main changed (the `changes` job) or when the release is
+    less than 49 hours old, so each new release is tried at least twice. Other nights it stops after finding the
+    release, in about a minute.
+  - Never on a push, a pull request or an on-demand run.
+- **The latest release** is the newest stable, listed version in nuget.org's registration index (pages not given
+  inline are fetched). Prereleases aren't checked: the README's range names releases. The version is in the job's
+  log, `check.txt`, the job's summary and the uploaded artifact.
+- **Fixtures:** nothing new is committed, since the latest release is the pin (below). The nightly commits nothing.
+  When a later release passes and is to be covered, run `bench/stryker-fixtures.sh --version <release>` (roots
+  rewritten, as T2's are), commit `stryker/<release>/`, and add a reader test for it beside 5.2.0's.
+- **When a release breaks something,** the script exits 1 with `FAIL:` naming the release and the step, and the job
+  fails with the same text as an error annotation:
+  - the release can't be installed, or doesn't run on the benchmark: `bench/stryker-fixtures.sh failed ...
+    Instar's reader wasn't reached`, with Stryker.NET's output;
+  - Instar refuses the reports: `Instar can't read or combine Stryker.NET <release>'s reports: <Instar's error,
+    naming the reports>. Instar reads schema 1 and 2 (M4 D9): the reader needs changing before the README's range
+    can include <release>`. That's when rank exits 4 with no ranking.json and an error naming one of the reports.
+    Rank's other exit 4s (a call with no verdict, files that can't be written) get the general `instar rank exited
+    4`, with its output;
+  - a check on ranking.json that doesn't hold, each named.
+
+**The release found** (2026-12-23): **5.2.0**, published 2026-11-29: the pin itself. NuGet's search, its flat
+index and its registration index agree, and no prerelease is newer. Two runs on the laptop (SDK 10.0.405):
+
+| Release | Installed | Time | Combined | Ranked (fake) | Against 5.2.0's |
+|---|---|---|---|---|---|
+| 5.2.0, the latest | the pinned local tool | 85 s | 267: 211 detected, 21 survived, 21 ignored, 13 compile errors, 1 without coverage | 21 of 21, none not ranked | the same counts; every report the same mutants and statuses as the committed fixtures |
+| 5.1.0, as asked | a temporary tool path, as every later release will be | 83 s | the same | 21 of 21 | the same counts |
+
+5.1.0 was run because the latest release was the pin, so the path the nightly takes for any new release (installing
+under a temporary tool path) wouldn't otherwise have run.
+
+The failure paths, tried by hand:
+
+- `--version 99.0.0` fails at the install, with the message above;
+- a report changed to schema `"3"` makes rank exit 4, writing no ranking.json, with an error naming the report;
+- a fake whose calls all fail makes rank exit 4 with a ranking.json, which takes the general message.
+
+**The tests:** 2 new (870 in all):
+
+- `RankingTests`: ranking.json's `mutants` and `statuses` for the seven 5.2.0 reports (267 and the five counts,
+  every status present), with duplicate names refused. With T5's duplicate `notRanked` put back, this test failed.
+- `CombineTests`: `Combine.counts` lists every status in the schema's order, and its counts match the mutants.
+
+**The review** (medium): one important finding, fixed. Rank exits 4 with an error not only when reading or combining
+is refused, so the script would have blamed the reader for a failed call. It now does so only when no ranking.json
+was written and the error names a report.
+
+**At the task's end** (criterion 7, SDK 10):
+
+- `scripts/benchmark.sh`: EdgeCases 91.75% (279 of 297 correct, no false kills or survivors), EdgeCasesPaket 3 of 5,
+  as at M6's close; the installed tool's consent and cache checks pass.
+- The full `dotnet test`: 870 passed, none failed or skipped.
+- `tools/poc-parity` on edgecases and edgecasespaket: the same sites and generated files.
+- `scripts/ci-minutes.sh`: about 1,937 of 2,000 minutes, about 63 left, unchanged (nothing ran).
+
+**For later tasks:**
+
+- **When CI returns:** the job comes back with the schedule line. Its first run is the first night after that.
+  A full run is estimated at about 5 to 10 Linux minutes (build, seven Stryker.NET runs, ranking), against 85 s on
+  the laptop. A quiet night takes about 1 minute. That's an estimate: the first run gives the measure.
+- **The pin** stays at 5.2.0. Moving it to a release the nightly passed is M3 D7's step (regenerate the fixtures and
+  the baseline, check the reader tests), not something the job does.
+- **T9 (README), the supported range:**
+  - Instar reads mutation-testing reports of schema `"1"` and `"2"` and refuses others (exit 4, naming the report).
+  - Tested on the C# benchmark: 5.2.0 (the pin) and 5.1.0, all seven pairs; 4.9.0, the oldest release that runs on
+    SDK 10's projects (VSTest, the MSTest project only).
+  - 4.0.0 to 4.8.1 write schema `"2"` too but crash on SDK 10's projects, so they're untested.
+  - Schema `"1"` (Stryker.NET 3.x) is covered by a hand-written fixture only.
+  - Several reports of one library combine as D8 says.
+  - Once CI is back, the latest release is checked nightly, and the README can say so.
+- **T8:** nothing.
+
 ## Facts checked on 2026-12-21
 
 - **PoC 4's results** (`poc/ai-judge/results/20261207-180259/score.md` and `calls.jsonl`): AUC against "any input"

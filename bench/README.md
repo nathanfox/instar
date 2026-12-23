@@ -10,12 +10,16 @@ Each marked source line carries the expected verdict for every mutant on it (`//
 `tools/compare/compare.fsx` scores a tool's report against them. The research repo keeps the original F# suites
 unchanged, as the record of its own results; Instar's PoCs use these copies.
 
-Stryker.NET runs on `EdgeCasesCSharp/` through two scripts, with the same seven (test project, library) pairs:
+Stryker.NET runs on `EdgeCasesCSharp/` through three scripts, with the same seven (test project, library) pairs:
 
 - `run-stryker.sh` runs the pinned release and scores it, writing a folder under `results/` (the baseline is
   `results/stryker-20261207-175423`).
 - `stryker-fixtures.sh` runs the pinned release, or `--version` another, and keeps the JSON reports as the reader's
   test fixtures in `tests/Instar.Report.Tests/fixtures/stryker/<version>/`, with machine paths rewritten (M4 D9).
+- `stryker-latest.sh` runs the latest Stryker.NET release on nuget.org (stable and listed), or `--version` another,
+  through `stryker-fixtures.sh`, ranks the reports with the fake `claude` CLI (no model call) and checks that
+  every survivor is ranked or listed with a reason. It reports any count that differs from 5.2.0's, and fails only
+  when Instar can't read, combine or rank the reports (M4 D9, T7). CI's nightly `stryker-latest` job runs it.
 
 All three suites' `global.json` select the repository's SDK, so a newer SDK installed beside it isn't picked up.
 

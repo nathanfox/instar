@@ -30,6 +30,19 @@ module MutantStatus =
         | Ignored -> "Ignored"
         | Pending -> "Pending"
 
+    /// Every status, in the schema's order.
+    let all =
+        [
+            Killed
+            Survived
+            NoCoverage
+            CompileError
+            RuntimeError
+            Timeout
+            Ignored
+            Pending
+        ]
+
 /// Line and column both start at 1.
 type Position = { Line: int; Column: int }
 
