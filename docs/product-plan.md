@@ -125,7 +125,7 @@ out of M1 (M1 decision D1) so that M1 stays a port: any verdict change against t
 then a bug, not a new mutator's effect.
 
 Each milestone gets its own document in [`milestones/`](milestones/) with its decisions, tasks and progress:
-[M0](milestones/m0-foundations.md) (done 2026-12-10), [M1](milestones/m1-fsharp-engine.md) (done 2026-12-12), [M2](milestones/m2-cost-control.md) (done 2026-12-18), [M3](milestones/m3-stryker-merge.md) (proposed and dropped 2026-12-18; its facts serve M4), [M6](milestones/m6-mutators.md) (done 2026-12-21), [M4](milestones/m4-ai-ranking.md) (done 2026-12-23).
+[M0](milestones/m0-foundations.md) (done 2026-12-10), [M1](milestones/m1-fsharp-engine.md) (done 2026-12-12), [M2](milestones/m2-cost-control.md) (done 2026-12-18), [M3](milestones/m3-stryker-merge.md) (proposed and dropped 2026-12-18; its facts serve M4), [M6](milestones/m6-mutators.md) (done 2026-12-21), [M4](milestones/m4-ai-ranking.md) (done 2026-12-23), [M5](milestones/m5-hardening-release.md) (proposed 2026-12-23).
 
 ## 6. Engine work
 

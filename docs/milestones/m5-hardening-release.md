@@ -1,0 +1,245 @@
+# M5: Hardening and release
+
+- **Date:** 2026-12-23
+- **Status:** proposed 2026-12-23; decisions D1–D7, the exit criteria and the review levels are the owner's to settle
+- **Parent:** [product plan §5](../product-plan.md#5-milestones), milestone M5 (size M): "Acceptance suite green on
+  all three OSes; docs; `instar doctor`; v0.1 published"; §2 (what v0.1 is), §6.4 (framework compatibility and
+  `doctor`), §10 (risks) and §11 (the name check)
+- **Goal:** v0.1 on nuget.org, installable with `dotnet tool install -g Instar` on Linux, Windows and macOS, from a
+  public repository. Its acceptance suite passes on all three systems as D2 defines it, `instar doctor` explains what
+  stops a run, and the docs cover what a new user needs. What each milestone left for the release is fixed, or
+  deferred with its reason.
+- **Inputs:** product plan §2, §5, §6.4, §10 and §11; M0's [Before going public](m0-foundations.md#before-going-public)
+  and D5 (packages, names and versions); the hardening items in M1's [To M2](m1-fsharp-engine.md#to-m2), M2's progress
+  notes, M6's [To M4 and later](m6-mutators.md#to-m4-and-later) and M4's [To M5 and later](m4-ai-ranking.md#to-m5-and-later);
+  `acceptance/README.md`; `.github/workflows/ci.yml`.
+
+## What M5 starts from
+
+Checked on 2026-12-23 ([Facts checked](#facts-checked-on-2026-12-23)):
+
+- **v0.1's features are built.** The F# engine (M1), cost control (M2), the new mutators (M6), and reading Stryker.NET's
+  reports and ranking survivors with AI (M4). §2's four items are in; nothing in §2's "Not in v0.1" is.
+- **Tests:** 888, all passing on macOS with SDK 10. `scripts/benchmark.sh`: EdgeCases 91.75% (279 of 297 correct, no
+  false kills or survivors), EdgeCasesPaket 3 of 5.
+- **CI is off until 2027-01-01.** The workflow is disabled and its schedule commented out: December's minutes are 97%
+  used (about 63 left of 2,000), as the repository is private. The nightly ran Linux (SDK 10 and 11) and Windows
+  (SDK 10): build, unit tests, `test-install.sh` and the benchmark. macOS ran on demand only.
+  - The last nightly, 2026-12-19, failed on Windows. Its fix (8f927c6) has run only on Linux.
+  - Since then nothing has run on Windows: the end of M6 and all of M4.
+  - The `stryker-latest` job (M4 T7) waits for the schedule to return.
+- **The acceptance suite has run on Linux only**, apart from M1's runs of Argu and FsToolkit on the macOS laptop. It
+  runs on the on-demand Azure VM (`Standard_D16as_v6`, 16 vCPUs, Linux). The full runs take Argu 2.4 minutes,
+  FsToolkit 5.1, FSharpx.Collections 93 and FSharpLint 138 (M6's close). On a 4-vCPU CI runner the two long ones would
+  pass GitHub's 6-hour job limit or come near it.
+  - `acceptance/run.fsx` compares only complete runs: a sampled run (`--sample-per-class`) writes `run.md` and isn't
+    compared.
+  - Nothing of it has run on Windows.
+- **`instar doctor` is a placeholder.** The command parses and prints that it's planned for M5. §6.4 lists what it
+  should check.
+- **Packaging:**
+  - The tool is the `Instar` package (command `instar`), versioned by MinVer from git tags. No tag exists yet, so
+    every build is `0.1.0-alpha.N`.
+  - The runtime switch ships inside the tool, and the third-party notices are packed.
+  - The metadata has the authors, copyright, MIT licence and tags. It has no repository or project URL and no readme
+    in the package.
+- **The name:** `Instar` and `Instar.MutantControl` are free on nuget.org: the registration index gives 404 and a
+  search finds nothing (2026-12-23). The trademark search (§11's open decision) isn't done.
+- **Before going public** (M0, still open):
+  - publish to a fresh GitHub repository, not this one made public, since GitHub can serve orphaned commits by hash;
+  - make the CI and DCO checks required, with a job that reports success for docs-only changes, which CI skips;
+  - the name check, then reserve the package id;
+  - restore the full CI matrix (M0 D1: macOS returns to the matrix when the repository is public).
+- **Public repositories' CI is free** on GitHub's standard runners, Windows and macOS included (M0 D1's reason for
+  the minutes' care), so going public changes what D2 can afford.
+
+## Exit criteria
+
+Proposed. Each is checkable by a run or a record:
+
+1. **CI green on three systems.** On the release commit, on Linux, Windows and macOS with SDK 10, and on Linux with
+   SDK 11: the build, the full `dotnet test` (none skipped for want of a tool, the ranking's process tests included),
+   `scripts/test-install.sh` and `scripts/benchmark.sh`.
+2. **Acceptance on three systems,** as D2 settles it. Every run compared against its expected verdicts (`run.fsx`),
+   with no unexplained difference.
+3. **`instar doctor`.** Each check of D3 is tested, passing and failing. On each acceptance repository and the
+   benchmark it finds nothing wrong; on a VSTest-only test project and an NUnit 3 project it names the problem and the
+   fix. It never builds anything or sends anything.
+4. **Docs.** A new user can install, run, read the report and turn on ranking from the README alone, and every
+   setting in `instar.json` is documented (D6). A CHANGELOG gives v0.1.0's contents and known limits.
+5. **Published.** The name check is done and recorded. `v0.1.0` is tagged in the public repository and published to
+   nuget.org. `dotnet tool install -g Instar` from nuget.org installs a tool that runs `instar --version` and the
+   benchmark on all three systems.
+6. **Inherited items settled.** Every item in [What M5 inherits](#what-m5-inherits) is fixed with a test, or deferred
+   with its reason in the CHANGELOG's known limits (D4).
+7. **Nothing lost.** `scripts/benchmark.sh`, the full `dotnet test` and `tools/poc-parity` as at M4's close (SDK 10).
+
+## Decisions
+
+Each table puts the recommended option first, and the options considered and set aside after it.
+
+### D1. Going public: when, and with what history
+
+M0's rule stands: a fresh repository, not this one made public. What's open is when, and what goes in it.
+
+| Option | For | Against |
+|---|---|---|
+| **A. A fresh public repository before the release's CI, with `main`'s history pushed as it is: only commits reachable from `main`, so no orphaned objects. First a scan of every file and commit for machine paths, secrets and personal details (T1), and a check by the owner that the commits' author and sign-off details are the ones meant to be public. CI then runs there, free, on all three systems; the package is published only after it's green** (recommended) | Three-system CI and acceptance cost no minutes; the milestone documents' commit hashes keep working; the DCO sign-offs stay with their commits | The work is visible before the release; the history must be scanned first |
+| B. As A, but one squashed initial commit | Nothing of the history to scan | The documents' commit references (hundreds) break; the sign-offs are lost |
+| C. Release from the private repository, public after | Nothing visible before v0.1 | Three-system CI on private minutes (about 2,000 a month; Windows counts twice, macOS ten times); the long acceptance runs can't use Actions at all |
+
+The private repository stays as it is, as the record. The trial repositories' clones and the `.vm-runs/` reports are
+never in git, so they aren't affected.
+
+### D2. What "acceptance green on three systems" means
+
+| Option | For | Against |
+|---|---|---|
+| **A. Argu and FsToolkit complete on Linux, Windows and macOS, in CI (public: free). FSharpx.Collections and FSharpLint complete on Linux (the VM, as their references were made), and sampled on Windows and macOS in CI, each sample compared against the expected verdicts: `run.fsx` learns to compare a sample's mutants. Each long repository's sample is about 300 mutants, spread over its cost classes** (recommended) | Every repository and framework (xUnit v3, Expecto, NUnit, FsCheck, Paket) runs on every system; the long runs stay on hardware that fits them; no Windows VM to script | A sample can miss a system-specific failure in the mutants it skips |
+| B. All four complete on all three systems: a Windows VM session for the long two (a new script, Windows VM rates), and the macOS laptop for 4 hours | Complete coverage | A Windows VM script to write; hours of laptop; more VM cost |
+| C. Argu and FsToolkit on three systems; the long two on Linux only | Least to build | FSharpLint's NUnit and FSharpx's Paket never run on Windows or macOS |
+
+### D3. What `instar doctor` checks
+
+§6.4's list, made concrete.
+
+| Option | For | Against |
+|---|---|---|
+| **A. Without building or sending anything, in the folder's solution:** <br>- the .NET SDK (10 or later; what global.json selects and whether it's installed);<br>- the solution found;<br>- each test project's platform: MTP, or VSTest-only with the migration steps;<br>- its framework and version: xUnit v3, NUnit 4 with adapter 6.x (NUnit 3 refused, with the upgrade), MSTest, TUnit, Expecto with YoloDev's adapter and its version;<br>- the migration traps: `Microsoft.NET.Test.Sdk` left in, a project's own `[<EntryPoint>]` or `GenerateProgramFile`, old Paket;<br>- multi-targeted libraries, naming the framework a run would pick and `--target-framework`;<br>- `instar.json` read and valid;<br>- for C#: Stryker.NET found (optional);<br>- for ranking: `ai.command` found, and its version, which needs no consent as nothing is sent.<br>Each check prints ok, warning or problem with its fix; exit 4 if a problem would stop `instar run`, else 0** (recommended) | One command answers "why won't it run"; every check is one a real user hit in the trial or the acceptance work; nothing slow, nothing sent | The most to build and test of the three |
+| B. The SDK and MTP checks only | Small | Leaves out the framework traps the trial found |
+| C. No `doctor`: the same in the docs | Nothing to build | The plan promises it (§2, §6.4), and VSTest-only users get no help at the point of failure |
+
+### D4. The inherited items
+
+Each item is listed in [What M5 inherits](#what-m5-inherits) with a recommendation: fix in M5, or defer with its
+reason in the CHANGELOG.
+
+| Option | For | Against |
+|---|---|---|
+| **A. Fix those that could give a user a wrong verdict, a failed run without a clear message, or an untested system (macOS's SDK 11 `dotnet test` after a run, the quiet restore's message, case sensitivity, the `--target-framework` default's warning, Windows ranking tests, `exclude` matching folders, the Windows CI failure's fix); investigate the recurring unexplained ones with a time box (FSharpLint's kill checks, FsToolkit's project loading); defer the rest with their reasons** (recommended) | The release's known limits are written down, not discovered; the time boxes keep M5's size | Some items stay open past v0.1 |
+| B. Fix everything listed | Nothing carried | Several items can't arise on the acceptance repositories, and one needs a contrived test; M5 grows past M |
+| C. Defer everything not needed for criteria 1–5 | Smallest | Known problems ship unexplained |
+
+### D5. Releasing: how the package is published
+
+| Option | For | Against |
+|---|---|---|
+| **A. A release workflow in the public repository, run by pushing a `v*` tag: it builds, tests and packs on Linux, checks the version is the tag's, and pushes to nuget.org with NuGet's trusted publishing (a short-lived token from the workflow's identity, no stored key), if nuget.org offers it for this account when T9 starts; otherwise with an API key scoped to the `Instar` package and stored as a repository secret. The GitHub release gets the CHANGELOG's section. The first publish is v0.1.0 itself, which also reserves the id (M0 D5)** (recommended) | Repeatable; the package is built from a tagged commit in CI, not a laptop; no long-lived key if trusted publishing is available | A workflow that holds publishing rights: reviewed at high |
+| B. `dotnet nuget push` from the laptop with a scoped key | Nothing to build | A laptop build of the release; a key on the laptop |
+| C. A placeholder package first to reserve the id, then v0.1.0 | The id is held earlier | M0 D5 said to reserve only on going public; a placeholder is noise on nuget.org |
+
+The package also gains its repository and project URLs and the README as its readme (`PackageReadmeFile`), once the
+public repository's URL is known.
+
+### D6. The docs
+
+| Option | For | Against |
+|---|---|---|
+| **A. The README stays the guide (install, run, configuration, ranking, exit codes), with: a supported-platforms paragraph (systems, SDKs 10 and 11, test frameworks); a `docs/` page each for every `instar.json` setting (checked against `instar.schema.json` by a test, so neither drifts), the MTP migration (§6.4's traps, with `doctor`'s checks), and `ranking.json`'s format; and a CHANGELOG with v0.1.0 and its known limits** (recommended) | One place to start; the reference can't drift from the schema; the CHANGELOG carries D4's deferrals | A test for the docs |
+| B. The README only | Least | Every setting and the migration in one long page |
+| C. A documentation site | Searchable | A site to build and host for a v0.1 |
+
+### D7. Review levels
+
+| Option | For | Against |
+|---|---|---|
+| **A. Medium for most tasks and the closing review; high for the history scan before going public (T1), and the release workflow (T9)** (recommended) | High where a mistake publishes something private or hands out publishing rights | — |
+| B. Medium throughout | Cheaper | The two irreversible steps get the same review as the rest |
+
+## Tasks
+
+Each task gets a `/code-review` of its diff before it's committed. At its end: `scripts/benchmark.sh`, the full
+`dotnet test`, `PAUSE=0 tools/poc-parity/run.sh <work> edgecases edgecasespaket` and `scripts/ci-minutes.sh` (until
+the public repository's CI replaces it). M5 ends with a review of the whole milestone. No task calls a model: the
+ranking's tests use the fake CLI. VM sessions are the owner's to approve, with their hours and cost, as before.
+
+| # | Task | Needs | Done when |
+|---|---|---|---|
+| T1 | **The history scan** (D1): every file in `main`'s tree and every commit's message and diff, for machine paths, secrets, tokens, personal details and anything the owner marks private; fixes in new commits (or the owner's call if a commit itself must change) | D1 | A report of what was found and fixed; the owner's go-ahead to publish the history |
+| T2 | **The public repository** (D1): created by the owner, `main` pushed, CI and DCO checks required, the always-passing job for docs-only changes, the full matrix with macOS restored, the schedule and the `stryker-latest` job on | T1 | A pull request runs the matrix and the DCO check, and docs-only ones pass; the first nightly, `stryker-latest` included, is green |
+| T3 | **Three systems in CI** (criterion 1): Windows' 2026-12-19 failure checked fixed; a fake `claude` that runs on Windows, as an executable (the provider refuses batch files), so the ranking's process tests and `test-install.sh`'s checks run there; anything else Windows and macOS find | T2 | Criterion 1 met on a commit |
+| T4 | **The inherited items** (D4): each fixed with a test, or deferred with its reason, as D4 settles | D4 | Criterion 6's list complete |
+| T5 | **`instar doctor`** (D3) | D3 | Criterion 3 |
+| T6 | **Acceptance on three systems** (D2): `run.fsx` compares a sample's mutants against the expected verdicts; CI jobs for the short repositories and the samples, on demand and before a release; the long runs on the VM after the owner's go-ahead | T2, T3, D2 | Criterion 2 |
+| T7 | **The docs** (D6): the README's platforms paragraph, the settings reference with its test, the MTP migration page, `ranking.json`'s format, the CHANGELOG | T4, T5 | Criterion 4 |
+| T8 | **The name check** (§11): the owner's trademark search, with nuget.org and GitHub checked again; the package metadata (D5) | T2 | The owner's decision recorded; the metadata in the package |
+| T9 | **The release workflow** (D5), tried with a pre-release tag against nuget.org's test feed if one is usable, else up to the push | T2, T8 | A dry run produces the package from a tag, with the right version and metadata |
+| T10 | **Release v0.1.0:** the tag, the workflow, the install from nuget.org on all three systems, the GitHub release | T1–T9 | Criterion 5 |
+| T11 | **Close M5:** the whole-milestone review; results here; the product plan's §5, §10 and §11; the README's status | T1–T10 | Exit criteria 1–7 checked and recorded |
+
+## What M5 inherits
+
+| Item | From | Recommendation (D4 A) |
+|---|---|---|
+| On macOS with SDK 11, the benchmark's plain `dotnet test` after Instar's run fails (since before M6) | M6 | Fix: criterion 5 of M1 (the tree left alone) on the newer SDK |
+| FSharpLint's kill checks fail with no mutant active, then settle as killed in a fresh process (M2: 2; the reference session: 11) | M2, M6 | Investigate, time-boxed: a wrong verdict is ruled out (each is checked), so fix only if the cause is found |
+| FsToolkit's project loading isn't always the same (M6 T8's pre-check) | M6 | Investigate, time-boxed |
+| Argu's project options don't load in `tools/poc-parity` on the macOS laptop (its netstandard2.0 target) | M6 | Defer: a PoC comparison tool, not the product |
+| The quiet restore shows only MSB3073 when a restore target's command fails, not that command's message (FSharpx's Paket under SDK 11) | M2 | Fix: the user sees why the restore failed |
+| Case sensitivity is assumed from the operating system: a case-sensitive APFS volume is matched as if it ignored case | M1, M2 | Fix: decide per folder |
+| `--target-framework` defaults to the first framework of a multi-targeted library | M1, M2 | `doctor` names it (D3), and `run` says which it picked |
+| A run stopped early skips D14's last whole-suite run (documented) | M2 | Keep: documented |
+| An end-to-end test of the shared record of files moved aside (two test projects sharing one source folder) | M2 | Defer: can't arise on the acceptance repositories; the unit test stays |
+| Building with warnings not treated as errors (M6 D5), undecided | M2, M6 | Decide in T4, for the release: keep as is unless the owner chooses otherwise, and document |
+| About one FSharpx run in 17 can miss the estimate's ±30% | M2 | Keep: documented in the README's estimate paragraph |
+| The 2026-12-19 nightly's Windows failure (`FirstFailureTests`); its fix 8f927c6 run on Linux only | M6 | T3 |
+| Ranking untested on Windows: the fake `claude` is a POSIX script; `%APPDATA%` and a Windows terminal unexercised | M4 | T3 |
+| `exclude` and `--mutate` match a plain path only as a file, where `ai.exclude` also names a folder | M4 | Fix: alike, with a test |
+| `instar doctor` could check the provider | M4 | D3 |
+| Haiku's cost estimate understated (the CLI's own Haiku bills under the same name); repeated rankings within an hour cost about a quarter | M4 | Defer, documented: the caps bound the cost; the estimate is labelled an estimate |
+| The cache file only grows | M4 | Defer, documented: deleting it clears it |
+| Ranking quality measured on F# real code, not C# | M4 | Defer, documented |
+| The `stryker-latest` job's first run | M4 | T2 |
+
+## Not in M5
+
+- Everything in the product plan's §2 "Not in v0.1" and §9 (v0.2 and later): AI-proposed mutants, the declared-mutant
+  gate, verdict reuse, a VSTest fallback, `--with-stryker`, PR comments.
+- New mutators or engine features. M5 fixes and explains; it doesn't add.
+- A documentation site (D6 C).
+- Signing the package (nuget.org signs it as a repository signature), and binaries outside NuGet.
+
+## Risks
+
+| Risk | Mitigation |
+|---|---|
+| Something private published with the history | T1's scan, reviewed at high, and the owner's go-ahead before the push; the private repository unchanged as the record |
+| Windows or macOS find failures late, in the engine (process handling, paths, case) | T3 first after going public; the short repositories in CI on all three; a sample of each long one |
+| A sample misses a system-specific failure | Samples spread over cost classes; the complete long runs on Linux; the CHANGELOG states what ran where |
+| The name can't be used | T8 early, before the metadata and the release workflow depend on it |
+| A release workflow with publishing rights is misused | Trusted publishing (no stored key) if available, else a key scoped to one package; tags only; reviewed at high |
+| M5 grows with every finding | D4's split between fixing and deferring with a reason; time boxes for the unexplained items |
+| CI minutes before going public | None needed: the work that needs CI comes after T2, when it's free |
+
+## Facts checked on 2026-12-23
+
+- **The tests and benchmark:** 888 tests pass (M4's close); `scripts/benchmark.sh` EdgeCases 91.75%, EdgeCasesPaket 3
+  of 5.
+- **CI:** the `CI` workflow is `disabled_manually`; its `schedule` is commented out; `scripts/ci-minutes.sh` gives about
+  1,937 of 2,000 minutes used in December. The last scheduled run, 2026-12-19, failed; the on-demand runs of 2026-12-18
+  and 2026-12-19 passed.
+- **The acceptance suite** (`acceptance/README.md`, M6's results): four repositories; complete runs on the VM in 2.4,
+  5.1, 93 and 138 minutes; `run.fsx`'s `--sample-per-class` runs aren't compared (its header).
+- **`instar doctor`:** `CommandLine.fs` parses it as a command planned for M5.
+- **Packaging:** `src/Instar.Cli/Instar.Cli.fsproj` (`PackAsTool`, `PackageId` `Instar`, the notices packed) and
+  `Directory.Build.props` (authors, copyright, `MIT`, tags; MinVer); `git tag` lists none.
+- **nuget.org:** the registration index for `instar` and `instar.mutantcontrol` returns 404, and a search for
+  `packageid:Instar` finds nothing.
+- **M0's Before going public** (`m0-foundations.md`) and M1's and M2's restatements of it.
+
+## Progress
+
+| Task | Status | Notes |
+|---|---|---|
+| Decisions | | Proposed 2026-12-23 |
+| T1 | | |
+| T2 | | |
+| T3 | | |
+| T4 | | |
+| T5 | | |
+| T6 | | |
+| T7 | | |
+| T8 | | |
+| T9 | | |
+| T10 | | |
+| T11 | | |
