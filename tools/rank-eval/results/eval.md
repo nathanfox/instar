@@ -116,11 +116,11 @@ In all: 1008 calls, $24.41 as the CLI reported it.
 
 ## Exit criterion 1 and D10's rule
 
-| Model | F# benchmark AUC (≥ 0.95) | Precision (≥ 0.9) | Planted gaps called equivalent (0) | Criterion 1 | The 100: AUC (≥ 0.85) | Precision (≥ 0.8) | D10's rule |
-|---|---|---|---|---|---|---|---|
-| claude-haiku-5-5 | 1.00 | 0.95 | 0 | met | 0.96 | 0.65 | not met |
-| claude-sonnet-5-5 | 0.99 | 0.91 | 0 | met | 0.99 | 0.89 | met |
-| claude-opus-5-5 | 1.00 | 1.00 | 0 | met | 1.00 | 1.00 | met |
+| Model | F# benchmark AUC (≥ 0.95) | Precision (≥ 0.9) | Planted gaps called equivalent (0) | Not ranked (0) | Criterion 1 | The 100: AUC (≥ 0.85) | Precision (≥ 0.8) | Not ranked (0) | D10's rule |
+|---|---|---|---|---|---|---|---|---|---|
+| claude-haiku-5-5 | 1.00 | 0.95 | 0 | 0 | met | 0.96 | 0.65 | 0 | not met |
+| claude-sonnet-5-5 | 0.99 | 0.91 | 0 | 0 | met | 0.99 | 0.89 | 0 | met |
+| claude-opus-5-5 | 1.00 | 1.00 | 0 | 0 | met | 1.00 | 1.00 | 0 | met |
 
 D10's rule: the default model is **claude-sonnet-5-5**, the cheapest that meets it (models in price order).
 

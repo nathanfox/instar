@@ -149,7 +149,7 @@
         "exclude": {
           "type": "array",
           "items": { "type": "string", "minLength": 1 },
-          "description": "Files whose code is never sent: paths or globs (*, **, ?) relative to this file. Their survivors are listed as not ranked."
+          "description": "Files whose code is never sent: paths or globs (*, **, ?) relative to this file; a path without wildcards names a file or a folder, and everything under it. Their survivors are listed as not ranked."
         }
       }
     }

@@ -540,6 +540,24 @@ let ``ai.exclude matches a file by its full path from instar.json's folder`` () 
     Assert.Contains("Not sent:  2 its file is in ai.exclude", o.Out)
 
 [<Theory>]
+[<InlineData("src/Tiny", true)>]
+[<InlineData("src/Tiny/", true)>]
+[<InlineData("src", true)>]
+[<InlineData("/work/tiny/src/Tiny", true)>]
+[<InlineData("src/Tiny/Library.fs", true)>]
+[<InlineData(".", true)>]
+[<InlineData("./", true)>]
+[<InlineData("/work/tiny", true)>]
+[<InlineData("src/Tin", false)>]
+[<InlineData("src/Tiny/Lib", false)>]
+let ``ai.exclude: a path without wildcards names a file or a folder, and everything under it``
+    (entry: string, excluded: bool)
+    =
+    let config = Some $"""{{ "ai": {{ "exclude": [ "{entry}" ] }} }}"""
+    let o = instar { scene with Config = config } (rank @ [ "--dry-run" ])
+    Assert.Equal(excluded, o.Out.Contains "Not sent:  2 its file is in ai.exclude")
+
+[<Theory>]
 [<InlineData("""{ "ai": { "consent": true } }""")>]
 [<InlineData("""{ "consent": true }""")>]
 [<InlineData("""{ "ai": { "enabled": true } }""")>]
@@ -854,3 +872,37 @@ let ``a report glob finds reports in dot folders, and the last run's report is t
     let last = instar { scene with Reports = runs } [ "rank"; "--dry-run" ]
     Assert.Equal(ExitCode.Success, last.Code)
     Assert.Contains(".instar/runs/20261222-090000/mutation-report.json", last.Out)
+
+[<Fact>]
+let ``a report glob never takes the files a ranking wrote, but takes a user's own beside them`` () =
+    // A ranking's folder (it has its summary.txt) and the cache: files there that would read as reports.
+    let files =
+        [
+            ".instar/runs/20261222-090000/mutation-report.json"
+            ".instar/rank/20261222-091000/summary.txt"
+            ".instar/rank/20261222-091000/html/copy.json"
+            ".instar/cache/rank.jsonl"
+        ]
+
+    let globbed =
+        instar { scene with Reports = files } [ "rank"; "--dry-run"; "**/*.json*" ]
+
+    Assert.Equal(ExitCode.Success, globbed.Code)
+    Assert.Contains("Survivors: 2 in 1 report", globbed.Out)
+
+    // Named, a file there is read as given.
+    let named =
+        instar { scene with Reports = files } [ "rank"; "--dry-run"; ".instar/rank/20261222-091000/html/copy.json" ]
+
+    Assert.Equal(ExitCode.Success, named.Code)
+
+    // With the output a shared folder, a user's own reports in `rank/` and `cache/` folders there are found.
+    let shared =
+        instar
+            { scene with
+                Reports = [ "cache/ci/report.json"; "rank/report.json" ]
+            }
+            [ "rank"; "--dry-run"; "--output"; "."; "cache/**/*.json"; "rank/*.json" ]
+
+    Assert.Equal(ExitCode.Success, shared.Code)
+    Assert.Contains("Survivors: 2 in 2 reports", shared.Out)

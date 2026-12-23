@@ -331,9 +331,9 @@ let interpret (model: string) (finished: Finished) : Attempt * Spent =
     let withError (message: string) =
         if stderr = "" then message else $"{message}: {stderr}"
 
-    if finished.TimedOut then
-        Failed(CallFailed, "the call took longer than its time limit and was stopped"), Unknown
-    else
+    /// The stream read as it stands; `exitCode` is the process's, or 0 for one killed at its time limit, whose own
+    /// code says nothing about a result it had already written.
+    let read (exitCode: int) =
         let stream, whole = streamOf finished.StandardOutput
 
         let resultLine =
@@ -348,9 +348,8 @@ let interpret (model: string) (finished: Finished) : Attempt * Spent =
         let ranUnreported = if sessionRan then Unknown else NoSession
 
         match resultLine with
-        | None when finished.ExitCode <> 0 ->
-            Failed(CallFailed, withError $"the CLI exited with code {finished.ExitCode} without its result"),
-            ranUnreported
+        | None when exitCode <> 0 ->
+            Failed(CallFailed, withError $"the CLI exited with code {exitCode} without its result"), ranUnreported
         | None ->
             let output =
                 match shown finished.StandardOutput with
@@ -393,11 +392,11 @@ let interpret (model: string) (finished: Finished) : Attempt * Spent =
             let outcome =
                 if subtype = "error_max_budget_usd" then
                     Failed(OverBudget, $"the call reached its cost ceiling ({costText})")
-                elif isError || finished.ExitCode <> 0 then
+                elif isError || exitCode <> 0 then
                     Failed(
                         CallFailed,
                         withError
-                            $"""the CLI reported an error (exit code {finished.ExitCode}){(if described = "" then "" else ": " + described)}"""
+                            $"""the CLI reported an error (exit code {exitCode}){(if described = "" then "" else ": " + described)}"""
                     )
                 else
                     match property "structured_output" result with
@@ -417,6 +416,15 @@ let interpret (model: string) (finished: Finished) : Attempt * Spent =
 
             // A session that ran but didn't say what it cost may have spent its ceiling.
             outcome, (cost |> Option.map Reported |> Option.defaultValue Unknown)
+
+    if finished.TimedOut then
+        // Killed at its time limit: an answer the CLI had written whole before it hung (on shutdown, say) is a verdict
+        // at its reported cost. Anything less is a failed call of unknown cost, not tried again (D3).
+        match read 0 with
+        | Answered _ as answered, Reported cost -> answered, Reported cost
+        | _ -> Failed(CallFailed, "the call took longer than its time limit and was stopped"), Unknown
+    else
+        read finished.ExitCode
 
 /// The fields of each kind of line an attempt's kept output has: the conversation and the result, as Instar reads
 /// them.

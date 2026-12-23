@@ -453,19 +453,24 @@ line ""
 line "## Exit criterion 1 and D10's rule"
 line ""
 
+/// Survivors of a set a model's runs didn't rank (a call that failed, a cap): a criterion isn't met over a set it
+/// didn't judge whole, so a model can't pass by failing on the hard survivors.
+let notRanked set model =
+    missing |> List.filter (fun m -> m.Entry.Set = set && m.Model = model) |> List.length
+
 let criterion1 model =
     let vs = of' "fsharp-bench" model
     let m = measures anyInput vs
     let planted = vs |> List.filter (fun v -> v.Entry.Planted && isEq v)
-    let met = m.Auc >= 0.95 && m.Precision >= 0.9 && planted.IsEmpty
+    let met = m.Auc >= 0.95 && m.Precision >= 0.9 && planted.IsEmpty && notRanked "fsharp-bench" model = 0
     m, planted.Length, met
 
 let acceptanceRule model =
     let m = measures anyInput (of' "acceptance" model)
-    m, m.Auc >= 0.85 && m.Precision >= 0.8
+    m, m.Auc >= 0.85 && m.Precision >= 0.8 && notRanked "acceptance" model = 0
 
-line "| Model | F# benchmark AUC (≥ 0.95) | Precision (≥ 0.9) | Planted gaps called equivalent (0) | Criterion 1 | The 100: AUC (≥ 0.85) | Precision (≥ 0.8) | D10's rule |"
-line "|---|---|---|---|---|---|---|---|"
+line "| Model | F# benchmark AUC (≥ 0.95) | Precision (≥ 0.9) | Planted gaps called equivalent (0) | Not ranked (0) | Criterion 1 | The 100: AUC (≥ 0.85) | Precision (≥ 0.8) | Not ranked (0) | D10's rule |"
+line "|---|---|---|---|---|---|---|---|---|---|"
 
 let meets =
     [
@@ -474,7 +479,7 @@ let meets =
                 let m1, planted, c1 = criterion1 model
                 let ma, ra = acceptanceRule model
                 let yes b = if b then "met" else "not met"
-                line $"| {model} | {f2 m1.Auc} | {f2 m1.Precision} | {planted} | {yes c1} | {f2 ma.Auc} | {f2 ma.Precision} | {yes (c1 && ra)} |"
+                line $"""| {model} | {f2 m1.Auc} | {f2 m1.Precision} | {planted} | {notRanked "fsharp-bench" model} | {yes c1} | {f2 ma.Auc} | {f2 ma.Precision} | {notRanked "acceptance" model} | {yes (c1 && ra)} |"""
                 yield model, c1 && ra
     ]
 

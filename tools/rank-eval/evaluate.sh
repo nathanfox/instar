@@ -140,10 +140,13 @@ rank() {
 # The ranking.json of a run's last ranking, if any.
 last_ranking() { { ls -d "$1"/out/rank/*/ 2> /dev/null || true; } | tail -1 | sed 's|/$|/ranking.json|'; }
 
-# What every run's rankings have spent so far, as the CLI reported it.
+# What every run's rankings have spent so far: as the CLI reported it, plus what calls killed at their time limit or
+# interrupted may have spent (their ceilings, unreportedUpToUsd). The worst case on purpose, as D7 counts it in the
+# product: the owner's approval is a ceiling, so a killed call's ceiling counts as spent, even if that stops the
+# evaluation early.
 spent_so_far() {
   { ls "$out"/runs/*/out/rank/*/ranking.json 2> /dev/null || true; } |
-    while read -r f; do jq .costUsd "$f"; done | awk '{ s += $1 } END { printf "%.4f", s }'
+    while read -r f; do jq '.costUsd + .unreportedUpToUsd' "$f"; done | awk '{ s += $1 } END { printf "%.4f", s }'
 }
 
 # ------------------------------------------------------------------------------------------------ the plans and caps
@@ -209,5 +212,5 @@ while IFS=$'\t' read -r group model n calls expected cap; do
 done < "$out/caps.tsv"
 
 spent="$(spent_so_far)"
-echo "Spent \$$spent, as the CLI reported it."
+echo "Spent \$$spent: as the CLI reported it, and the ceilings of any calls stopped before they said."
 echo "Score with: dotnet fsi tools/rank-eval/score.fsx $out"

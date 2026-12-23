@@ -587,6 +587,44 @@ let ``a call that took too long is a failed call of unknown cost, not tried agai
     Assert.Equal(1, seen.Count)
 
 [<Fact>]
+let ``a call killed at its time limit after writing its whole answer gives that verdict, at its reported cost`` () =
+    // The CLI printed its result, then hung (on shutdown, say) until it was killed.
+    let killed (output: string) =
+        fun () ->
+            Ok
+                { finished -1 output with
+                    TimedOut = true
+                }
+
+    let machine, seen = recording [ killed (result model 0.0123m answer); success ]
+
+    match judge machine request with
+    | Error f -> failwith $"no verdict: {JudgeError.message f}"
+    | Ok a ->
+        Assert.Equal(0.0123m, a.CostUsd)
+        Assert.Equal(1, a.Attempts)
+
+    Assert.Equal(1, seen.Count)
+
+    // Anything less than a whole answer from the model asked is still a failed call of unknown cost.
+    for partial in
+        [
+            result "claude-haiku-5-5" 0.001m answer
+            (result model 0.01m answer).Replace("\"is_error\":false", "\"is_error\":true")
+            (result model 0.01m answer).Split('\n') |> Array.head
+        ] do
+        let machine, seen = recording [ killed partial; success ]
+
+        match judge machine request with
+        | Ok a -> failwith $"answered: {a}"
+        | Error f ->
+            Assert.Equal(CallFailed, f.Kind)
+            Assert.Contains("time limit", JudgeError.message f)
+            Assert.Equal(0.05m, f.UnreportedUpToUsd)
+
+        Assert.Equal(1, seen.Count)
+
+[<Fact>]
 let ``after an attempt of known cost the next has what is left, and one of unknown cost counts that`` () =
     let machine, seen =
         recording

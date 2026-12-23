@@ -104,7 +104,8 @@ let private physicalFile (full: string) =
 /// pattern is matched against every spelling of the path that can be put relative to its folder: the full path, the
 /// same with links resolved, and the report's path when relative. A file outside the pattern's folder (a report from
 /// another machine or checkout) is matched on each tail of its path too, so `src/Secret/**` excludes
-/// `/elsewhere/repo/src/Secret/Keys.cs`. Matching more is the safe side: a file either way is never sent.
+/// `/elsewhere/repo/src/Secret/Keys.cs`. A pattern without wildcards names a file or a folder: `src/Secret` (or
+/// `src/Secret/`) excludes everything under it. Matching more is the safe side: a file either way is never sent.
 let isExcluded (settings: Settings) (full: string) (asGiven: string option) =
     let spellings = [ full; physicalFile full ] |> List.distinct
 
@@ -136,7 +137,16 @@ let isExcluded (settings: Settings) (full: string) (asGiven: string option) =
                     yield! tails full
             ]
 
-        candidates |> List.exists (Glob.isMatch Run.ignoreCase p.Pattern))
+        let patterns =
+            match p.Pattern.TrimEnd('/', '\\') with
+            // The configuration's own folder (`.`, `./`, or its full path): everything in it.
+            | ""
+            | "." -> [ "**" ]
+            | plain when plain.IndexOfAny [| '*'; '?' |] < 0 -> [ plain; plain + "/**" ]
+            | _ -> [ p.Pattern ]
+
+        candidates
+        |> List.exists (fun c -> patterns |> List.exists (fun q -> Glob.isMatch Run.ignoreCase q c)))
 
 // ---------------------------------------------------------------- the plan
 
@@ -852,9 +862,35 @@ type Ended =
     | Failed of string list
     | Interrupted
 
+/// Whether `file` is in `folder` or below it, with the links in both resolved: one folder reached by two spellings
+/// (`/tmp` and `/private/tmp` on macOS) is one folder.
+let private within (folder: string) (file: string) =
+    let relative = Path.GetRelativePath(Paths.physical folder, physicalFile file)
+
+    not (Path.IsPathRooted relative)
+    && relative <> ".."
+    && not (relative.StartsWith(".." + string Path.DirectorySeparatorChar))
+
+/// A file a ranking wrote: one in a ranking's folder (`<output>/rank/<time>/`, which holds its `summary.txt`), or the
+/// cache (`<output>/cache/rank.jsonl`). Others there, such as a user's own reports when `--output` is a shared folder,
+/// aren't.
+let private rankingsOwn (output: string) (file: string) =
+    let rank = Path.Combine(output, "rank")
+
+    if within rank file then
+        let relative = Path.GetRelativePath(Paths.physical rank, physicalFile file)
+
+        let folder =
+            relative.Split([| Path.DirectorySeparatorChar; Path.AltDirectorySeparatorChar |])[0]
+
+        File.Exists(Path.Combine(rank, folder, "summary.txt"))
+    else
+        physicalFile file = physicalFile (Path.Combine(output, "cache", "rank.jsonl"))
+
 /// Every report a name or glob names, as full paths: a glob (`*`, `**`, `?`) is matched below the folders before its
-/// first wildcard.
-let private expand (workingDirectory: string) (name: string) : Result<string list, string> =
+/// first wildcard. A glob never takes the files a ranking wrote, which are never reports; Instar's runs' reports, under
+/// `<output>/runs/`, it takes like any other.
+let private expand (workingDirectory: string) (output: string) (name: string) : Result<string list, string> =
     if name.IndexOfAny [| '*'; '?' |] < 0 then
         Ok [ Path.GetFullPath(Path.Combine(workingDirectory, name)) ]
     else
@@ -880,6 +916,7 @@ let private expand (workingDirectory: string) (name: string) : Result<string lis
                     )
                 )
                 |> Seq.filter (fun f -> Glob.isMatch Run.ignoreCase rest (Path.GetRelativePath(folder, f)))
+                |> Seq.filter (rankingsOwn output >> not)
                 |> Seq.sort
                 |> List.ofSeq
             else
@@ -915,7 +952,9 @@ let reportsFor (settings: Settings) (names: string list) : Result<string list, s
                     $"no report named, and no run's report in {shown settings.WorkingDirectory settings.Output}: name the reports to rank, or run `instar run` first"
                 ]
     | names ->
-        let results = names |> List.map (expand settings.WorkingDirectory)
+        let results =
+            names
+            |> List.map (expand settings.WorkingDirectory (Path.GetFullPath settings.Output))
 
         match
             results
