@@ -16,7 +16,9 @@ rules. Built in M4 T1 with no model calls; T8's evaluation reads them.
 | `Common.fsx` | Reading both tools' reports, the sets' format, the benchmark's comment stripping and leak check |
 | `sets.fsx`, `counterexamples.fsx`, `prompts.fsx` | The three steps below |
 | `judge-one.fsx` | One judge call on a saved prompt through the product's provider (`Instar.Ai`'s `claude`, with its isolation), after a `dotnet build src/Instar.Ai`; `--dry-run` sends nothing (M4 T3's smoke call) |
-| `out/` | Prompts, rebuilt test sources, counterexample builds and `judge-one.jsonl` (ignored by git) |
+| `pilot.fsx` | M4's pilot (D10): 15 survivors, each asked once of Haiku, Sonnet and Opus through the product's provider, one call at a time under a total cap; each call to `out/pilot/<time>/calls.jsonl`, the summary and the evaluation's estimate redone to `results/pilot.md` (`--dry-run` sends nothing; `--summarise` rebuilds the summary) |
+| `results/pilot.md` | The pilot's measures per model and per call, and the evaluation's calls, cost and time estimated again from them |
+| `out/` | Prompts, rebuilt test sources, counterexample builds and `judge-one.jsonl`, the pilot's calls (ignored by git) |
 
 ## Rebuilding
 

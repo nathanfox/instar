@@ -1268,6 +1268,104 @@ was written and the error names a report.
   - Once CI is back, the latest release is checked nightly, and the README can say so.
 - **T8:** nothing.
 
+## The pilot's results
+
+Measured usage for D10, after the owner's go-ahead (2026-12-23): 15 survivors, each asked once of Haiku 5.5, Sonnet
+5.5 and Opus 5.5 at medium effort.
+
+- **The driver** is `tools/rank-eval/pilot.fsx` (new), run with SDK 11's fsi:
+  - each call goes through the product's provider (`Instar.Ai`'s `claude`, with its isolation and the stream's model
+    check), on the prompts T1's `prompts.fsx` saved. Those are T5's prompts byte for byte for 90 of the 100 audited
+    survivors, and a blank line apart for the rest;
+  - calls go one at a time, so each call's time is its own, each with the product's $0.50 ceiling;
+  - no call starts that could take the total past $4;
+  - each call goes to `out/pilot/<time>/calls.jsonl` (not in git, as it holds the answers' reasons), and the summary
+    to `tools/rank-eval/results/pilot.md` (numbers and verdicts only). `--summarise` rebuilds the summary from a
+    `calls.jsonl`.
+- **The survivors:**
+  - 10 of the 100 acceptance survivors, in proportion to each repository's share (FSharpLint 4, FSharpx 3, Argu 2,
+    FsToolkit 1), evenly spaced by prompt size within each repository from its smallest to its largest. That gives
+    4.1 to 73.7 KB, the 100's smallest and largest among them, FSharpx's hash-seed #386, and one equivalent;
+  - 5 benchmark sites: `EdgeCases#8`, `EdgeCases#10`, `EdgeCasesPaket#5`, C#'s `Arithmetic.cs:19` (equivalent) and
+    `Async.cs:39` (a real gap).
+- **The CLI:** 2.1.319. The calls ran 2026-12-23, 06:16 to 06:22 local time.
+
+**Per model** (in = input + cache writes + cache reads, of the model asked; costs as the CLI reports them, at API
+rates):
+
+| Model | Verdicts | Failed | Agree with the truth | In, mean (max) | Out, median (max) | Cost | A call, mean (max) | Time, median (max) |
+|---|---|---|---|---|---|---|---|---|
+| Haiku 5.5 | 15 of 15 | 0 | 14 | 20,432 (64,667) | 1,008 (12,387) | $0.06 | $0.0039 ($0.0120) | 5.8 s (59.6 s) |
+| Sonnet 5.5 | 15 of 15 | 0 | 15 | 10,472 (32,588) | 566 (1,595) | $0.70 | $0.0465 ($0.1380) | 5.9 s (15.4 s) |
+| Opus 5.5 | 15 of 15 | 0 | 15 | 10,467 (32,586) | 657 (2,405) | $1.42 | $0.0946 ($0.2738) | 7.4 s (26.5 s) |
+
+45 calls, **$2.18**, against the $1.03 expected and $2.00 high above. Every call gave a verdict on its first attempt.
+Every answer came from the model asked, by the stream's check, so none was refused. The calls took 6.3 minutes one at
+a time.
+
+**What the measures show:**
+
+- **Tokens.** For Sonnet and Opus, input is about 1,350 tokens of the CLI's own, plus one token per 2.44 bytes sent.
+  T1 assumed 2,300 plus one per 3.5 bytes, so code is about 43% more tokens than estimated. 93% of input is written to
+  the prompt cache. The cache write is billed at twice the input rate (one Sonnet call: 2,975 tokens written and 865
+  out, for $0.0206), as `Rates.fs` assumes, and no call reads it back.
+- **Output** at medium effort is a median of 566 tokens (Sonnet) and 657 (Opus), against the 1,000 assumed.
+- **Haiku's figures can't be split.** The CLI's own helper is Haiku too, so when Haiku is asked, both bill under one
+  model name: its in (about 2,200 + bytes/1.22) and out include the helper's. The stream's check is unaffected, as
+  the answer's message names the model. One Haiku call (`fsharpx-m2#707`, 50 KB) wrote 12,387 tokens in 60 s, for
+  $0.012.
+- **Verdicts.** Haiku called one real gap equivalent: `fsharplint-m2#1756`, a rule's `Name` string, at 0.60.
+  Sonnet and Opus agreed with the truth on all 15. That's 15 survivors and one run, not the evaluation.
+
+**The evaluation, estimated again** from the pilot. For each model, a straight line through the 15 calls' cost and
+time against prompt size, applied to each of the 144 saved prompts (`results/pilot.md`):
+
+| D10 option | Calls | Cost at API rates | Time, 4 at a time |
+|---|---|---|---|
+| A: three sets; Haiku ×3, Sonnet ×3, Opus ×1 | 1,008 | **$34.56** (Haiku $1.65, Sonnet $19.61, Opus $13.32) | about 34 min |
+| B: three sets; Sonnet ×3 | 432 | $19.61 | about 11 min |
+| C: the F# benchmark only; Haiku ×3, Sonnet ×3, Opus ×1 | 161 | $1.66 | about 3 min |
+
+- A's $34.56 compares with T1's $18 expected and $33 high. The difference is mostly the tokens per byte.
+- The 100 acceptance survivors are $31.47 of A's: Sonnet $17.88, Opus $12.09, Haiku $1.50. The two benchmarks are
+  $3.09.
+- The fit's spread: single calls cost 26% below to 66% above their model's line (a standard deviation of 14 to
+  21%). Over 1,008 calls that noise mostly cancels, so the risk is the line itself, fitted on 15 calls and run out to
+  prompts the pilot didn't sample. A third more, about $45, is the high case.
+- On a subscription login the calls count against the plan's limits, not dollars. The CLI reports API-rate costs
+  only.
+
+**The review** (medium) of `pilot.fsx`: two important findings in the summary, both fixed, neither met in this run
+(every call was sent and answered). A model with no answered call made the estimate's fit throw, so no summary was
+written. Calls the cap or the failures in a row stopped were counted as sent and failed, pulling the means down.
+They're now a column of their own.
+
+**Checks** (no product code changed; SDK 10): `scripts/benchmark.sh` as at T7 (EdgeCases 91.75%, EdgeCasesPaket 3 of
+5); the full `dotnet test` 870 passed; `tools/poc-parity` the same sites and generated files; `scripts/ci-minutes.sh`
+about 63 minutes left, unchanged.
+
+**For the owner: D10** (provisional A). From the pilot:
+
+- **A** costs about $35 (high about $45). It measures Haiku, the cheap default, on real code, which the pilot
+  suggests matters: Haiku's one miss was a real gap called equivalent. Opus's one run gives the ceiling.
+- **B** is about $20 but says nothing about a cheaper or a better default.
+- **C** is about $2 but measures nothing on real code.
+
+I'd keep A. At about $35 it's about twice T1's $18 expected and just above its $33 high, for the same 1,008 calls.
+Run each set and model with a cost cap (`--max-cost-usd`), so the whole stops near $45 if the high case comes. The go-ahead for T8 is the owner's,
+with this estimate.
+
+**For T8:**
+
+- `Rates.fs`'s constants, from the pilot (Sonnet and Opus): `bytesPerToken` 2.44 (was 3.5), `cliTokens` about 1,350
+  (was 2,300), `outputTokens` about 650 (was 1,000); `cacheWriteFactor` 2 is confirmed. With these, the plan printed
+  before a ranking expects what the pilot measured.
+- Haiku's usage includes the CLI's helper, so its tokens per call are about twice Sonnet's for the same prompt.
+  T8's report should say so beside Haiku's figures.
+- T8's repeated runs need `--no-cache` or an output folder each (T6).
+- Haiku's long call shows an occasional 12,000-token answer at medium effort. The $0.50 ceiling is far above that
+  ($0.012).
+
 ## Facts checked on 2026-12-21
 
 - **PoC 4's results** (`poc/ai-judge/results/20261207-180259/score.md` and `calls.jsonl`): AUC against "any input"
