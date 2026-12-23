@@ -2,7 +2,8 @@
 
 - **Date:** 2026-12-21
 - **Status:** decisions D1–D9, the exit criteria and the review levels settled 2026-12-21, every recommendation
-  accepted; D10's option A provisional, settled after the pilot ([D10](#d10-the-evaluation))
+  accepted; D10 settled as option A after the pilot, 2026-12-23 ([D10](#d10-the-evaluation)), with T8's calls
+  approved up to $45
 - **Parent:** [product plan §5](../product-plan.md#5-milestones), milestone M4 (size M),
   [§7](../product-plan.md#7-ai-survivor-ranking) (AI survivor ranking) and [§8](../product-plan.md#8-strykernet-reports)
   (Stryker.NET reports)
@@ -285,6 +286,9 @@ are slower.
 the pilot ([Tasks](#tasks)), from measured usage rather than this estimate. The pilot's 45 calls (about $2) come on top
 of the totals above. The CLI's JSON reports each call's tokens and its cost at API rates, but not how much of a
 subscription's limit a call uses, so on a subscription login the pilot measures tokens, not the share of the plan.
+
+**Settled** (the owner, 2026-12-23, after the pilot): A, as it stands. T8's calls are approved up to $45 at API rates,
+against the pilot's estimate of $34.56 ([the pilot's results](#the-pilots-results)).
 
 ## Tasks
 
@@ -1418,7 +1422,7 @@ with this estimate.
 | T5 | Done 2026-12-22 | Ranking and its output in T4's two seams: `RankPrompt.fs` (D4's prompt), `RankOutput.fs` (`ranking.json`, the console's order, the HTML copies), the calls after consent in `Rank.fs`, `Rates.fs`, and `--max-calls` and `--max-cost-usd` (475e2bd). [T5's results](#t5s-results): F# and C# excerpts, the limits, and files named from the repository's root; T1's prompts byte for byte for 90 of the 100 audited survivors, a blank line apart for the rest; cached first, then report order, 4 calls at a time, ceilings held back so the calls can't pass the cost cap; `rank` exits 4 when a call gives no verdict. The dry run over the C# fixtures plans exactly the 21. 9 smoke calls with Sonnet, $0.15: 8 verdicts agreeing with the truth for any input, 1 refused by T3's model check (the CLI's Haiku wrote more), put to the owner before the pilot. 39 new tests. Then, the owner's decision before the pilot, the provider reads the CLI's stream (`--output-format stream-json --verbose`) and takes the answering model from the message that gave the answer, not from `modelUsage`'s totals (58dde53; [the provider's model check, after T5](#the-providers-model-check-after-t5)) |
 | T6 | Done 2026-12-23 | The cache (D6) in T5's seam: `RankCache.fs`, `--no-cache` on `rank` and `run --rank` (f61c5c4). [T6's results](#t6s-results): `.instar/cache/rank.jsonl`, keyed by a SHA-256 of what is sent with the provider, the command as configured (not its full path), the model, the effort and the prompts' versions; lines appended under an exclusive hold on the file, cut lines passed over and counted, never rewritten; only accepted verdicts kept; `--no-cache` asks again and keeps the new answers; the dry run never writes it. With every verdict cached nothing is sent, started or asked, confirmed as right and tested in process and with the installed tool. 28 new tests (868 in all); one T4 process test's repeated rankings take `--no-cache`. Review (medium): no important findings |
 | T7 | Done 2026-12-23 | D9's nightly check: `bench/stryker-latest.sh` and the `stryker-latest` job in `ci.yml`, on `schedule` only, so it can't run before CI returns; ranking.json's `mutants` and `statuses` (39a7bec). [T7's results](#t7s-results): the latest stable release on nuget.org is 5.2.0, the pin; it and 5.1.0 (from a temporary tool path) combine to 267 (211, 21, 21, 13, 1) and rank 21 of 21 with the fake CLI, about 85 s each. "As 5.2.0's": read, combined and every survivor ranked or listed with a reason; count differences reported, not failed. No new fixtures. T5's duplicate `notRanked` in ranking.json fixed. 2 new tests (870 in all). Review (medium): one important finding, fixed |
-| Pilot | Measured 2026-12-23; D10 awaits the owner | `tools/rank-eval/pilot.fsx` and `results/pilot.md` (80b7fe3). [The pilot's results](#the-pilots-results): 15 survivors (10 acceptance, spread by repository and size; 5 benchmark) × Haiku, Sonnet and Opus at medium effort: 45 verdicts, no failures or retries, $2.18 at API rates (Haiku $0.06, Sonnet $0.70, Opus $1.42); median 5.8, 5.9 and 7.4 s a call. Code is 2.44 bytes a token, not 3.5, plus about 1,350 of the CLI's own; output a median of 566 (Sonnet) and 657 (Opus) tokens. Haiku called one real gap equivalent at 0.60; Sonnet and Opus agreed on all 15. D10 re-estimated: A $34.56 for 1,008 calls (high about $45), B $19.61, C $1.66; A recommended. Review (medium): two findings in the summary step, fixed |
-| Go-ahead | | |
+| Pilot | Done 2026-12-23 | D10 settled as A by the owner the same day. `tools/rank-eval/pilot.fsx` and `results/pilot.md` (80b7fe3). [The pilot's results](#the-pilots-results): 15 survivors (10 acceptance, spread by repository and size; 5 benchmark) × Haiku, Sonnet and Opus at medium effort: 45 verdicts, no failures or retries, $2.18 at API rates (Haiku $0.06, Sonnet $0.70, Opus $1.42); median 5.8, 5.9 and 7.4 s a call. Code is 2.44 bytes a token, not 3.5, plus about 1,350 of the CLI's own; output a median of 566 (Sonnet) and 657 (Opus) tokens. Haiku called one real gap equivalent at 0.60; Sonnet and Opus agreed on all 15. D10 re-estimated: A $34.56 for 1,008 calls (high about $45), B $19.61, C $1.66; A recommended. Review (medium): two findings in the summary step, fixed |
+| Go-ahead | Given 2026-12-23 | The owner kept D10's option A and approved T8's calls up to $45 at API rates, against the pilot's estimate of $34.56 (high about $45) |
 | T8 | | |
 | T9 | | |
