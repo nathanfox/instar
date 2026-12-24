@@ -407,10 +407,13 @@ if remote 'tar -czf - -C ~ results session.log' | tar -xzf - -C "$out"; then
   fi
 else
   echo "ERROR: couldn't copy the results back" >&2
+  copied=0
 fi
 
 case "$session" in
   0 | 1) status=$session ;;
   *) status=2 ;;
 esac
+# Without the results there's nothing to say the runs passed.
+if [ "${copied:-1}" = 0 ]; then status=2; fi
 finished=1

@@ -381,9 +381,17 @@ let reportPath, workFolder, minutes, sdk =
         let sdk = sdkIn clone
         printfn "== SDK: %s" sdk
 
+        // INSTAR_ACCEPTANCE_BASH names the bash to use: on Windows a bare `bash` can start System32's WSL launcher
+        // before Git's bash on PATH (scripts/vm-session-windows.ps1 sets it).
+        let bash =
+            match Environment.GetEnvironmentVariable "INSTAR_ACCEPTANCE_BASH" with
+            | null
+            | "" -> "bash"
+            | path -> path
+
         for command in strings repo["prepare"] do
             printfn "== prepare: %s" command
-            mustRun clone "bash" [ "-c"; command ]
+            mustRun clone bash [ "-c"; command ]
 
         // Instar settings the repository needs (FSharpx's baseline takes longer than the default limit), beside the
         // clone so the clone stays as pinned.

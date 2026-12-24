@@ -170,6 +170,30 @@ output and Instar run folder,
 the session's log, and `machine.txt` with the VM's processor, memory and SDKs. The script's header lists its checks,
 options and exit codes. Argu's first VM run (M2 T1) passed status for status in 8.4 min, against 5.0 on the laptop.
 
+**On Windows** (M5 D2), `scripts/vm-run-windows.sh` does the same on a Windows VM, with its session in
+`scripts/vm-session-windows.ps1`. The VM is Windows 11 Enterprise by default, as developers use. It's deployed with
+`--license-type Windows_Client`, which needs an eligible Windows licence (a Visual Studio subscription's dev/test
+rights), and bills at the Linux rate. `--windows-server` gives Windows Server 2025 Datacenter instead, its licence
+included at about twice the rate.
+
+The session installs the SDKs, Git for Windows and the tool. Git for Windows' bash runs repo.json's prepare commands
+and the benchmark. It's named by full path in `INSTAR_ACCEPTANCE_BASH`, which `run.fsx` uses for them, as a bare `bash` can
+start System32's WSL launcher instead. Besides the acceptance runs, it takes `tests` (the full `dotnet test`) and
+`benchmark`. The
+repository's tracked files are copied as they are in the working tree.
+
+```sh
+scripts/vm-run-windows.sh --plan argu tests        # checks, shows what it would create and the cost; creates nothing
+scripts/vm-run-windows.sh --hours 1 argu fstoolkit tests benchmark
+scripts/vm-run-windows.sh --hours 3 fsharpx/20 fsharplint/20  # per-class samples, as on Linux (not yet compared)
+scripts/vm-run-windows.sh --interactive --hours 2  # the tools installed, then RDP and SSH from here until Enter
+scripts/vm-run-windows.sh --windows-server --hours 1 argu
+scripts/vm-run-windows.sh --cleanup
+```
+
+Results land in `.vm-runs/windows-<time>/`, as above, with `machine.txt` giving the Windows build and whether
+Defender's real-time protection was on (it's left on, as on a developer's machine).
+
 ## A first reference and its audit
 
 A repository without expected verdicts gets them from its first complete run (M2 T11, exit criterion 1):
