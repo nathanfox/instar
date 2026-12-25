@@ -2,8 +2,8 @@
 
 | Suite | Language | Origin |
 |---|---|---|
-| `EdgeCases/` | F#, five test frameworks | Copied from `fsharp-mutate-research/samples/EdgeCases` (2026-12-07) |
-| `EdgeCasesPaket/` | F#, Paket | Copied from `fsharp-mutate-research/samples/EdgeCasesPaket` (2026-12-07) |
+| `EdgeCases/` | F#, five test frameworks | Copied from `fsharp-mutate-research/samples/EdgeCases` (private; 2026-12-07) |
+| `EdgeCasesPaket/` | F#, Paket | Copied from `fsharp-mutate-research/samples/EdgeCasesPaket` (private; 2026-12-07) |
 | `EdgeCasesCSharp/` | C#, five test frameworks | Written for Instar (PoC 0); see its README |
 
 Each marked source line carries the expected verdict for every mutant on it (`//@` markers), and

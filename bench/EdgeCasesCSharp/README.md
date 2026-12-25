@@ -1,9 +1,9 @@
 # EdgeCasesCSharp
 
-The C# counterpart to the F# EdgeCases suite in `../fsharp-mutate-research/samples/EdgeCases`. It's C# code
-covering the constructs that are hard for mutation tools, with the expected verdict for every mutation site
-written next to it. Tests are deliberately strong in most places and deliberately weak in a few marked places
-("planted gaps").
+The C# counterpart to the F# EdgeCases suite in `../fsharp-mutate-research/samples/EdgeCases` (a private
+repository). It's C# code covering the constructs that are hard for mutation tools, with the expected verdict for
+every mutation site written next to it. Tests are deliberately strong in most places and deliberately weak in a few
+marked places ("planted gaps").
 
 It exists so Instar's "universal" claims can be measured on more than one language. Unlike F#, C# already has a
 maintained mutation tool, Stryker.NET, whose scorecard is the baseline (see [Baseline](#baseline-strykernet-520)).

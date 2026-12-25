@@ -2,7 +2,7 @@
 
 - **Date:** 2026-12-07
 - **Status:** brainstorm. No framework or PoC code has been written yet. Section 7 lists the shortlist of proof-of-concept (PoC) candidates waiting for a decision.
-- **Builds on:** the research repo `../fsharp-mutate-research`: [evaluation.md](../../fsharp-mutate-research/docs/evaluation.md), [results.md](../../fsharp-mutate-research/docs/results.md), [expecto-investigation.md](../../fsharp-mutate-research/docs/expecto-investigation.md), [edge-case-plan.md](../../fsharp-mutate-research/docs/edge-case-plan.md). This document doesn't repeat that work.
+- **Builds on:** the research repo `../fsharp-mutate-research` (private): [evaluation.md](../../fsharp-mutate-research/docs/evaluation.md), [results.md](../../fsharp-mutate-research/docs/results.md), [expecto-investigation.md](../../fsharp-mutate-research/docs/expecto-investigation.md), [edge-case-plan.md](../../fsharp-mutate-research/docs/edge-case-plan.md). This document doesn't repeat that work.
 - **Acceptance benchmark:** `samples/EdgeCases` (170 `//@`-marked sites, five test frameworks), `samples/EdgeCasesPaket`, scored by `tools/compare/compare.fsx`. Untrusted third-party tools run only in `tools/sandbox`.
 - **Verification:** every tool, paper and package claim was checked on the date above with web searches, the GitHub API or the NuGet API, and is cited in [References](#references). Claims I couldn't confirm are marked *unverified*. Ideas marked *(own idea)* had no prior art turn up in this session's searches. Those searches were not exhaustive.
 
@@ -547,7 +547,7 @@ Local SDK: 10.0.401.
 
 ## References
 
-Research repo: [evaluation.md](../../fsharp-mutate-research/docs/evaluation.md), [results.md](../../fsharp-mutate-research/docs/results.md), [expecto-investigation.md](../../fsharp-mutate-research/docs/expecto-investigation.md), [edge-case-plan.md](../../fsharp-mutate-research/docs/edge-case-plan.md).
+Research repo (private): [evaluation.md](../../fsharp-mutate-research/docs/evaluation.md), [results.md](../../fsharp-mutate-research/docs/results.md), [expecto-investigation.md](../../fsharp-mutate-research/docs/expecto-investigation.md), [edge-case-plan.md](../../fsharp-mutate-research/docs/edge-case-plan.md).
 
 1. Untch, Offutt, Harrold. "Mutation analysis using mutant schemata." ISSTA 1993, pp. 139–148. https://doi.org/10.1145/154183.154265
 2. Stryker.NET mutant schemata and rollback. https://stryker-mutator.io/docs/stryker-net/technical-reference/mutant-schemata/ (release 5.2.0, 2026-11-29: https://github.com/stryker-mutator/stryker-net/releases)

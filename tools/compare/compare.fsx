@@ -1,6 +1,6 @@
 // Scores a mutation tool's results against the //@ markers in the suite's source files (F# or C#).
-// Copied from fsharp-mutate-research/tools/compare and extended for C# (.cs files, C# operators,
-// Stryker.NET's C# mutator names).
+// Copied from fsharp-mutate-research/tools/compare (a private repository) and extended for C# (.cs files, C#
+// operators, Stryker.NET's C# mutator names).
 //
 // Usage:
 //   dotnet fsi tools/compare/compare.fsx --source samples/EdgeCases --stryker report.json [--out scorecard.md]

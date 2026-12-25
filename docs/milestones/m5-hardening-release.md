@@ -377,10 +377,12 @@ Rewriting them would change every later commit's hash, which D1 keeps.
 **For the owner:**
 
 1. **The history's machine paths** above: leave them (recommended), or have the history rewritten, which D1 ruled out.
+   **Settled** (the owner, 2026-12-25): left as they are.
 2. **The research repository:** `fsharp-mutate-research` is private, but 7 lines in 5 files name it and link into it:
    `bench/README.md`, `bench/EdgeCasesCSharp/README.md`, `docs/brainstorm.md`, `poc/warm-host/run-all.sh` and
    `tools/compare/compare.fsx` (19 lines across the history). Public readers would see its name, some of its file
    names, and dead links. Options: leave it, add a note that it's private, or publish it too (after its own scan).
+   **Settled** (the owner, 2026-12-25): each of the 7 lines now says the repository is private.
 3. **The Windows VM's licence:** its script and docs say it runs under a Visual Studio subscription's dev/test benefit
    (from d211c88). They don't identify the subscription.
 4. **The identity:** confirm that the commits' name and email are the ones meant to be public (D1 A).

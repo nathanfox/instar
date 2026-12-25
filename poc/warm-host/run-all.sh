@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Runs the PoC 1 matrix: every test project of every fixture, warm and cold, with the research repo's LoadTracer
-# startup hook recording assembly loads. Then scores the warm and cold reports with tools/compare/compare.fsx.
+# Runs the PoC 1 matrix: every test project of every fixture, warm and cold, with the research repo's (private)
+# LoadTracer startup hook recording assembly loads. Then scores the warm and cold reports with
+# tools/compare/compare.fsx.
 # Run ./make-fixtures.sh first.
 set -uo pipefail
 shopt -s nullglob
