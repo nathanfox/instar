@@ -53,6 +53,55 @@ Checked on 2026-12-23 ([Facts checked](#facts-checked-on-2026-12-23)):
 - **Public repositories' CI is free** on GitHub's standard runners, Windows and macOS included (M0 D1's reason for
   the minutes' care), so going public changes what D2 can afford.
 
+## The first Windows session, 2026-12-25
+
+`scripts/vm-run-windows.sh --hours 1 argu tests` on Windows 11 Enterprise 25H2 (build 26200), `Standard_D16as_v6`,
+under the Visual Studio dev/test benefit. About 27 minutes of VM, about $0.33, the resource group deleted. An attempt
+before it, the same day, made the VM but never reached SSH: Windows Firewall's rule for OpenSSH, as Windows 11 makes
+it, didn't admit the connection, so the setup now makes its own rule (c004bd6, 5903008). It cost about $0.30.
+
+**What ran on Windows for the first time:**
+
+- Instar installed from its package and ran a full mutation run;
+- `acceptance/run.fsx` cloned Argu and applied its patch;
+- Microsoft.Testing.Platform's test processes ran warm and fresh;
+- the full `dotnet test`: 888 tests, 855 passed, 6 failed, 27 skipped. The skips are for reasons the tests give: the
+  fake `claude` is a POSIX script, Unix file modes, `sleep`. Host (1 min 49 s), Generator, Build, Report, Config, Ai
+  and MutantControl all passed.
+
+**Argu: 792 mutants, every key matched, none missing or extra; FAIL on 2 class changes, both explained.**
+
+- `src/Argu/Utils.fs` 330:33 Arithmetic went from Survived to NoCoverage, and 331:19 Numeric `81` from NoCoverage to
+  Survived. That's Argu's `getDefaultCharacterWidthSafeMin80`: `try Console.WindowWidth - 1 with _ -> 80`.
+- The session runs without a console, as it's started through WMI so that it outlives the SSH connection. So
+  `WindowWidth` throws, and Argu's fallback runs where on the Linux VM the subtraction did. That's Argu's code taking
+  another path in another environment, not a wrong verdict.
+- Either the session gets a console, or the two go in Argu's `variable.tsv` with both statuses: D2's question for
+  T6.
+- 7 Timeout-to-Killed moves, inside the detected class, were reported and not failed. The run took 2.4 minutes, the
+  same as on Linux.
+
+**The 6 failures, T3's starting list:**
+
+- **`RankPromptTests`, 3 tests:** they expect POSIX full paths (`/work/repo/src/Lib/Lib.cs`) where Windows gives
+  `C:\work\repo\src\Lib\Lib.cs`. The tests' expectations, most likely; to check that the prompts' own file names stay
+  relative and `/`-separated.
+- **`RankingTests`, 2 tests:**
+  - `ranking.json` gives a report's path with `/` (`C:/instar/...`) where the test expects the path as given, with
+    `\`. The reader normalises `\` to `/`: decide which is right.
+  - The console test got the plan but no ranked list, so a ranking may not have run there. To investigate first: it
+    could be a real Windows failure on the ranking's path.
+- **`BenchmarkTests`, changed-code scope:** every mutant should be on the one line the test changes, but on Windows
+  they're on lines 8, 10, 13 and 15. The test rewrites `Stock.fs` with `File.WriteAllLines`, which writes CRLF to a
+  file committed with LF, so git sees every line changed. Most likely the test's doing, not Instar's; to confirm by
+  keeping the file's line endings.
+
+**Smaller things seen:**
+
+- MinVer warns in every project and builds `0.0.0-alpha`, as the session's copy of the repository has no `.git`.
+  Harmless for the tests; a `git bundle` instead of a tar would keep the version.
+- The session's log starts with a UTF-8 byte-order mark (Windows PowerShell 5.1's `-Encoding UTF8`).
+
 ## Exit criteria
 
 Proposed. Each is checkable by a run or a record:
