@@ -1,4 +1,4 @@
-== fsharpx  run 20261208-070517  repo /Users/nathan/checkout/fsprojects/FSharpx.Collections @ 679bf64
+== fsharpx  run 20261208-070517  repo /work/fsprojects/FSharpx.Collections @ 679bf64
 patch: already applied
  .config/dotnet-tools.json                          |   2 +-
  global.json                                        |   4 +-
@@ -80,4 +80,4 @@ sites: string                                                223
 skipped: no typed operator fact (shadowed operator or not an operator call) 29
 ```
 
-results: /Users/nathan/checkout/nathanfox/instar/poc/real-world-trial/results/fsharpx/20261208-070517
+results: /work/instar/poc/real-world-trial/results/fsharpx/20261208-070517

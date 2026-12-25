@@ -13,9 +13,9 @@ Version: 5.2.0
 
 [11:14:20 INF] Analysis starting.
 [11:14:20 INF] Analyzing 1 test project(s).
-[11:14:21 WRN] Failed to identify target frameworks for project /Users/nathan/checkout/nathanfox/instar/bench/EdgeCasesCSharp/tests/EdgeCases.Tests.MSTest/EdgeCases.Tests.MSTest.csproj. Assuming selected framework (net10.0) is present.
-[11:14:21 WRN] Failed to identify target frameworks for project /Users/nathan/checkout/nathanfox/instar/bench/EdgeCasesCSharp/src/EdgeCases.Core/EdgeCases.Core.csproj. Assuming selected framework (net10.0) is present.
-[11:14:21 INF] Could not find an assembly reference to a mutable assembly for project /Users/nathan/checkout/nathanfox/instar/bench/EdgeCasesCSharp/tests/EdgeCases.Tests.MSTest/EdgeCases.Tests.MSTest.csproj. Will look into project references.
+[11:14:21 WRN] Failed to identify target frameworks for project /work/instar/bench/EdgeCasesCSharp/tests/EdgeCases.Tests.MSTest/EdgeCases.Tests.MSTest.csproj. Assuming selected framework (net10.0) is present.
+[11:14:21 WRN] Failed to identify target frameworks for project /work/instar/bench/EdgeCasesCSharp/src/EdgeCases.Core/EdgeCases.Core.csproj. Assuming selected framework (net10.0) is present.
+[11:14:21 INF] Could not find an assembly reference to a mutable assembly for project /work/instar/bench/EdgeCasesCSharp/tests/EdgeCases.Tests.MSTest/EdgeCases.Tests.MSTest.csproj. Will look into project references.
 [11:14:21 WRN] No project found, check settings and ensure project file is not corrupted.
 Use --diag option to have the simulated build logs.
 [11:14:21 INF] Analysis complete.

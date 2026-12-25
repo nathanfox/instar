@@ -1,4 +1,4 @@
-== fsharplint  run 20261208-123533  repo /Users/nathan/checkout/fsprojects/FSharpLint @ 411401e7
+== fsharplint  run 20261208-123533  repo /work/fsprojects/FSharpLint @ 411401e7
 patch: already applied
  Directory.Packages.props                           |   4 +-
  global.json                                        |   2 +-
@@ -174,4 +174,4 @@ sites: string                                                709
 skipped: no typed operator fact (shadowed operator or not an operator call) 17
 ```
 
-results: /Users/nathan/checkout/nathanfox/instar/poc/real-world-trial/results/fsharplint/20261208-123533
+results: /work/instar/poc/real-world-trial/results/fsharplint/20261208-123533

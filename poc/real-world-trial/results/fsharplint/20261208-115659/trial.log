@@ -1,4 +1,4 @@
-== fsharplint  run 20261208-115659  repo /Users/nathan/checkout/fsprojects/FSharpLint @ 411401e7
+== fsharplint  run 20261208-115659  repo /work/fsprojects/FSharpLint @ 411401e7
 patch: already applied
  Directory.Packages.props                           |   4 +-
  global.json                                        |   2 +-

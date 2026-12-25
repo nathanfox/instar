@@ -1,4 +1,4 @@
-== fsharpx  run 20261208-064947  repo /Users/nathan/checkout/fsprojects/FSharpx.Collections @ 679bf64
+== fsharpx  run 20261208-064947  repo /work/fsprojects/FSharpx.Collections @ 679bf64
 patch: already applied
  .config/dotnet-tools.json                          |   2 +-
  global.json                                        |   4 +-

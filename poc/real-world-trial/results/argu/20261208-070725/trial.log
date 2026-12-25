@@ -1,4 +1,4 @@
-== argu  run 20261208-070725  repo /Users/nathan/checkout/fsprojects/Argu @ 8dcad5b
+== argu  run 20261208-070725  repo /work/fsprojects/Argu @ 8dcad5b
 plain build: 3.4 s
 generate: 2.7 s; generated 559 mutants at 525 sites in 2680 ms
 loaded 1 project configurations in 403 ms
@@ -82,4 +82,4 @@ skipped: no typed operator fact (shadowed operator or not an operator call) 25
 typed: union case not confirmed (skipped)                    6
 ```
 
-results: /Users/nathan/checkout/nathanfox/instar/poc/real-world-trial/results/argu/20261208-070725
+results: /work/instar/poc/real-world-trial/results/argu/20261208-070725

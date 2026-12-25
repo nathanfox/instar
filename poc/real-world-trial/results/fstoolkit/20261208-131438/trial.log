@@ -1,4 +1,4 @@
-== fstoolkit  run 20261208-131438  repo /Users/nathan/checkout/demystifyfp/FsToolkit.ErrorHandling @ 05df7b8
+== fstoolkit  run 20261208-131438  repo /work/demystifyfp/FsToolkit.ErrorHandling @ 05df7b8
 patch: already applied
  Directory.Packages.props                                              | 2 +-
  global.json                                                           | 2 +-
@@ -109,4 +109,4 @@ skipped: no typed operator fact (shadowed operator or not an operator call) 26
 skipped: node inside resumable code                          6503
 ```
 
-results: /Users/nathan/checkout/nathanfox/instar/poc/real-world-trial/results/fstoolkit/20261208-131438
+results: /work/instar/poc/real-world-trial/results/fstoolkit/20261208-131438

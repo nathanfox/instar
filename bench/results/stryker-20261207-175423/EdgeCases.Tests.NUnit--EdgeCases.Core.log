@@ -13,14 +13,14 @@ Version: 5.2.0
 
 [17:54:35 INF] Analysis starting.
 [17:54:35 INF] Analyzing 1 test project(s).
-[17:54:35 WRN] Failed to identify target frameworks for project /Users/nathan/checkout/nathanfox/instar/bench/EdgeCasesCSharp/tests/EdgeCases.Tests.NUnit/EdgeCases.Tests.NUnit.csproj. Assuming selected framework (net10.0) is present.
-[17:54:36 WRN] Failed to identify target frameworks for project /Users/nathan/checkout/nathanfox/instar/bench/EdgeCasesCSharp/src/EdgeCases.Core/EdgeCases.Core.csproj. Assuming selected framework (net10.0) is present.
-[17:54:36 INF] Found project /Users/nathan/checkout/nathanfox/instar/bench/EdgeCasesCSharp/src/EdgeCases.Core/EdgeCases.Core.csproj to mutate.
+[17:54:35 WRN] Failed to identify target frameworks for project /work/instar/bench/EdgeCasesCSharp/tests/EdgeCases.Tests.NUnit/EdgeCases.Tests.NUnit.csproj. Assuming selected framework (net10.0) is present.
+[17:54:36 WRN] Failed to identify target frameworks for project /work/instar/bench/EdgeCasesCSharp/src/EdgeCases.Core/EdgeCases.Core.csproj. Assuming selected framework (net10.0) is present.
+[17:54:36 INF] Found project /work/instar/bench/EdgeCasesCSharp/src/EdgeCases.Core/EdgeCases.Core.csproj to mutate.
 [17:54:36 INF] Analysis complete.
-[17:54:36 INF] Building test project /Users/nathan/checkout/nathanfox/instar/bench/EdgeCasesCSharp/tests/EdgeCases.Tests.NUnit/EdgeCases.Tests.NUnit.csproj (1/1)
-[17:54:36 INF] Building project EdgeCases.Tests.NUnit.csproj using dotnet build EdgeCases.Tests.NUnit.csproj -c Debug --property:Platform=AnyCPU (directory /Users/nathan/checkout/nathanfox/instar/bench/EdgeCasesCSharp/tests/EdgeCases.Tests.NUnit.)
+[17:54:36 INF] Building test project /work/instar/bench/EdgeCasesCSharp/tests/EdgeCases.Tests.NUnit/EdgeCases.Tests.NUnit.csproj (1/1)
+[17:54:36 INF] Building project EdgeCases.Tests.NUnit.csproj using dotnet build EdgeCases.Tests.NUnit.csproj -c Debug --property:Platform=AnyCPU (directory /work/instar/bench/EdgeCasesCSharp/tests/EdgeCases.Tests.NUnit.)
 [17:54:37 WRN] The Microsoft Test Platform testrunner is currently in preview. Results should be verified since this feature is still being tested.
-[17:54:37 INF] Number of tests found: 38 for project /Users/nathan/checkout/nathanfox/instar/bench/EdgeCasesCSharp/src/EdgeCases.Core/EdgeCases.Core.csproj. Initial test run started.
+[17:54:37 INF] Number of tests found: 38 for project /work/instar/bench/EdgeCasesCSharp/src/EdgeCases.Core/EdgeCases.Core.csproj. Initial test run started.
 [17:54:38 INF] 258 mutants created
 [17:54:38 INF] Capture mutant coverage using 'CoverageBasedTest' mode.
 [17:54:38 INF] Starting per-test coverage capture for MTP runner
@@ -40,11 +40,11 @@ Timeout:   5
 Errors:   7
 
 Your json report has been generated at:
-file:///Users/nathan/checkout/nathanfox/instar/bench/results/stryker-20261207-17
+file:///work/instar/bench/results/stryker-20261207-17
 5423/EdgeCases.Tests.NUnit--EdgeCases.Core/reports/mutation-report.json
 
 Your html report has been generated at:
-file:///Users/nathan/checkout/nathanfox/instar/bench/results/stryker-20261207-17
+file:///work/instar/bench/results/stryker-20261207-17
 5423/EdgeCases.Tests.NUnit--EdgeCases.Core/reports/mutation-report.html
 You can open it in your browser of choice.
 [17:55:01 INF] Time Elapsed 00:00:26.7764431
