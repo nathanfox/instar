@@ -309,20 +309,22 @@ The history scan, 2026-12-25 (D1, reviewed at high as D7 sets). It covered every
   history (`git log -p main`: each commit's author and committer, message, added lines and file names). Its checks:
   - home and temp folders, and Windows user folders;
   - GitHub, NuGet, Anthropic, OpenAI, AWS, Google and Slack tokens; private and SSH keys; JWTs and bearer tokens;
-    assigned passwords, secrets and keys; connection strings and SAS signatures; long opaque tokens;
+    assigned passwords, secrets and keys; connection strings and SAS signatures; long opaque tokens, and hex and
+    base32 keys;
   - GUIDs, and Azure subscription, tenant and resource details;
   - IPv4 and IPv6 addresses, host names, emails and @handles;
   - private wording, and extra terms from a file kept outside the repository.
 
   For each check it lists the tree's matches, the commits carrying matches (even where the tree no longer has them),
-  and the texts found only in the history. It also lists every absolute path's root, URL host and GitHub repository.
+  and the texts found only in the history. It also lists the commits' time zones, and every absolute path's root, URL
+  host and GitHub repository.
 - **By hand:**
   - those lists, and every check's matches, read through;
   - the VM scripts, the CI workflows and the `.env` files;
   - the recorded Claude CLI stream (`tests/Instar.Ai.Tests/fixtures/stream-json-2.1.319.jsonl`);
   - every commit's subject, and the first-person sentences in the docs and messages.
-- **Coverage:** no binary file was ever committed and `main` has no merges, so the diffs hold every byte that goes
-  public.
+- **Coverage:** no binary file was ever committed and `main` has no merges, so the diffs, with each commit's
+  identities, times and message, hold every byte that goes public.
 - **Not used:** no secret scanner (gitleaks and trufflehog need the owner's go-ahead to install), and no model call.
   Nothing was sent anywhere.
 
@@ -360,6 +362,8 @@ Rewriting them would change every later commit's hash, which D1 keeps.
   prices are public.
 - **Addresses and hosts:** no IP address (the matches are four-part versions and a Windows capability's version) and
   no host name. The VMs' addresses were never recorded.
+- **Hex strings:** SHA-256 digests (of the evaluation sets' reports and the vendored bundle), Stryker.NET's ids, and
+  a public gist's id.
 - **GUIDs:** Stryker.NET's test ids in its report fixtures, the solution format's project-type GUID, and the recorded
   stream's session and message ids.
 - **The recorded Claude CLI stream** (58dde53): one `claude -p` call, its paths already `/work/...`. It lists the
@@ -380,9 +384,11 @@ Rewriting them would change every later commit's hash, which D1 keeps.
 3. **The Windows VM's licence:** its script and docs say it runs under a Visual Studio subscription's dev/test benefit
    (from d211c88). They don't identify the subscription.
 4. **The identity:** confirm that the commits' name and email are the ones meant to be public (D1 A).
-5. **Terms only the owner knows:** run `scripts/history-scan.sh --terms <file> main`, with any names to look for in a
+5. **The commits' times:** every author and committer time carries the time zone `-0500`, and together the times
+   show when the work was done. They're published with the commits; changing them would rewrite the history.
+6. **Terms only the owner knows:** run `scripts/history-scan.sh --terms <file> main`, with any names to look for in a
    file kept outside the repository.
-6. **A second opinion,** if wanted: gitleaks or trufflehog, installed with the owner's go-ahead.
+7. **A second opinion,** if wanted: gitleaks or trufflehog, installed with the owner's go-ahead.
 
 **For T2:** before the push, `scripts/history-scan.sh <T1's last commit>..main` scans whatever came after T1. It
 lists every absolute path's root, URL host and GitHub repository to read through, as T1 did. The rest of T1's reading

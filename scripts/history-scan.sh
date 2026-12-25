@@ -2,7 +2,8 @@
 # Scans what going public would publish (M5 T1): every file in a revision's tree, and every commit's identities,
 # message, diff and file names in a range, for machine paths, secrets and tokens, cloud account details, addresses and
 # hosts, emails and handles, and private wording. It finds candidates; a person classifies them. It also lists, to read
-# through, every absolute path's root, URL host and GitHub repository named. For each check it prints:
+# through, the commits' time zones and every absolute path's root, URL host and GitHub repository named. For each check
+# it prints:
 #   - the tree's matches, as "tree <file>:<line>";
 #   - the commits that carry matches, as "<commit> <file>: <n> lines", whether or not the tree still has the text (a fix
 #     in a new commit leaves the old commits as they are), the file "(message)" being the commit's message;
@@ -26,7 +27,7 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --terms) terms=${2:?--terms needs a file}; shift 2 ;;
     --out) out=${2:?--out needs a folder}; shift 2 ;;
-    -h|--help) sed -n '2,17p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,18p' "$0"; exit 0 ;;
     -*) echo "unknown option: $1" >&2; exit 2 ;;
     *) range=$1; shift ;;
   esac
@@ -87,6 +88,11 @@ git -c log.showRoot=true -c core.quotePath=false log --numstat --no-renames --no
 echo
 echo "== binary files, not scanned: $(wc -l <"$out/binary" | tr -d ' ')"
 head -n 60 "$out/binary"
+
+# Each commit's author and committer times are published with their time zones.
+echo
+echo "== the commits' time zones (author and committer)"
+git log --format='%ad%n%cd' --date=format:'%z' "$range" | sort | uniq -c
 
 # matching <grep flags> <regex> <file>: the numbers of the lines whose text matches. grep's status 2 (a pattern it
 # can't read) stops the scan, so it can't pass for "nothing found".
@@ -156,6 +162,9 @@ check "Anthropic, OpenAI and cloud keys" -E '(sk-ant-[A-Za-z0-9_-]{10,}|sk-[A-Za
 check "private keys and SSH keys" -E '(-----BEGIN [A-Z ]*PRIVATE KEY|ssh-(rsa|ed25519|dss) AAAA|ecdsa-sha2-[a-z0-9]+ AAAA)'
 check "JWTs and bearer tokens" -E '(eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}|[Bb]earer +[A-Za-z0-9._~+/-]{16,})'
 check "assigned secrets" -iE '(password|passwd|pwd|secret|api[_-]?key|access[_-]?key|token|credential)[A-Za-z_]*["'"'"']?[[:space:]]*[:=][[:space:]]*["'"'"']?[^[:space:]"'"'"']{8,}'
+# Keys in one case, which the opaque tokens below leave out: hex of 32, 40 or 64 digits in either case (40 is also a
+# full commit hash, listed for reading through) and base32 of 52 (Azure DevOps' tokens).
+check "hex and base32 keys" -E '(^|[^A-Za-z0-9])([a-z2-7]{52}|[0-9a-fA-F]{32}|[0-9a-fA-F]{40}|[0-9a-fA-F]{64})([^A-Za-z0-9]|$)'
 check "connection strings and SAS" -iE '(AccountKey=|SharedAccessSignature|DefaultEndpointsProtocol=|[?&]sig=[A-Za-z0-9%]{10,}|(Server|Data Source)=[^;]+;|mongodb(\+srv)?://|postgres(ql)?://[^ ]*@)'
 
 # Long opaque tokens, as a key or token is: 40 or more characters of the base64 or URL-safe alphabet (and ~), with
@@ -203,8 +212,10 @@ summary() {
 }
 
 # Every absolute path's first two parts, but for the neutral roots and the system's own folders.
-summary "absolute path roots" '(^|[^A-Za-z0-9._/-])/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+' \
-  '^/(work|bench|tmp|usr|dev|etc|bin|proc|opt/homebrew|home/runner|Users/runner)/' 's#^[^/]*##'
+# A root after slashes counts too (file:///Volumes/..., //server/share), and after a colon (host:/path, PATH lists),
+# but not a URL's host after "://".
+summary "absolute path roots" '((^|[^A-Za-z0-9._/:-]|file:)/+|:/)[A-Za-z0-9._-]+/[A-Za-z0-9._-]+' \
+  '^/(work|bench|tmp|usr|dev|etc|bin|proc|opt/homebrew|home/runner|Users/runner)/' 's#^[^/]*/+#/#'
 # Every URL's host, and every GitHub repository named.
 summary "URL hosts" 'https?://[A-Za-z0-9.-]+(:[0-9]+)?' '^$' 's#^https?://##'
 summary "GitHub repositories" 'github\.com/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+' '^$' 's#^github\.com/##; s#\.git$##'
