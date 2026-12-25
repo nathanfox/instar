@@ -96,6 +96,19 @@ it, didn't admit the connection, so the setup now makes its own rule (c004bd6, 5
   file committed with LF, so git sees every line changed. Most likely the test's doing, not Instar's; to confirm by
   keeping the file's line endings.
 
+**Fixed, the same day (ce5b0a7), all six in the tests:**
+
+- The ranking ran on Windows: the console test's exit code was 0. Its check failed on the text, as did the other four
+  ranking tests'. They expected the fixtures' POSIX paths (`/work/tiny/...`) as written, and Windows takes
+  `/work/tiny` as rooted but not fully qualified, so `Path.GetFullPath` gives it the current drive. The tests now
+  expect the path as the system makes it (`RankTests.shownFull`), and `ranking.json`'s report path with `/`.
+- The benchmark test now inserts its comment in place, keeping the file's LF line ends.
+- **Checked on Windows 11 by a second session** (`tests` only, about 25 minutes of VM, about $0.30): 888 tests, 861
+  passed, none failed, 27 skipped (the POSIX-only tests).
+- **Left for M5:** a report made on another system (Linux CI's `/work/...`), ranked on Windows, has its files named
+  with an invented drive (`C:/work/...`), a place that doesn't exist on that machine. That's cosmetic, as those files
+  aren't on the machine anyway; whether to show such paths as the report gives them is T4's call.
+
 **Smaller things seen:**
 
 - MinVer warns in every project and builds `0.0.0-alpha`, as the session's copy of the repository has no `.git`.
