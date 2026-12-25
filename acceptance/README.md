@@ -171,10 +171,13 @@ the session's log, and `machine.txt` with the VM's processor, memory and SDKs. T
 options and exit codes. Argu's first VM run (M2 T1) passed status for status in 8.4 min, against 5.0 on the laptop.
 
 **On Windows** (M5 D2), `scripts/vm-run-windows.sh` does the same on a Windows VM, with its session in
-`scripts/vm-session-windows.ps1`. The VM is Windows 11 Enterprise by default, as developers use. It's deployed with
-`--license-type Windows_Client`, which needs an eligible Windows licence (a Visual Studio subscription's dev/test
-rights), and bills at the Linux rate. `--windows-server` gives Windows Server 2025 Datacenter instead, its licence
-included at about twice the rate.
+`scripts/vm-session-windows.ps1`. The VM is Windows 11 Enterprise by default, as developers use, under a Visual Studio
+subscription's dev/test benefit: Microsoft allows Windows client images in Azure for development and testing to
+active Visual Studio subscribers, on the Visual Studio and Dev/Test offers. The plan checks the subscription's quota:
+a Visual Studio subscriber's credit offer (`MSDN_*`) or Pay-As-You-Go Dev/Test (`MSDNDevTest_*`). Other offers,
+Enterprise Dev/Test among them, aren't recognised, so they need `--windows-server`. It isn't deployed with `--license-type Windows_Client`, which claims Multitenant
+Hosting Rights (Windows E3/E5 or VDA licences, for production). `--windows-server` gives Windows Server 2025
+Datacenter instead, its licence included at about twice the rate.
 
 The session installs the SDKs, Git for Windows and the tool. Git for Windows' bash runs repo.json's prepare commands
 and the benchmark. It's named by full path in `INSTAR_ACCEPTANCE_BASH`, which `run.fsx` uses for them, as a bare `bash` can

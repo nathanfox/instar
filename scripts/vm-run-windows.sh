@@ -27,9 +27,14 @@
 #   --out             where the results go (default .vm-runs/windows-<time>/ in this repository, which git ignores)
 #   --yes             don't ask before creating (or, with --cleanup, before deleting)
 #   --plan            check and show what would be created, and create nothing
-#   --windows-server  Windows Server 2025 Datacenter, its licence in the price, in place of Windows 11 Enterprise,
-#                     which is deployed with --license-type Windows_Client: that needs an eligible Windows licence, such
-#                     as a Visual Studio subscription's dev/test rights
+#   --windows-server  Windows Server 2025 Datacenter, its licence in the price, in place of Windows 11 Enterprise.
+#                     Windows 11 runs under a Visual Studio subscription's dev/test benefit: Microsoft allows Windows
+#                     client images in Azure for development and testing to active Visual Studio subscribers, on the
+#                     Visual Studio and Dev/Test offers ("Windows client in Azure for dev/test scenarios"). The plan
+#                     checks the subscription's quota: a Visual Studio subscriber's credit offer (MSDN_*) or
+#                     Pay-As-You-Go Dev/Test (MSDNDevTest_*); others, Enterprise Dev/Test among them, need
+#                     --windows-server. Not --license-type Windows_Client, which claims
+#                     Multitenant Hosting Rights (Windows E3/E5 or VDA licences, for production).
 #   --interactive     no runs: install the tools, open RDP and SSH from this machine, print how to connect, and wait
 #                     until Enter or the expected hours are up; then delete everything
 #   --cleanup         delete resource groups that earlier sessions left behind (only groups this script tags)
@@ -38,8 +43,8 @@
 #
 # Environment: INSTAR_VM_LOCATION (default eastus2), INSTAR_VM_SIZE (default Standard_D16as_v6), INSTAR_VM_PRICE
 # (the size's pay-as-you-go price per hour in US dollars, for the cost shown; default East US 2's retail price checked
-# on 2026-12-24: 0.726 for Windows 11 with an eligible licence, the Linux rate, and 1.462 for Windows Server with its
-# licence), INSTAR_VM_SDKS (default "10.0.405 11.0.101").
+# on 2026-12-24: 0.726, the Linux rate, for Windows 11, and 1.462 for Windows Server with its licence; a dev/test
+# offer may bill Windows Server at the Linux rate too), INSTAR_VM_SDKS (default "10.0.405 11.0.101").
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -96,13 +101,11 @@ if [ "$server" = 1 ]; then
   image_publisher=MicrosoftWindowsServer image_offer=WindowsServer image_sku=2025-datacenter-g2
   os_name="Windows Server 2025 Datacenter"
   licence="the Windows Server licence, included in the price"
-  license_args=()
   price="${INSTAR_VM_PRICE:-1.462}"
 else
   image_publisher=MicrosoftWindowsDesktop image_offer=windows-11 image_sku=win11-25h2-ent
   os_name="Windows 11 Enterprise 25H2"
-  licence="--license-type Windows_Client: needs an eligible Windows licence (such as a Visual Studio subscription's dev/test rights)"
-  license_args=(--license-type Windows_Client)
+  licence="a Visual Studio subscription's dev/test benefit: for development and testing only, by an active subscriber"
   price="${INSTAR_VM_PRICE:-0.726}"
 fi
 
@@ -162,9 +165,24 @@ delete_group() {
 for tool in az ssh scp ssh-keygen curl tar dotnet git awk openssl; do
   command -v "$tool" > /dev/null || fail "$tool is not installed"
 done
+# The packing needs the SDK global.json selects: found before anything is asked or created. Not for --cleanup, which
+# must always be able to delete a session left behind.
+[ "$cleanup" = 1 ] || (cd "$root" && dotnet --version > /dev/null 2>&1) ||
+  fail "dotnet ($(command -v dotnet)) can't find the SDK $root/global.json selects: $(cd "$root" && dotnet --version 2>&1 | grep -m1 'Requested SDK' || true)"
 az account show -o none 2> /dev/null || fail "the Azure CLI isn't signed in: run az login"
 subscription="$(az account show --query name -o tsv)"
 leftover="$(az group list --tag "purpose=$tag" --query '[].name' -o tsv)"
+# Windows 11 only where the dev/test benefit applies: a Visual Studio subscriber's credit offer (quota MSDN_*) or
+# Pay-As-You-Go Dev/Test (MSDNDevTest_*). Other offers, Enterprise Dev/Test among them, aren't recognised here.
+quota_id=""
+if [ "$cleanup" = 0 ] && [ "$server" = 0 ]; then
+  quota_id="$(az rest --method get --url "https://management.azure.com/subscriptions/$(az account show --query id -o tsv)?api-version=2022-12-01" \
+    --query subscriptionPolicies.quotaId -o tsv)"
+  case "$quota_id" in
+    MSDN_* | MSDNDevTest_*) licence="$licence (subscription quota $quota_id)" ;;
+    *) fail "subscription '$subscription' (quota ${quota_id:-unknown}) isn't a Visual Studio dev/test offer, which Windows 11 needs here: pass --windows-server" ;;
+  esac
+fi
 
 if [ "$cleanup" = 1 ]; then
   if [ -z "$leftover" ]; then echo "No session groups in subscription '$subscription'."; finished=1; status=0; exit 0; fi
@@ -304,7 +322,7 @@ az group create --name "$group" --location "$location" --tags "purpose=$tag" "cr
 say "creating VM $vm ($size, $os_name)"
 az vm create --resource-group "$group" --name "$vm" --location "$location" --image "$image" --size "$size" \
   --security-type TrustedLaunch --enable-secure-boot true --enable-vtpm true --disk-controller-type NVMe \
-  --admin-username "$user" --admin-password @"$work/password" ${license_args[@]+"${license_args[@]}"} \
+  --admin-username "$user" --admin-password @"$work/password" \
   --public-ip-sku Standard --nsg "$vm-nsg" --nsg-rule NONE --tags "purpose=$tag" --only-show-errors -o none
 az network nsg rule create --resource-group "$group" --nsg-name "$vm-nsg" --name ssh-from-here --priority 1000 \
   --direction Inbound --access Allow --protocol Tcp --source-address-prefixes "$my_ip/32" \

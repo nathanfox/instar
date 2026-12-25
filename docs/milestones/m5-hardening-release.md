@@ -100,8 +100,8 @@ never in git, so they aren't affected.
 | C. Argu and FsToolkit on three systems; the long two on Linux only | Least to build | FSharpLint's NUnit and FSharpx's Paket never run on Windows or macOS |
 
 *Since proposed (2026-12-24):* `scripts/vm-run-windows.sh` is written, the Windows VM script B needed. It defaults to
-Windows 11 Enterprise, as developers use, at the Linux rate under an eligible licence ($0.726 an hour on
-`Standard_D16as_v6`), with Windows Server 2025 as an option ($1.462). It also runs the full `dotnet test` and the
+Windows 11 Enterprise, as developers use, at the Linux rate under a Visual Studio subscription's dev/test benefit
+($0.726 an hour on `Standard_D16as_v6`), with Windows Server 2025 as an option ($1.462). It also runs the full `dotnet test` and the
 benchmark there, so it serves T3 as well as D2. With it, B's Windows half costs at least about 4 hours of VM for the two
 long repositories (their Linux times; Windows, with Defender on, may be slower), about $3 or more with Windows 11. macOS would still be the laptop's 4 hours. No session has run yet.
 
