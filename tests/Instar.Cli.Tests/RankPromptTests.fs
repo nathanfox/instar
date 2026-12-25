@@ -324,7 +324,14 @@ let ``C# excerpts come from the report's test files, at each test's location, na
         p.Text
     )
 
-    Assert.Equal<string list>([ "/work/repo/src/Lib/Lib.cs"; "/work/repo/tests/Lib.Tests/LibTests.cs" ], p.Files)
+    // Full paths, as this system makes them (on Windows, with the current drive).
+    Assert.Equal<string list>(
+        [
+            Path.GetFullPath "/work/repo/src/Lib/Lib.cs"
+            Path.GetFullPath "/work/repo/tests/Lib.Tests/LibTests.cs"
+        ],
+        p.Files
+    )
 
 [<Fact>]
 let ``test excerpts stop at 16 KB, in test order, and say they were cut`` () =
@@ -359,7 +366,7 @@ let ``a C# test file in ai.exclude is left out`` () =
         p.Text
     )
 
-    Assert.Equal<string list>([ "/work/repo/src/Lib/Lib.cs" ], p.Files)
+    Assert.Equal<string list>([ Path.GetFullPath "/work/repo/src/Lib/Lib.cs" ], p.Files)
 
 [<Fact>]
 let ``files are named from the repository's root first, never by a path holding the user's home`` () =
@@ -423,7 +430,11 @@ let ``the Stryker.NET fixtures' prompts name the C# files from the benchmark's r
 
     Assert.StartsWith("Source file `src/EdgeCases.Core/Async.cs` (with line numbers):", async.Text)
     Assert.Contains("--- tests/EdgeCases.Tests.NUnit/AsyncTests.cs (excerpt)", async.Text)
-    Assert.Contains("/work/instar/bench/EdgeCasesCSharp/tests/EdgeCases.Tests.NUnit/AsyncTests.cs", async.Files)
+
+    Assert.Contains(
+        Path.GetFullPath "/work/instar/bench/EdgeCasesCSharp/tests/EdgeCases.Tests.NUnit/AsyncTests.cs",
+        async.Files
+    )
     // No prompt names a file by a full path.
     for s in all do
         let p = build (fun _ -> true) s |> ok

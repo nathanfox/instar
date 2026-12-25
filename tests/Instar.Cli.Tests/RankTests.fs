@@ -16,6 +16,11 @@ open Instar.Cli
 let tinyReport =
     Path.Combine(AppContext.BaseDirectory, "fixtures", "tiny-report.json")
 
+/// A fixture's POSIX path as this system makes it full and the output shows it, with `/`: unchanged on Linux and
+/// macOS; on Windows, `/work/tiny` is rooted but not fully qualified, so it gets the current drive (`C:/work/tiny`).
+let shownFull (path: string) =
+    Path.GetFullPath(path).Replace('\\', '/')
+
 /// Stryker.NET 5.2.0's seven reports of the C# benchmark (M4 T2's fixtures): 21 survivors combined.
 let strykerReports =
     Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "fixtures", "stryker", "5.2.0"), "*.json")

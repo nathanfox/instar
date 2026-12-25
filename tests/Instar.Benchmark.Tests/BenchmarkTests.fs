@@ -473,7 +473,11 @@ let ``instar run mutates the code changed since main, and nothing when nothing c
     let stock = Path.Combine(root, "src", "Inventory", "Stock.fs")
     let lines = File.ReadAllLines stock
     let restock = Array.findIndex (fun (l: string) -> l.StartsWith "let restock") lines
-    File.WriteAllLines(stock, Array.updateAt restock (lines[restock] + " // changed") lines)
+    // That line only, keeping the file's own line ends: WriteAllLines would write the system's (CRLF on Windows), and
+    // git would then see every line changed.
+    let text = File.ReadAllText stock
+    let at = text.IndexOf lines[restock]
+    File.WriteAllText(stock, text.Insert(at + lines[restock].Length, " // changed"))
 
     let code, console = run [| "run" |]
     Assert.True((code = Instar.Cli.ExitCode.Success), console)

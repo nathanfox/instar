@@ -127,16 +127,17 @@ let ``the console gives each survivor's place, change, verdict, confidence and d
 
     let o = instar { scene with Reply = reply } [ "rank"; tinyReport; "--consent" ]
     Assert.Equal(ExitCode.Success, o.Code)
+    let library = shownFull "/work/tiny/src/Tiny/Library.fs"
 
     let expected =
         String.concat
             "\n"
             [
                 "Likely real gaps (1), the most likely first:"
-                "    1. /work/tiny/src/Tiny/Library.fs:7 Comparison: `>` -> `>=`: not_equivalent 0.60"
+                $"    1. {library}:7 Comparison: `>` -> `>=`: not_equivalent 0.60"
                 "       input: input for not_equivalent"
                 "Likely equivalent (1), the least sure first:"
-                "    2. /work/tiny/src/Tiny/Library.fs:6 Comparison: `<` -> `<=`: equivalent 0.70"
+                $"    2. {library}:6 Comparison: `<` -> `<=`: equivalent 0.70"
                 "       input: input for equivalent"
             ]
 
@@ -535,8 +536,9 @@ let ``ranking.json records each verdict with its survivor, model, prompt and cos
         Assert.Equal(JsonValueKind.Null, r.GetProperty("stopped").ValueKind)
 
         let first = items r "order" |> List.head
-        Assert.Equal(tinyReport, text first "report")
-        Assert.Equal("/work/tiny/src/Tiny/Library.fs", text first "file")
+        // Paths as the output gives them: with `/` (D5).
+        Assert.Equal(tinyReport.Replace('\\', '/'), text first "report")
+        Assert.Equal(shownFull "/work/tiny/src/Tiny/Library.fs", text first "file")
         Assert.Equal("2", text first "mutant")
         Assert.Equal("Comparison", text first "mutator")
         Assert.Equal("<", text first "original")
