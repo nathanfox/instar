@@ -1,7 +1,8 @@
 # M5: Hardening and release
 
 - **Date:** 2026-12-23
-- **Status:** proposed 2026-12-23; decisions D1–D7, the exit criteria and the review levels are the owner's to settle
+- **Status:** proposed 2026-12-23; D1 settled 2026-12-25 (a fresh public repository with `main`'s history); D2–D7,
+  the exit criteria and the review levels are the owner's to settle
 - **Parent:** [product plan §5](../product-plan.md#5-milestones), milestone M5 (size M): "Acceptance suite green on
   all three OSes; docs; `instar doctor`; v0.1 published"; §2 (what v0.1 is), §6.4 (framework compatibility and
   `doctor`), §10 (risks) and §11 (the name check)
@@ -147,11 +148,27 @@ M0's rule stands: a fresh repository, not this one made public. What's open is w
 | Option | For | Against |
 |---|---|---|
 | **A. A fresh public repository before the release's CI, with `main`'s history pushed as it is: only commits reachable from `main`, so no orphaned objects. First a scan of every file and commit for machine paths, secrets and personal details (T1), and a check by the owner that the commits' author and sign-off details are the ones meant to be public. CI then runs there, free, on all three systems; the package is published only after it's green** (recommended) | Three-system CI and acceptance cost no minutes; the milestone documents' commit hashes keep working; the DCO sign-offs stay with their commits | The work is visible before the release; the history must be scanned first |
-| B. As A, but one squashed initial commit | Nothing of the history to scan | The documents' commit references (hundreds) break; the sign-offs are lost |
+| B. As A, but one squashed initial commit | Nothing of the history to scan | The documents' commit references (about 70 in `docs/`, and 11 in commit messages) break; the sign-offs are lost |
 | C. Release from the private repository, public after | Nothing visible before v0.1 | Three-system CI on private minutes (about 2,000 a month; Windows counts twice, macOS ten times); the long acceptance runs can't use Actions at all |
 
 The private repository stays as it is, as the record. The trial repositories' clones and the `.vm-runs/` reports are
 never in git, so they aren't affected.
+
+**Settled** (the owner, 2026-12-25): **A**, a fresh public repository with `main`'s history pushed as it is.
+
+- **The facts checked** (2026-12-25): 188 commits on `main`, about 1 MB packed, one author and one email
+  throughout. Besides `main`: three `dco-test/*` branches, their three closed test pull requests (#1–#3), 110 Actions
+  runs and no issues or tags. `main` was never force-pushed in this clone's reflog.
+- **Why fresh, though this repository is clean:** making it public would also publish what GitHub keeps beside the
+  branches. Some of that owners can't remove: the pull requests' pages and refs (`refs/pull/*`), which only GitHub
+  Support can delete, and any commits no branch reaches, which GitHub serves by hash and doesn't list. A fresh
+  repository holds exactly what is pushed, so T1's scan covers everything that goes public. Pushing `main` keeps every
+  commit's hash, so blame, bisect and the documents' citations keep working.
+- **The email** in every commit and sign-off may be published as it is (the owner's GitHub repositories use it), so no
+  history is rewritten.
+- **The name:** this repository is renamed (for example to `instar-private`) and kept private as the record, with its
+  CI history and test pull requests. The new public repository takes `instar`, so `github.com/nathanfox/instar` names
+  it.
 
 ### D2. What "acceptance green on three systems" means
 
@@ -299,7 +316,7 @@ ranking's tests use the fake CLI. VM sessions are the owner's to approve, with t
 
 | Task | Status | Notes |
 |---|---|---|
-| Decisions | | Proposed 2026-12-23 |
+| Decisions | D1 settled 2026-12-25 | Proposed 2026-12-23 (7938048). D1: the owner chose A, a fresh public repository with `main`'s history; the commits' email may be published as it is |
 | T1 | | |
 | T2 | | |
 | T3 | | |
