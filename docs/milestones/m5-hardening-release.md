@@ -415,7 +415,7 @@ by hand is for the files changed since: the VM scripts, CI and recorded output.
 | Task | Status | Notes |
 |---|---|---|
 | Decisions | D1–D7 settled 2026-12-25 | Proposed 2026-12-23 (7938048). D1: the owner chose A, a fresh public repository with `main`'s history; the commits' email may be published as it is (ca28ef3). D2–D7, the exit criteria and the review levels: every recommendation accepted the same day |
-| T1 | | |
+| T1 | Done 2026-12-25; the owner's go-ahead to publish pending | The scan, `scripts/history-scan.sh`, and the tree's fixes (52aaee0); the results and the scan's review fixes (2d86569, 42f9cdb). [T1's results](#t1s-results): no secret, token, key, account ID, address or host in the tree or any commit; 251 machine paths in 43 recorded logs now `/work/...`, still in ten old commits, left for the owner with six other items; no model calls |
 | T2 | | |
 | T3 | | |
 | T4 | | |
