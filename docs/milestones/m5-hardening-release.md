@@ -388,6 +388,7 @@ Rewriting them would change every later commit's hash, which D1 keeps.
 4. **The identity:** confirm that the commits' name and email are the ones meant to be public (D1 A).
 5. **The commits' times:** every author and committer time carries the time zone `-0500`, and together the times
    show when the work was done. They're published with the commits; changing them would rewrite the history.
+   **Settled** (the owner, 2026-12-25): published as they are.
 6. **Terms only the owner knows:** run `scripts/history-scan.sh --terms <file> main`, with any names to look for in a
    file kept outside the repository.
 7. **A second opinion,** if wanted: gitleaks or trufflehog, installed with the owner's go-ahead.
