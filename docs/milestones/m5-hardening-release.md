@@ -298,6 +298,96 @@ ranking's tests use the fake CLI. VM sessions are the owner's to approve, with t
 | M5 grows with every finding | D4's split between fixing and deferring with a reason; time boxes for the unexplained items |
 | CI minutes before going public | None needed: the work that needs CI comes after T2, when it's free |
 
+## T1's results
+
+The history scan, 2026-12-25 (D1, reviewed at high as D7 sets). It covered everything D1 pushes: `main` at a0776f0,
+190 commits and 696 files, and T1's own commits after it.
+
+**How:**
+
+- **`scripts/history-scan.sh`** (new, 52aaee0 and the review's fixes after it) searches the tree (`git grep`) and the
+  history (`git log -p main`: each commit's author and committer, message, added lines and file names). Its checks:
+  - home and temp folders, and Windows user folders;
+  - GitHub, NuGet, Anthropic, OpenAI, AWS, Google and Slack tokens; private and SSH keys; JWTs and bearer tokens;
+    assigned passwords, secrets and keys; connection strings and SAS signatures; long opaque tokens;
+  - GUIDs, and Azure subscription, tenant and resource details;
+  - IPv4 and IPv6 addresses, host names, emails and @handles;
+  - private wording, and extra terms from a file kept outside the repository.
+
+  For each check it lists the tree's matches, the commits carrying matches (even where the tree no longer has them),
+  and the texts found only in the history. It also lists every absolute path's root, URL host and GitHub repository.
+- **By hand:**
+  - those lists, and every check's matches, read through;
+  - the VM scripts, the CI workflows and the `.env` files;
+  - the recorded Claude CLI stream (`tests/Instar.Ai.Tests/fixtures/stream-json-2.1.319.jsonl`);
+  - every commit's subject, and the first-person sentences in the docs and messages.
+- **Coverage:** no binary file was ever committed and `main` has no merges, so the diffs hold every byte that goes
+  public.
+- **Not used:** no secret scanner (gitleaks and trufflehog need the owner's go-ahead to install), and no model call.
+  Nothing was sent anywhere.
+
+**Fixed in the tree** (52aaee0):
+
+- **Machine paths in recorded logs:** 251 lines in 43 logs named the laptop's checkout, as
+  `/Users/<account>/checkout/...`. They now give it as `/work/...`, as the fixtures do. These are the 28 Stryker.NET
+  logs under `bench/results/stryker-20261207-*` and the 15 `trial.log` files under `poc/real-world-trial/results/`,
+  and nothing reads them.
+  - The scripts that wrote them (`bench/run-stryker.sh`, `poc/real-world-trial/trial.sh`) would record such paths
+    again if rerun; the scan finds them.
+
+**Left in the history, for the owner to decide:** the same paths, in the commits that added the logs (252 lines, one
+changed later). They show the laptop's account name, the owner's first name, and the checkout layout, nothing else.
+Rewriting them would change every later commit's hash, which D1 keeps.
+
+| Commit | What it added | Lines |
+|---|---|---|
+| df6e8c2 | 21 Stryker.NET logs: `bench/results/stryker-20261207-111330-markers-v1`, `-111559-inline-fromlib-failed`, `-111725` | 162 |
+| c807fdf | 7 Stryker.NET logs: `bench/results/stryker-20261207-175423` | 60 |
+| 7ce25b7, 478cdd3, 34e6d19, a177a65, ae2563b, 10e107d, b6d9822, 534ac24 | 16 trial logs: `poc/real-world-trial/results/<repo>/20261208-*/trial.log`, 2 to 8 lines a commit | 30 |
+
+**Harmless, and why:**
+
+- **The identity:** one name and email, as author and committer, in all 190 commits, and in 162 sign-offs (the first
+  28 commits came before M0's DCO). D1 allows them to be published. The name is also in `LICENSE` and
+  `Directory.Build.props`.
+- **Secrets:** no token, key, password or connection string anywhere.
+  - The pattern matches are code (`CancellationToken`, token counts, Microsoft's `PublicKeyToken`) or the trial
+    repositories' own source, embedded in their reports.
+  - The VM scripts make an SSH key pair and, for Windows, a random password for each session. They admit only the
+    caller's IP address and record neither.
+- **Azure:** no subscription, tenant or resource ID. The scripts read the subscription at run time, name their
+  resource groups `rg-instar-longrun-<time>` and `rg-instar-windows-<time>`, and delete them. The region, sizes and
+  prices are public.
+- **Addresses and hosts:** no IP address (the matches are four-part versions and a Windows capability's version) and
+  no host name. The VMs' addresses were never recorded.
+- **GUIDs:** Stryker.NET's test ids in its report fixtures, the solution format's project-type GUID, and the recorded
+  stream's session and message ids.
+- **The recorded Claude CLI stream** (58dde53): one `claude -p` call, its paths already `/work/...`. It lists the
+  CLI's built-in plugins and stock skills, ids, and an encrypted thinking signature. It holds no account, organisation
+  or email (`apiKeySource: none`).
+- **Other emails and handles:** placeholders (`example.com`, `example.invalid`), Claude's co-author address,
+  third-party licence notices, and credits inside the trial repositories' own source (`@mausch`, `@forki`).
+- **`~/` and `/private/var` paths:** documented defaults, and code about macOS's links.
+- **URLs:** public projects and documentation only.
+
+**For the owner:**
+
+1. **The history's machine paths** above: leave them (recommended), or have the history rewritten, which D1 ruled out.
+2. **The research repository:** `fsharp-mutate-research` is private, but 7 lines in 5 files name it and link into it:
+   `bench/README.md`, `bench/EdgeCasesCSharp/README.md`, `docs/brainstorm.md`, `poc/warm-host/run-all.sh` and
+   `tools/compare/compare.fsx` (19 lines across the history). Public readers would see its name, some of its file
+   names, and dead links. Options: leave it, add a note that it's private, or publish it too (after its own scan).
+3. **The Windows VM's licence:** its script and docs say it runs under a Visual Studio subscription's dev/test benefit
+   (from d211c88). They don't identify the subscription.
+4. **The identity:** confirm that the commits' name and email are the ones meant to be public (D1 A).
+5. **Terms only the owner knows:** run `scripts/history-scan.sh --terms <file> main`, with any names to look for in a
+   file kept outside the repository.
+6. **A second opinion,** if wanted: gitleaks or trufflehog, installed with the owner's go-ahead.
+
+**For T2:** before the push, `scripts/history-scan.sh <T1's last commit>..main` scans whatever came after T1. It
+lists every absolute path's root, URL host and GitHub repository to read through, as T1 did. The rest of T1's reading
+by hand is for the files changed since: the VM scripts, CI and recorded output.
+
 ## Facts checked on 2026-12-23
 
 - **The tests and benchmark:** 888 tests pass (M4's close); `scripts/benchmark.sh` EdgeCases 91.75%, EdgeCasesPaket 3
