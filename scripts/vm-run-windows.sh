@@ -362,10 +362,12 @@ New-ItemProperty -Path 'HKLM:\SOFTWARE\OpenSSH' -Name DefaultShell -PropertyType
 \$keys = 'C:\ProgramData\ssh\administrators_authorized_keys'
 Set-Content -Path \$keys -Value '$(cat "$work/key.pub")' -Encoding ASCII
 icacls \$keys /inheritance:r /grant '*S-1-5-32-544:F' /grant '*S-1-5-18:F' | Out-Null
-if (-not (Get-NetFirewallRule -Name 'OpenSSH-Server-In-TCP' -ErrorAction SilentlyContinue)) {
-  New-NetFirewallRule -Name 'OpenSSH-Server-In-TCP' -DisplayName 'OpenSSH Server (sshd)' -Enabled True \`
-    -Direction Inbound -Protocol TCP -Action Allow -LocalPort 22 | Out-Null
-}
+# Port 22 from anywhere, on every network profile: the rule Windows 11 makes with the feature can be Private only, or
+# limited to the local subnet, and an Azure VM's network is Public. So it's made afresh. Azure's network rule already
+# limits port 22 to this machine's IP.
+Get-NetFirewallRule -Name 'OpenSSH-Server-In-TCP' -ErrorAction SilentlyContinue | Remove-NetFirewallRule
+New-NetFirewallRule -Name 'OpenSSH-Server-In-TCP' -DisplayName 'OpenSSH Server (sshd)' -Enabled True \`
+  -Profile Any -Direction Inbound -Protocol TCP -LocalPort 22 -RemoteAddress Any -Action Allow | Out-Null
 Restart-Service sshd
 New-Item -ItemType Directory -Force -Path 'C:\instar\src' | Out-Null
 'instar-setup-ok'
@@ -384,8 +386,24 @@ from_vm() { scp -q "${ssh_options[@]}" "$user@$host:$1" "$2"; }
 
 say "waiting for SSH"
 for attempt in $(seq 1 40); do
-  if remote 'exit 0' 2> /dev/null; then break; fi
-  [ "$attempt" -lt 40 ] || fail "no SSH after 10 minutes"
+  if remote 'exit 0' 2> "$work/ssh-error.txt"; then break; fi
+  if [ "$attempt" -eq 40 ]; then
+    echo "   the last attempt: $(tr '\n' ' ' < "$work/ssh-error.txt")" >&2
+    # What the VM itself says, through run-command, before the group is deleted.
+    cat > "$work/diagnose.ps1" << 'DIAGNOSE'
+Get-Service sshd | Format-List Name, Status, StartType
+Get-NetConnectionProfile | Format-List Name, NetworkCategory
+Get-NetFirewallRule -Name 'OpenSSH*' -ErrorAction SilentlyContinue | Format-List Name, Enabled, Profile, Action, Direction
+Get-NetTCPConnection -LocalPort 22 -State Listen -ErrorAction SilentlyContinue | Format-List LocalAddress, LocalPort
+Get-Content 'C:\ProgramData\ssh\administrators_authorized_keys' -ErrorAction SilentlyContinue | ForEach-Object { $_.Substring(0, [Math]::Min(40, $_.Length)) + '...' }
+icacls 'C:\ProgramData\ssh\administrators_authorized_keys'
+Get-WinEvent -LogName 'OpenSSH/Operational' -MaxEvents 10 -ErrorAction SilentlyContinue | Format-List TimeCreated, Message
+DIAGNOSE
+    echo "   the VM's view (run-command):" >&2
+    az vm run-command invoke --resource-group "$group" --name "$vm" --command-id RunPowerShellScript \
+      --scripts @"$work/diagnose.ps1" --query 'value[].message' -o tsv 2>&1 | sed 's/^/     /' >&2 || true
+    fail "no SSH after 10 minutes"
+  fi
   sleep 15
 done
 
