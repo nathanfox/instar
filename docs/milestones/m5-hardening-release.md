@@ -386,6 +386,7 @@ Rewriting them would change every later commit's hash, which D1 keeps.
 3. **The Windows VM's licence wording.** **Settled** (the owner, 2026-12-25): the tree now says only what the script
    needs, a dev/test offer; the history stays as it is.
 4. **The identity:** confirm that the commits' name and email are the ones meant to be public (D1 A).
+   **Settled** (the owner, 2026-12-25): confirmed.
 5. **The commits' times:** every author and committer time carries the time zone `-0500`, and together the times
    show when the work was done. They're published with the commits; changing them would rewrite the history.
    **Settled** (the owner, 2026-12-25): published as they are.
