@@ -56,10 +56,10 @@ Checked on 2026-12-23 ([Facts checked](#facts-checked-on-2026-12-23)):
 
 ## The first Windows session, 2026-12-25
 
-`scripts/vm-run-windows.sh --hours 1 argu tests` on Windows 11 Enterprise 25H2 (build 26200), `Standard_D16as_v6`,
-under the Visual Studio dev/test benefit. About 27 minutes of VM, about $0.33, the resource group deleted. An attempt
-before it, the same day, made the VM but never reached SSH: Windows Firewall's rule for OpenSSH, as Windows 11 makes
-it, didn't admit the connection, so the setup now makes its own rule (c004bd6, 5903008). It cost about $0.30.
+`scripts/vm-run-windows.sh --hours 1 argu tests` on Windows 11 Enterprise 25H2 (build 26200), `Standard_D16as_v6`. About
+27 minutes of VM, about $0.33, the resource group deleted. An attempt before it, the same day, made the VM but never
+reached SSH: Windows Firewall's rule for OpenSSH, as Windows 11 makes it, didn't admit the connection, so the setup now
+makes its own rule (c004bd6, 5903008). It cost about $0.30.
 
 **What ran on Windows for the first time:**
 
@@ -181,7 +181,7 @@ never in git, so they aren't affected.
 | C. Argu and FsToolkit on three systems; the long two on Linux only | Least to build | FSharpLint's NUnit and FSharpx's Paket never run on Windows or macOS |
 
 *Since proposed (2026-12-24):* `scripts/vm-run-windows.sh` is written, the Windows VM script B needed. It defaults to
-Windows 11 Enterprise, as developers use, at the Linux rate under a Visual Studio subscription's dev/test benefit
+Windows 11 Enterprise, as developers use, at the Linux rate where a dev/test offer allows it
 ($0.726 an hour on `Standard_D16as_v6`), with Windows Server 2025 as an option ($1.462). It also runs the full `dotnet test` and the
 benchmark there, so it serves T3 as well as D2. With it, B's Windows half costs at least about 4 hours of VM for the two
 long repositories (their Linux times; Windows, with Defender on, may be slower), about $3 or more with Windows 11. macOS would still be the laptop's 4 hours. Two sessions ran on 2026-12-25 ([The first Windows session](#the-first-windows-session-2026-12-25)). The owner kept A; the script serves T3 and T6's checks on Windows.
@@ -383,8 +383,8 @@ Rewriting them would change every later commit's hash, which D1 keeps.
    `tools/compare/compare.fsx` (19 lines across the history). Public readers would see its name, some of its file
    names, and dead links. Options: leave it, add a note that it's private, or publish it too (after its own scan).
    **Settled** (the owner, 2026-12-25): each of the 7 lines now says the repository is private.
-3. **The Windows VM's licence:** its script and docs say it runs under a Visual Studio subscription's dev/test benefit
-   (from d211c88). They don't identify the subscription.
+3. **The Windows VM's licence wording.** **Settled** (the owner, 2026-12-25): the tree now says only what the script
+   needs, a dev/test offer; the history stays as it is.
 4. **The identity:** confirm that the commits' name and email are the ones meant to be public (D1 A).
 5. **The commits' times:** every author and committer time carries the time zone `-0500`, and together the times
    show when the work was done. They're published with the commits; changing them would rewrite the history.

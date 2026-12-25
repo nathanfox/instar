@@ -28,13 +28,12 @@
 #   --yes             don't ask before creating (or, with --cleanup, before deleting)
 #   --plan            check and show what would be created, and create nothing
 #   --windows-server  Windows Server 2025 Datacenter, its licence in the price, in place of Windows 11 Enterprise.
-#                     Windows 11 runs under a Visual Studio subscription's dev/test benefit: Microsoft allows Windows
-#                     client images in Azure for development and testing to active Visual Studio subscribers, on the
-#                     Visual Studio and Dev/Test offers ("Windows client in Azure for dev/test scenarios"). The plan
-#                     checks the subscription's quota: a Visual Studio subscriber's credit offer (MSDN_*) or
-#                     Pay-As-You-Go Dev/Test (MSDNDevTest_*); others, Enterprise Dev/Test among them, need
-#                     --windows-server. Not --license-type Windows_Client, which claims
-#                     Multitenant Hosting Rights (Windows E3/E5 or VDA licences, for production).
+#                     Microsoft allows Windows client images in Azure for development and testing, by eligible
+#                     subscribers, on its dev/test offers ("Windows client in Azure for dev/test scenarios"); check
+#                     that the offer's terms cover you. The plan checks the subscription's offer by its quota id
+#                     (MSDN_* or MSDNDevTest_*); any other subscription needs --windows-server. Not --license-type
+#                     Windows_Client, which claims Multitenant Hosting Rights (Windows E3/E5 or VDA licences, for
+#                     production).
 #   --interactive     no runs: install the tools, open RDP and SSH from this machine, print how to connect, and wait
 #                     until Enter or the expected hours are up; then delete everything
 #   --cleanup         delete resource groups that earlier sessions left behind (only groups this script tags)
@@ -105,7 +104,7 @@ if [ "$server" = 1 ]; then
 else
   image_publisher=MicrosoftWindowsDesktop image_offer=windows-11 image_sku=win11-25h2-ent
   os_name="Windows 11 Enterprise 25H2"
-  licence="a Visual Studio subscription's dev/test benefit: for development and testing only, by an active subscriber"
+  licence="a dev/test offer's Windows client images: for development and testing only, by an eligible subscriber"
   price="${INSTAR_VM_PRICE:-0.726}"
 fi
 
@@ -172,15 +171,15 @@ done
 az account show -o none 2> /dev/null || fail "the Azure CLI isn't signed in: run az login"
 subscription="$(az account show --query name -o tsv)"
 leftover="$(az group list --tag "purpose=$tag" --query '[].name' -o tsv)"
-# Windows 11 only where the dev/test benefit applies: a Visual Studio subscriber's credit offer (quota MSDN_*) or
-# Pay-As-You-Go Dev/Test (MSDNDevTest_*). Other offers, Enterprise Dev/Test among them, aren't recognised here.
+# Windows 11 only on a dev/test offer, known by the subscription's quota id (MSDN_* or MSDNDevTest_*). Other offers
+# aren't recognised here.
 quota_id=""
 if [ "$cleanup" = 0 ] && [ "$server" = 0 ]; then
   quota_id="$(az rest --method get --url "https://management.azure.com/subscriptions/$(az account show --query id -o tsv)?api-version=2022-12-01" \
     --query subscriptionPolicies.quotaId -o tsv)"
   case "$quota_id" in
     MSDN_* | MSDNDevTest_*) licence="$licence (subscription quota $quota_id)" ;;
-    *) fail "subscription '$subscription' (quota ${quota_id:-unknown}) isn't a Visual Studio dev/test offer, which Windows 11 needs here: pass --windows-server" ;;
+    *) fail "subscription '$subscription' (quota ${quota_id:-unknown}) isn't a dev/test offer, which Windows 11 needs here: pass --windows-server" ;;
   esac
 fi
 
