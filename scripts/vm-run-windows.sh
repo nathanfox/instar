@@ -362,12 +362,15 @@ New-ItemProperty -Path 'HKLM:\SOFTWARE\OpenSSH' -Name DefaultShell -PropertyType
 \$keys = 'C:\ProgramData\ssh\administrators_authorized_keys'
 Set-Content -Path \$keys -Value '$(cat "$work/key.pub")' -Encoding ASCII
 icacls \$keys /inheritance:r /grant '*S-1-5-32-544:F' /grant '*S-1-5-18:F' | Out-Null
-# Port 22 from anywhere, on every network profile: the rule Windows 11 makes with the feature can be Private only, or
-# limited to the local subnet, and an Azure VM's network is Public. So it's made afresh. Azure's network rule already
-# limits port 22 to this machine's IP.
+# Port 22 from this machine's IP only, on every network profile: the rule Windows 11 makes with the feature can be
+# Private only, or limited to the local subnet, and an Azure VM's network is Public. So it's made afresh. The same
+# limit as Azure's network rule, as a second layer: Azure passes the client's address through to the VM.
 Get-NetFirewallRule -Name 'OpenSSH-Server-In-TCP' -ErrorAction SilentlyContinue | Remove-NetFirewallRule
 New-NetFirewallRule -Name 'OpenSSH-Server-In-TCP' -DisplayName 'OpenSSH Server (sshd)' -Enabled True \`
-  -Profile Any -Direction Inbound -Protocol TCP -LocalPort 22 -RemoteAddress Any -Action Allow | Out-Null
+  -Profile Any -Direction Inbound -Protocol TCP -LocalPort 22 -RemoteAddress '$my_ip' -Action Allow | Out-Null
+# Remote Desktop's own rules (the group by its resource name, the same in every language), for --interactive: this
+# machine's IP only, too.
+Get-NetFirewallRule -Group '@FirewallAPI.dll,-28752' -ErrorAction SilentlyContinue | Set-NetFirewallRule -RemoteAddress '$my_ip'
 Restart-Service sshd
 New-Item -ItemType Directory -Force -Path 'C:\instar\src' | Out-Null
 'instar-setup-ok'
