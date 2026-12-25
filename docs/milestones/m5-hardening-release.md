@@ -1,8 +1,8 @@
 # M5: Hardening and release
 
 - **Date:** 2026-12-23
-- **Status:** proposed 2026-12-23; D1 settled 2026-12-25 (a fresh public repository with `main`'s history); D2–D7,
-  the exit criteria and the review levels are the owner's to settle
+- **Status:** proposed 2026-12-23; decisions D1–D7, the exit criteria and the review levels settled 2026-12-25,
+  every recommendation accepted (D1 as recorded under it)
 - **Parent:** [product plan §5](../product-plan.md#5-milestones), milestone M5 (size M): "Acceptance suite green on
   all three OSes; docs; `instar doctor`; v0.1 published"; §2 (what v0.1 is), §6.4 (framework compatibility and
   `doctor`), §10 (risks) and §11 (the name check)
@@ -139,7 +139,9 @@ Proposed. Each is checkable by a run or a record:
 
 ## Decisions
 
-Each table puts the recommended option first, and the options considered and set aside after it.
+**Settled by the owner on 2026-12-25: D1–D7 take the recommended option,** D1 with the details recorded under it,
+and the exit criteria and the review levels (D7 A: high for T1 and T9) as proposed. Each table puts the recommended
+option first, and the options considered and set aside after it.
 
 ### D1. Going public: when, and with what history
 
@@ -182,7 +184,7 @@ never in git, so they aren't affected.
 Windows 11 Enterprise, as developers use, at the Linux rate under a Visual Studio subscription's dev/test benefit
 ($0.726 an hour on `Standard_D16as_v6`), with Windows Server 2025 as an option ($1.462). It also runs the full `dotnet test` and the
 benchmark there, so it serves T3 as well as D2. With it, B's Windows half costs at least about 4 hours of VM for the two
-long repositories (their Linux times; Windows, with Defender on, may be slower), about $3 or more with Windows 11. macOS would still be the laptop's 4 hours. No session has run yet.
+long repositories (their Linux times; Windows, with Defender on, may be slower), about $3 or more with Windows 11. macOS would still be the laptop's 4 hours. Two sessions ran on 2026-12-25 ([The first Windows session](#the-first-windows-session-2026-12-25)). The owner kept A; the script serves T3 and T6's checks on Windows.
 
 ### D3. What `instar doctor` checks
 
@@ -316,7 +318,7 @@ ranking's tests use the fake CLI. VM sessions are the owner's to approve, with t
 
 | Task | Status | Notes |
 |---|---|---|
-| Decisions | D1 settled 2026-12-25 | Proposed 2026-12-23 (7938048). D1: the owner chose A, a fresh public repository with `main`'s history; the commits' email may be published as it is |
+| Decisions | D1–D7 settled 2026-12-25 | Proposed 2026-12-23 (7938048). D1: the owner chose A, a fresh public repository with `main`'s history; the commits' email may be published as it is (ca28ef3). D2–D7, the exit criteria and the review levels: every recommendation accepted the same day |
 | T1 | | |
 | T2 | | |
 | T3 | | |
