@@ -211,7 +211,7 @@ reason in the CHANGELOG.
 
 | Option | For | Against |
 |---|---|---|
-| **A. A release workflow in the public repository, run by pushing a `v*` tag: it builds, tests and packs on Linux, checks the version is the tag's, and pushes to nuget.org with NuGet's trusted publishing (a short-lived token from the workflow's identity, no stored key), if nuget.org offers it for this account when T9 starts; otherwise with an API key scoped to the `Instar` package and stored as a repository secret. The GitHub release gets the CHANGELOG's section. The first publish is v0.1.0 itself, which also reserves the id (M0 D5)** (recommended) | Repeatable; the package is built from a tagged commit in CI, not a laptop; no long-lived key if trusted publishing is available | A workflow that holds publishing rights: reviewed at high |
+| **A. A release workflow in the public repository, run by pushing a `v*` tag: it builds, tests and packs on Linux, checks the version is the tag's, and pushes to nuget.org with NuGet's trusted publishing (a short-lived token from the workflow's identity, no stored key), if nuget.org offers it for this account when T9 starts; otherwise with an API key scoped to the `Instar` package and stored as a repository secret (since 2026-12-26, a secret of the protected environment instead: [T9's safeguards](#t9s-safeguards)). The GitHub release gets the CHANGELOG's section. The first publish is v0.1.0 itself, which also reserves the id (M0 D5)** (recommended) | Repeatable; the package is built from a tagged commit in CI, not a laptop; no long-lived key if trusted publishing is available | A workflow that holds publishing rights: reviewed at high |
 | B. `dotnet nuget push` from the laptop with a scoped key | Nothing to build | A laptop build of the release; a key on the laptop |
 | C. A placeholder package first to reserve the id, then v0.1.0 | The id is held earlier | M0 D5 said to reserve only on going public; a placeholder is noise on nuget.org |
 
@@ -250,9 +250,36 @@ ranking's tests use the fake CLI. VM sessions are the owner's to approve, with t
 | T6 | **Acceptance on three systems** (D2): `run.fsx` compares a sample's mutants against the expected verdicts; CI jobs for the short repositories and the samples, on demand and before a release; the long runs on the VM after the owner's go-ahead | T2, T3, D2 | Criterion 2 |
 | T7 | **The docs** (D6): the README's platforms paragraph, the settings reference with its test, the MTP migration page, `ranking.json`'s format, the mutators reference (`docs/mutators.md`, written 2026-12-26 at 15fe44c: checked against `Mutators.fs` and `Sites.fs` at release), the CHANGELOG | T4, T5 | Criterion 4 |
 | T8 | **The name check** (§11): the owner's trademark search, with nuget.org and GitHub checked again; the package metadata (D5). **Moved up** (the owner, 2026-12-26): next after T2's push, ahead of T2's other steps and T3, as M0's *Before going public* had it done before the push | T2's push | The owner's decision recorded; the metadata in the package |
-| T9 | **The release workflow** (D5), tried with a pre-release tag against nuget.org's test feed if one is usable, else up to the push | T2, T8 | A dry run produces the package from a tag, with the right version and metadata |
+| T9 | **The release workflow** (D5), tried with a pre-release tag against nuget.org's test feed if one is usable, else up to the push, with [T9's safeguards](#t9s-safeguards) | T2, T8 | A dry run produces the package from a tag, with the right version and metadata; every safeguard in place and checked |
 | T10 | **Release v0.1.0:** the tag, the workflow, the install from nuget.org on all three systems, the GitHub release | T1–T9 | Criterion 5 |
 | T11 | **Close M5:** the whole-milestone review; results here; the product plan's §5, §10 and §11; the README's status | T1–T10 | Exit criteria 1–7 checked and recorded |
+
+### T9's safeguards
+
+The release workflow holds the right to publish, and since 2026-12-26 the repository runs strangers' pull requests
+(with the owner's approval). So:
+
+- **Triggers:** `v*` tags only, never a pull request event. A tag ruleset lets only the owner create, move or delete
+  them. The tag's form picks the job: a release tag (`v1.2.3`) the publishing job, a pre-release tag (`v1.2.3-rc.1`)
+  the dry run's.
+- **The tag's commit is on `main`:** checked with `git merge-base --is-ancestor` against `origin/main`, fetched
+  explicitly into a full-history checkout (which MinVer needs too). The check fails if `main` can't be read.
+- **Approval:** the publishing job runs in a protected environment that waits for the owner and deploys only from
+  release tags. If GitHub's tag filter can't exclude pre-releases, a separate job that the publishing job needs
+  refuses a tag with a `-`, before any approval or secret. The approval is a pause to confirm, not a second reviewer:
+  the owner both tags and approves, so "prevent self-review" stays off. nuget.org's trusted publishing policy is tied
+  to that environment.
+- **Keys:** if trusted publishing isn't available, D5's fallback API key is a secret of the publishing environment,
+  never of the repository. It, and the test feed's key, are scoped to the `Instar` package, push only, and expire.
+- **The dry run:** a pre-release tag can't reach nuget.org's credentials. It runs in a separate environment for the
+  test feed, which deploys only from pre-release tags and holds that feed's key; without a usable test feed, it
+  stops before the push.
+- **Least privilege:** `permissions: {}` for the workflow; `id-token: write` only on the publishing job,
+  `contents: write` only on the job that makes the GitHub release; checkouts with `persist-credentials: false`.
+- **A clean build:** no caches restored, so the package comes from a fresh restore.
+- **Pinned actions:** every action in every workflow, GitHub's own included, pinned to a commit hash before GitHub's
+  SHA-pinning setting is turned on: the setting fails any workflow that still uses a tag. The pull-request workflows,
+  `ci.yml` and `dco.yml`, needn't wait for T9.
 
 ## What M5 inherits
 
@@ -294,7 +321,7 @@ ranking's tests use the fake CLI. VM sessions are the owner's to approve, with t
 | Windows or macOS find failures late, in the engine (process handling, paths, case) | T3 first after T8; the short repositories in CI on all three; a sample of each long one |
 | A sample misses a system-specific failure | Samples spread over cost classes; the complete long runs on Linux; the CHANGELOG states what ran where |
 | The name can't be used | T8 early, before the metadata and the release workflow depend on it |
-| A release workflow with publishing rights is misused | Trusted publishing (no stored key) if available, else a key scoped to one package; tags only; reviewed at high |
+| A release workflow with publishing rights is misused | [T9's safeguards](#t9s-safeguards); reviewed at high |
 | M5 grows with every finding | D4's split between fixing and deferring with a reason; time boxes for the unexplained items |
 | CI minutes before going public | None needed: the work that needs CI comes after T2, when it's free |
 
