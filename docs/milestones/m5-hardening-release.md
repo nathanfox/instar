@@ -42,7 +42,7 @@ Checked on 2026-12-23 ([Facts checked](#facts-checked-on-2026-12-23)):
   - The tool is the `Instar` package (command `instar`), versioned by MinVer from git tags. No tag exists yet, so
     every build is `0.1.0-alpha.N`.
   - The runtime switch ships inside the tool, and the third-party notices are packed.
-  - The metadata has the authors, copyright, MIT licence and tags. It has no repository or project URL and no readme
+  - The metadata has the authors, copyright, MIT license and tags. It has no repository or project URL and no readme
     in the package.
 - **The name:** `Instar` and `Instar.MutantControl` are free on nuget.org: the registration index gives 404 and a
   search finds nothing (2026-12-23). The trademark search (§11's open decision) isn't done.
@@ -89,7 +89,7 @@ makes its own rule (c004bd6, 5903008). It cost about $0.30.
   relative and `/`-separated.
 - **`RankingTests`, 2 tests:**
   - `ranking.json` gives a report's path with `/` (`C:/instar/...`) where the test expects the path as given, with
-    `\`. The reader normalises `\` to `/`: decide which is right.
+    `\`. The reader normalizes `\` to `/`: decide which is right.
   - The console test got the plan but no ranked list, so a ranking may not have run there. To investigate first: it
     could be a real Windows failure on the ranking's path.
 - **`BenchmarkTests`, changed-code scope:** every mutant should be on the one line the test changes, but on Windows
@@ -273,7 +273,7 @@ ranking's tests use the fake CLI. VM sessions are the owner's to approve, with t
 | Ranking untested on Windows: the fake `claude` is a POSIX script; `%APPDATA%` and a Windows terminal unexercised | M4 | T3 |
 | `exclude` and `--mutate` match a plain path only as a file, where `ai.exclude` also names a folder | M4 | Fix: alike, with a test |
 | `instar doctor` could check the provider | M4 | D3 |
-| Haiku's cost estimate understated (the CLI's own Haiku bills under the same name); repeated rankings within an hour cost about a quarter | M4 | Defer, documented: the caps bound the cost; the estimate is labelled an estimate |
+| Haiku's cost estimate understated (the CLI's own Haiku bills under the same name); repeated rankings within an hour cost about a quarter | M4 | Defer, documented: the caps bound the cost; the estimate is labeled an estimate |
 | The cache file only grows | M4 | Defer, documented: deleting it clears it |
 | Ranking quality measured on F# real code, not C# | M4 | Defer, documented |
 | The `stryker-latest` job's first run | M4 | T2 |
@@ -367,10 +367,10 @@ Rewriting them would change every later commit's hash, which D1 keeps.
 - **GUIDs:** Stryker.NET's test ids in its report fixtures, the solution format's project-type GUID, and the recorded
   stream's session and message ids.
 - **The recorded Claude CLI stream** (58dde53): one `claude -p` call, its paths already `/work/...`. It lists the
-  CLI's built-in plugins and stock skills, ids, and an encrypted thinking signature. It holds no account, organisation
+  CLI's built-in plugins and stock skills, ids, and an encrypted thinking signature. It holds no account, organization
   or email (`apiKeySource: none`).
 - **Other emails and handles:** placeholders (`example.com`, `example.invalid`), Claude's co-author address,
-  third-party licence notices, and credits inside the trial repositories' own source (`@mausch`, `@forki`).
+  third-party license notices, and credits inside the trial repositories' own source (`@mausch`, `@forki`).
 - **`~/` and `/private/var` paths:** documented defaults, and code about macOS's links.
 - **URLs:** public projects and documentation only.
 
@@ -383,7 +383,7 @@ Rewriting them would change every later commit's hash, which D1 keeps.
    `tools/compare/compare.fsx` (19 lines across the history). Public readers would see its name, some of its file
    names, and dead links. Options: leave it, add a note that it's private, or publish it too (after its own scan).
    **Settled** (the owner, 2026-12-25): each of the 7 lines now says the repository is private.
-3. **The Windows VM's licence wording.** **Settled** (the owner, 2026-12-25): the tree now says only what the script
+3. **The Windows VM's license wording.** **Settled** (the owner, 2026-12-25): the tree now says only what the script
    needs, a dev/test offer; the history stays as it is.
 4. **The identity:** confirm that the commits' name and email are the ones meant to be public (D1 A).
    **Settled** (the owner, 2026-12-25): confirmed.

@@ -8,7 +8,7 @@
 - **Parent:** [product plan §5](../product-plan.md#5-milestones), milestone M4 (size M),
   [§7](../product-plan.md#7-ai-survivor-ranking) (AI survivor ranking) and [§8](../product-plan.md#8-strykernet-reports)
   (Stryker.NET reports)
-- **Goal:** a developer gets one list of surviving mutants, F# and C#, ordered by a model's judgement of "likely real
+- **Goal:** a developer gets one list of surviving mutants, F# and C#, ordered by a model's judgment of "likely real
   gap" or "likely equivalent", each with a reason and a distinguishing input. Nothing is hidden and no verdict changes:
   the ranking is advice. No code leaves the machine without the user's consent, and what is sent, and to which command,
   can be read before it is.
@@ -154,7 +154,7 @@ two cases, settled as follows; the owner confirmed the second on 2026-12-21:
 | Option | For | Against |
 |---|---|---|
 | **A. PoC 4's prompt, comments kept: the survivor's whole source file with line numbers, from the report's `source`; the mutant as its changed lines before and after; the mutator and how the mutant ran (from `statusReason`, which says when it ran in a fresh process from code run once per process); the covering tests' names (the first 50); and excerpts of those tests. For C#, the excerpts come from the report's `testFiles` (each covering test's source at its location); for F#, from the covering test projects' source files, found by each test's name and the mutant's binding name, with 4 lines either side merged (PoC 4's search). Limits: the file whole up to 64 KB (every survivor's file in the four repositories fits); beyond that, the enclosing binding with 200 lines either side. Test excerpts up to 16 KB, in test order. The system prompt is PoC 4's with the language named (F# or C#), versioned, and recorded in the output** (recommended) | What PoC 4 measured, with the comments a real user's code has; the C# side needs nothing but the reports; the limits fit every audited survivor whole; a version in the output says which prompt a verdict came from | F# test excerpts depend on a name search, which T1 measures before it's built |
-| B. The enclosing binding only, not the whole file | Smaller and cheaper prompts | Loses the types and helpers the judgement often needs; differs from what PoC 4 measured |
+| B. The enclosing binding only, not the whole file | Smaller and cheaper prompts | Loses the types and helpers the judgment often needs; differs from what PoC 4 measured |
 | C. The whole file and every covering test file whole | The most context | Covering tests reach 1,349 for one survivor; prompts of hundreds of KB and their cost |
 
 Only the benchmark's evaluation strips comments and runs PoC 4's leak check (`equiv`, `planted`, `gap`, `never
@@ -303,7 +303,7 @@ without consent or without isolation.
 
 | # | Task | Needs | Done when |
 |---|---|---|---|
-| T1 | **The evaluation sets and the prompts' sizes**, with no model calls: the F# benchmark's survivors from a run, with both truths and counterexamples run for the new sites; the C# benchmark's 21, labelled; the 100 audited survivors, labelled, each pointing at its report (by path and SHA-256) and mutant id; prompts built for all of them by a script (D4's rules); F# test excerpts' hit rate by name and by binding | D4, D10 | The sets in `tools/rank-eval/`; sizes and hit rates recorded here, D4's limits and D10's estimate redone; D4 revisited if excerpts are often missing |
+| T1 | **The evaluation sets and the prompts' sizes**, with no model calls: the F# benchmark's survivors from a run, with both truths and counterexamples run for the new sites; the C# benchmark's 21, labeled; the 100 audited survivors, labeled, each pointing at its report (by path and SHA-256) and mutant id; prompts built for all of them by a script (D4's rules); F# test excerpts' hit rate by name and by binding | D4, D10 | The sets in `tools/rank-eval/`; sizes and hit rates recorded here, D4's limits and D10's estimate redone; D4 revisited if excerpts are often missing |
 | T2 | **Reading and combining** (D8), with the fixtures (D9): the reader in `Instar.Report`, the fixtures script and the three fixtures | D8, D9 | Unit tests: the seven reports combine to 267 (211, 21, 21, 13, 1); schema 1, oldest 2 and 5.2.0 read; unknown versions, differing sources, missing keys and mixed CompileError refused with both reports named |
 | T3 | **The provider** (D3): the record, the `claude` value, the fixed flags, the checks and retries, parsing the CLI's JSON; the fake CLI for tests | D3 | Unit and process tests for criterion 5's isolation and every failure path; one smoke call on a benchmark site after the owner's go-ahead (under $0.05) |
 | T4 | **Consent and the dry run** (D2): the consent store, the question, `--consent`, `--withdraw-consent`, `exclude`, the dry run's prompts and summary | D2, T3 | Criterion 4's tests on every command path, with and without a terminal |
@@ -1285,7 +1285,7 @@ Measured usage for D10, after the owner's go-ahead (2026-12-23): 15 survivors, e
   - calls go one at a time, so each call's time is its own, each with the product's $0.50 ceiling;
   - no call starts that could take the total past $4;
   - each call goes to `out/pilot/<time>/calls.jsonl` (not in git, as it holds the answers' reasons), and the summary
-    to `tools/rank-eval/results/pilot.md` (numbers and verdicts only). `--summarise` rebuilds the summary from a
+    to `tools/rank-eval/results/pilot.md` (numbers and verdicts only). `--summarize` rebuilds the summary from a
     `calls.jsonl`.
 - **The survivors:**
   - 10 of the 100 acceptance survivors, in proportion to each repository's share (FSharpLint 4, FSharpx 3, Argu 2,
@@ -1636,7 +1636,7 @@ The review of those fixes (medium) found three more:
 - **`ai.exclude` naming its own folder** (`.`, `./` or the folder's full path) still excluded nothing: the pattern is
   empty once made relative. It now excludes everything in it, with three more test cases.
 - **The glob's filter compared paths as written,** so an output folder reached by another spelling (`/tmp` and
-  `/private/tmp` on macOS) wasn't recognised. The paths are now compared with their links resolved. That's checked by
+  `/private/tmp` on macOS) wasn't recognized. The paths are now compared with their links resolved. That's checked by
   hand on macOS: with the output folder spelled either way, `.instar/**/*.json` finds the one report. The build
   without the filter fails on the ranking's `schema.json`.
 - **The evaluation's guard now counts a killed call's ceiling as spent,** which could stop an evaluation early. That's

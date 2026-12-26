@@ -427,7 +427,7 @@ internal sealed class WarmServer(string tests, Dictionary<string, string?> extra
         catch (Exception e)
         {
             // The server process died mid-run (stack overflow, crash) or the connection broke: the mutant changed
-            // behaviour.
+            // behavior.
             var exit = _process?.ExitCode;
             return new Outcome(id, "RuntimeError", 0, $"host crashed (exit {exit?.ToString() ?? "not yet known"}, {e.GetType().Name}); " + await RecoverAsync());
         }
@@ -438,7 +438,7 @@ internal sealed class WarmServer(string tests, Dictionary<string, string?> extra
     }
 
     /// <summary>
-    /// Restarts the server with no mutant active and runs one baseline in it, so static initialisers and lazy values
+    /// Restarts the server with no mutant active and runs one baseline in it, so static initializers and lazy values
     /// in the new process are computed unmutated before the next mutant runs. Never throws: a failure marks the
     /// server Broken.
     /// </summary>

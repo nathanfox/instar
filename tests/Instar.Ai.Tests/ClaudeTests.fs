@@ -187,10 +187,10 @@ let ``an answer gives the verdict, the models with their tokens, and the cost`` 
     match judge machine request with
     | Error f -> failwith (JudgeError.message f)
     | Ok a ->
-        Assert.Equal(Verdict.Equivalent, a.Judgement.Verdict)
-        Assert.Equal(0.98, a.Judgement.Confidence)
-        Assert.Equal("none", a.Judgement.DistinguishingInput)
-        Assert.Equal("adds 0", a.Judgement.Reason)
+        Assert.Equal(Verdict.Equivalent, a.Judgment.Verdict)
+        Assert.Equal(0.98, a.Judgment.Confidence)
+        Assert.Equal("none", a.Judgment.DistinguishingInput)
+        Assert.Equal("adds 0", a.Judgment.Reason)
         Assert.Equal(0.0162066m, a.CostUsd)
         Assert.Equal(1, a.Attempts)
 
@@ -306,9 +306,9 @@ let ``a real stream from the CLI gives its verdict, from the model asked for, wi
     match judge machine request with
     | Error f -> failwith (JudgeError.message f)
     | Ok a ->
-        Assert.Equal(Verdict.NotEquivalent, a.Judgement.Verdict)
-        Assert.Equal(0.97, a.Judgement.Confidence)
-        Assert.Equal("clamp 11 10 11", a.Judgement.DistinguishingInput)
+        Assert.Equal(Verdict.NotEquivalent, a.Judgment.Verdict)
+        Assert.Equal(0.97, a.Judgment.Confidence)
+        Assert.Equal("clamp 11 10 11", a.Judgment.DistinguishingInput)
         Assert.Equal(0.0230723m, a.CostUsd)
         Assert.Equal(model, a.AnsweredBy)
 

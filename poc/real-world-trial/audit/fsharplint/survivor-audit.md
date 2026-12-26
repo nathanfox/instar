@@ -1,7 +1,7 @@
 # Survivor audit: FSharpLint
 
 - **Sample:** 20 of the 171 survivors of the merged Console.Tests and FunctionalTest runs
-  (`results/fsharplint/merged-console-functional`), drawn by `summarise.fsx` with `Random(1)`
+  (`results/fsharplint/merged-console-functional`), drawn by `summarize.fsx` with `Random(1)`
 - **Whole-suite check first:** those two runs each sampled 150 mutants, and Core.Tests (the 1,023-test suite) was
   stopped after 29. So a "survivor" had only survived the project that ran it: 151 of the 171 are also covered by
   Core.Tests. All 20 were rerun through all three test projects (`results/fsharplint/20261208-123533`, host option
@@ -38,12 +38,12 @@ Core.Tests; that counts as detected, but wasn't investigated.
 | 1955 | `HintsHelper.fs:64` | `index + node.NumberOfChildren + 1` → `-` (a repeated hint variable that matched) | With hint `a + a + b`, `(g 1) + (g 1) + (h 2)` is reported twice; with `max a a + b` or `List.map a (List.map a b)` and a compound repeated argument the hint is missed or duplicated. Tests only use repeated variables bound to single identifiers, or at the end of a hint |
 | 2112 | `NoAsyncRunSynchronouslyInLibrary.fs:37` | `"TestMethod"` → `""` | A member marked only `[<TestMethod>]` (no `[<TestClass>]`) is no longer treated as test code, so `Async.RunSynchronously` in it is flagged. The MSTest test always has both attributes |
 
-The rule-name and message gaps (#678, #685, #1213, #1223) are what tests on rule *behaviour* miss: they check that a
+The rule-name and message gaps (#678, #685, #1213, #1223) are what tests on rule *behavior* miss: they check that a
 warning exists and where, rarely its text or rule name.
 
 ## Equivalent (2)
 
 | # | Site | Mutant | Why no test can kill it |
 |---|---|---|---|
-| 72 | `Configuration.fs:49` | `BindingFlags.Instance \|\|\| Public` → `&&&` (= 0) | `Activator.CreateInstance` falls back to `Instance \| Public` when no lookup flags are given ([`activator-flags.fsx`](activator-flags.fsx), [output](activator-flags-output.txt)). A runtime behaviour, not something FSharpLint states |
+| 72 | `Configuration.fs:49` | `BindingFlags.Instance \|\|\| Public` → `&&&` (= 0) | `Activator.CreateInstance` falls back to `Instance \| Public` when no lookup flags are given ([`activator-flags.fsx`](activator-flags.fsx), [output](activator-flags-output.txt)). A runtime behavior, not something FSharpLint states |
 | 1231 | `NoMutatorFunctions.fs:36` | `Dictionary.*` entry: `None` → `Some null` | The value is a replacement suggestion, used only when a source identifier equals the key. No identifier can be `System.Collections.Generic.Dictionary.*`; wildcard keys are only used, by key, for the type check |

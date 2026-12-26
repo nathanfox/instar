@@ -235,7 +235,7 @@ let private testFileOf (name: string) (f: JsonElement) =
             ]
     }
 
-let private normalise (path: string) = path.Replace('\\', '/')
+let private normalize (path: string) = path.Replace('\\', '/')
 
 /// Reads a report from its text; `path` names it in errors.
 let parse (path: string) (json: string) : Result<InputReport, ReadError> =
@@ -263,13 +263,13 @@ let parse (path: string) (json: string) : Result<InputReport, ReadError> =
                             ProjectRoot = optionalText r "projectRoot" "the report"
                             Files =
                                 objectEntries (required r "files" "the report") "files"
-                                |> List.map (fun f -> normalise f.Name, fileOf f.Name f.Value)
+                                |> List.map (fun f -> normalize f.Name, fileOf f.Name f.Value)
                                 |> Map.ofList
                             TestFiles =
                                 match property r "testFiles" with
                                 | Some tf ->
                                     objectEntries tf "testFiles"
-                                    |> List.map (fun f -> normalise f.Name, testFileOf f.Name f.Value)
+                                    |> List.map (fun f -> normalize f.Name, testFileOf f.Name f.Value)
                                     |> Map.ofList
                                 | None -> Map.empty
                         }

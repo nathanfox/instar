@@ -126,7 +126,7 @@ let find (folder: string) (since: string option) : Result<Changed, Problem> =
         code, output.Trim(), error.Trim()
 
     // The top folder as a path relative to `folder`, so the root keeps the caller's spelling: --show-toplevel resolves
-    // links (macOS's /var is /private/var), and changed files must compare equal to the paths Instar analysed.
+    // links (macOS's /var is /private/var), and changed files must compare equal to the paths Instar analyzed.
     match run [ "rev-parse"; "--show-cdup" ] with
     | code, _, _ when code <> 0 -> Error NotARepository
     | _, up, _ ->

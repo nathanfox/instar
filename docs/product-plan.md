@@ -12,7 +12,7 @@
 | C# strategy | **Decided:** option B. Instar reads Stryker.NET's reports for C# and adds its own layers on top; no C# engine | Owner, 2026-12-09, after [synthesis §4 and §8](synthesis.md) |
 | v0.1 scope | **Decided:** the F# engine, Stryker.NET report merging, and AI survivor ranking. *Revised 2026-12-18:* no report merging; AI ranking reads Instar's reports and Stryker.NET's (§8) | Owner, 2026-12-09; revised 2026-12-18 ([M3](milestones/m3-stryker-merge.md), dropped) |
 | AI access | **Decided:** pluggable providers, starting with the user's own agent CLI (`claude -p`); always opt-in | Owner, 2026-12-09 |
-| Licence | **Decided:** MIT for the whole repository, including the injected runtime; contributions under a DCO (`Signed-off-by`), no CLA; copyright stays with the owner. MIT is the F# ecosystem's norm, and Stryker.NET's Apache-2.0 doesn't constrain Instar, which only reads its report files | Owner, 2026-12-09 |
+| License | **Decided:** MIT for the whole repository, including the injected runtime; contributions under a DCO (`Signed-off-by`), no CLA; copyright stays with the owner. MIT is the F# ecosystem's norm, and Stryker.NET's Apache-2.0 doesn't constrain Instar, which only reads its report files | Owner, 2026-12-09 |
 | Visibility | **Decided:** private development until v0.1; public later | Owner, 2026-12-10 ([M0 D1](milestones/m0-foundations.md#d1-visibility-and-ci-budget)) |
 | Platforms | **Decided:** Linux, Windows and macOS, all tested from M0 | Owner, 2026-12-10 ([M0 D2](milestones/m0-foundations.md#d2-operating-systems-for-v01)) |
 | Runtime and FCS | **Decided:** `net10.0` with `RollForward=Major`; bundle FCS 43.14.102 (F# 11); generated code stays within the user's language version | Owner, 2026-12-10 ([M0 D3](milestones/m0-foundations.md#d3-net-version-and-fsharpcompilerservice)) |
@@ -30,9 +30,9 @@ One command-line tool, `instar`, installed with `dotnet tool install`, that:
 2. **Takes in C# results from Stryker.NET, for ranking:** reads Stryker.NET's JSON reports, so their survivors are
    ranked with Instar's (item 3). It doesn't merge them into one report or score (§8).
 3. **Ranks survivors with AI, as advice:** for each survivor, F# or C#, a model judges "likely real gap" or "likely
-   equivalent" with a reason and a distinguishing input. The list is ordered by that judgement; nothing is ever
+   equivalent" with a reason and a distinguishing input. The list is ordered by that judgment; nothing is ever
    hidden.
-4. **Keeps runs affordable:** it estimates a run's cost before spending it, honours a time budget, and by default
+4. **Keeps runs affordable:** it estimates a run's cost before spending it, honors a time budget, and by default
    mutates only changed code. Full runs are an explicit choice, meant for CI (§6.3).
 
 What makes it worth using, in one line: **the best F# mutation engine available, and a reviewed, ranked survivor
@@ -160,23 +160,23 @@ The trial's main finding (synthesis §8). In order of expected payoff:
 1. **Per-test selection by default** (done in the trial; ~3× on FsToolkit and Argu, identical verdicts).
 2. **Selection for once-per-process mutants.** Today each runs the whole suite in a fresh process (443 of
    FSharpLint Core.Tests' 1,855 mutants at ~64 s each). Options to evaluate in M2: per-test coverage taken in fresh
-   processes once (one process per test, amortised across all once-per-process mutants), or an over-approximation
+   processes once (one process per test, amortized across all once-per-process mutants), or an over-approximation
    by test fixture or module.
 3. **Timeouts scaled to the selected tests** for fresh-process runs too (now 5 × the whole suite: 342 s on
    FSharpLint).
 4. **`--since <ref>`:** mutate only changed code: mutants whose enclosing top-level binding overlaps a changed line.
-   No verdict reuse in v0.1: the report holds only the changed code's mutants, and its score is labelled as changed
+   No verdict reuse in v0.1: the report holds only the changed code's mutants, and its score is labeled as changed
    code's. Reusing the last full run's results for the rest is verdict reuse, which is v0.2 (§6.3.6). *Amended
    2026-12-13 ([M2 decision D5](milestones/m2-cost-control.md#d5---since-and-the-changed-code-default)): this said
    "reuse the last full run's results for the rest", which contradicted §6.3.6.*
 5. **Better `Lazy` detection:** per-instance `Lazy` fields aren't once-per-process (159 of Argu's 251 flags).
 6. **Parallelism:** test projects in parallel; optionally mutants sharded across CI agents.
 7. **Verdict completeness rules:** a sampled or partial run reports what it didn't run, and a mutant counts as a
-   survivor only when every covering test project has run it (the FSharpLint sampling artefact).
+   survivor only when every covering test project has run it (the FSharpLint sampling artifact).
 
 ### 6.3 Scope, estimates and budgets
 
-The engine fixes in §6.2 lower the cost per mutant. These product behaviours decide how much is spent at all.
+The engine fixes in §6.2 lower the cost per mutant. These product behaviors decide how much is spent at all.
 
 1. **Estimate before running** (v0.1). After the coverage pass, Instar knows each mutant's selected tests and their
    solo times. The estimate sums them, prices once-per-process mutants at a fresh process each, and adds an
@@ -190,7 +190,7 @@ The engine fixes in §6.2 lower the cost per mutant. These product behaviours de
    uncommitted edits. `--full` runs everything; `--project` and `--mutate <glob>` target areas such as a parser or
    the business rules. Exclusion patterns cover categories such as logging and generated code.
 4. **A gentle local mode** (v0.1). `--parallel <n>` caps concurrent test processes, so a local run doesn't pin every
-   core for hours. Timings from capped runs are labelled as such: they aren't comparable with uncapped runs.
+   core for hours. Timings from capped runs are labeled as such: they aren't comparable with uncapped runs.
 5. **Cost hotspots** (v0.1). Every report lists the mutants that took most of the time, such as "40 mutants in the
    lint pipeline: 60% of the run", so a team can see where an exclusion or a test refactor would pay off.
 6. **Verdict reuse** (v0.2). A mutant keeps its verdict from the last run when neither its own code (file, enclosing
@@ -271,7 +271,7 @@ to M4. The [M3 document](milestones/m3-stryker-merge.md) keeps the facts and the
   optional field to be absent; ignore fields Instar doesn't know (a ranking never rewrites a report). Built in M4.
 - **Not in v0.1:** one merged report, HTML view or score; launching Stryker.NET; reconciling configuration between the
   two tools.
-- **Third-party notice:** the HTML view bundles `mutation-testing-elements` (Apache-2.0); its licence and notice
+- **Third-party notice:** the HTML view bundles `mutation-testing-elements` (Apache-2.0); its license and notice
   ship alongside it, which an MIT project can do.
 
 Stryker.NET is Apache-2.0 (checked in a local clone, 2026-12-09). It now has a Microsoft Testing Platform test
@@ -294,7 +294,7 @@ runner and regex mutators, so neither is a gap for Instar to fill on C#.
 | Framework quirks producing wrong verdicts (NUnit 3.14 class of problem) | The foreign-failure guard; `doctor`; the acceptance suite covers each framework |
 | Windows and Linux untested | M0 CI on all three; the PoC 1 `SIGSTOP` trap is Unix-specific and must stay guarded |
 | AI cost, non-determinism, confident mistakes | Opt-in, capped, cached, advisory only; the report shows model and prompt |
-| Stryker.NET schema or behaviour changes | Version check; CI against its current release |
+| Stryker.NET schema or behavior changes | Version check; CI against its current release |
 | Laptop-only hardware for heavy runs | CI runners (Linux, macOS, Windows); an on-demand Azure VM for the long runs (§11), with its timings reported separately from the laptop's |
 
 ## 11. Open decisions

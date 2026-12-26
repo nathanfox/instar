@@ -24,7 +24,7 @@ let private resource (name: string) =
 /// The viewer's script, as published.
 let bundle = lazy (resource "js")
 
-/// The viewer's licence, and the licences of what its bundle is built from.
+/// The viewer's license, and the licenses of what its bundle is built from.
 let notices =
     lazy (resource "LICENSE" + "\n\n" + resource "THIRD-PARTY-NOTICES.txt")
 
@@ -64,7 +64,7 @@ let pageWith (title: string) (reportScript: string) =
             $"<title>{title}</title>"
             "<!--"
             $"This report's viewer is {Viewer} {ViewerVersion} (https://github.com/stryker-mutator/mutation-testing-elements),"
-            "inlined below. Its licence and the licences of the packages it's built from follow."
+            "inlined below. Its license and the licenses of the packages it's built from follow."
             ""
             commentSafe notices.Value
             "-->"

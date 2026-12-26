@@ -251,7 +251,7 @@ let ``format strings are refused`` () =
 
 // ---------------------------------------------------------------- Numeric (M6 D2)
 
-/// The Numeric mutants of `lines`, analysed with every mutator on, as Numeric works beside the others.
+/// The Numeric mutants of `lines`, analyzed with every mutator on, as Numeric works beside the others.
 let private numericOf lines =
     analyzeAll (source lines)
     |> mutants
@@ -387,7 +387,7 @@ let ``literals that must stay constants are left alone`` () =
 
 // ---------------------------------------------------------------- Empty (M6 D1)
 
-/// The Empty mutants of `lines`, analysed with every mutator on, as Empty works beside the others.
+/// The Empty mutants of `lines`, analyzed with every mutator on, as Empty works beside the others.
 let private emptyOf lines =
     analyzeAll (source lines)
     |> mutants
@@ -399,7 +399,7 @@ let ``string x becomes the empty string`` () =
         [
             "let plain (n: int) = string n"
             "let operand (c: char) = \"c\" + string c"
-            "let parenthesised (n: int) = string (n + 1)"
+            "let parenthesized (n: int) = string (n + 1)"
             "let ofRecord (r: {| A: int |}) = string r"
         ]
     |> fun actual ->
@@ -440,7 +440,7 @@ let ``a name returned from a match arm or branch becomes the empty value of its 
             "let strings (s: string) = match s with | \"\" -> [||] | _ -> let words = s.Split ' ' in words"
             "let generic (xs: 'a list) = if List.isEmpty xs then [] else xs"
             "let handler (xs: int list) = try List.head xs |> ignore; [] with _ -> xs"
-            "let parenthesised (xs: int list) = if xs.IsEmpty then [] else (xs)"
+            "let parenthesized (xs: int list) = if xs.IsEmpty then [] else (xs)"
             "let sequential (xs: int list) = if xs.IsEmpty then [] else printfn \"x\"; xs"
             "let nested (n: int) (xs: int list) = if n > 0 then (if n > 1 then xs else []) elif n = 0 then xs else []"
             "type Alias = int list"
@@ -546,7 +546,7 @@ let ``with Empty off, its sites aren't placed`` () =
 
 // ---------------------------------------------------------------- List (M6 D1)
 
-/// The List mutants of `lines`, analysed with every mutator on.
+/// The List mutants of `lines`, analyzed with every mutator on.
 let private listOf lines =
     analyzeAll (source lines)
     |> mutants
@@ -620,7 +620,7 @@ let ``with List off, its sites aren't placed`` () =
 
 // ---------------------------------------------------------------- Format (M6 D1)
 
-/// The Format mutants of `lines`, analysed with every mutator on.
+/// The Format mutants of `lines`, analyzed with every mutator on.
 let private formatOf lines =
     analyzeAll (source lines)
     |> mutants
@@ -1004,7 +1004,7 @@ let ``a literal operand of an operator passed as a value is left to the operator
 
 // ---------------------------------------------------------------- StringMethod (M6 D1)
 
-/// The StringMethod mutants of `lines`, analysed with every mutator on.
+/// The StringMethod mutants of `lines`, analyzed with every mutator on.
 let private stringMethodsOf lines =
     analyzeAll (source ("open System" :: lines))
     |> mutants

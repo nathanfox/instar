@@ -7,9 +7,9 @@ milestone's document in [docs/milestones/](docs/milestones/) holds its decisions
 ## Sign your commits (DCO)
 
 Instar is [MIT-licensed](LICENSE). Contributions are accepted under the
-[Developer Certificate of Origin](https://developercertificate.org/) (DCO), with no contributor licence agreement.
+[Developer Certificate of Origin](https://developercertificate.org/) (DCO), with no contributor license agreement.
 Signing off a commit certifies that you wrote the change, or otherwise have the right to submit it under the
-project's licence.
+project's license.
 
 Sign off every commit with `-s`:
 
@@ -75,7 +75,7 @@ scripts/benchmark.sh                # install it, run it on both bench/ suites, 
 stop the root build settings from reaching those projects, so they build exactly as they were recorded.
 
 Third-party files kept in the repository sit in a `vendor/` folder (the HTML report's viewer, in
-`src/Instar.Report/vendor/`) or, for tests only, beside their tests. Each comes with its licence and a README giving its
+`src/Instar.Report/vendor/`) or, for tests only, beside their tests. Each comes with its license and a README giving its
 source and how to update it, and stays byte-for-byte as published.
 
 ## Long runs on a VM
@@ -138,5 +138,5 @@ full `dotnet test` and `scripts/benchmark.sh` on the Mac; a Linux build, when on
 
 ## Pull requests
 
-Keep each pull request to one purpose, with tests for behaviour changes. Explain the why in the commit message: the
+Keep each pull request to one purpose, with tests for behavior changes. Explain the why in the commit message: the
 diff shows what changed.

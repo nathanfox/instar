@@ -125,10 +125,10 @@ let line (key: string) (context: Context) (kept: Kept) (a: Answer) =
      w.WriteString("answeredBy", a.AnsweredBy)
      // In the schema's own names, so it is read back as any answer is.
      w.WriteStartObject "answer"
-     w.WriteString("verdict", Verdict.name a.Judgement.Verdict)
-     w.WriteNumber("confidence", a.Judgement.Confidence)
-     w.WriteString("distinguishing_input", a.Judgement.DistinguishingInput)
-     w.WriteString("reason", a.Judgement.Reason)
+     w.WriteString("verdict", Verdict.name a.Judgment.Verdict)
+     w.WriteNumber("confidence", a.Judgment.Confidence)
+     w.WriteString("distinguishing_input", a.Judgment.DistinguishingInput)
+     w.WriteString("reason", a.Judgment.Reason)
      w.WriteEndObject()
      w.WriteNumber("costUsd", a.CostUsd)
      w.WriteNumber("attempts", a.Attempts)
@@ -190,13 +190,13 @@ let parseLine (text: string) : (string * Cached) option =
             ]
 
         match e.GetProperty("version").GetInt32(), Verdict.parse (e.GetProperty "answer") with
-        | v, Ok judgement when v = formatVersion && key.Length = 64 && Seq.forall isHex key ->
+        | v, Ok judgment when v = formatVersion && key.Length = 64 && Seq.forall isHex key ->
             Some(
                 key,
                 {
                     Answer =
                         {
-                            Judgement = judgement
+                            Judgment = judgment
                             AnsweredBy = text "answeredBy"
                             Models = models
                             CostUsd = e.GetProperty("costUsd").GetDecimal()

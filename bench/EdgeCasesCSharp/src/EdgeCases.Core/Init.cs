@@ -1,7 +1,7 @@
 namespace EdgeCases.Core;
 
 /// <summary>
-/// Category 8: code that runs once per process. Static initialisers, static constructors and Lazy values
+/// Category 8: code that runs once per process. Static initializers, static constructors and Lazy values
 /// evaluate under whichever mutant is active at first touch, so a tool needs a fresh process for them.
 /// </summary>
 public static class Init

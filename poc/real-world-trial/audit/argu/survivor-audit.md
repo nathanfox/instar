@@ -1,7 +1,7 @@
 # Survivor audit: Argu
 
 - **Run:** `results/argu/20261208-053613` (warm and cold, verdicts identical)
-- **Sample:** 20 of 149 survivors, drawn by `summarise.fsx` with `Random(1)` (`survivor-sample.md` in the run folder)
+- **Sample:** 20 of 149 survivors, drawn by `summarize.fsx` with `Random(1)` (`survivor-sample.md` in the run folder)
 - **Method:** [`probe.fsx`](probe.fsx) and [`probe2.fsx`](probe2.fsx) call the *instrumented* `Argu.dll` from the trial
   build, once with no mutant and once with `INSTAR_ACTIVE=<id>` ([`../run-probe.sh`](../run-probe.sh)). A difference in
   output proves the mutant is killable through the public API, so its survival is a test gap. Raw output:

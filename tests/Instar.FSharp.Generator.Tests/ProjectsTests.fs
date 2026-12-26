@@ -71,7 +71,7 @@ let private build (project: string) (artifacts: string) =
         failwithf "dotnet build failed:\n%s\n%s" output.Result error.Result
 
 [<Fact>]
-let ``a multi-targeted project is analysed for the requested framework, with output kept in the artifacts folder`` () =
+let ``a multi-targeted project is analyzed for the requested framework, with output kept in the artifacts folder`` () =
     let project = Path.Combine(fixtures, "MultiTarget", "MultiTarget.fsproj")
 
     let artifacts =

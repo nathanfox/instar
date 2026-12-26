@@ -192,8 +192,8 @@ let arguments (settings: Settings) (systemPrompt: string) (maxCostUsd: decimal) 
 
 /// What one attempt gave.
 type Attempt =
-    /// The judgement, the model that gave it, and every model's usage.
-    | Answered of Verdict.Judgement * string * ModelUsage list
+    /// The judgment, the model that gave it, and every model's usage.
+    | Answered of Verdict.Judgment * string * ModelUsage list
     | Failed of ErrorKind * string
 
 /// What one attempt spent.
@@ -412,7 +412,7 @@ let interpret (model: string) (finished: Finished) : Attempt * Spent =
                             let named = if answeredBy = "" then "no model" else answeredBy
 
                             Failed(WrongModel, $"the answer came from {named}, not {model}, the model asked for")
-                        | Ok judgement, Some answeredBy -> Answered(judgement, answeredBy, models)
+                        | Ok judgment, Some answeredBy -> Answered(judgment, answeredBy, models)
 
             // A session that ran but didn't say what it cost may have spent its ceiling.
             outcome, (cost |> Option.map Reported |> Option.defaultValue Unknown)
@@ -572,10 +572,10 @@ let judgeWith (machine: Machine) (settings: Settings) (request: Request) (stop: 
                     | Unknown -> spent, unreported + left
 
                 match fst outcome with
-                | Answered(judgement, answeredBy, models) ->
+                | Answered(judgment, answeredBy, models) ->
                     Ok
                         {
-                            Judgement = judgement
+                            Judgment = judgment
                             AnsweredBy = answeredBy
                             Models = models
                             CostUsd = spent

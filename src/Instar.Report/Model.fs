@@ -1,5 +1,5 @@
 /// The mutation-testing report, schema version 2 (mutation-testing-report-schema 3.9.0): the format Stryker's tools
-/// write and mutation-testing-elements displays. Only the fields Instar fills are modelled; the schema allows more.
+/// write and mutation-testing-elements displays. Only the fields Instar fills are modeled; the schema allows more.
 module Instar.Report.Model
 
 open System

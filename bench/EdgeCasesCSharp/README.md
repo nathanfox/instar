@@ -120,10 +120,10 @@ The first run (`stryker-20261207-111330-markers-v1`) reported 12 wrong verdicts.
 - **Two were scorer limitations,** fixed in `compare.fsx`:
   - A mutant in a multi-line query chain is reported at the chain's start line, so it's now scored on the line
     where the text actually changes.
-  - "Logical mutation" wasn't recognised as `logic`.
+  - "Logical mutation" wasn't recognized as `logic`.
 
   Neither change alters the F# suite's scorecards: they were rerun on the research repo's Mutato and Stryker PR
-  reports, and the only difference is that block-removal mutants on unmarked lines are labelled `block` instead
+  reports, and the only difference is that block-removal mutants on unmarked lines are labeled `block` instead
   of `other`.
 
 A benchmark checked mainly against one tool's output risks being shaped to fit that tool. The marker changes above

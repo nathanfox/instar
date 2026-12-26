@@ -8,7 +8,7 @@ type m
 // ---- Numeric (D2): value positions only
 let notFound () = (if instarOn 1 then 0 else -1)
 let lengthOrZero xs = match xs with | [] -> (if instarOn 2 then 1 else 0) | _ -> List.length xs
-// Functions, not module-level values: a value is computed once, when the module initialises, so its mutant needs a
+// Functions, not module-level values: a value is computed once, when the module initializes, so its mutant needs a
 // process of its own (M2 D2), which this check doesn't give it.
 let width () = (if instarOn 3 then 2.0<m> else 1.0<m>)
 let price () = (if instarOn 4 then 2.5m else 1.5m)

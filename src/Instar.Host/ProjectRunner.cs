@@ -485,7 +485,7 @@ public static class ProjectRunner
         var wanted = mutants.ToHashSet();
         var running = toRun is null ? wanted : toRun.Where(wanted.Contains).ToHashSet();
         covered.IntersectWith(wanted);
-        // Reached from a static initialiser: once per process. Reached only through a Lazy factory: once per Lazy
+        // Reached from a static initializer: once per process. Reached only through a Lazy factory: once per Lazy
         // value, which is once per process unless the generator places the site in a per-instance lazy; those run
         // warm first and move to a fresh process if their site didn't run (an object can hold its lazy for the whole
         // process: Argu keeps its parsers in a static let).
@@ -497,7 +497,7 @@ public static class ProjectRunner
         var lazyWarm = fromLazy.Where(options.InstanceLazy.Contains).ToHashSet();
         var once = fromStatic.Union(fromLazy.Except(lazyWarm)).ToHashSet();
         options.Log($"{name}: {covered.Count} of {wanted.Count} mutants covered, {once.Count} run in fresh processes "
-                    + $"({fromStatic.Count} from static initialisers, {fromLazy.Count - lazyWarm.Count} from lazy values), "
+                    + $"({fromStatic.Count} from static initializers, {fromLazy.Count - lazyWarm.Count} from lazy values), "
                     + $"{lazyWarm.Count} in per-instance lazy values tried warm first");
 
         var outcomes = mutants.Where(id => running.Contains(id) && !covered.Contains(id))
@@ -1027,7 +1027,7 @@ public static class ProjectRunner
             var expected = TimeSpan.FromTicks(Math.Min(units.Sum(u => u.Elapsed.Ticks), baseline.Duration.Ticks));
             return new FreshSelection(units.SelectMany(u => u.Selectors).Distinct().ToList(), uids,
                 units.SelectMany(u => u.Results).Distinct().Count(), expected,
-                // What the baseline doesn't charge to these tests (an initialiser another test ran first) shows in
+                // What the baseline doesn't charge to these tests (an initializer another test ran first) shows in
                 // their units' own runs.
                 units.Select(u => u.Silence).Append(warm.LongestSilence(uids)).Max());
         }

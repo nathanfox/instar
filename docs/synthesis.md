@@ -48,7 +48,7 @@
 | L1 Generate | Where are the sites, and which mutants are valid? | **PoC 2** (FCS typed tree): 92% of F# sites. The type filter removed string `+`, unit-of-measure `*`↔`/` and format strings before compiling. **PoC 3** (IL): 82% of F# sites and 83% of C#, behind both. **PoC 4** (LLM proposals): 97% type-check, and found 2 gaps no rule-based mutator found | FCS source schemata for F#. LLM proposals are a promising extra source |
 | L2 Apply | How does mutated code get into the program? | **PoC 2:** generated inline operators keep operand text in place (`a +.%? b`), and an injected MSBuild target swaps files into the build. One rollback round; the build took 1.1× a plain one. `inline` mutants can be switched in calling assemblies (4 of 4 sites). **PoC 3:** IL schemata work, but need a startup hook for `deps.json` | Source schemata plus an injected target. IL as a fallback |
 | L3 Deliver and run | How do tests learn the active mutant, and run? | **PoC 1:** MTP server mode keeps the user's test process warm. Mutant runs take 2–46 ms warm against 154–572 ms cold, across 12 projects (F#, Paket, C#; Expecto, xUnit v3, NUnit, MSTest, FsCheck, TUnit, CsCheck). Exactly one FSharp.Core per process. Crashes and timeouts restart the process, followed by a clean baseline. Once-per-process code is detected and run cold | Proven, and language-neutral |
-| L4 Evaluate | Which results are trustworthy, equivalent or redundant? | **PoC 3 TCE:** JIT-level comparison is sound, provided original and clones run in one process and one assembly. Zero false equivalents, but it found only 1 of 20 marked equivalents, plus 9 duplicates and 5 dead branches. **PoC 4 judge:** ranking AUC ≈ 1.0, with precision ≥ 0.9 for Sonnet and Opus. **PoC 4 gate:** declared must-kill mutants as a CI check, exact on the benchmark | Judge as advisory ranking; gate as a feature; TCE as a later optimisation |
+| L4 Evaluate | Which results are trustworthy, equivalent or redundant? | **PoC 3 TCE:** JIT-level comparison is sound, provided original and clones run in one process and one assembly. Zero false equivalents, but it found only 1 of 20 marked equivalents, plus 9 duplicates and 5 dead branches. **PoC 4 judge:** ranking AUC ≈ 1.0, with precision ≥ 0.9 for Sonnet and Opus. **PoC 4 gate:** declared must-kill mutants as a CI check, exact on the benchmark | Judge as advisory ranking; gate as a feature; TCE as a later optimization |
 | L5 Report | What does the developer see? | Every PoC wrote the Stryker `mutation-testing-elements` schema, scored by one shared `compare.fsx`. The `//@` marker language grew `kind(text)` keys and `equiv-given` | Stryker schema as the interchange format |
 
 ### Traps worth keeping (each broke a PoC run)
@@ -151,7 +151,7 @@ users ask for one engine, or if Stryker's transitive-library gap blocks real pro
    This answers whether the core holds outside the benchmark.
 2. **Decide on option B for C#.** If agreed, prove that a Stryker.NET C# report and an Instar F# report merge into
    one HTML report, and that the AI ranking runs over Stryker's survivors.
-3. **Productise the core** (`dotnet tool install instar`):
+3. **Productize the core** (`dotnet tool install instar`):
    - configuration
    - per-test coverage selection
    - the VSTest fallback
@@ -207,7 +207,7 @@ Full write-up, measurements and evidence: [poc/real-world-trial/README.md](../po
 - **That strengthens option B over A.** A Roslyn front end (A) would duplicate the part that already works, while
   the work Instar still needs is in the host. Stryker.NET already has answers for C# here (per-test coverage
   analysis, separate handling of static mutants), so for C# Instar should consume its reports rather than compete.
-- **It also reorders §7.** Before productising, the host needs cost control for large suites: selection for
+- **It also reorders §7.** Before productizing, the host needs cost control for large suites: selection for
   fresh-process mutants, timeouts scaled to the selected tests, better `Lazy` detection, and a framework
   compatibility list. Option B's merge-and-rank proof (§7 step 2) doesn't depend on any of that and can go in
   parallel.

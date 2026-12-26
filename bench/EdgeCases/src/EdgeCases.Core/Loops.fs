@@ -1,6 +1,6 @@
 /// Recursion and loops. Several mutants here never terminate: infinite recursion, which can
 /// crash the test process with a stack overflow, or an infinite loop, which needs a timeout.
-/// Both count as killed, because the behaviour changed; the tool has to survive them.
+/// Both count as killed, because the behavior changed; the tool has to survive them.
 module EdgeCases.Core.Loops
 
 /// `n - 1` -> `n + 1` recurses forever. The boundary mutant (`n < 1`) is equivalent, because 1 * fact 0 = 1.

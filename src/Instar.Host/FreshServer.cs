@@ -4,7 +4,7 @@ namespace Instar.Host;
 
 /// <summary>
 /// Test runs in a new server-mode process each (M2 decision D2): the process starts with the mutant already active,
-/// so code that runs once per process (module values, static initialisers, a static <c>lazy</c>) runs mutated, and the
+/// so code that runs once per process (module values, static initializers, a static <c>lazy</c>) runs mutated, and the
 /// selected tests run through the same requests as a warm run. Verdicts come from the tests' results, not from an exit
 /// code. Each run gets a control file of its own in <paramref name="workDirectory" />, whose hit map shows which sites
 /// the process reached, so a process that outlives its run can't write into the next one's.
@@ -188,7 +188,7 @@ internal sealed class FreshServer(
             if (session is null)
             {
                 // A process that exits before connecting back: the client's message has its exit code and standard
-                // error (a static initialiser's stack overflow, or the out-of-memory killer while many start at once).
+                // error (a static initializer's stack overflow, or the out-of-memory killer while many start at once).
                 options.Log($"  {what}: the test process didn't start: {e.Message}");
                 exitCode = LaunchExitCode(e.Message);
                 if (exitCode is { } c) exit = $"it didn't start, {MtpSession.ExitText(c)}";

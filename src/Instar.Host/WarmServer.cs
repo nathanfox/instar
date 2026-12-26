@@ -335,7 +335,7 @@ internal sealed class WarmServer(
         }
         catch (Exception e) when (!stop.IsCancellationRequested)
         {
-            // The process died mid-run (stack overflow, crash) or the connection broke: the mutant changed behaviour,
+            // The process died mid-run (stack overflow, crash) or the connection broke: the mutant changed behavior,
             // if its site ran.
             var ran = control.ReadHits().Contains(id);
             var crashed = watch.Elapsed;

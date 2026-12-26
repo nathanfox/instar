@@ -14,7 +14,7 @@
 //   csharp-bench.json  the 21 survivors of the seven Stryker.NET reports combined by mutant (M4 D8's rule), with
 //                      labels/csharp-bench.tsv's truths checked against the markers
 //   acceptance.json    the 100 audited survivors of acceptance/*/survivor-audit.md and new-mutators-audit.md, each
-//                      pointing at its report (path and SHA-256) and mutant id, labelled by the audit's verdict; the
+//                      pointing at its report (path and SHA-256) and mutant id, labeled by the audit's verdict; the
 //                      reports are on the laptop only, under .vm-runs/
 // Every entry names its reports by path from the repository's root, with their SHA-256, so a later reader can tell
 // it reads the same report.
@@ -142,7 +142,7 @@ let matchLabels (what: string) (labels: Label list) (survivors: (string * string
     if byKey.Count <> labels.Length then
         fail "%s: two labels with one key" what
 
-    let unlabelled = survivors |> List.filter (keyOf >> byKey.ContainsKey >> not)
+    let unlabeled = survivors |> List.filter (keyOf >> byKey.ContainsKey >> not)
 
     let unused =
         labels
@@ -151,11 +151,11 @@ let matchLabels (what: string) (labels: Label list) (survivors: (string * string
             |> List.exists (fun s -> keyOf s = (l.Suite, l.File, l.Start, l.Mutator))
             |> not)
 
-    if not unlabelled.IsEmpty || not unused.IsEmpty then
+    if not unlabeled.IsEmpty || not unused.IsEmpty then
         fail
             "%s: survivors without a label: %A; labels without a survivor: %A"
             what
-            (unlabelled |> List.map keyOf)
+            (unlabeled |> List.map keyOf)
             (unused |> List.map (fun l -> l.Suite, l.File, l.Start, l.Mutator))
 
     survivors

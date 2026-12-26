@@ -85,7 +85,7 @@ let formatScore (c: Counts) =
     | Some s -> $"{s / 100}.{s % 100:D2}%%"
     | None -> "n/a"
 
-/// Where a score falls between the thresholds, as the HTML report colours it.
+/// Where a score falls between the thresholds, as the HTML report colors it.
 type Band =
     /// At or above `high`.
     | High
@@ -112,7 +112,7 @@ let belowBreak (thresholds: Thresholds) (c: Counts) =
     v > 0 && int64 (detected c) * 100L < int64 thresholds.Break * int64 v
 
 /// Whether a partial report says nothing yet: no mutant was tested, only those that no test reaches are known. Its score,
-/// 0%, is no judgement of the tests.
+/// 0%, is no judgment of the tests.
 let isUntested (report: Report) =
     let c = ofReport report
 

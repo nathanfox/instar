@@ -5,7 +5,7 @@
 //
 //   dotnet build src/Instar.Ai
 //   dotnet fsi tools/rank-eval/pilot.fsx [--dry-run] [--max-total 4.00] [--per-call 0.50]
-//   dotnet fsi tools/rank-eval/pilot.fsx --summarise out/pilot/<time>/calls.jsonl
+//   dotnet fsi tools/rank-eval/pilot.fsx --summarize out/pilot/<time>/calls.jsonl
 //
 // Run with SDK 11's fsi (Instar.Ai is built on FSharp.Core 11): from a folder whose global.json selects SDK 11.
 // Each call's ceiling is --per-call (the product's default, $0.50); no call starts that could take the total spent
@@ -109,7 +109,7 @@ let median (xs: float list) =
     | s when s.Length % 2 = 1 -> s[s.Length / 2]
     | s -> (s[s.Length / 2 - 1] + s[s.Length / 2]) / 2.0
 
-let summarise (callsFile: string) =
+let summarize (callsFile: string) =
     let calls =
         File.ReadAllLines callsFile
         |> Array.filter (fun l -> l.Trim() <> "")
@@ -272,9 +272,9 @@ let summarise (callsFile: string) =
 
 // ------------------------------------------------------------------------------------------------ the calls
 
-match arg "--summarise" with
+match arg "--summarize" with
 | Some file ->
-    summarise (Path.GetFullPath file)
+    summarize (Path.GetFullPath file)
     exit 0
 | None -> ()
 
@@ -387,7 +387,7 @@ for s in survivors do
                     spent <- spent + a.CostUsd
                     let asked, others = a.Models |> List.partition (fun m -> m.Model.StartsWith model)
                     let sum f = asked |> List.sumBy f
-                    let j = a.Judgement
+                    let j = a.Judgment
 
                     printfn
                         "%2d. %s on %s: %s %.2f (truth %s), $%s, %.1f s, %d attempt(s)"
@@ -474,4 +474,4 @@ for s in survivors do
         File.AppendAllText(callsFile, JsonSerializer.Serialize record + "\n")
 
 printfn "Spent $%s as reported (up to $%s more unreported)" (spent.ToString invariant) (unreported.ToString invariant)
-summarise callsFile
+summarize callsFile

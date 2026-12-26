@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- A multi-targeted library: the project loader must analyse it for the framework the tests ask for. -->
+  <!-- A multi-targeted library: the project loader must analyze it for the framework the tests ask for. -->
   <PropertyGroup>
     <TargetFrameworks>netstandard2.0;net10.0</TargetFrameworks>
   </PropertyGroup>

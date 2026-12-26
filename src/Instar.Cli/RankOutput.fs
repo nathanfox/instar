@@ -80,7 +80,7 @@ type Record =
     }
 
 /// The probability that a verdict's survivor is a real gap.
-let gapProbability (j: Judgement) =
+let gapProbability (j: Judgment) =
     match j.Verdict with
     | NotEquivalent -> j.Confidence
     | Equivalent -> 1.0 - j.Confidence
@@ -104,8 +104,8 @@ let ordered (entries: Entry list) =
 
     let byGap verdict =
         ranked
-        |> List.filter (fun (_, a) -> a.Judgement.Verdict = verdict)
-        |> List.sortBy (fun (_, a) -> -(gapProbability a.Judgement))
+        |> List.filter (fun (_, a) -> a.Judgment.Verdict = verdict)
+        |> List.sortBy (fun (_, a) -> -(gapProbability a.Judgment))
 
     let notRanked =
         entries
@@ -276,7 +276,7 @@ let json (record: Record) =
      w.WriteStartArray "order"
 
      for i, (e, a) in List.indexed (gaps @ equivalents) do
-         let j = a.Judgement
+         let j = a.Judgment
 
          let cached =
              match e.Outcome with
@@ -371,7 +371,7 @@ let description (rank: int option) (total: int) (e: Entry) (own: string option) 
     let advice =
         match e.Outcome, rank with
         | Ranked(a, cached), Some r ->
-            let j = a.Judgement
+            let j = a.Judgment
 
             let likely =
                 match j.Verdict with
@@ -468,7 +468,7 @@ let consoleLines (record: Record) =
     let wd = record.WorkingDirectory
 
     let verdictLine (i: int) (e: Entry, a: Answer) =
-        let j = a.Judgement
+        let j = a.Judgment
 
         let cached =
             match e.Outcome with

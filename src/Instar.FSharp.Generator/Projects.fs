@@ -27,7 +27,7 @@ type ProjectAnalysis =
         TargetFramework: string
         /// Type-checking errors, as `file(line,col): error FSxxxx: message`.
         Errors: string list
-        /// The analysed source files, in compile order.
+        /// The analyzed source files, in compile order.
         Files: Sites.FileAnalysis list
     }
 

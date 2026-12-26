@@ -64,7 +64,7 @@ type Settings =
         SerialTests: PathPattern list
         /// Test projects. Empty: discover them.
         Tests: PathPattern list
-        /// The framework to analyse and test when projects target several.
+        /// The framework to analyze and test when projects target several.
         TargetFramework: string option
         /// The build configuration to mutate and test (M2 decision D13).
         Configuration: string

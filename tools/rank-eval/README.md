@@ -8,7 +8,7 @@ rules. Built in M4 T1 with no model calls; T8's evaluation reads them.
 |---|---|
 | `fsharp-bench.json` | The F# benchmark's 23 survivors (EdgeCases 21, EdgeCasesPaket 2) from one `scripts/benchmark.sh` run, with two truths: as marked, and for any input (PoC 4's) |
 | `csharp-bench.json` | The C# benchmark's 21 survivors: Stryker.NET 5.2.0's seven reports combined by mutant (D8's rule), with the same two truths |
-| `acceptance.json` | The 100 audited survivors of `acceptance/*/survivor-audit.md` (M2) and `new-mutators-audit.md` (M6), labelled by the audit |
+| `acceptance.json` | The 100 audited survivors of `acceptance/*/survivor-audit.md` (M2) and `new-mutators-audit.md` (M6), labeled by the audit |
 | `labels/` | The two benchmark sets' labels, by hand: one row per survivor, with a counterexample wherever the "for any input" truth is not_equivalent |
 | `reports/` | The benchmark run's two Instar reports, their absolute root rewritten to `/bench/<suite>` |
 | `results/counterexamples.md` | Each counterexample's output on the original and on the mutant |
@@ -16,7 +16,7 @@ rules. Built in M4 T1 with no model calls; T8's evaluation reads them.
 | `Common.fsx` | Reading both tools' reports, the sets' format, the benchmark's comment stripping and leak check |
 | `sets.fsx`, `counterexamples.fsx`, `prompts.fsx` | The three steps below |
 | `judge-one.fsx` | One judge call on a saved prompt through the product's provider (`Instar.Ai`'s `claude`, with its isolation), after a `dotnet build src/Instar.Ai`; `--dry-run` sends nothing (M4 T3's smoke call) |
-| `pilot.fsx` | M4's pilot (D10): 15 survivors, each asked once of Haiku, Sonnet and Opus through the product's provider, one call at a time under a total cap; each call to `out/pilot/<time>/calls.jsonl`, the summary and the evaluation's estimate redone to `results/pilot.md` (`--dry-run` sends nothing; `--summarise` rebuilds the summary) |
+| `pilot.fsx` | M4's pilot (D10): 15 survivors, each asked once of Haiku, Sonnet and Opus through the product's provider, one call at a time under a total cap; each call to `out/pilot/<time>/calls.jsonl`, the summary and the evaluation's estimate redone to `results/pilot.md` (`--dry-run` sends nothing; `--summarize` rebuilds the summary) |
 | `evaluate.sh` | M4's evaluation (T8, D10's option A): `instar rank` over each set with Haiku and Sonnet three times and Opus once, the benchmarks with `INSTAR_RANK_BENCHMARK=1` (comments stripped, the leak check run), the 100 from copies of their reports keeping only them; every run planned first, its cap 1.25 times its expected cost, nothing sent unless the caps fit `--max-total`; resumable (`--out` an earlier folder) |
 | `score.fsx` | Scores `evaluate.sh`'s rankings against the labels: PoC 4's measures with a bootstrap interval, stability, the last 20, cost and time, exit criteria 1 and 3, and D10's rule; writes `results/eval.md` and `results/eval-calls.tsv` |
 | `results/eval.md`, `results/eval-calls.tsv` | The evaluation's scores, and each verdict (without the models' text) |
@@ -72,5 +72,5 @@ input" is the judge's own question.
   None of the four repositories' 1,723 reference survivors lacks covering tests.
 - **One C# mutant spans three lines** (`Layout.cs:7` to `:9`). Its replacement carries `//@` markers from the lines
   it covers, so the comment stripping and the leak check cover replacements too.
-- **Counterexamples must not print a value that differs between processes:** string hash codes are randomised per
+- **Counterexamples must not print a value that differs between processes:** string hash codes are randomized per
   process, so `GetHashCode` is compared within the expression.

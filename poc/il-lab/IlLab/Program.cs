@@ -6,7 +6,7 @@
 //       Writes <out>/<name>.dll+.pdb, <out>/manifest.json (positions from sequence points), <out>/sites.json.
 //   IlLab tce --root <source root> --out <dir> [--first-id N] <assembly.dll>...
 //       For every non-generic method with mutants, writes a variant assembly holding the original method plus one
-//       clone per mutant (DebuggableAttribute removed so the JIT optimises), JIT-compiles all of them in one process
+//       clone per mutant (DebuggableAttribute removed so the JIT optimizes), JIT-compiles all of them in one process
 //       with DOTNET_JitDisasm, and compares bodies. Also compares IL after a small simplifier. Writes <out>/tce.json.
 //   IlLab jit --assembly <variant.dll> --probe <dir> <Type::method>...
 //       Helper for tce: loads the variant and calls RuntimeHelpers.PrepareMethod on each method.
@@ -702,7 +702,7 @@ internal static class Program
 
     private static string Key(MethodDefinition m) => $"{m.DeclaringType.FullName.Replace('/', '+')}::{m.Name}";
 
-    /// <summary>Normalised IL text of a method body, optionally with one mutant applied, after a small simplifier.</summary>
+    /// <summary>Normalized IL text of a method body, optionally with one mutant applied, after a small simplifier.</summary>
     private static string IlText(MethodDefinition method, Site? site, Alt? alt)
     {
         var body = method.Body.Instructions.ToList();
@@ -835,7 +835,7 @@ internal static class Program
 
     /// <summary>
     /// Runs `jit` in a child process with the JIT disassembler on; returns method key -> (raw body, body with
-    /// interface-dispatch cells ranked). Labels are normalised in both. On arm64 an interface call loads a per-call-site
+    /// interface-dispatch cells ranked). Labels are normalized in both. On arm64 an interface call loads a per-call-site
     /// cell address into x11; a clone gets its own cells, so raw bodies always differ when a method makes interface
     /// calls. Within a method the JIT allocates cells in IL call order, so replacing each cell by its rank keeps which
     /// call is which. Only mutants that don't change a call target may be compared that way.

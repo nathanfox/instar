@@ -20,7 +20,7 @@ namespace Instar;
 ///
 /// With INSTAR_COVERAGE_FILE set, every id passed to On is recorded and written out at process exit,
 /// one line per id: "hit 42", plus "once 42" when any hit (of the first MaxOnceChecks) happened inside a
-/// static initialiser or a Lazy value, i.e. code that only runs once per process.
+/// static initializer or a Lazy value, i.e. code that only runs once per process.
 /// </summary>
 public static unsafe class MutantControl
 {
@@ -38,7 +38,7 @@ public static unsafe class MutantControl
     // The stack walk is costly, so each id is checked on at most this many hits during the coverage run.
     private const int MaxOnceChecks = 1000;
 
-    // Frames in these assemblies are skipped: runtimes and test frameworks run static initialisers of their own
+    // Frames in these assemblies are skipped: runtimes and test frameworks run static initializers of their own
     // (FsCheck's, for one) that would otherwise make every mutant look once-per-process.
     private static readonly string[] FrameworkPrefixes =
     [
@@ -97,9 +97,9 @@ public static unsafe class MutantControl
         Hits.AddOrUpdate(id, (once, 1), (_, prev) => (prev.Once || once, prev.Checks + 1));
     }
 
-    // True when any frame on the stack, outside runtime and test-framework assemblies, is a static initialiser
-    // (.cctor, which is also how F# initialises module values, in libraries and test executables alike) or a
-    // Lazy factory. That covers the mutated library's own initialisation and a test assembly's module value
+    // True when any frame on the stack, outside runtime and test-framework assemblies, is a static initializer
+    // (.cctor, which is also how F# initializes module values, in libraries and test executables alike) or a
+    // Lazy factory. That covers the mutated library's own initialization and a test assembly's module value
     // that calls into it (`let expected = add 2 3`).
     private static string? InOncePerProcessCode()
     {

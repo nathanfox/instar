@@ -87,7 +87,7 @@ match provider.Judge request CancellationToken.None with
     eprintfn "Spent $%s in %.1f s" (e.CostUsd.ToString CultureInfo.InvariantCulture) e.Duration.TotalSeconds
     exit 1
 | Ok a ->
-    let j = a.Judgement
+    let j = a.Judgment
     printfn "Verdict: %s, confidence %.2f" (Verdict.name j.Verdict) j.Confidence
     printfn "Distinguishing input: %s" j.DistinguishingInput
     printfn "Reason: %s" j.Reason

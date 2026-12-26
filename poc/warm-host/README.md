@@ -27,7 +27,7 @@ The host uses Microsoft's client, `Microsoft.Testing.Platform.ServerMode.Client.
   20 × baseline (at least 3 s) gets a Timeout verdict, and the server is restarted. If the server dies mid-run
   (stack overflow), the verdict is RuntimeError and the server is restarted.
 - **Once-per-process code:** in the coverage pass, `MutantControl` records a mutant as "once" when the call stack shows
-  it running inside a static initialiser (`.cctor`) or `Lazy` of the mutated assembly. Those mutants
+  it running inside a static initializer (`.cctor`) or `Lazy` of the mutated assembly. Those mutants
   skip the warm server and run in a fresh process.
 - **Cold:** `dotnet <test dll>` with `INSTAR_ACTIVE=<id>`. Exit 0 means Survived, exit 1 or 2 means Killed,
   and anything else means RuntimeError. Timeout is 5 × baseline (at least 15 s).
@@ -107,7 +107,7 @@ lesson for the real tool: never resolve a process from an id that can be 0, and 
 
 - The instrumentation is hand-written, and one marked `Loops.fs` site (line 37) has no mutant. Generating schemata is PoC 2.
 - Once-per-process detection is only as good as the coverage pass: it sees what the tests reach on a cold run.
-- Tests run in full for every mutant. Choosing only the tests that cover each mutant is a later optimisation.
+- Tests run in full for every mutant. Choosing only the tests that cover each mutant is a later optimization.
 - macOS only. The `SIGSTOP` trap is specific to Unix.
 
 ## Changes after code review (2026-12-07)
@@ -117,10 +117,10 @@ gave the same scorecards and the same once-per-process sets, so the results abov
 
 - **Restarts.** After a crash or timeout, the host clears the active mutant *before* restarting, then runs one
   baseline in the new process before the next mutant. Before this, that mutant was the new process's first run, so
-  static initialisers and lazy values (and Expecto's test lists, built at discovery) could be computed under it.
+  static initializers and lazy values (and Expecto's test lists, built at discovery) could be computed under it.
 - **Once-per-process detection.**
-  - Static initialisers anywhere on the stack count, not just in the mutated assembly. That includes a test
-    executable's module value (`let expected = add 2 3`), which F# initialises in a `.cctor` of
+  - Static initializers anywhere on the stack count, not just in the mutated assembly. That includes a test
+    executable's module value (`let expected = add 2 3`), which F# initializes in a `.cctor` of
     `<StartupCode$…>`.
   - A `Lazy` counts only when its factory is user code: FsCheck runs properties inside `Lazy` factories of its own.
   - Every hit is checked, up to 1,000 per id, not just the first.

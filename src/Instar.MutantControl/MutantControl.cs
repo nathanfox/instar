@@ -22,7 +22,7 @@ namespace Instar;
 ///
 /// With INSTAR_COVERAGE_FILE set, every id passed to On is recorded and written out at process exit,
 /// one line per id: "hit 42", plus "once 42" when any hit (of the first MaxOnceChecks) happened inside a
-/// static initialiser, code that only runs once per process, or else "lazy 42" when one happened inside a Lazy
+/// static initializer, code that only runs once per process, or else "lazy 42" when one happened inside a Lazy
 /// factory, which runs once per Lazy value: once per process for a module's or a type's static Lazy, once per object
 /// for one held by an instance. The host decides which (M2 decision D2).
 /// </summary>
@@ -46,7 +46,7 @@ public static unsafe class MutantControl
     private const int MaxFlushAttempts = 500;
     private const int FlushRetryMilliseconds = 20;
 
-    // Frames in these assemblies are skipped: runtimes, test frameworks and their runners run static initialisers of
+    // Frames in these assemblies are skipped: runtimes, test frameworks and their runners run static initializers of
     // their own (FsCheck's, for one) that would otherwise make every mutant look once-per-process. An assembly belongs
     // to a root when its name is the root, or the root and a dot and more, ignoring case: `NUnit3.TestAdapter` and
     // `expecto.visualstudio.dotnetcore.testadapter` do, a user's `SystemMonitor.Core` or `NUnitHelpers` doesn't (M0's
@@ -103,12 +103,12 @@ public static unsafe class MutantControl
                                 (asm.Length > r.Length && asm[r.Length] == '.' &&
                                  asm.StartsWith(r, StringComparison.OrdinalIgnoreCase)));
 
-    /// <summary>Why a hit may not happen again in the same process; a static initialiser outranks a Lazy.</summary>
+    /// <summary>Why a hit may not happen again in the same process; a static initializer outranks a Lazy.</summary>
     private enum Reason : byte
     {
         None,
         Lazy,
-        StaticInitialiser,
+        StaticInitializer,
     }
 
     // Not inlined: InOncePerProcessCode skips exactly its own frame and this one to start at On.
@@ -116,17 +116,17 @@ public static unsafe class MutantControl
     private static void Record(int id)
     {
         var current = Hits.GetOrAdd(id, (Reason.None, 0));
-        // A Lazy-only reason keeps checking: a later hit may come from a static initialiser.
-        if (current.Once == Reason.StaticInitialiser || current.Checks >= MaxOnceChecks) return;
+        // A Lazy-only reason keeps checking: a later hit may come from a static initializer.
+        if (current.Once == Reason.StaticInitializer || current.Checks >= MaxOnceChecks) return;
         var (reason, why) = InOncePerProcessCode();
         if (reason != Reason.None)
             OnceWhy.AddOrUpdate(id, (reason, why!), (_, prev) => reason > prev.Once ? (reason, why!) : prev);
         Hits.AddOrUpdate(id, (reason, 1), (_, prev) => (reason > prev.Once ? reason : prev.Once, prev.Checks + 1));
     }
 
-    // A static initialiser when any frame on the stack, outside runtime and test-framework assemblies, is one (.cctor,
-    // which is also how F# initialises module values, in libraries and test executables alike); else a Lazy when any
-    // frame is a user Lazy factory. That covers the mutated library's own initialisation and a test assembly's
+    // A static initializer when any frame on the stack, outside runtime and test-framework assemblies, is one (.cctor,
+    // which is also how F# initializes module values, in libraries and test executables alike); else a Lazy when any
+    // frame is a user Lazy factory. That covers the mutated library's own initialization and a test assembly's
     // module value that calls into it (`let expected = add 2 3`).
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static (Reason, string?) InOncePerProcessCode()
@@ -152,7 +152,7 @@ public static unsafe class MutantControl
 
             if (asm != "System.Private.CoreLib") factoryAsm = asm;
             if (IsFramework(asm)) continue;
-            if (m!.Name == ".cctor") return (Reason.StaticInitialiser, $"{type.FullName}..cctor in {asm}");
+            if (m!.Name == ".cctor") return (Reason.StaticInitializer, $"{type.FullName}..cctor in {asm}");
         }
 
         return lazy is null ? (Reason.None, null) : (Reason.Lazy, lazy);
@@ -162,7 +162,7 @@ public static unsafe class MutantControl
     {
         var lines = Hits.SelectMany(kv => kv.Value.Once switch
             {
-                Reason.StaticInitialiser => new[] { $"hit {kv.Key}", $"once {kv.Key}" },
+                Reason.StaticInitializer => new[] { $"hit {kv.Key}", $"once {kv.Key}" },
                 Reason.Lazy => new[] { $"hit {kv.Key}", $"lazy {kv.Key}" },
                 _ => new[] { $"hit {kv.Key}" },
             })

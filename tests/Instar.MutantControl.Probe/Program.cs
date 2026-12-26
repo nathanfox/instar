@@ -1,9 +1,9 @@
 // Reads one command per line from stdin and answers each with one line on stdout:
 //   on <id>     MutantControl.On(id)
 //   active      MutantControl.ActiveId
-//   cctor       reaches mutant 70 from a static initialiser (like an F# module value)
+//   cctor       reaches mutant 70 from a static initializer (like an F# module value)
 //   lazy <id>   reaches mutant <id> from a Lazy factory
-//   lazycctor   reaches mutant 72 from a Lazy factory forced by a static initialiser
+//   lazycctor   reaches mutant 72 from a Lazy factory forced by a static initializer
 //   range <a> <b>  MutantControl.On for every id from a up to b (exclusive)
 // The process exits when stdin closes, which is when MutantControl writes its coverage file.
 string? line;
@@ -24,13 +24,13 @@ while ((line = Console.ReadLine()) is not null)
     Console.WriteLine(reply);
 }
 
-/// <summary>A mutant site in a Lazy factory, forced by a static initialiser.</summary>
+/// <summary>A mutant site in a Lazy factory, forced by a static initializer.</summary>
 static class LazyInCctor
 {
     public static readonly bool Result = new Lazy<bool>(() => Instar.MutantControl.On(72)).Value;
 }
 
-/// <summary>A mutant site reached from a static initialiser.</summary>
+/// <summary>A mutant site reached from a static initializer.</summary>
 static class CctorSite
 {
     public const int Id = 70;

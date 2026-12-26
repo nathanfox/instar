@@ -52,7 +52,7 @@ wouldn't find it. A startup hook (`DOTNET_STARTUP_HOOKS`) loads it first; `Mutan
 ### TCE: one process, one assembly, raw machine code
 
 `tce` writes a variant of each assembly. For every method with mutants, the variant holds the original plus one
-clone per mutant in the same type, with `DebuggableAttribute` removed so the JIT optimises. One child process
+clone per mutant in the same type, with `DebuggableAttribute` removed so the JIT optimizes. One child process
 JIT-compiles all of them with `DOTNET_TieredCompilation=0` and `DOTNET_JitDisasm`, and the bodies are compared.
 
 This design comes from two checks made in this PoC:
@@ -65,7 +65,7 @@ This design comes from two checks made in this PoC:
   - The JIT's own `JitDisasmDiffable` replaces every address with one placeholder. `"hello"` and `"world"` then
     compile identically, and so would any two calls the JIT doesn't inline: false equivalences.
   - Within one process and one assembly, the original and its clones use the same tokens and so the same
-    addresses. Raw bodies can be compared, normalising only label names.
+    addresses. Raw bodies can be compared, normalizing only label names.
 
 One refinement: an interface call goes through a per-call-site dispatch cell, so a clone never matches its original
 raw. Within a method the JIT allocates cells in IL call order, so for mutants that only change an opcode, each
@@ -111,8 +111,8 @@ same mutants gave 5 (F#) and 7 (C#) wrong verdicts.
   - F#: the string behind a `[<Literal>]` pattern, `match s with Greeting`.
   - C#: `nameof(Rare)`, and a list-pattern length check.
 - **Equivalent and duplicate mutants, with zero false equivalents:** met.
-  - **Of the 10 marked `equiv` sites per language:** TCE recognised 1 in F#, `v + 0`, at IL and JIT level. It
-    recognised none in C#. All the others are semantic: boundary swaps where no input sits on the boundary, and
+  - **Of the 10 marked `equiv` sites per language:** TCE recognized 1 in F#, `v + 0`, at IL and JIT level. It
+    recognized none in C#. All the others are semantic: boundary swaps where no input sits on the boundary, and
     module swaps that agree on the test data. The brainstorm expected this.
   - **What TCE found beyond the markers:**
     - **Duplicates:** 8 in F# (negating a branch duplicates negating the comparison that feeds it) and 1 in C#.
@@ -126,7 +126,7 @@ same mutants gave 5 (F#) and 7 (C#) wrong verdicts.
 - **C# check:** **not met.** IL coverage is 13.7 points below Stryker.NET (83.3% against 97.0%), with 4 wrong
   verdicts against Stryker's 0. So IL should not be Instar's C# front end. Whether Instar does C# at all is a
   separate decision, left until after PoC 4. The options are:
-  - a Roslyn source front end on the PoC 1 host, which PoC 2's results on F# favour
+  - a Roslyn source front end on the PoC 1 host, which PoC 2's results on F# favor
   - building on Stryker.NET's reports, adding the host, TCE and AI judging
   - F# only
 
@@ -177,7 +177,7 @@ one mutant instead of two.
   virtual-only flags, which could stop a type from loading.
 - **Null checks.** `ldnull; cgt.un` (`x != null`) now gets only the equality negation, not unsigned-relational
   mutants on references.
-- **More junk recognised.** C# 11 method-group caches (`<>O` classes) are filtered like lambda caches.
+- **More junk recognized.** C# 11 method-group caches (`<>O` classes) are filtered like lambda caches.
 - **Manifest text.**
   - A mutant's replacement is empty, and `compare.fsx` classifies empty-replacement mutants by name only; before,
     the source text could steer the classification.
@@ -193,7 +193,7 @@ one mutant instead of two.
   unordered opcode. For floats the alternatives can differ from source semantics only on NaN.
 - **TCE scope:** arm64 only (the dispatch-cell pattern is arm64's). Generic methods, methods in generic types and
   constructors aren't compared.
-- **Ranked-cell normalisation** rests on the observed IL-order allocation of dispatch cells, not on a documented
+- **Ranked-cell normalization** rests on the observed IL-order allocation of dispatch cells, not on a documented
   guarantee; it's restricted to mutants that don't change a call.
 - **Junk filtering is per compiler:** the rules were written against these F# and C# compilers and need checking
   against others.

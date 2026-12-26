@@ -270,7 +270,7 @@ let private context: RankCache.Context =
 
 let private anAnswer (confidence: float) : Answer =
     {
-        Judgement =
+        Judgment =
             {
                 Verdict = Verdict.NotEquivalent
                 Confidence = confidence
@@ -566,7 +566,7 @@ let ``a line cut short is passed over and said, and the next line starts on a li
 
         let again = RankCache.at outputs context true now
         Assert.True((again.Find "s" "first").IsSome)
-        Assert.Equal(0.2, (again.Find "s" "second").Value.Answer.Judgement.Confidence)
+        Assert.Equal(0.2, (again.Find "s" "second").Value.Answer.Judgment.Confidence)
         Assert.Equal(1, again.Problems.Length))
 
 [<Fact>]

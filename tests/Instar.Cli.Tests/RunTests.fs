@@ -109,7 +109,7 @@ let ``the name check follows references, and ignores projects outside the build`
     Assert.True(Result.isError (Run.checkNames [ lib; core2; deep; tests ] [ tests ]))
 
 [<Fact>]
-let ``the name check treats one project spelt in two cases as one, where the file system ignores case`` () =
+let ``the name check treats one project spelled in two cases as one, where the file system ignores case`` () =
     if Run.ignoreCase then
         let lib = project "/r/src/Lib/Lib.fsproj" []
         let a = project "/r/tests/A/A.fsproj" [ lib.Path ]

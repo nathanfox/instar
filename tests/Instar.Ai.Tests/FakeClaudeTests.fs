@@ -72,7 +72,7 @@ let ``a call runs isolated: an empty folder made for it and deleted, the fixed f
         match judge (settings fake) request with
         | Error f -> failwith (JudgeError.message f)
         | Ok a ->
-            Assert.Equal(Verdict.NotEquivalent, a.Judgement.Verdict)
+            Assert.Equal(Verdict.NotEquivalent, a.Judgment.Verdict)
             Assert.Equal(0.0123m, a.CostUsd)
             Assert.Equal(model, (List.exactlyOne a.Models).Model)
             Assert.Equal(900L, (List.exactlyOne a.Models).InputTokens)
@@ -290,7 +290,7 @@ let ``a bad first answer and a good second give the second, and both costs`` () 
         | Ok a ->
             Assert.Equal(2, a.Attempts)
             Assert.Equal(0.03m, a.CostUsd)
-            Assert.Equal(Verdict.Equivalent, a.Judgement.Verdict)
+            Assert.Equal(Verdict.Equivalent, a.Judgment.Verdict)
 
         let made = calls fake
         Assert.Equal(2, made.Length)

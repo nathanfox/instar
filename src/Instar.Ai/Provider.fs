@@ -30,7 +30,7 @@ type ModelUsage =
 
 type Answer =
     {
-        Judgement: Judgement
+        Judgment: Judgment
         /// The model that gave the answer, as the API named it for the answer's message: the model asked for, perhaps
         /// with a snapshot's date or a context window after it.
         AnsweredBy: string

@@ -267,7 +267,7 @@ type Mutant =
       /// `->` or ` to ` in its mutator name. Never the unchanged source around it.
       Introduced: string }
 
-let normaliseStatus (s: string) =
+let normalizeStatus (s: string) =
     match s.ToLowerInvariant().Replace(" ", "") with
     | "killed"
     | "timeout"
@@ -350,12 +350,12 @@ let readStryker (path: string) =
               { File = file
                 Line = changedLine
                 Kind = kind
-                Status = normaliseStatus (m.GetProperty("status").GetString())
+                Status = normalizeStatus (m.GetProperty("status").GetString())
                 Description = sprintf "%s: `%s` -> `%s`" name (original.Trim()) (replacement.Trim())
                 Introduced = introduced name original replacement } ]
 
 let sabotaFileRx = Regex(@"mutating (\S+): \d+ candidates")
-// Any upper-case status after the arrow (KILLED, SURVIVED, BUILD FAILED, TIMEOUT...); normaliseStatus maps it.
+// Any upper-case status after the arrow (KILLED, SURVIVED, BUILD FAILED, TIMEOUT...); normalizeStatus maps it.
 let sabotaMutantRx = Regex(@"\[\d+/\d+\]\s+ln\.\s+(\d+)\s+testing\s+(\S+)\s+->\s+([A-Z][A-Z ]*[A-Z])")
 
 let readSabota (path: string) =
@@ -382,7 +382,7 @@ let readSabota (path: string) =
                 { File = current
                   Line = int mm.Groups.[1].Value
                   Kind = classifyByName name
-                  Status = normaliseStatus mm.Groups.[3].Value
+                  Status = normalizeStatus mm.Groups.[3].Value
                   Description = name
                   Introduced = introduced name "" "" }
         else

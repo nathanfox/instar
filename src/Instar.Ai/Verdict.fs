@@ -11,7 +11,7 @@ type Verdict =
     /// Some input or call sequence tells it apart: a test could be written that fails on it.
     | NotEquivalent
 
-type Judgement =
+type Judgment =
     {
         Verdict: Verdict
         /// From 0 to 1.
@@ -38,7 +38,7 @@ let private fields =
 /// Reads an answer, which must match the schema exactly: an object with the four fields and no other, the verdict one
 /// of the two names, the confidence a number from 0 to 1, the input and reason strings. Anything else is an error
 /// saying what is wrong: the provider must not take a near miss for a verdict.
-let parse (answer: JsonElement) : Result<Judgement, string> =
+let parse (answer: JsonElement) : Result<Judgment, string> =
     if answer.ValueKind <> JsonValueKind.Object then
         Error $"the answer is a JSON {answer.ValueKind}, not an object"
     else

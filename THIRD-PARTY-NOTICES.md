@@ -5,7 +5,7 @@ Instar's tool package redistributes the components below. Instar itself is MIT-l
 Paths under `notices/` are in the tool package; in the repository, the viewer's files are in
 `src/Instar.Report/vendor/mutation-testing-elements/` and the others in `src/Instar.Cli/notices/`.
 
-| Component | Version | Licence | Copyright | Source | Use |
+| Component | Version | License | Copyright | Source | Use |
 |---|---|---|---|---|---|
 | Argu | 6.2.5 | MIT | Copyright (c) 2016 Eirik Tsarpalis | https://github.com/fsprojects/Argu | Command-line parsing |
 | FSharp.Compiler.Service | 43.14.102 | MIT | Copyright (c) Microsoft Corporation. All rights reserved. | https://github.com/dotnet/fsharp | Analysis of the projects to mutate |
@@ -15,9 +15,9 @@ Paths under `notices/` are in the tool package; in the repository, the viewer's 
 | Microsoft.VisualStudio.SolutionPersistence | 1.0.28 | MIT | Copyright (c) Microsoft Corporation. All rights reserved. | https://github.com/microsoft/vs-solutionpersistence | A dependency of Ionide.ProjInfo; its NOTICE: `notices/Microsoft.VisualStudio.SolutionPersistence-1.0.28-NOTICE.txt` |
 | System.Configuration.ConfigurationManager, System.Security.Cryptography.ProtectedData | 4.4.0 | MIT | Copyright (c) .NET Foundation and Contributors | https://github.com/dotnet/runtime | Dependencies of Ionide.ProjInfo; their notices: `notices/System.Configuration.ConfigurationManager-4.4.0-THIRD-PARTY-NOTICES.TXT` (the same for both) |
 | Microsoft.Testing.Platform.ServerMode.Client.Sources | 2.5.3 | MIT | Copyright (c) Microsoft Corporation. All rights reserved. | https://github.com/microsoft/testfx | Source code compiled into Instar.Host.dll: the client for test applications in server mode |
-| mutation-testing-elements | 3.9.0 | Apache-2.0 | The Stryker Mutator project (the package's licence file carries no copyright line) | https://github.com/stryker-mutator/mutation-testing-elements | The HTML report's viewer, embedded in Instar.Report.dll and inlined into each HTML report. Its licence: `notices/mutation-testing-elements/LICENSE`; the licences of the packages its bundle is built from (Lit, Prism, Tailwind CSS and others: BSD-3-Clause, MIT, Apache-2.0, 0BSD): `notices/mutation-testing-elements/THIRD-PARTY-NOTICES.txt`. Every HTML report carries both |
+| mutation-testing-elements | 3.9.0 | Apache-2.0 | The Stryker Mutator project (the package's license file carries no copyright line) | https://github.com/stryker-mutator/mutation-testing-elements | The HTML report's viewer, embedded in Instar.Report.dll and inlined into each HTML report. Its license: `notices/mutation-testing-elements/LICENSE`; the licenses of the packages its bundle is built from (Lit, Prism, Tailwind CSS and others: BSD-3-Clause, MIT, Apache-2.0, 0BSD): `notices/mutation-testing-elements/THIRD-PARTY-NOTICES.txt`. Every HTML report carries both |
 
-## The MIT licence
+## The MIT license
 
 The components above marked MIT are each licensed under these terms, with the copyright notice listed for them:
 

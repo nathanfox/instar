@@ -1,7 +1,7 @@
 namespace Instar.MutantControlTests;
 
 /// <summary>
-/// The coverage file: every id reached, written at process exit as "hit N", plus "once N" (a static initialiser) or
+/// The coverage file: every id reached, written at process exit as "hit N", plus "once N" (a static initializer) or
 /// "lazy N" (a Lazy factory) and "why N ..." for mutants reached from code that may run only once per process.
 /// </summary>
 public class CoverageTests
@@ -21,7 +21,7 @@ public class CoverageTests
     }
 
     [Fact]
-    public void A_site_reached_from_a_static_initialiser_is_once_per_process()
+    public void A_site_reached_from_a_static_initializer_is_once_per_process()
     {
         using var coverage = new TempFile();
         using var probe = new Probe(("INSTAR_COVERAGE_FILE", coverage.Path));
@@ -54,7 +54,7 @@ public class CoverageTests
     }
 
     [Fact]
-    public void A_Lazy_forced_by_a_static_initialiser_is_once_per_process()
+    public void A_Lazy_forced_by_a_static_initializer_is_once_per_process()
     {
         using var coverage = new TempFile();
         using var probe = new Probe(("INSTAR_COVERAGE_FILE", coverage.Path));
@@ -69,12 +69,12 @@ public class CoverageTests
     }
 
     [Fact]
-    public void A_static_initialiser_seen_after_a_Lazy_makes_the_site_once_per_process()
+    public void A_static_initializer_seen_after_a_Lazy_makes_the_site_once_per_process()
     {
         using var coverage = new TempFile();
         using var probe = new Probe(("INSTAR_COVERAGE_FILE", coverage.Path));
 
-        probe.Send("lazy 70"); // first from a Lazy, then from CctorSite's initialiser
+        probe.Send("lazy 70"); // first from a Lazy, then from CctorSite's initializer
         probe.Send("cctor");
         probe.Exit();
 

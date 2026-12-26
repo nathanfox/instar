@@ -34,7 +34,7 @@ A "universal" framework (M9) mostly means sharing L3–L5 across languages while
 - Expecto is essential. Never mix FSharp.Core copies across load contexts in a test process.
 - .NET 10 test projects use MTP, so don't assume VSTest. Separate test processes (xUnit v3) must receive the active mutant.
 - `inline` bodies are copied into calling assemblies.
-- Code that runs once per process (`lazy`, module values, static initialisers) needs a fresh process.
+- Code that runs once per process (`lazy`, module values, static initializers) needs a fresh process.
 - Infinite loops need per-mutant timeouts.
 - Real solutions use `Directory.Build.props`, central package management and Paket, so build in place and never copy projects out of the tree (Sabota's failure).
 
@@ -69,7 +69,7 @@ Marker totals in `src/`: 170 sites. Of those, 161 are `*=killed`, 10 are equival
 
 1. **Load projects** with Ionide.ProjInfo, which gives exact compiler options per project and handles central package management and Paket.
 2. **Find sites in the untyped tree** (`SynExpr`), which keeps the source shape. Create the checker with `keepAssemblyContents=true` and use the **typed tree** (`FSharpExpr`) to answer type questions for each site's range [10]. For example: is this `+` on `string`, on a unit-of-measure float, or on an SRTP type parameter? Does `List.min` resolve to `FSharp.Collections.ListModule.Min`? Is this inside a quotation or a `[<Literal>]`?
-3. **Splice the source text:** replace each site's range with `(if __Instar.On 42 then <mutated> else <original>)`. Parenthesised single-range splices keep the offside rule intact.
+3. **Splice the source text:** replace each site's range with `(if __Instar.On 42 then <mutated> else <original>)`. Parenthesized single-range splices keep the offside rule intact.
 
    FCS no longer offers a public "compile this AST" entry point; `Compile` only takes `argv` [10]. Printing a modified AST through Fantomas is possible, but its output isn't guaranteed to be valid, and its tree model changes between versions [11]. So text splicing is the safer route, and it's what Mutato appears to do.
 4. **Build in place:** one MSBuild build of the real solution, swapping the project's `Compile` items for the spliced copies in `obj/` through an injected target (`CustomBeforeMicrosoftCommonTargets` or a generated `Directory.Build.targets` import). Nothing is copied out of the tree.
@@ -85,7 +85,7 @@ Marker totals in `src/`: 170 sites. Of those, 161 are `*=killed`, 10 are equival
 - **Needs care:**
   - **Cat. 2:** patterns can't contain a switch. Mutate `when` guards and arm results instead. The typed tree lowers `match` to decision trees [10], so take pattern structure from the untyped tree.
   - **Cat. 4:** a switch inside a CE must keep CE semantics. `if c then yield a else yield b` works, but implicit yields and an `if` without `else` don't. Mutato handled this, so it's solved, but fiddly.
-  - **Cat. 8:** module values and `lazy` evaluate once, under whatever mutant is active at the first touch. The helper must notice mutants hit during static initialisation and send them to a fresh process.
+  - **Cat. 8:** module values and `lazy` evaluate once, under whatever mutant is active at the first touch. The helper must notice mutants hit during static initialization and send them to a fresh process.
   - **Cat. 10:** multi-line lambdas and long pipelines need splices that respect indentation, or splicing at sub-expression level only.
 - **Handled for free:**
   - **Cat. 3:** the typed tree marks literals and attribute arguments.
@@ -108,7 +108,7 @@ Marker totals in `src/`: 170 sites. Of those, 161 are `*=killed`, 10 are equival
 
 - Mutant schemata: Untch, Offutt & Harrold (ISSTA 1993) [1].
 - Stryker.NET mutant schemata and rollback [2][3]; Stryker4s "mutation switching" on `ACTIVE_MUTATION` [6].
-- mutaml: OCaml, a ppx inserts every mutant at once, selected by `MUTAML_MUTANT` [7]. It's the nearest functional-language analogue.
+- mutaml: OCaml, a ppx inserts every mutant at once, selected by `MUTAML_MUTANT` [7]. It's the nearest functional-language analog.
 - Mutato (closed source; results.md).
 - The Stryker.NET F# PR #3968 (evaluation.md).
 
@@ -123,7 +123,7 @@ Marker totals in `src/`: 170 sites. Of those, 161 are `*=killed`, 10 are equival
 
 - **Good:**
   - **Cat. 10:** layout is irrelevant, because no source is rewritten.
-  - **Cat. 11:** quotations live in serialised resources and are untouched.
+  - **Cat. 11:** quotations live in serialized resources and are untouched.
   - **Cat. 6:** calls to module functions are easy to swap.
   - **Cat. 12:** inlined copies already exist in the calling assembly's IL, with sequence points that point back to `Helpers.fs`, so mutating the copies works. The catch is that each call site becomes its own mutant.
 - **Bad:**
@@ -161,14 +161,14 @@ Marker totals in `src/`: 170 sites. Of those, 161 are `*=killed`, 10 are equival
 
 **How it works**
 
-- **TCE:** compile each mutant with optimisations on, then compare its output with the original and with other mutants. Identical to the original means equivalent; identical to another mutant means duplicate. Papadakis et al. found more than 7% of C mutants equivalent and more than 21% duplicates with `gcc -O`, catching about 30% of all equivalent mutants [12]. With Java bytecode (javac plus Soot) it found about 54% of equivalents and 5.4% duplicates [13]. No CLR study turned up.
+- **TCE:** compile each mutant with optimizations on, then compare its output with the original and with other mutants. Identical to the original means equivalent; identical to another mutant means duplicate. Papadakis et al. found more than 7% of C mutants equivalent and more than 21% duplicates with `gcc -O`, catching about 30% of all equivalent mutants [12]. With Java bytecode (javac plus Soot) it found about 54% of equivalents and 5.4% duplicates [13]. No CLR study turned up.
 - **Three possible levels for .NET:**
   1. **Source-mutant TCE:** recompile each mutant's file in Release and compare the IL of the methods it touched. This is accurate but costs one F# compile per mutant, which is exactly what we're avoiding. It's tolerable only for the few survivors, since equivalence only matters for survivors.
-  2. **IL-schemata specialisation *(own idea)*:** in an M1 or M2 schemata build, rewrite `__Instar.On 42` to a constant, fold dead branches with a small IL simplifier, and hash each method. It's cheap, but it only sees what the F# optimiser already did *before* IL, so it catches only trivial cases.
+  2. **IL-schemata specialization *(own idea)*:** in an M1 or M2 schemata build, rewrite `__Instar.On 42` to a constant, fold dead branches with a small IL simplifier, and hash each method. It's cheap, but it only sees what the F# optimizer already did *before* IL, so it catches only trivial cases.
   3. **JIT-level TCE *(own idea)*:** have RyuJIT compile the original and the mutated method and compare the machine code. The JIT does constant folding, algebraic simplification and dead-code removal. This needs confirmation that `DOTNET_JitDisasm`/`JitStdOutFile` work in release runtimes; I believe they do since .NET 7, but that's unverified.
 - **PDB mapping:** use Cecil sequence points [15]. Mutants on the same line can be grouped, and unmappable mutants (hidden points `0xFeeFee` [16]) are dropped as junk.
 
-**Edge cases:** the benchmark's 10 equivalents are *semantic*, such as boundary swaps where no input sits on the boundary. TCE catches only *syntactic* or optimiser-visible equivalence, so expect few of the 10. Duplicates are the more likely gain, because they save test runs. Cat. 1: TCE could also flag mutants made identical by inlined generic arithmetic.
+**Edge cases:** the benchmark's 10 equivalents are *semantic*, such as boundary swaps where no input sits on the boundary. TCE catches only *syntactic* or optimizer-visible equivalence, so expect few of the 10. Duplicates are the more likely gain, because they save test runs. Cat. 1: TCE could also flag mutants made identical by inlined generic arithmetic.
 
 **Speed:** level 1 costs one compile per survivor; levels 2 and 3 take milliseconds per method.
 
@@ -194,14 +194,14 @@ Marker totals in `src/`: 170 sites. Of those, 161 are `*=killed`, 10 are equival
 - **Edge cases:**
   - **JIT inlining:** "Harmony cannot patch these [inlined] methods and your patches will simply be non-functional" [17]. Callers that the JIT has already inlined are blind to the patch. Tier-1 code can inline across assemblies even when R2R code doesn't [28]. The workarounds are a Debug build, patching all callers, or `NoInlining`.
   - **Cat. 12:** F# `inline` is resolved at compile time, so patching the library has no effect. You have to patch each caller copy.
-  - **Cat. 8:** static initialisers have already run, so it still needs fresh processes.
+  - **Cat. 8:** static initializers have already run, so it still needs fresh processes.
   - **Cat. 4 and 9:** closures and state machines are separate methods, which are patchable but are compiler junk, as in M2.
 
 **M4b. Profiler ReJIT**
 
 - **How it works:** a native profiler, loaded with the `CORECLR_PROFILER` environment variables, calls `RequestReJIT` with new IL. Only future calls are affected [19].
 - **Inlining:** `RequestReJITWithInliners` (ICorProfilerInfo10) also re-JITs the methods that inlined the target [19]. Datadog's tracer *comments it out* because it was "always failing with Fatal error. Internal CLR error (0x80131506)", and blocks inlining through the `JITInlining` callback instead [20].
-- **Platform support:** OpenTelemetry's .NET auto-instrumentation runs ReJIT in CI on Linux and macOS arm64, with arm64 labelled "experimental" [21].
+- **Platform support:** OpenTelemetry's .NET auto-instrumentation runs ReJIT in CI on Linux and macOS arm64, with arm64 labeled "experimental" [21].
 - **Cost:** it's the production-grade route, but it means native C++ code, per-platform builds and the same F# `inline` problem.
 
 **M4c. Hot reload deltas (`MetadataUpdater.ApplyUpdate`)**
@@ -222,7 +222,7 @@ Marker totals in `src/`: 170 sites. Of those, 161 are `*=killed`, 10 are equival
 
 **Prior art**
 
-- PIT redefines classes in a child "minion" JVM through `Instrumentation`, which it says is "orders of magnitude faster than starting a new jvm". It doesn't re-run static initialisers [8].
+- PIT redefines classes in a child "minion" JVM through `Instrumentation`, which it says is "orders of magnitude faster than starting a new jvm". It doesn't re-run static initializers [8].
 - No shipped .NET mutation tool patches at runtime (search not exhaustive).
 - Shimming libraries: Pose (dead since 2022), Poser 2.1.2, and Microsoft Fakes (now an MTP extension) [55].
 
@@ -237,11 +237,11 @@ This is where the research tools failed, so it gets its own entry.
 | Option | How | Pros | Cons |
 |---|---|---|---|
 | **H1** Tool-owned in-process host | The tool loads test assemblies into its own process with custom AssemblyLoadContexts (Mutato, older Stryker) | Fastest | FSharp.Core and load-context mixing (Mutato and Expecto); one host to maintain per framework |
-| **H2** Warm user process via MTP server mode | Start the user's *own* test executable with `--server jsonrpc` [25]. Keep it alive and send `testing/runTests` with a test list or filter for each mutant. The switch helper reads the active id from a memory-mapped file the tool rewrites between runs | Runs in the user's own process with the user's own FSharp.Core. Any MTP framework works, so Expecto through YoloDev's VSTestBridge [27]. Per-test filters come built in | The server advertises `multiRequestSupport: false`, and the spec says to exit after each request [25]. Stryker.NET 5 nevertheless reuses the host in production [4]. Behaviour per framework is unproven, F# especially |
+| **H2** Warm user process via MTP server mode | Start the user's *own* test executable with `--server jsonrpc` [25]. Keep it alive and send `testing/runTests` with a test list or filter for each mutant. The switch helper reads the active id from a memory-mapped file the tool rewrites between runs | Runs in the user's own process with the user's own FSharp.Core. Any MTP framework works, so Expecto through YoloDev's VSTestBridge [27]. Per-test filters come built in | The server advertises `multiRequestSupport: false`, and the spec says to exit after each request [25]. Stryker.NET 5 nevertheless reuses the host in production [4]. Behavior per framework is unproven, F# especially |
 | **H3** Process per mutant | Run the test executable with `INSTAR_ACTIVE=42` and a filter | Simplest, and always correct for cat. 8 | About 0.5–1.5 s startup per mutant |
 | **H4** Startup hook or MTP extension | `DOTNET_STARTUP_HOOKS` injects a dependency-free controller into *any* .NET process, children included [22]. An MTP in-process extension (`ITestSessionLifetimeHandler`, auto-registered by a NuGet package) is the in-framework alternative [26] | Reaches processes the tool doesn't launch directly, which was the xUnit v3 failure mode | Disabled in trimmed and NativeAOT apps [22]. Only needed when the switch isn't compiled into the code, which is the case for runtime patching (M4) |
 
-**Recommended combination:** H2 for normal mutants. H3 as the fallback, and always for mutants hit during static initialisation (cat. 8) or after a timeout kill (cat. 7). Per-test coverage comes from the same switch helper (Stryker's `perTest` mode [5]): the tool runs only the tests that cover a mutant, and reports `NoCoverage` without running anything. The helper must be plain C# or IL with no FSharp.Core reference (§3).
+**Recommended combination:** H2 for normal mutants. H3 as the fallback, and always for mutants hit during static initialization (cat. 8) or after a timeout kill (cat. 7). Per-test coverage comes from the same switch helper (Stryker's `perTest` mode [5]): the tool runs only the tests that cover a mutant, and reports `NoCoverage` without running anything. The helper must be plain C# or IL with no FSharp.Core reference (§3).
 
 **Edge cases:**
 
@@ -256,7 +256,7 @@ This is where the research tools failed, so it gets its own entry.
 
 **Risks:**
 
-- Relies on undocumented multi-request behaviour.
+- Relies on undocumented multi-request behavior.
 - Test frameworks that cache state between runs in one process (xUnit fixtures, static caches) could leak state between mutants.
 
 ### M6. Declared mutants: attributes, comments and sidecar files
@@ -267,7 +267,7 @@ This is where the research tools failed, so it gets its own entry.
 |---|---|---|
 | Attribute on the test (mutannot) | `[<ShouldCatch("""<unified diff>""")>]` on an xUnit `[<Fact>]` [29] | A test; the diff anchors to source text |
 | Sidecar file (FsBreaks) | `.breaks` file: `-` original text, `+` replacement, optional `in Module.function`, `guarded by <project>` [30] | Exact source text, which must match once or the break is "stale" |
-| Comment marker on the code *(own idea, generalised from the benchmark's `//@`)* | `x >= limit //@ boundary=killed; *=killed` | Line plus mutation kind. Works with any engine's generated mutants, needs no patch text, and survives reformatting better than diffs |
+| Comment marker on the code *(own idea, generalized from the benchmark's `//@`)* | `x >= limit //@ boundary=killed; *=killed` | Line plus mutation kind. Works with any engine's generated mutants, needs no patch text, and survives reformatting better than diffs |
 | Attribute on the function | `[<Mutant("a + b", "a - b")>]` | Function. F# attribute arguments must be constants, so this is strings again, and clumsy |
 
 The `//@` format is already a declared-verdict language that compare.fsx can score. Turning it into a CI gate ("fail if a declared-`killed` mutant survives") is mostly glue on top of an engine. `equiv` markers can also persist human or AI equivalence judgments, so they aren't re-litigated on every run.
@@ -430,7 +430,7 @@ Each PoC lives in its own throwaway folder `poc/<name>/` and targets .NET 10, sc
 
 ### 2. `poc/typed-schemata`: FCS-driven schemata generator (M1)
 
-- **Hypothesis:** typed-tree site selection plus parenthesised text splicing compiles all EdgeCases projects in one in-place build with at most one rollback round. It mutates `inline` bodies so they're switchable in calling assemblies.
+- **Hypothesis:** typed-tree site selection plus parenthesized text splicing compiles all EdgeCases projects in one in-place build with at most one rollback round. It mutates `inline` bodies so they're switchable in calling assemblies.
 - **Setup:** mutators for arith, boundary, negate, logic, cond, string, modulefn, option and result. Load projects with Ionide.ProjInfo. Build in place via an injected MSBuild target. Run tests with the PoC 1 host if it's ready, otherwise process per mutant.
 - **Success criteria:**
   - At least 80% of the sites that should get a mutant get one. Mutato reached 79%, Sabota 59%, the Stryker PR 31%.
@@ -442,7 +442,7 @@ Each PoC lives in its own throwaway folder `poc/<name>/` and targets .NET 10, sc
   - The instrumented compile takes no more than 2× a plain build.
 - **Status: done (2026-12-07); every criterion met.** See [poc/typed-schemata/README.md](../poc/typed-schemata/README.md).
   - **Site coverage:** 92% of sites (149 of 162). The misses are mutators the PoC didn't include: numeric literals, list operators, method calls.
-  - **Verdicts:** 0 wrong verdicts on EdgeCases (215 correct plus 10 equivalent) and on EdgeCasesPaket. No mutant at a `none` site; every `dropped` marker honoured.
+  - **Verdicts:** 0 wrong verdicts on EdgeCases (215 correct plus 10 equivalent) and on EdgeCasesPaket. No mutant at a `none` site; every `dropped` marker honored.
   - **Inline:** all 4 `Helpers.fs` inline sites are switchable in calling assemblies.
   - **Build:** one in-place build with a single rollback round, 1.1× a plain build. Project loading and type-checking add 2.4 s.
   - **Splicing:** operators become generated `inline` custom operators whose leading character keeps F#'s precedence, so operand text never moves.
@@ -556,7 +556,7 @@ Research repo (private): [evaluation.md](../../fsharp-mutate-research/docs/evalu
 5. Stryker.NET configuration (`coverage-analysis: perTest`). https://stryker-mutator.io/docs/stryker-net/configuration/
 6. Stryker4s mutation switching. https://stryker-mutator.io/blog/mutation-switching/
 7. mutaml (OCaml). https://github.com/jmid/mutaml
-8. PIT FAQ (class redefinition, static initialisers). https://pitest.org/faq/ and https://github.com/hcoles/pitest
+8. PIT FAQ (class redefinition, static initializers). https://pitest.org/faq/ and https://github.com/hcoles/pitest
 9. Mull: how it works. https://mull.readthedocs.io/en/latest/HowMullWorks.html and https://github.com/mull-project/mull
 10. FCS typed tree docs. https://fsharp.github.io/fsharp-compiler-docs/fcs/typedtree.html
 11. Fantomas: generating code. https://fsprojects.github.io/fantomas/docs/end-users/GeneratingCode.html

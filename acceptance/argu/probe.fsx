@@ -1,7 +1,7 @@
 // Shows the real gaps among the new mutators' survivors in Argu (new-mutators-audit.md), through its public API.
 // Run by acceptance/run-probe.sh on an instrumented build of Argu.Tests.
 #r "Argu.dll"
-#nowarn "44" // EqualsAssignment is marked obsolete in favour of Separator.
+#nowarn "44" // EqualsAssignment is marked obsolete in favor of Separator.
 
 open Argu
 

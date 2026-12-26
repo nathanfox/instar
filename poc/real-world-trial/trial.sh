@@ -5,7 +5,7 @@
 #
 # Steps: apply the recorded local patch (repos/<name>.patch, if any) -> restore -> timed plain build -> generate ->
 # instrumented build with rollback rounds -> every test project through the warm host -> merged Stryker-schema
-# report and summary (summarise.fsx). Output: results/<name>/<run>/ (summary committed, raw/ not).
+# report and summary (summarize.fsx). Output: results/<name>/<run>/ (summary committed, raw/ not).
 #
 # The repository is built in place, as PoC 2 did. Its own files are changed only by the recorded patch.
 set -uo pipefail
@@ -117,7 +117,7 @@ done
 if [[ "$MODES" == *cold* ]]; then dotnet fsi "$HERE/warm-vs-cold.fsx" "$RAW" 2>&1 | tee -a "$LOG"; fi
 
 # ---- merged report and summary
-dotnet fsi "$HERE/summarise.fsx" --name "$NAME" --raw "$RAW" --out "$OUT" --source "$REPO" \
+dotnet fsi "$HERE/summarize.fsx" --name "$NAME" --raw "$RAW" --out "$OUT" --source "$REPO" \
   --plain "$PLAIN" --instrumented "$BUILT" --generate "$GENSECS" --rounds "$round" 2>&1 | tee -a "$LOG"
 say "results: $OUT"
 exit $hostfail

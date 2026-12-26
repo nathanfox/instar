@@ -26,7 +26,7 @@ whether the caller blocks. They are real but narrow; see below.
 | 204 | `Req.fs:144` | `Seq.tryHead` → `Seq.tryLast` | `Req.head "e" [1; 2; 3]` gives `Ok 3` |
 | 340 | `Task.FSharpCore11.fs:69` | `Task.bind`: `Status = RanToCompletion` → `<>` | Binding a faulted task faults with `AggregateException` instead of the original exception; binding a canceled task faults instead of staying Canceled |
 | 342 | `Task.FSharpCore11.fs:122` | `Task.ignore`: `=` → `<>` | `Task.ignore` on a faulted task completes successfully: the fault is swallowed |
-| 354 | `Task.FSharpCore11.fs:314` | `parallelLimit`: `let mutable completed = false` → `true` | A failing computation no longer cancels its siblings; the documented behaviour. A sibling waiting on its token keeps the whole task running (still running after 3 s) |
+| 354 | `Task.FSharpCore11.fs:314` | `parallelLimit`: `let mutable completed = false` → `true` | A failing computation no longer cancels its siblings; the documented behavior. A sibling waiting on its token keeps the whole task running (still running after 3 s) |
 
 The tests reach these lines only through the fast path (an already completed task, a single-element or empty
 sequence) or never with a failing sibling.
@@ -36,7 +36,7 @@ sequence) or never with a failing sibling.
 `BindDynamic` is the fallback each builder uses when a CE isn't compiled to a state machine. The tests run it: the
 library's own Debug build and the test assemblies call `RunDynamic` from 44 methods, and the instrumented and plain
 builds compile exactly the same set (58 state machines, 44 `RunDynamic` callers in both, counted from the
-assemblies' metadata). So this isn't an instrumentation artefact. But the tests only ever bind an awaiter that has
+assemblies' metadata). So this isn't an instrumentation artifact. But the tests only ever bind an awaiter that has
 *already completed* on that path.
 
 | Mutants | Mutant | Observable difference |

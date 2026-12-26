@@ -127,7 +127,7 @@ checked on a small synthetic project built to trigger it.
 
 - **Operators.** An operator site now needs a typed fact showing that it resolved to FSharp.Core's default or
   Checked operators (or an SRTP trait call); otherwise it's skipped. Before this, a local `let (+) a b = a * b`
-  would have been replaced by FSharp.Core's `+`, changing behaviour with no mutant active. Named arguments
+  would have been replaced by FSharp.Core's `+`, changing behavior with no mutant active. Named arguments
   (`Box(Size = 3)`), which parse as infix `=`, are skipped for the same reason.
 - **Checked scope.** Under `open Checked`, replacement operators are the checked ones too: `/` (which Checked
   doesn't define) now mutates to `Checked.( * )`.
@@ -136,7 +136,7 @@ checked on a small synthetic project built to trigger it.
 - **Narrower site selection.**
   - Nothing inside a `[<Literal>]` value is mutated.
   - `Some`/`None`/`Ok`/`Error` must be FSharp.Core's union cases, not a user union's.
-  - A parenthesised condition such as `if (s |> isGood)` is no longer mistaken for a comparison.
+  - A parenthesized condition such as `if (s |> isGood)` is no longer mistaken for a comparison.
 - **Robust output.**
   - A file compiled into two projects gets one instrumented copy per project.
   - Site ids no longer depend on project load order.

@@ -62,7 +62,7 @@ internal sealed class MtpSession
 {
     private readonly MtpServerProcess _process;
     private readonly MtpServerClient _client;
-    private int _requests = 1; // sent so far: the connection numbers them from 1, and the first initialises the client
+    private int _requests = 1; // sent so far: the connection numbers them from 1, and the first initializes the client
 
     private MtpSession(MtpServerProcess process, MtpServerClient client)
     {
@@ -71,7 +71,7 @@ internal sealed class MtpSession
     }
 
     /// <summary>
-    /// Starts the test application in server mode with the environment, and initialises the client.
+    /// Starts the test application in server mode with the environment, and initializes the client.
     /// <paramref name="cancel" /> stops the launch, and the process with it.
     /// </summary>
     public static async Task<MtpSession> LaunchAsync(string testAssembly, IReadOnlyDictionary<string, string?> environment,
@@ -227,7 +227,7 @@ internal sealed class MtpSession
             }
 
             // The process can end right after its first failure, before the loop sees it (Windows nightly, 2026-12-19): the
-            // client reads in order, so the failure was signalled before the connection closed, and it still stands.
+            // client reads in order, so the failure was signaled before the connection closed, and it still stands.
             if (!ending && atFailure != FirstFailureStop.None && failed.Task.IsCompleted) ending = true;
 
             if (unusable is null)
@@ -243,7 +243,7 @@ internal sealed class MtpSession
                 {
                     (var code, var exit, error) = await DiedAsync(TimeSpan.FromSeconds(2));
                     unusable = $"the test process ended ({exit})";
-                    // Only after a cancel does the ending say whether the framework honours it: otherwise it's no
+                    // Only after a cancel does the ending say whether the framework honors it: otherwise it's no
                     // evidence either way, and isn't counted (FirstFailure.Ended).
                     if (cancelSent) endedOnCancel = code == 0;
                 }

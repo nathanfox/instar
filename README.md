@@ -299,7 +299,7 @@ release has written, and refuses others, naming the report (exit 4). Tested on t
 Schema `"1"` (Stryker.NET 3.x) is tested on a hand-written report. A nightly CI job checks the latest release once CI
 runs again.
 
-## Licence
+## License
 
 [MIT](LICENSE). Contributions are accepted under the
 [Developer Certificate of Origin](https://developercertificate.org/): sign off each commit (`git commit -s`).

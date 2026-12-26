@@ -3,7 +3,7 @@
 # copies the results back and deletes the VM. For each session it:
 #   - checks, before creating anything, that the Azure CLI is signed in, that no earlier session's resource group is
 #     left over, that the size and image are offered in the region, and that the region has the vCPU quota;
-#   - says what it's about to create, for how long, at what cost and under which licence, and asks (--yes skips the
+#   - says what it's about to create, for how long, at what cost and under which license, and asks (--yes skips the
 #     question; --plan stops there, having created nothing);
 #   - packs Instar into a local feed, and archives the repository's tracked files as they are in the working tree;
 #   - creates a resource group of its own (rg-instar-windows-<time>, tagged purpose=instar-windows) holding the VM:
@@ -27,12 +27,12 @@
 #   --out             where the results go (default .vm-runs/windows-<time>/ in this repository, which git ignores)
 #   --yes             don't ask before creating (or, with --cleanup, before deleting)
 #   --plan            check and show what would be created, and create nothing
-#   --windows-server  Windows Server 2025 Datacenter, its licence in the price, in place of Windows 11 Enterprise.
+#   --windows-server  Windows Server 2025 Datacenter, its license in the price, in place of Windows 11 Enterprise.
 #                     Microsoft allows Windows client images in Azure for development and testing, by eligible
 #                     subscribers, on its dev/test offers ("Windows client in Azure for dev/test scenarios"); check
 #                     that the offer's terms cover you. The plan checks the subscription's offer by its quota id
 #                     (MSDN_* or MSDNDevTest_*); any other subscription needs --windows-server. Not --license-type
-#                     Windows_Client, which claims Multitenant Hosting Rights (Windows E3/E5 or VDA licences, for
+#                     Windows_Client, which claims Multitenant Hosting Rights (Windows E3/E5 or VDA licenses, for
 #                     production).
 #   --interactive     no runs: install the tools, open RDP and SSH from this machine, print how to connect, and wait
 #                     until Enter or the expected hours are up; then delete everything
@@ -42,7 +42,7 @@
 #
 # Environment: INSTAR_VM_LOCATION (default eastus2), INSTAR_VM_SIZE (default Standard_D16as_v6), INSTAR_VM_PRICE
 # (the size's pay-as-you-go price per hour in US dollars, for the cost shown; default East US 2's retail price checked
-# on 2026-12-24: 0.726, the Linux rate, for Windows 11, and 1.462 for Windows Server with its licence; a dev/test
+# on 2026-12-24: 0.726, the Linux rate, for Windows 11, and 1.462 for Windows Server with its license; a dev/test
 # offer may bill Windows Server at the Linux rate too), INSTAR_VM_SDKS (default "10.0.405 11.0.101").
 set -euo pipefail
 
@@ -99,12 +99,12 @@ fi
 if [ "$server" = 1 ]; then
   image_publisher=MicrosoftWindowsServer image_offer=WindowsServer image_sku=2025-datacenter-g2
   os_name="Windows Server 2025 Datacenter"
-  licence="the Windows Server licence, included in the price"
+  license="the Windows Server license, included in the price"
   price="${INSTAR_VM_PRICE:-1.462}"
 else
   image_publisher=MicrosoftWindowsDesktop image_offer=windows-11 image_sku=win11-25h2-ent
   os_name="Windows 11 Enterprise 25H2"
-  licence="a dev/test offer's Windows client images: for development and testing only, by an eligible subscriber"
+  license="a dev/test offer's Windows client images: for development and testing only, by an eligible subscriber"
   price="${INSTAR_VM_PRICE:-0.726}"
 fi
 
@@ -172,13 +172,13 @@ az account show -o none 2> /dev/null || fail "the Azure CLI isn't signed in: run
 subscription="$(az account show --query name -o tsv)"
 leftover="$(az group list --tag "purpose=$tag" --query '[].name' -o tsv)"
 # Windows 11 only on a dev/test offer, known by the subscription's quota id (MSDN_* or MSDNDevTest_*). Other offers
-# aren't recognised here.
+# aren't recognized here.
 quota_id=""
 if [ "$cleanup" = 0 ] && [ "$server" = 0 ]; then
   quota_id="$(az rest --method get --url "https://management.azure.com/subscriptions/$(az account show --query id -o tsv)?api-version=2022-12-01" \
     --query subscriptionPolicies.quotaId -o tsv)"
   case "$quota_id" in
-    MSDN_* | MSDNDevTest_*) licence="$licence (subscription quota $quota_id)" ;;
+    MSDN_* | MSDNDevTest_*) license="$license (subscription quota $quota_id)" ;;
     *) fail "subscription '$subscription' (quota ${quota_id:-unknown}) isn't a dev/test offer, which Windows 11 needs here: pass --windows-server" ;;
   esac
 fi
@@ -275,7 +275,7 @@ cat << EOF
 About to create, in subscription '$subscription':
   resource group  $new_group ($location), deleted at the end of this session
   VM              $vm: $size ($vcpus vCPUs), $os_name, Trusted Launch, 127 GiB OS disk
-  licence         $licence
+  license         $license
   session         $what
   expected        about $hours h: about \$$(cost "$hours") at \$$price an hour, plus about \$0.03 an hour for the disk and IP
   backstop        Azure auto-shutdown $backstop h after the VM is created (at most \$$(cost "$backstop"))

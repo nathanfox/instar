@@ -33,7 +33,7 @@
   - **Hangs**, which wait out a timeout scaled to the suite.
   FSharpx and FSharpLint were therefore only sampled, and FSharpLint's Core.Tests run was stopped early.
 - **Survivors are mostly real test gaps.** Of 60 audited survivors: 45 real gaps, 6 equivalent, 0 tool errors, and
-  9 that weren't survivors at all (a sampling artefact, below). Every real-gap verdict is backed by a probe that
+  9 that weren't survivors at all (a sampling artifact, below). Every real-gap verdict is backed by a probe that
   shows the difference through the public API.
 - **Laptop heat limited the trial.** Long runs were split into chunks with pauses, and the owner stopped two runs.
   Throttling was ruled out because it would distort timings.
@@ -160,7 +160,7 @@ resumable-code skip and `--tfm`, have **not** been rescored yet; it was deferred
   - `--sample N --seed S` and `--ids a,b,…` restrict the mutants run; the rest are reported as Ignored.
   - `--baseline-timeout-s`; the warm timeout is now `max(3 s, min(20 × baseline, 3 × baseline + 30 s))`.
   - Per-mutant outcomes file (`*.warm.outcomes.json`).
-- **New here:** [`trial.sh`](trial.sh) (one repository end to end), [`summarise.fsx`](summarise.fsx) (merged
+- **New here:** [`trial.sh`](trial.sh) (one repository end to end), [`summarize.fsx`](summarize.fsx) (merged
   report, summary, survivor sample), [`warm-vs-cold.fsx`](warm-vs-cold.fsx), [`compare-runs.fsx`](compare-runs.fsx),
   the chunked drivers [`fsharpx-step2.sh`](fsharpx-step2.sh) and [`fsharplint-run.sh`](fsharplint-run.sh), and two
   experiments: [`SelectProbe`](experiments/SelectProbe/) (what a framework does with each kind of filter) and

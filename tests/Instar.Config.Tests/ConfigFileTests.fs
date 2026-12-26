@@ -68,8 +68,8 @@ let ``an unknown key is reported where it is, with the key it probably meant`` (
 
 [<Fact>]
 let ``an unknown key with no close match lists the known keys`` () =
-    let error = errorsOf "{ \"colour\": 1 }" |> List.exactlyOne
-    Assert.StartsWith("instar.json(1,3): unknown key \"colour\". Known: $schema, mutate, exclude, tests", error)
+    let error = errorsOf "{ \"color\": 1 }" |> List.exactlyOne
+    Assert.StartsWith("instar.json(1,3): unknown key \"color\". Known: $schema, mutate, exclude, tests", error)
 
 [<Fact>]
 let ``unknown nested keys and mutators are reported with their full names`` () =

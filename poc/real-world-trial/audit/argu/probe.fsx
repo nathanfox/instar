@@ -1,6 +1,6 @@
 // Survivor audit probe for Argu. Loads the INSTRUMENTED Argu.dll (path in ARGU_BIN) and prints the observable
 // results of a set of scenarios. Run once with no mutant and once with INSTAR_ACTIVE=<id>: any differing line shows
-// the mutant changes behaviour that a test could check.
+// the mutant changes behavior that a test could check.
 #I __SOURCE_DIRECTORY__
 #r "../../out/audit-bin/argu/Argu.dll"
 #r "../../out/audit-bin/argu/Instar.MutantControl.dll"

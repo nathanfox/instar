@@ -70,7 +70,7 @@ let ``the page carries the report as JSON`` () =
     )
 
 [<Fact>]
-let ``the page carries the viewer's licence and notices`` () =
+let ``the page carries the viewer's license and notices`` () =
     let notice =
         Regex.Match(page.Value, "<!--(?<text>.*?)-->", RegexOptions.Singleline).Groups["text"].Value
 

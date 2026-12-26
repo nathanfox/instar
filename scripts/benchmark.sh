@@ -54,7 +54,7 @@ snapshot() {
   find . -path ./.git -prune -o -path ./.instar -prune -o -type f -print | LC_ALL=C sort |
     while read -r f; do hash "$f"; done
 }
-# A file without terminal colour codes.
+# A file without terminal color codes.
 plain() { sed $'s/\e\\[[0-9;]*m//g' "$1"; }
 # The count in a scorecard's summary row: | <label> | <count> |
 row() { tr -d '\r' < "$1" | awk -F' [|] ' -v label="$2" '$1 == "| " label { gsub(/ [|]$/, "", $2); print $2; exit }'; }
@@ -182,7 +182,7 @@ bench() {
   diff "$work/$suite.status-before.txt" "$work/$suite.status-after.txt" || fail "$suite: git status changed"
   dotnet test --solution "$solution" > "$work/$suite.test.txt" 2>&1 ||
     { cat "$work/$suite.test.txt"; fail "$suite: the tests fail after the run"; }
-  # CI's output has colour codes around the numbers.
+  # CI's output has color codes around the numbers.
   plain "$work/$suite.test.txt" > "$work/$suite.test-plain.txt"
   grep -q "failed: 0" "$work/$suite.test-plain.txt" || { cat "$work/$suite.test.txt"; fail "$suite: the tests fail after the run"; }
   local tests

@@ -549,7 +549,7 @@ let judgeAll
         out.WriteLine $"[{completed}/{total}] {place call.Survivor}: {text}"
 
     let verdictText (a: Answer) =
-        let j = a.Judgement
+        let j = a.Judgment
         $"{Verdict.name j.Verdict} {f2 j.Confidence}: {j.DistinguishingInput}"
 
     let start (call: Call) (ceiling: decimal) =

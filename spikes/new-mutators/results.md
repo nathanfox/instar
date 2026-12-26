@@ -80,7 +80,7 @@ code returns with no mutant active, and changes with its mutant active, called f
 | StringMethod | `ToUpperInvariant()` and `Trim()` removed (in a chain too); `TrimStart` to `TrimEnd`; `IndexOf` to `LastIndexOf` with a `StringComparison`; `StartsWith` to `EndsWith` without parentheses; `OrdinalIgnoreCase` to `Ordinal` and `RemoveEmptyEntries` to `None` as switched arguments, which still pick the right overload, one flag of two included |
 
 **Found on the way:** a literal in a module-level value (`let width = 1.0<m>`) is computed once, when the module
-initialises, so switching its mutant on later changes nothing in that process. The first run of the shapes failed on
+initializes, so switching its mutant on later changes nothing in that process. The first run of the shapes failed on
 five such values for that reason; as functions they pass. The generator must mark such literals as once per process,
 as it already marks module-level code for the other mutators (M2 D2), or their mutants would survive falsely.
 

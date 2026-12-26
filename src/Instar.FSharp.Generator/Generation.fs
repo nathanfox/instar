@@ -1,4 +1,4 @@
-/// Numbering the sites of analysed projects, and the files that instrument them: a copy of each source file that has
+/// Numbering the sites of analyzed projects, and the files that instrument them: a copy of each source file that has
 /// sites, rendered, and one module of switch operators per project.
 ///
 /// Layout under the output folder (PoC 2's):
@@ -96,7 +96,7 @@ let copyPath (root: string) (outDir: string) (project: string) (file: string) =
 
     copy
 
-/// Numbers the sites of the analysed projects from `firstId` and renders them, except the `dropped` site ids (rolled
+/// Numbers the sites of the analyzed projects from `firstId` and renders them, except the `dropped` site ids (rolled
 /// back), which keep their ids. Projects go in name order, files in path order, and sites in their analysis order,
 /// so ids are stable across runs and rollback rounds. Two projects whose names differ only in case, or whose operator
 /// modules would have the same name (`My.Lib` and `My-Lib`), are an error: their output would collide.

@@ -185,7 +185,7 @@ let private matching (patterns: PathPattern list) (projects: string list) =
 /// The projects a build of `roots` builds, by lower-case path where the file system ignores case: the roots and those
 /// they reference, directly or not, each with the first spelling met.
 let private built (facts: Discovery.ProjectFacts list) (roots: string list) : Map<string, string> =
-    // One project can be spelt in two cases where the file system ignores case.
+    // One project can be spelled in two cases where the file system ignores case.
     let key (path: string) =
         if ignoreCase then path.ToLowerInvariant() else path
 
@@ -275,7 +275,7 @@ let sample (settings: Settings) (live: int list) : int list * Map<int, string> *
 
 /// One test project's assemblies to run, from its (framework, path) targets. `targetFramework` picks among several, as
 /// for analysis; a project with one framework runs as built (FSharpLint's tests target net10.0 only, while its
-/// libraries are analysed for net9.0). Empty when the setting names none of several.
+/// libraries are analyzed for net9.0). Empty when the setting names none of several.
 let testTargets (wanted: string option) (targets: (string * string) list) =
     match wanted with
     | Some f when targets.Length > 1 ->
@@ -457,7 +457,7 @@ type private Plan =
     | Mutants of Planned
 
 /// Says which projects don't list a configuration other than Debug and Release. MSBuild builds a project in any
-/// configuration it's given, without optimisation or that configuration's settings, so a misspelt one would go
+/// configuration it's given, without optimization or that configuration's settings, so a misspelt one would go
 /// unnoticed: restoring the whole solution refuses one the solution doesn't have, but restoring the projects `tests`
 /// names doesn't. Nor would one the solution maps to another (its CI to the projects' Release), as Instar builds the
 /// projects themselves. Only a note: a project can use a configuration without listing it.
@@ -597,7 +597,7 @@ let private plan (version: string) (purpose: Purpose) (settings: Settings) (o: O
 
         let watch = Stopwatch.StartNew()
 
-        // The framework to analyse each project for: `targetFramework` only for a project that lists it among several in
+        // The framework to analyze each project for: `targetFramework` only for a project that lists it among several in
         // `<TargetFrameworks>`. A project with one framework is loaded as it is (given another, MSBuild would evaluate it
         // for a framework it doesn't build), and a multi-targeted one without the setting for its first framework.
         let analysisFramework (project: string) : Result<string option, Stop> =
@@ -617,7 +617,7 @@ let private plan (version: string) (purpose: Purpose) (settings: Settings) (o: O
 
                     if frameworks.Length > 1 && not listed then
                         o.Say(
-                            $"Note: {shown project} doesn't build for {wanted}; it's analysed for its first framework, "
+                            $"Note: {shown project} doesn't build for {wanted}; it's analyzed for its first framework, "
                             + frameworks[0]
                         )
 
@@ -671,12 +671,12 @@ let private plan (version: string) (purpose: Purpose) (settings: Settings) (o: O
 
         // A source-file pattern that matches nothing is a mistake (a typo would otherwise leave nothing to mutate, and a
         // changed-code run would end successfully having tested nothing).
-        let analysedFiles =
+        let analyzedFiles =
             analyses |> List.collect (fun a -> a.Files |> List.map _.File.Path)
 
         match
             settings.MutateFiles
-            |> List.tryFind (fun p -> not (analysedFiles |> List.exists (fun f -> matchesAny [ p ] f)))
+            |> List.tryFind (fun p -> not (analyzedFiles |> List.exists (fun f -> matchesAny [ p ] f)))
         with
         | Some p -> return! fail $"mutate: \"{p.Pattern}\" matches no source file of the projects to mutate"
         | None -> ()
@@ -1143,7 +1143,7 @@ let private test
             else
                 Path.GetFileNameWithoutExtension a.Project
 
-        let summarise (a: TestAssembly) (outcome: ProjectResult) (elapsed: TimeSpan) =
+        let summarize (a: TestAssembly) (outcome: ProjectResult) (elapsed: TimeSpan) =
             let shortName = shortNameOf a
             let mutantsToRun = plural toRun.Length "mutant"
 
@@ -1249,7 +1249,7 @@ let private test
                     if outcome.CoverageKnown then
                         // An estimate stops them with most mutants not run.
                         if purpose = Testing then
-                            summarise a outcome watch.Elapsed
+                            summarize a outcome watch.Elapsed
 
                         return outcome
                     else

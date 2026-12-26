@@ -19,7 +19,7 @@ Nothing here runs in CI yet, and M0 runs none of it. M1 and M2 add the runs (bel
 Each folder holds:
 
 - **`repo.json`:** the repository URL and full commit; the projects to build and mutate; the test assemblies; preparation
-  commands; the target framework to analyse when the libraries multi-target; the trial's host settings; the
+  commands; the target framework to analyze when the libraries multi-target; the trial's host settings; the
   reference run; and notes on what the patch changes and why.
 - **`local.patch`** (if any): the trial's changes, copied unchanged from `poc/real-world-trial/repos/`. They make the
   repository build and test on .NET 10 under Microsoft.Testing.Platform, for example by upgrading NUnit 3.14, which
@@ -176,8 +176,8 @@ Windows client images in Azure for development and testing, by eligible subscrib
 that the offer's terms cover you. The plan checks the subscription's offer by its quota id (`MSDN_*` or
 `MSDNDevTest_*`); any other subscription needs `--windows-server`.
 It isn't deployed with `--license-type Windows_Client`, which claims Multitenant Hosting Rights (Windows E3/E5 or VDA
-licences, for production). `--windows-server` gives Windows Server 2025
-Datacenter instead, its licence included at about twice the rate.
+licenses, for production). `--windows-server` gives Windows Server 2025
+Datacenter instead, its license included at about twice the rate.
 
 The session installs the SDKs, Git for Windows and the tool. Git for Windows' bash runs repo.json's prepare commands
 and the benchmark. It's named by full path in `INSTAR_ACCEPTANCE_BASH`, which `run.fsx` uses for them, as a bare `bash` can

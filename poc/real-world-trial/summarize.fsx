@@ -1,7 +1,7 @@
 // Real-world trial: merges the host's per-test-project reports into one Stryker-schema report and writes the
 // measurements (summary.md, summary.json) and a seeded random sample of survivors for the hand audit.
 //
-// dotnet fsi summarise.fsx --name <n> --raw <raw dir> --out <dir> --source <repo> --plain <s> --instrumented <s>
+// dotnet fsi summarize.fsx --name <n> --raw <raw dir> --out <dir> --source <repo> --plain <s> --instrumented <s>
 //                          --generate <s> --rounds <n> [--sample 20] [--seed 1]
 open System
 open System.Collections.Generic

@@ -57,7 +57,7 @@ Opus and Haiku once each, with `--effort medium`: 90 calls.
 
 ### The ground truth moved
 
-For six of the 11 sites marked `equiv`, the models found inputs that change the behaviour. Running them confirmed
+For six of the 11 sites marked `equiv`, the models found inputs that change the behavior. Running them confirmed
 it. The benchmark's `equiv` markers mean "equivalent under unstated preconditions":
 
 | Site | Counterexample (executed) | Unstated precondition |

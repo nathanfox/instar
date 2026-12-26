@@ -61,7 +61,7 @@ type RunArguments =
             | Since _ ->
                 "mutate the code changed since this git ref's merge base with HEAD (default: origin/HEAD, main, master, origin/main or origin/master)."
             | Tests _ -> "run only these test projects: a path or glob; repeat for more. Overrides \"tests\"."
-            | Target_Framework _ -> "the target framework to analyse and test when projects target several."
+            | Target_Framework _ -> "the target framework to analyze and test when projects target several."
             | Configuration _ ->
                 $"the build configuration to mutate and test, such as Release (default: {DefaultConfiguration})."
             | Output _ -> $"Instar's folder for builds, reports and logs (default: {DefaultOutput})."
