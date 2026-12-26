@@ -26,6 +26,13 @@
     <Copyright>Copyright (c) 2026 Nathan Fox and contributors</Copyright>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageTags>mutation-testing;fsharp;testing</PackageTags>
+    <PackageProjectUrl>https://github.com/nathanfox/instar</PackageProjectUrl>
+    <!-- The nuspec's repository is set here, so every build names the public repository; its commit comes from the
+         SDK's Source Link. Source Link's own links, in the PDBs, follow the clone's remote: releases are packed by
+         the public repository's release workflow (M5 D5), whose clone is the public repository. -->
+    <RepositoryUrl>https://github.com/nathanfox/instar.git</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(MSBuildProjectExtension)' == '.csproj'">

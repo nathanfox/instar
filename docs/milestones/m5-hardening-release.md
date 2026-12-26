@@ -428,7 +428,7 @@ by hand is for the files changed since: the VM scripts, CI and recorded output.
 | T5 | | |
 | T6 | | |
 | T7 | | |
-| T8 | In progress, moved up 2026-12-26; the owner's trademark search next | Checked again 2026-12-26. nuget.org: `Instar`, `Instar.MutantControl`, `Instar.Cli`, `Instar.Tool` and `dotnet-instar` are free (no registration), and a search for `instar` finds no package. GitHub: no other .NET or mutation testing project is called Instar; the name is used by a Clojure library (`boxed/instar`), a TypeScript tool for Claude Code agents (`JKHeadley/instar`), a Rust game and a Lean project (`instar-lang`) |
+| T8 | In progress, moved up 2026-12-26; the owner's trademark search next | Checked again 2026-12-26. nuget.org: `Instar`, `Instar.MutantControl`, `Instar.Cli`, `Instar.Tool` and `dotnet-instar` are free (no registration), and a search for `instar` finds no package. GitHub: no other .NET or mutation testing project is called Instar; the name is used by a Clojure library (`boxed/instar`), a TypeScript tool for Claude Code agents (`JKHeadley/instar`), a Rust game and a Lean project (`instar-lang`). The package's metadata (D5): the project and repository URLs, the commit from the SDK's Source Link, and the README as the package's readme: the build writes a copy whose relative links point at the package's commit on GitHub, as nuget.org can't follow relative links, and the repository's README keeps its own; `scripts/test-install.sh` checks all three |
 | T9 | | |
 | T10 | | |
 | T11 | | |

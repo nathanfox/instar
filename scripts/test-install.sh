@@ -102,5 +102,24 @@ switch="$(find "$tools/.store" -name Instar.MutantControl.dll | head -1)"
 echo "ok: the tool carries $(basename "$switch")"
 if ls "$feed"/Instar.MutantControl.*.nupkg > /dev/null 2>&1; then fail "Instar.MutantControl was packed separately"; fi
 
+# The package's metadata (M5 D5): nuget.org's page links to the public repository and shows the README, whose
+# links must be absolute there, to the package's own commit. The tool's store holds the package unpacked, its nuspec
+# included.
+nuspec="$(find "$tools/.store" -iname instar.nuspec | head -1)"
+[ -n "$nuspec" ] || fail "the installed tool has no instar.nuspec"
+for want in '<projectUrl>https://github.com/nathanfox/instar</projectUrl>' \
+  '<repository type="git" url="https://github.com/nathanfox/instar.git"' '<readme>README.md</readme>'; do
+  grep -qF "$want" "$nuspec" || fail "instar.nuspec lacks $want: $(cat "$nuspec")"
+done
+commit="$(grep -oE '<repository [^>]* commit="[0-9a-f]{40}"' "$nuspec" | sed -E 's/.*commit="([0-9a-f]{40})"/\1/' || true)"
+[ -n "$commit" ] || fail "instar.nuspec's repository has no commit: $(cat "$nuspec")"
+readme="$(dirname "$nuspec")/README.md"
+[ -f "$readme" ] || fail "the package has no README.md"
+relative="$(grep -oE '\]\([^)]*\)' "$readme" | grep -vE '^\]\((https?://|#)' || true)"
+[ -z "$relative" ] || fail "README.md has relative links, which nuget.org can't follow: $relative"
+grep -qF "https://github.com/nathanfox/instar/blob/$commit/" "$readme" \
+  || fail "README.md's links don't point at the package's commit, $commit"
+echo "ok: the package names the public repository and carries the README, its links to commit ${commit:0:7}"
+
 echo "PASS: Instar $version installs from a local feed and runs."
 finished=1

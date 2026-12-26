@@ -10,6 +10,9 @@
     <ToolCommandName>instar</ToolCommandName>
     <PackageId>Instar</PackageId>
     <Description>Mutation testing for F#, with AI ranking of its survivors and those in Stryker.NET's reports for C#.</Description>
+    <!-- nuget.org shows the README as the package's page, but can't follow its relative links: the package gets a
+         copy whose links point at the package's own commit on GitHub (InstarPackageReadme, below). -->
+    <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="ExitCode.fs" />
@@ -26,10 +29,39 @@
   <ItemGroup>
     <!-- Notices for what the tool redistributes: THIRD-PARTY-NOTICES.md lists them all. -->
     <None Include="../../THIRD-PARTY-NOTICES.md" Pack="true" PackagePath="/" />
+    <None Include="$(BaseIntermediateOutputPath)package/README.md" Pack="true" PackagePath="/" Visible="false" />
     <None Include="notices/*" Pack="true" PackagePath="notices/" />
     <None Include="../Instar.Report/vendor/mutation-testing-elements/LICENSE;../Instar.Report/vendor/mutation-testing-elements/THIRD-PARTY-NOTICES.txt"
           Pack="true" PackagePath="notices/mutation-testing-elements/" />
   </ItemGroup>
+  <!-- Writes the packed README: each relative link becomes absolute, to the commit Source Link reports (main
+       without one), under tree/ for a folder and blob/ for a file. Every build writes it, so `dotnet pack` finds it
+       with or without building first. -->
+  <Target Name="InstarPackageReadme" BeforeTargets="CoreCompile" DependsOnTargets="InitializeSourceControlInformation">
+    <PropertyGroup>
+      <_InstarReadmeRef>$(SourceRevisionId)</_InstarReadmeRef>
+      <_InstarReadmeRef Condition="'$(_InstarReadmeRef)' == ''">main</_InstarReadmeRef>
+      <_InstarReadme>$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/../../README.md'))</_InstarReadme>
+      <_InstarReadme>$([System.Text.RegularExpressions.Regex]::Replace($(_InstarReadme), '\]\((?!https?://|#|mailto:)([^)\s]+/)\)', ']($(PackageProjectUrl)/tree/$(_InstarReadmeRef)/$1)'))</_InstarReadme>
+      <_InstarReadme>$([System.Text.RegularExpressions.Regex]::Replace($(_InstarReadme), '\]\((?!https?://|#|mailto:)([^)\s]+)\)', ']($(PackageProjectUrl)/blob/$(_InstarReadmeRef)/$1)'))</_InstarReadme>
+    </PropertyGroup>
+    <InstarWriteText Destination="$(BaseIntermediateOutputPath)package/README.md" Text="$(_InstarReadme)" />
+  </Target>
+  <!-- WriteLinesToFile would turn the README's backslashes into slashes on Linux and macOS (it treats each line as a
+       path), and trims lines: this writes the text as it is, and only when it changed. -->
+  <UsingTask TaskName="InstarWriteText" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <Destination ParameterType="System.String" Required="true" />
+      <Text ParameterType="System.String" Required="true" />
+    </ParameterGroup>
+    <Task>
+      <Code Type="Fragment" Language="cs"><![CDATA[
+        System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(Destination)));
+        if (!System.IO.File.Exists(Destination) || System.IO.File.ReadAllText(Destination) != Text)
+            System.IO.File.WriteAllText(Destination, Text);
+      ]]></Code>
+    </Task>
+  </UsingTask>
   <ItemGroup>
     <PackageReference Include="Argu" />
   </ItemGroup>
