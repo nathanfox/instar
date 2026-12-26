@@ -10,7 +10,6 @@
 #   calls/<n>/started   when it started and, if it got that far, ended (seconds since 1970)
 #   calls/<n>/ended
 #   calls.log           a line per call: its process id, number and $0
-#   calls.clash         a line per number a call found another had already claimed: the tests fail on one
 #
 # `--version` calls are recorded the same way under versions/<n>/ and print `version` (default "2.1.319 (Claude
 # Code)"), exiting with `version.exit` if present. Other calls are numbered from 1 and answer with reply.<n>.out
@@ -26,21 +25,19 @@ record() {
     shift
     mkdir -p "$here/$kind"
     n=1
-    # mkdir is atomic, so calls running at once get numbers of their own. The pid file checks that, by a second atomic
-    # step, an exclusive create (noclobber), made before anything else is recorded: a call that finds its new folder
-    # already claimed takes the next number and says so in <kind>.clash. On GitHub's Linux runners, two calls once
-    # recorded into one folder (2026-12-26).
+    # A number is claimed by creating its pid file exclusively (noclobber: the shell's own O_EXCL open), before
+    # anything else is recorded, so calls running at once get numbers of their own. mkdir only makes the folder: it
+    # can't be the claim, as uutils' mkdir (Ubuntu 26.04, GitHub's runners) can let two calls both make one folder
+    # (25 of 300 rounds of 4 at once, 2026-12-26), where GNU's never does.
     while :; do
-        if mkdir "$here/$kind/$n" 2>/dev/null; then
-            if (set -C && echo $$ >"$here/$kind/$n/pid") 2>/dev/null; then break; fi
-            if [ ! -e "$here/$kind/$n/pid" ]; then
-                echo "fake claude: can't write $here/$kind/$n/pid" >&2
-                exit 2
-            fi
-            echo "$$ found $kind/$n claimed by $(cat "$here/$kind/$n/pid" 2>/dev/null)" >>"$here/$kind.clash"
-        elif [ ! -d "$here/$kind/$n" ]; then
-            # Not taken, so it can't be made at all: stop, rather than trying every number.
+        if ! mkdir "$here/$kind/$n" 2>/dev/null && [ ! -d "$here/$kind/$n" ]; then
             echo "fake claude: can't make $here/$kind/$n" >&2
+            exit 2
+        fi
+        if (set -C && echo $$ >"$here/$kind/$n/pid") 2>/dev/null; then break; fi
+        if [ ! -e "$here/$kind/$n/pid" ]; then
+            # Not claimed, so it can't be claimed at all: stop, rather than trying every number.
+            echo "fake claude: can't write $here/$kind/$n/pid" >&2
             exit 2
         fi
         n=$((n + 1))

@@ -93,7 +93,6 @@ case "$(uname -s)" in
       || fail "instar rank with every verdict cached started the fake claude"
     grep -q "Ranked 2 of 2 (2 from the cache)" "$work/rank.txt" || fail "instar rank didn't rank from the cache: $(cat "$work/rank.txt")"
     echo "ok: instar rank with every verdict cached starts nothing and needs no consent"
-    if ls "$fake"/*.clash > /dev/null 2>&1; then fail "two calls of the fake claimed one number: $(cat "$fake"/*.clash)"; fi
     ;;
 esac
 

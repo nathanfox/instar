@@ -46,35 +46,13 @@ let private script =
     use reader = new StreamReader(stream, Encoding.UTF8)
     reader.ReadToEnd()
 
-/// What the fake wrote about calls that claimed one number, if any: it moves the later one to the next number, which
-/// shifts the replies it answers with (`reply.<n>.*`), so a test mustn't pass on it, and a failure should say so.
-let private clashes (folder: string) =
-    match Directory.GetFiles(folder, "*.clash") |> Array.sort |> List.ofArray with
-    | [] -> None
-    | files ->
-        Some(
-            "two calls of the fake claimed one number:\n"
-            + (files |> List.map File.ReadAllText |> String.concat "")
-        )
-
-/// Runs `f` with a fresh copy of the fake, named `claude`, deleted afterwards. Fails if its calls clashed, and a
-/// failure of `f` carries the clash too.
+/// Runs `f` with a fresh copy of the fake, named `claude`, deleted afterwards.
 let withFake (f: Fake -> 'a) =
     withTempDir "instar-fake-claude-" (fun dir ->
         let command = Path.Combine(dir, "claude")
         File.WriteAllText(command, script)
         File.SetUnixFileMode(command, enum<UnixFileMode> 0o755)
-
-        let result =
-            try
-                f { Folder = dir; Command = command }
-            with e ->
-                match clashes dir with
-                | Some text -> raise (Exception($"{e.Message}\n\n{text}", e))
-                | None -> reraise ()
-
-        clashes dir |> Option.iter failwith
-        result)
+        f { Folder = dir; Command = command })
 
 /// Sets a reply file: `reply.<part>` for every call, or `reply.<n>.<part>` for call n (`out`, `err`, `exit`, `sleep`).
 let reply (fake: Fake) (call: int option) (part: string) (text: string) =

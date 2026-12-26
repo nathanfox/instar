@@ -181,12 +181,11 @@ let private describe (box: Box) =
             let began = (textOf 100 (file "started")).Trim()
             line $"{Path.GetFileName record}: started {began}, ended {ended}, {running}; args: {args}"
 
-        for extra in [ "log"; "clash" ] do
-            let file = Path.Combine(box.Fake, $"{kind}.{extra}")
+        let log = Path.Combine(box.Fake, $"{kind}.log")
 
-            if File.Exists file then
-                line $"-- {kind}.{extra}"
-                line (textOf 4000 file)
+        if File.Exists log then
+            line $"-- {kind}.log"
+            line (textOf 4000 log)
 
     let rank = Path.Combine(box.Work, ".instar", "rank")
 
@@ -233,14 +232,7 @@ let private inBox (f: Box -> 'a) =
             }
 
         try
-            let result = f box
-
-            // Two calls that claimed one number would shift the fake's replies (tests/fake-claude/claude): fail.
-            match Directory.GetFiles(box.Fake, "*.clash") with
-            | [||] -> ()
-            | clashes -> failwith $"two calls of the fake claimed one number ({clashes.Length} clash files)"
-
-            result
+            f box
         with e ->
             raise (Exception($"{e.Message}\n\n{describe box}", e))
     finally
