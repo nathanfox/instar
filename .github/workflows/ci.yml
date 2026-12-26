@@ -73,7 +73,7 @@ jobs:
       matrix:
         os: ${{ fromJSON((github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.full_matrix)) && '["ubuntu-latest"]' || '["ubuntu-latest", "windows-latest", "macos-latest"]') }}
     runs-on: ${{ matrix.os }}
-    # Pull requests and the nightly run the pipeline tests: on Linux they took 16.5 minutes of the build's 19 (PR #1).
+    # The pipeline tests, where they run, took 9 to 17 minutes of a build of up to 19 (PR #1).
     timeout-minutes: 40
     env:
       DOTNET_NOLOGO: true
@@ -102,10 +102,11 @@ jobs:
         run: dotnet build Instar.slnx --configuration Release --no-restore
 
       - name: Test
-        # On pushes, the benchmark job covers the pipeline tests (minutes each) with the installed tool: they run
-        # nightly and locally.
+        # The pipeline tests (Instar.Benchmark.Tests, 9 to 17 minutes on a runner) run nightly and on demand on every
+        # system, on pull requests on Linux only, and on pushes not at all: the benchmark job covers the same ground
+        # with the installed tool on every system.
         env:
-          INSTAR_SKIP_PIPELINE_TESTS: ${{ github.event_name == 'push' && '1' || '' }}
+          INSTAR_SKIP_PIPELINE_TESTS: ${{ (github.event_name == 'push' || (github.event_name == 'pull_request' && matrix.os != 'ubuntu-latest')) && '1' || '' }}
         run: dotnet test --solution Instar.slnx --configuration Release --no-build
 
       - name: Pack, install and run the tool

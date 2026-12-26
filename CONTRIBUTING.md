@@ -106,8 +106,9 @@ terminal that stays open, or detached, as it copies the results back and deletes
   afterwards.
 - **Tests.** xUnit v3 on Microsoft.Testing.Platform, for both languages. `MutantControl` reads its settings once per
   process, so its tests drive it in a child process (`tests/Instar.MutantControl.Probe`). The pipeline tests in
-  `Instar.Benchmark.Tests` build and run the benchmark suites, about a minute in all; `INSTAR_SKIP_PIPELINE_TESTS=1`
-  skips them, as CI's build job does on pushes, where the benchmark job covers them.
+  `Instar.Benchmark.Tests` build and run the benchmark suites, the slowest of the tests (9 to 17 minutes on CI's
+  runners); `INSTAR_SKIP_PIPELINE_TESTS=1` skips them, as CI's build job does on pushes, and on Windows and macOS for
+  pull requests, where the benchmark job covers them.
 - **Build settings.** Warnings are errors. Package versions are set only in `Directory.Packages.props`. Each project
   states its own `TargetFramework`. The root `Directory.Build.props` holds the shared settings.
 - **Formatting.** Fantomas for F#, `dotnet format` for C#, both following `.editorconfig`. Text files use LF line
@@ -120,7 +121,7 @@ terminal that stays open, or detached, as it copies the results back and deletes
 | When | What runs |
 |---|---|
 | Every push to `main` | On Linux: the build job (format checks, build, tests without the pipeline tests, the install check) and the benchmark job (`scripts/benchmark.sh` with SDK 10) |
-| Pull requests to `main` | Both jobs on Linux, Windows and macOS, the benchmark also with SDK 11 on Linux, plus the DCO check |
+| Pull requests to `main` | Both jobs on Linux, Windows and macOS (the pipeline tests on Linux only), the benchmark also with SDK 11 on Linux, plus the DCO check |
 | Nightly | As for pull requests, if `main` changed in the last day, and the `stryker-latest` job (the latest Stryker.NET release's reports) |
 | On demand | `gh workflow run ci.yml -f full_matrix=true`: as for pull requests. Linux only without the flag |
 
