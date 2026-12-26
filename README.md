@@ -114,7 +114,8 @@ for editors:
 mutant's (`mutatorName`). Arithmetic, Bitwise, Comparison and Equality change operators, also where an operator is passed
 as a value (`List.fold (+) 0 xs`, `List.filter ((<) 0)`); Boolean, Conditional and Logical change conditions;
 ModuleFunction swaps `List`, `Seq` and `Array` functions (`min` and `max`, `head` and `last`); Option and Result swap
-cases; String empties a string literal or fills an empty one. Added in M6:
+cases; String empties a string literal or fills an empty one. [docs/mutators.md](docs/mutators.md) has every change
+each mutator makes, and how they compare with other tools'. Added in M6:
 
 - **Numeric:** a numeric literal where a value goes, increased by one (`0` to `1`, `1.5` to `2.5`, `1<m>` to `2<m>`), but
   not an operand of an operator Arithmetic, Comparison or Bitwise already changes, nor a pattern, an attribute or a
