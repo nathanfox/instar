@@ -4,10 +4,12 @@ name: CI
 # to main, a fast signal; Linux, Windows and macOS on pull requests to main, nightly (only when main changed that day)
 # and on demand. The benchmark also runs with SDK 11 on Linux on all but pushes.
 on:
-  # Markdown and docs/ alone can't break the build, so a push of only those runs nothing here.
+  # Markdown and docs/ alone can't break the build, so a push of only those runs nothing here: except README.md and
+  # THIRD-PARTY-NOTICES.md, which the package carries (the install check reads the README's links). Later patterns
+  # override earlier ones.
   push:
     branches: [main]
-    paths-ignore: ["**.md", "docs/**"]
+    paths: ["**", "!**.md", "!docs/**", "README.md", "THIRD-PARTY-NOTICES.md"]
   # Every pull request runs the workflow, so its required check ("CI result") always reports: the changes job finds
   # whether anything but Markdown and docs/ changed, and only then do the build and the benchmark run.
   pull_request:
@@ -52,8 +54,10 @@ jobs:
           else
             # The checkout is the pull request merged into main: its first parent is main. Without rename detection,
             # a file moved into docs/ also lists its old path. The diff on its own, so its failure stops the step.
+            # README.md and THIRD-PARTY-NOTICES.md go into the package, so they count as code.
             changed="$(git diff --no-renames --name-only HEAD^1 HEAD)"
-            code="$(printf '%s\n' "$changed" | grep -vE '\.md$|^docs/' || true)"
+            code="$(printf '%s\n' "$changed" \
+              | awk 'NF && (/^(README|THIRD-PARTY-NOTICES)\.md$/ || !(/^docs\// || /\.md$/))')"
             if [ -n "$code" ]; then build=true; else build=false; fi
             echo "Files changed besides Markdown and docs/:"
             echo "${code:-(none)}"
@@ -69,7 +73,8 @@ jobs:
       matrix:
         os: ${{ fromJSON((github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.full_matrix)) && '["ubuntu-latest"]' || '["ubuntu-latest", "windows-latest", "macos-latest"]') }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    # Pull requests and the nightly run the pipeline tests: on Linux they took 16.5 minutes of the build's 19 (PR #1).
+    timeout-minutes: 40
     env:
       DOTNET_NOLOGO: true
       DOTNET_CLI_TELEMETRY_OPTOUT: true
@@ -77,6 +82,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0 # MinVer counts commits since the last version tag
+          persist-credentials: false # the job runs the pull request's code: no token left in .git/config
 
       - uses: actions/setup-dotnet@v6
         with:
@@ -135,6 +141,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0 # MinVer counts commits since the last version tag
+          persist-credentials: false # the job runs the pull request's code: no token left in .git/config
 
       # SDK 10 builds Instar (global.json) and, on the SDK 10 legs, the suites. The suites' tests run on .NET 10.
       - uses: actions/setup-dotnet@v6
@@ -176,6 +183,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0 # MinVer counts commits since the last version tag
+          persist-credentials: false # the job runs the pull request's code: no token left in .git/config
 
       - name: Find the latest release
         id: latest

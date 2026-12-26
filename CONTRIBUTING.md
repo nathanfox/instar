@@ -124,8 +124,9 @@ terminal that stays open, or detached, as it copies the results back and deletes
 | Nightly | As for pull requests, if `main` changed in the last day, and the `stryker-latest` job (the latest Stryker.NET release's reports) |
 | On demand | `gh workflow run ci.yml -f full_matrix=true`: as for pull requests. Linux only without the flag |
 
-A push of only Markdown files and `docs/` runs nothing. A pull request always runs the workflow: when it changes
-only those, the build and the benchmark are skipped. Its **CI result** job reports either way, so it's the check a
+A push of only Markdown files and `docs/` runs nothing, except for `README.md` and `THIRD-PARTY-NOTICES.md`, which
+the package carries. A pull request always runs the workflow: when it changes only those other files, the build and
+the benchmark are skipped. Its **CI result** job reports either way, so it's the check a
 pull request must pass, with the DCO check.
 
 ## Pull requests
