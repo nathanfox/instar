@@ -1,21 +1,19 @@
 name: CI
 
-# M0 decision D1, revised in M1 T10 to save Actions minutes while the repository is private (Windows minutes count
-# twice, macOS ten times): Linux on every push (cheap, fast signal); Linux and Windows on pull requests to main and
-# nightly (only when main changed that day); macOS only on demand (a full-matrix run), with the benchmark script run
-# locally on macOS at the end of each task. Once the repository is public, the full matrix can return.
+# M0 decision D1, as M5 T2 restores it for the public repository (its Actions minutes are free): Linux on every push
+# to main, a fast signal; Linux, Windows and macOS on pull requests to main, nightly (only when main changed that day)
+# and on demand. The benchmark also runs with SDK 11 on Linux on all but pushes.
 on:
-  # Changes to Markdown and docs/ alone can't break the build, so they don't spend minutes here (the DCO check still
-  # runs on every pull request).
+  # Markdown and docs/ alone can't break the build, so a push of only those runs nothing here.
   push:
-    paths-ignore: ["**.md", "docs/**"]
-  pull_request:
     branches: [main]
     paths-ignore: ["**.md", "docs/**"]
-  # Nightly paused on 2026-12-19: December's 2,000 included minutes were 90% used (the nightly, with Windows at twice
-  # the rate, was about 75 minutes a run). Restore it when the minutes reset on 2027-01-01.
-  # schedule:
-  #   - cron: "23 5 * * *" # nightly, full matrix
+  # Every pull request runs the workflow, so its required check ("CI result") always reports: the changes job finds
+  # whether anything but Markdown and docs/ changed, and only then do the build and the benchmark run.
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "23 5 * * *" # nightly, full matrix
   workflow_dispatch:
     inputs:
       full_matrix:
@@ -31,31 +29,45 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Nightly runs only when main changed in the last day: a full matrix on unchanged code would spend minutes for
-  # nothing.
+  # Whether there is anything to build. Nightly: only when main changed in the last day, as a full matrix on
+  # unchanged code finds nothing new. A pull request: only when it changes more than Markdown and docs/. Pushes and
+  # on-demand runs skip this job and always build.
   changes:
-    if: github.event_name == 'schedule'
+    if: github.event_name == 'schedule' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     outputs:
-      recent: ${{ steps.check.outputs.recent }}
+      build: ${{ steps.check.outputs.build }}
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          persist-credentials: false
       - id: check
+        env:
+          EVENT: ${{ github.event_name }}
         run: |
-          if [ -n "$(git log --since='25 hours ago' --format=%H -1)" ]; then recent=true; else recent=false; fi
-          echo "recent=$recent" >> "$GITHUB_OUTPUT"
-          echo "Commits on main in the last 25 hours: $recent"
+          if [ "$EVENT" = schedule ]; then
+            if [ -n "$(git log --since='25 hours ago' --format=%H -1)" ]; then build=true; else build=false; fi
+            echo "Commits on main in the last 25 hours: $build"
+          else
+            # The checkout is the pull request merged into main: its first parent is main. Without rename detection,
+            # a file moved into docs/ also lists its old path. The diff on its own, so its failure stops the step.
+            changed="$(git diff --no-renames --name-only HEAD^1 HEAD)"
+            code="$(printf '%s\n' "$changed" | grep -vE '\.md$|^docs/' || true)"
+            if [ -n "$code" ]; then build=true; else build=false; fi
+            echo "Files changed besides Markdown and docs/:"
+            echo "${code:-(none)}"
+          fi
+          echo "build=$build" >> "$GITHUB_OUTPUT"
 
   build:
     name: Build and test (${{ matrix.os }})
     needs: changes
-    if: ${{ !cancelled() && (needs.changes.result == 'skipped' || needs.changes.outputs.recent == 'true') }}
+    if: ${{ !cancelled() && (needs.changes.result == 'skipped' || needs.changes.outputs.build == 'true') }}
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON((github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.full_matrix)) && '["ubuntu-latest"]' || (github.event_name == 'workflow_dispatch' && '["ubuntu-latest", "windows-latest", "macos-latest"]' || '["ubuntu-latest", "windows-latest"]')) }}
+        os: ${{ fromJSON((github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.full_matrix)) && '["ubuntu-latest"]' || '["ubuntu-latest", "windows-latest", "macos-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     env:
@@ -104,16 +116,16 @@ jobs:
 
   # M1 decision D7 (revised in T10): the installed tool on the benchmark (scripts/benchmark.sh, M1 exit criteria 1, 2
   # and 5). With the repository's SDK on the same systems as the build; with SDK 11 (criterion 2: generated code
-  # compiles with the user's compiler) on Linux, nightly and on demand.
+  # compiles with the user's compiler) on Linux, on all but pushes.
   benchmark:
     name: Benchmark (${{ matrix.os }}, SDK ${{ matrix.sdk }})
     needs: changes
-    if: ${{ !cancelled() && (needs.changes.result == 'skipped' || needs.changes.outputs.recent == 'true') }}
+    if: ${{ !cancelled() && (needs.changes.result == 'skipped' || needs.changes.outputs.build == 'true') }}
     strategy:
       fail-fast: false
-      # Pushes and Linux-only on-demand runs: SDK 10 on Linux. Nightly and pull requests: also Windows, and SDK 11
-      # on Linux. A full-matrix on-demand run: also macOS.
-      matrix: ${{ fromJSON((github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.full_matrix)) && '{"include":[{"os":"ubuntu-latest","sdk":"10"}]}' || (github.event_name == 'workflow_dispatch' && '{"include":[{"os":"ubuntu-latest","sdk":"10"},{"os":"windows-latest","sdk":"10"},{"os":"macos-latest","sdk":"10"},{"os":"ubuntu-latest","sdk":"11"}]}' || '{"include":[{"os":"ubuntu-latest","sdk":"10"},{"os":"windows-latest","sdk":"10"},{"os":"ubuntu-latest","sdk":"11"}]}')) }}
+      # Pushes and Linux-only on-demand runs: SDK 10 on Linux. Pull requests, nightly and full on-demand runs: SDK 10
+      # on Linux, Windows and macOS, and SDK 11 on Linux.
+      matrix: ${{ fromJSON((github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.full_matrix)) && '{"include":[{"os":"ubuntu-latest","sdk":"10"}]}' || '{"include":[{"os":"ubuntu-latest","sdk":"10"},{"os":"windows-latest","sdk":"10"},{"os":"macos-latest","sdk":"10"},{"os":"ubuntu-latest","sdk":"11"}]}') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     env:
@@ -172,20 +184,48 @@ jobs:
 
       # SDK 10 builds Instar (global.json) and the C# suite (its own global.json).
       - uses: actions/setup-dotnet@v6
-        if: needs.changes.outputs.recent == 'true' || steps.latest.outputs.new == 'true'
+        if: needs.changes.outputs.build == 'true' || steps.latest.outputs.new == 'true'
         with:
           dotnet-version: 10.0.x
 
       - name: Run it on the C# benchmark and rank its survivors
-        if: needs.changes.outputs.recent == 'true' || steps.latest.outputs.new == 'true'
+        if: needs.changes.outputs.build == 'true' || steps.latest.outputs.new == 'true'
         env:
           VERSION: ${{ steps.latest.outputs.version }}
         run: bench/stryker-latest.sh --version "$VERSION" --out stryker-latest
 
       - name: Upload the reports, the ranking and the check
-        if: ${{ !cancelled() && (needs.changes.outputs.recent == 'true' || steps.latest.outputs.new == 'true') }}
+        if: ${{ !cancelled() && (needs.changes.outputs.build == 'true' || steps.latest.outputs.new == 'true') }}
         uses: actions/upload-artifact@v7
         with:
           name: stryker-latest
           path: stryker-latest
           if-no-files-found: ignore
+
+  # The one check a ruleset on main requires (M5 T2), besides the DCO check. It reports on every pull request: when
+  # there was something to build, it passes only if the build and the benchmark both succeeded; when there wasn't (a
+  # docs-only pull request, a night with no commits), only if the changes job did. always(): a cancelled run must fail
+  # this check, not skip it, as GitHub counts a skipped check as passed. stryker-latest is nightly only, not part of it.
+  result:
+    name: CI result
+    needs: [changes, build, benchmark]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          CHANGES: ${{ needs.changes.result }}
+          TO_BUILD: ${{ needs.changes.outputs.build }}
+          BUILD: ${{ needs.build.result }}
+          BENCHMARK: ${{ needs.benchmark.result }}
+        run: |
+          echo "changes: $CHANGES (something to build: ${TO_BUILD:-always}), build: $BUILD, benchmark: $BENCHMARK"
+          case "$CHANGES" in
+            skipped) to_build=true ;; # pushes and on-demand runs always build
+            success) to_build="$TO_BUILD" ;;
+            *) echo "The changes job didn't succeed."; exit 1 ;;
+          esac
+          if [ "$to_build" = true ] && { [ "$BUILD" != success ] || [ "$BENCHMARK" != success ]; }; then
+            echo "There was something to build, and the build or the benchmark didn't succeed."
+            exit 1
+          fi

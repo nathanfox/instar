@@ -119,22 +119,14 @@ terminal that stays open, or detached, as it copies the results back and deletes
 
 | When | What runs |
 |---|---|
-| Every push | On Linux: the build job (format checks, build, tests without the pipeline tests, the install check) and the benchmark job (`scripts/benchmark.sh` with SDK 10) |
-| Pull requests to `main` | Both jobs on Linux and Windows, the benchmark also with SDK 11 on Linux, plus the DCO check |
-| Nightly | As for pull requests, if `main` changed in the last day. Paused from 2026-12-19 until the included minutes reset on 2027-01-01 |
-| On demand | `gh workflow run ci.yml -f full_matrix=true`: also macOS. Linux only without the flag |
+| Every push to `main` | On Linux: the build job (format checks, build, tests without the pipeline tests, the install check) and the benchmark job (`scripts/benchmark.sh` with SDK 10) |
+| Pull requests to `main` | Both jobs on Linux, Windows and macOS, the benchmark also with SDK 11 on Linux, plus the DCO check |
+| Nightly | As for pull requests, if `main` changed in the last day, and the `stryker-latest` job (the latest Stryker.NET release's reports) |
+| On demand | `gh workflow run ci.yml -f full_matrix=true`: as for pull requests. Linux only without the flag |
 
-While the repository is private, macOS runs only on demand (its minutes count ten times): run
-`scripts/benchmark.sh` on a Mac at the end of each piece of work instead.
-
-Changes to Markdown files and `docs/` alone skip the build (the DCO check still runs).
-
-`scripts/ci-minutes.sh` estimates this month's billed Actions minutes from the jobs' durations (Windows counts twice,
-macOS ten times), against the 2,000 a private repository on GitHub Free includes.
-
-From 2026-12-20 until the minutes reset on 2027-01-01, the CI workflow is disabled (`gh workflow disable ci.yml`;
-`gh workflow enable ci.yml` turns it back on): pushes run nothing. Each piece of work ends with the format checks, the
-full `dotnet test` and `scripts/benchmark.sh` on the Mac; a Linux build, when one is needed, runs in a local container.
+A push of only Markdown files and `docs/` runs nothing. A pull request always runs the workflow: when it changes
+only those, the build and the benchmark are skipped. Its **CI result** job reports either way, so it's the check a
+pull request must pass, with the DCO check.
 
 ## Pull requests
 
