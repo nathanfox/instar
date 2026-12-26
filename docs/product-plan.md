@@ -142,6 +142,8 @@ cost:
 6. Method calls: enum-argument and overload swaps (`OrdinalIgnoreCase` → `Ordinal`, `ToUpperInvariant` removal).
 
 Statement removal follows in v0.2. Each new mutator gets benchmark markers before it ships.
+[mutator-candidates.md](mutator-candidates.md) (2026-12-26) counts it and the other mutators Instar lacks in the
+acceptance repositories, and suggests an order.
 
 *Settled for M6 on 2026-12-19* ([M6 D1–D3](milestones/m6-mutators.md#decisions)): five new mutators, Numeric, Empty,
 List, Format and StringMethod, with operators used as values mutated by the existing operator mutators; numeric
