@@ -249,7 +249,7 @@ ranking's tests use the fake CLI. VM sessions are the owner's to approve, with t
 | T5 | **`instar doctor`** (D3) | D3 | Criterion 3 |
 | T6 | **Acceptance on three systems** (D2): `run.fsx` compares a sample's mutants against the expected verdicts; CI jobs for the short repositories and the samples, on demand and before a release; the long runs on the VM after the owner's go-ahead | T2, T3, D2 | Criterion 2 |
 | T7 | **The docs** (D6): the README's platforms paragraph, the settings reference with its test, the MTP migration page, `ranking.json`'s format, the mutators reference (`docs/mutators.md`, written 2026-12-26 at 15fe44c: checked against `Mutators.fs` and `Sites.fs` at release), the CHANGELOG | T4, T5 | Criterion 4 |
-| T8 | **The name check** (§11): the owner's trademark search, with nuget.org and GitHub checked again; the package metadata (D5) | T2 | The owner's decision recorded; the metadata in the package |
+| T8 | **The name check** (§11): the owner's trademark search, with nuget.org and GitHub checked again; the package metadata (D5). **Moved up** (the owner, 2026-12-26): next after T2's push, ahead of T2's other steps and T3, as M0's *Before going public* had it done before the push | T2's push | The owner's decision recorded; the metadata in the package |
 | T9 | **The release workflow** (D5), tried with a pre-release tag against nuget.org's test feed if one is usable, else up to the push | T2, T8 | A dry run produces the package from a tag, with the right version and metadata |
 | T10 | **Release v0.1.0:** the tag, the workflow, the install from nuget.org on all three systems, the GitHub release | T1–T9 | Criterion 5 |
 | T11 | **Close M5:** the whole-milestone review; results here; the product plan's §5, §10 and §11; the README's status | T1–T10 | Exit criteria 1–7 checked and recorded |
@@ -291,7 +291,7 @@ ranking's tests use the fake CLI. VM sessions are the owner's to approve, with t
 | Risk | Mitigation |
 |---|---|
 | Something private published with the history | T1's scan, reviewed at high, and the owner's go-ahead before the push; the private repository unchanged as the record |
-| Windows or macOS find failures late, in the engine (process handling, paths, case) | T3 first after going public; the short repositories in CI on all three; a sample of each long one |
+| Windows or macOS find failures late, in the engine (process handling, paths, case) | T3 first after T8; the short repositories in CI on all three; a sample of each long one |
 | A sample misses a system-specific failure | Samples spread over cost classes; the complete long runs on Linux; the CHANGELOG states what ran where |
 | The name can't be used | T8 early, before the metadata and the release workflow depend on it |
 | A release workflow with publishing rights is misused | Trusted publishing (no stored key) if available, else a key scoped to one package; tags only; reviewed at high |
@@ -422,13 +422,13 @@ by hand is for the files changed since: the VM scripts, CI and recorded output.
 |---|---|---|
 | Decisions | D1–D7 settled 2026-12-25 | Proposed 2026-12-23 (7938048). D1: the owner chose A, a fresh public repository with `main`'s history; the commits' email may be published as it is (ca28ef3). D2–D7, the exit criteria and the review levels: every recommendation accepted the same day |
 | T1 | Done 2026-12-26, with the owner's go-ahead to publish `main`'s history as it is | The scan, `scripts/history-scan.sh`, and the tree's fixes (52aaee0); the results and the scan's review fixes (2d86569, 42f9cdb); the owner's items settled (e62d710, f3ce55b, 3b786b9, 33b2708, aa36fcb, and this row). [T1's results](#t1s-results): no secret, token, key, account ID, address or host in the tree or any commit; 251 machine paths in 43 recorded logs now `/work/...`, still in ten old commits, left there by the owner's choice; no second scanner; no model calls |
-| T2 | | |
+| T2 | In progress: `main` public 2026-12-26 | This repository renamed `instar-private` and kept private as the record; a fresh public `nathanfox/instar`, its wiki off, with `main` pushed as it is (b2b9d9c) and nothing else. Before the push, `scripts/history-scan.sh` covered every commit after T1 (cbdf8a3..b2b9d9c, in three runs), with the changed VM script, the new scripts and the recorded results read by hand: only the identity, public URLs and documented defaults. The push started no CI run. Next, after T8: the workflow changes as the first pull request, then the required checks |
 | T3 | | |
 | T4 | | |
 | T5 | | |
 | T6 | | |
 | T7 | | |
-| T8 | | |
+| T8 | In progress, moved up 2026-12-26; the owner's trademark search next | Checked again 2026-12-26. nuget.org: `Instar`, `Instar.MutantControl`, `Instar.Cli`, `Instar.Tool` and `dotnet-instar` are free (no registration), and a search for `instar` finds no package. GitHub: no other .NET or mutation testing project is called Instar; the name is used by a Clojure library (`boxed/instar`), a TypeScript tool for Claude Code agents (`JKHeadley/instar`), a Rust game and a Lean project (`instar-lang`) |
 | T9 | | |
 | T10 | | |
 | T11 | | |
