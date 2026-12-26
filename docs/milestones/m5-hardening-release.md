@@ -163,9 +163,9 @@ never in git, so they aren't affected.
   runs and no issues or tags.
 - **Why fresh, though this repository is clean:** making it public would also publish what GitHub keeps beside the
   branches. Some of that owners can't remove: the pull requests' pages and refs (`refs/pull/*`), which only GitHub
-  Support can delete, and any commits no branch reaches, which GitHub serves by hash and doesn't list. A fresh
-  repository holds exactly what is pushed, so T1's scan covers everything that goes public. Pushing `main` keeps every
-  commit's hash, so blame, bisect and the documents' citations keep working.
+  Support can delete, and any commits no branch reaches, which GitHub serves by hash and lists only in its activity
+  log, as a force push's old head. A fresh repository holds exactly what is pushed, so T1's scan covers everything that
+  goes public. Pushing `main` keeps every commit's hash, so blame, bisect and the documents' citations keep working.
 - **The email** in every commit and sign-off may be published as it is (the owner's GitHub repositories use it), so no
   history is rewritten.
 - **The name:** this repository is renamed (for example to `instar-private`) and kept private as the record, with its
