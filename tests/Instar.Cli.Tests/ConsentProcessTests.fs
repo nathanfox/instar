@@ -99,6 +99,8 @@ type Box =
         Fake: string
         /// The consent store as instar finds it under this HOME.
         Store: Consent.Store
+        /// Each `instar` run in the box: its arguments, exit code and output, for a failure's message.
+        Log: Collections.Generic.List<string>
     }
 
 /// How many times the fake was started, `--version` included, and the calls other than `--version`.
@@ -120,7 +122,71 @@ let private nothingStarted (box: Box) =
     Assert.Empty versions
     Assert.Empty calls
 
-/// Runs `f` in a new box, deleted after.
+/// A file's text, or what stood in its way, cut to `limit` characters.
+let private textOf (limit: int) (file: string) =
+    try
+        let text = File.ReadAllText file
+
+        if text.Length > limit then
+            text.Substring(0, limit) + $"... ({text.Length} characters)"
+        else
+            text
+    with e ->
+        $"({e.GetType().Name}: {e.Message})"
+
+/// Everything the box shows about what happened, for a failing test's message: each `instar` run with its output;
+/// each start of the fake, with its arguments, times and whether its process is still running; and the latest
+/// ranking's summary and `ranking.json`.
+let private describe (box: Box) =
+    let text = StringBuilder()
+    let line (s: string) = text.AppendLine s |> ignore
+    line "---- instar runs in the box"
+    lock box.Log (fun () -> box.Log |> Seq.iter line)
+
+    let versions, calls = started box
+
+    for kind, records in [ "versions", versions; "calls", calls ] do
+        line $"---- the fake's {kind}: {records.Length}"
+
+        for record in records do
+            let file name = Path.Combine(record, name)
+            let args = (textOf 300 (file "args")).Replace('\000', ' ').TrimEnd()
+
+            let running =
+                match Int32.TryParse((textOf 100 (file "pid")).Trim()) with
+                | true, pid ->
+                    try
+                        use p = Process.GetProcessById pid
+                        if p.HasExited then "ended" else $"pid {pid} still running"
+                    with _ ->
+                        "ended"
+                | _ -> "no pid"
+
+            let ended =
+                if File.Exists(file "ended") then
+                    (textOf 100 (file "ended")).Trim()
+                else
+                    "never"
+
+            let began = (textOf 100 (file "started")).Trim()
+            line $"{Path.GetFileName record}: started {began}, ended {ended}, {running}; args: {args}"
+
+    let rank = Path.Combine(box.Work, ".instar", "rank")
+
+    if Directory.Exists rank then
+        match Directory.GetDirectories rank |> Array.sort |> Array.tryLast with
+        | Some latest ->
+            line $"---- the latest ranking, {Path.GetFileName latest}"
+
+            for name in [ "summary.txt"; "ranking.json" ] do
+                if File.Exists(Path.Combine(latest, name)) then
+                    line $"-- {name}"
+                    line (textOf 6000 (Path.Combine(latest, name)))
+        | None -> line "---- no ranking folder"
+
+    text.ToString()
+
+/// Runs `f` in a new box, deleted after. A failure's message gets what the box shows (`describe`).
 let private inBox (f: Box -> 'a) =
     let root = Directory.CreateTempSubdirectory("instar-consent-process-").FullName
 
@@ -140,13 +206,19 @@ let private inBox (f: Box -> 'a) =
             Consent.folderFrom false (OperatingSystem.IsMacOS()) (fun name -> if name = "HOME" then Some home else None)
             |> Result.defaultWith failwith
 
-        f
+        let box =
             {
                 Work = CommandLine.physicalPath work
                 Home = home
                 Fake = CommandLine.physicalPath fake
                 Store = Consent.store folder
+                Log = Collections.Generic.List<string>()
             }
+
+        try
+            f box
+        with e ->
+            raise (Exception($"{e.Message}\n\n{describe box}", e))
     finally
         try
             Directory.Delete(root, true)
@@ -208,12 +280,34 @@ let private instar (box: Box) (answer: string option) (args: string list) =
     proc.StandardInput.Close()
     let out = proc.StandardOutput.ReadToEndAsync()
     let err = proc.StandardError.ReadToEndAsync()
+    let shown = String.Join(' ', args)
 
-    if not (proc.WaitForExit(TimeSpan.FromMinutes 4.0)) then
+    let typed =
+        answer
+        |> Option.map (fun a -> $" (on a terminal, answering {a})")
+        |> Option.defaultValue ""
+
+    // Longer than the terminal driver's own 240 seconds: when instar hangs on a terminal, the driver kills it and
+    // prints what it wrote, which the log keeps.
+    if not (proc.WaitForExit(TimeSpan.FromMinutes 5.0)) then
         proc.Kill true
-        failwith $"instar {String.Join(' ', args)} didn't end"
+        proc.WaitForExit(TimeSpan.FromSeconds 10.0) |> ignore
 
-    proc.ExitCode, (out.Result + err.Result).Replace("\r\n", "\n")
+        let partial =
+            [ out; err ]
+            |> List.map (fun t ->
+                if t.Wait(TimeSpan.FromSeconds 5.0) then
+                    t.Result
+                else
+                    "(not read)")
+            |> String.concat ""
+
+        lock box.Log (fun () -> box.Log.Add $"$ instar {shown}{typed}: didn't end, killed\n{partial}")
+        failwith $"instar {shown} didn't end"
+
+    let output = (out.Result + err.Result).Replace("\r\n", "\n")
+    lock box.Log (fun () -> box.Log.Add $"$ instar {shown}{typed}: exit {proc.ExitCode}\n{output}")
+    proc.ExitCode, output
 
 let private give (box: Box) =
     box.Store.Give
