@@ -248,7 +248,7 @@ ranking's tests use the fake CLI. VM sessions are the owner's to approve, with t
 | T4 | **The inherited items** (D4): each fixed with a test, or deferred with its reason, as D4 settles | D4 | Criterion 6's list complete |
 | T5 | **`instar doctor`** (D3) | D3 | Criterion 3 |
 | T6 | **Acceptance on three systems** (D2): `run.fsx` compares a sample's mutants against the expected verdicts; CI jobs for the short repositories and the samples, on demand and before a release; the long runs on the VM after the owner's go-ahead | T2, T3, D2 | Criterion 2 |
-| T7 | **The docs** (D6): the README's platforms paragraph, the settings reference with its test, the MTP migration page, `ranking.json`'s format, the CHANGELOG | T4, T5 | Criterion 4 |
+| T7 | **The docs** (D6): the README's platforms paragraph, the settings reference with its test, the MTP migration page, `ranking.json`'s format, the mutators reference (`docs/mutators.md`, written 2026-12-26 at 15fe44c: checked against `Mutators.fs` and `Sites.fs` at release), the CHANGELOG | T4, T5 | Criterion 4 |
 | T8 | **The name check** (§11): the owner's trademark search, with nuget.org and GitHub checked again; the package metadata (D5) | T2 | The owner's decision recorded; the metadata in the package |
 | T9 | **The release workflow** (D5), tried with a pre-release tag against nuget.org's test feed if one is usable, else up to the push | T2, T8 | A dry run produces the package from a tag, with the right version and metadata |
 | T10 | **Release v0.1.0:** the tag, the workflow, the install from nuget.org on all three systems, the GitHub release | T1–T9 | Criterion 5 |
