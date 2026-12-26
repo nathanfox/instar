@@ -392,6 +392,7 @@ Rewriting them would change every later commit's hash, which D1 keeps.
    **Settled** (the owner, 2026-12-25): published as they are.
 6. **Terms only the owner knows:** run `scripts/history-scan.sh --terms <file> main`, with any names to look for in a
    file kept outside the repository.
+   **Settled** (the owner, 2026-12-26): run, and nothing found needs changing.
 7. **A second opinion,** if wanted: gitleaks or trufflehog, installed with the owner's go-ahead.
 
 **For T2:** before the push, `scripts/history-scan.sh <T1's last commit>..main` scans whatever came after T1. It
