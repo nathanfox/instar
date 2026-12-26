@@ -33,7 +33,9 @@ let private fakeScript =
     reader.ReadToEnd()
 
 /// Drives a command on a pseudo-terminal: answers the question (`[y/N]`) with its first argument, or ends the input
-/// with `<eof>`, and prints everything the command wrote. Its exit code is the command's.
+/// with `<eof>`, and prints everything the command wrote. Its exit code is the command's. On Linux, a Ctrl-D that
+/// arrives before .NET's console starts reading is lost (typed characters aren't), and the driver answers as soon as
+/// the question appears: so it sends Ctrl-D again every half second until the command ends, for at most 30 seconds.
 let private ptyDriver =
     """import os, pty, select, sys, time
 answer = sys.argv[1]
@@ -42,10 +44,11 @@ pid, fd = pty.fork()
 if pid == 0:
     os.execv(argv[0], argv)
 out = bytearray()
-answered = False
+answered = 0.0
+resent = 0
 deadline = time.time() + 240
 while time.time() < deadline:
-    ready, _, _ = select.select([fd], [], [], 1.0)
+    ready, _, _ = select.select([fd], [], [], 0.5)
     if fd in ready:
         try:
             data = os.read(fd, 65536)
@@ -55,8 +58,15 @@ while time.time() < deadline:
             break
         out += data
         if not answered and b"[y/N]" in out:
-            answered = True
+            answered = time.time()
             os.write(fd, b"\x04" if answer == "<eof>" else answer.encode() + b"\n")
+    if answered and answer == "<eof>" and resent < 60 and time.time() - answered >= 0.5:
+        answered = time.time()
+        resent += 1
+        try:
+            os.write(fd, b"\x04")
+        except OSError:
+            pass
 else:
     os.kill(pid, 9)
 _, status = os.waitpid(pid, 0)
@@ -171,6 +181,13 @@ let private describe (box: Box) =
             let began = (textOf 100 (file "started")).Trim()
             line $"{Path.GetFileName record}: started {began}, ended {ended}, {running}; args: {args}"
 
+        for extra in [ "log"; "clash" ] do
+            let file = Path.Combine(box.Fake, $"{kind}.{extra}")
+
+            if File.Exists file then
+                line $"-- {kind}.{extra}"
+                line (textOf 4000 file)
+
     let rank = Path.Combine(box.Work, ".instar", "rank")
 
     if Directory.Exists rank then
@@ -216,7 +233,14 @@ let private inBox (f: Box -> 'a) =
             }
 
         try
-            f box
+            let result = f box
+
+            // Two calls that claimed one number would shift the fake's replies (tests/fake-claude/claude): fail.
+            match Directory.GetFiles(box.Fake, "*.clash") with
+            | [||] -> ()
+            | clashes -> failwith $"two calls of the fake claimed one number ({clashes.Length} clash files)"
+
+            result
         with e ->
             raise (Exception($"{e.Message}\n\n{describe box}", e))
     finally

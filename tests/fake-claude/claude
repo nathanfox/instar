@@ -6,9 +6,11 @@
 #   calls/<n>/cwd       the working folder (pwd -P)
 #   calls/<n>/listing   what the working folder held when the call started (ls -A)
 #   calls/<n>/stdin     what came on stdin, byte for byte
-#   calls/<n>/pid       its process id
+#   calls/<n>/pid       its process id, made first and exclusively: the call's claim on its number
 #   calls/<n>/started   when it started and, if it got that far, ended (seconds since 1970)
 #   calls/<n>/ended
+#   calls.log           a line per call: its process id, number and $0
+#   calls.clash         a line per number a call found another had already claimed: the tests fail on one
 #
 # `--version` calls are recorded the same way under versions/<n>/ and print `version` (default "2.1.319 (Claude
 # Code)"), exiting with `version.exit` if present. Other calls are numbered from 1 and answer with reply.<n>.out
@@ -24,15 +26,32 @@ record() {
     shift
     mkdir -p "$here/$kind"
     n=1
-    # mkdir is atomic, so calls running at once get numbers of their own.
-    while ! mkdir "$here/$kind/$n" 2>/dev/null; do n=$((n + 1)); done
+    # mkdir is atomic, so calls running at once get numbers of their own. The pid file checks that, by a second atomic
+    # step, an exclusive create (noclobber), made before anything else is recorded: a call that finds its new folder
+    # already claimed takes the next number and says so in <kind>.clash. On GitHub's Linux runners, two calls once
+    # recorded into one folder (2026-12-26).
+    while :; do
+        if mkdir "$here/$kind/$n" 2>/dev/null; then
+            if (set -C && echo $$ >"$here/$kind/$n/pid") 2>/dev/null; then break; fi
+            if [ ! -e "$here/$kind/$n/pid" ]; then
+                echo "fake claude: can't write $here/$kind/$n/pid" >&2
+                exit 2
+            fi
+            echo "$$ found $kind/$n claimed by $(cat "$here/$kind/$n/pid" 2>/dev/null)" >>"$here/$kind.clash"
+        elif [ ! -d "$here/$kind/$n" ]; then
+            # Not taken, so it can't be made at all: stop, rather than trying every number.
+            echo "fake claude: can't make $here/$kind/$n" >&2
+            exit 2
+        fi
+        n=$((n + 1))
+    done
     rec="$here/$kind/$n"
     : >"$rec/args"
     for a in "$@"; do printf '%s\0' "$a" >>"$rec/args"; done
     pwd -P >"$rec/cwd"
     ls -A >"$rec/listing"
-    echo $$ >"$rec/pid"
     date +%s >"$rec/started"
+    echo "$$ $n $0" >>"$here/$kind.log"
 }
 
 pick() {
