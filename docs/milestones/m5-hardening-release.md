@@ -160,7 +160,7 @@ never in git, so they aren't affected.
 
 - **The facts checked** (2026-12-25): 188 commits on `main`, about 1 MB packed, one author and one email
   throughout. Besides `main`: three `dco-test/*` branches, their three closed test pull requests (#1–#3), 110 Actions
-  runs and no issues or tags. `main` was never force-pushed in this clone's reflog.
+  runs and no issues or tags.
 - **Why fresh, though this repository is clean:** making it public would also publish what GitHub keeps beside the
   branches. Some of that owners can't remove: the pull requests' pages and refs (`refs/pull/*`), which only GitHub
   Support can delete, and any commits no branch reaches, which GitHub serves by hash and doesn't list. A fresh
