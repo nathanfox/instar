@@ -394,6 +394,7 @@ Rewriting them would change every later commit's hash, which D1 keeps.
    file kept outside the repository.
    **Settled** (the owner, 2026-12-26): run, and nothing found needs changing.
 7. **A second opinion,** if wanted: gitleaks or trufflehog, installed with the owner's go-ahead.
+   **Settled** (the owner, 2026-12-26): not run; the history is published as it is.
 
 **For T2:** before the push, `scripts/history-scan.sh <T1's last commit>..main` scans whatever came after T1. It
 lists every absolute path's root, URL host and GitHub repository to read through, as T1 did. The rest of T1's reading
@@ -420,7 +421,7 @@ by hand is for the files changed since: the VM scripts, CI and recorded output.
 | Task | Status | Notes |
 |---|---|---|
 | Decisions | D1–D7 settled 2026-12-25 | Proposed 2026-12-23 (7938048). D1: the owner chose A, a fresh public repository with `main`'s history; the commits' email may be published as it is (ca28ef3). D2–D7, the exit criteria and the review levels: every recommendation accepted the same day |
-| T1 | Done 2026-12-25; the owner's go-ahead to publish pending | The scan, `scripts/history-scan.sh`, and the tree's fixes (52aaee0); the results and the scan's review fixes (2d86569, 42f9cdb). [T1's results](#t1s-results): no secret, token, key, account ID, address or host in the tree or any commit; 251 machine paths in 43 recorded logs now `/work/...`, still in ten old commits, left for the owner with six other items; no model calls |
+| T1 | Done 2026-12-26, with the owner's go-ahead to publish `main`'s history as it is | The scan, `scripts/history-scan.sh`, and the tree's fixes (52aaee0); the results and the scan's review fixes (2d86569, 42f9cdb); the owner's items settled (e62d710, f3ce55b, 3b786b9, 33b2708, aa36fcb, and this row). [T1's results](#t1s-results): no secret, token, key, account ID, address or host in the tree or any commit; 251 machine paths in 43 recorded logs now `/work/...`, still in ten old commits, left there by the owner's choice; no second scanner; no model calls |
 | T2 | | |
 | T3 | | |
 | T4 | | |
