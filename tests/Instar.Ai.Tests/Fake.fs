@@ -1,4 +1,4 @@
-/// The fake `claude` CLI (`tests/fake-claude/claude`, embedded in this assembly) and what it records.
+/// The fake `claude` CLI (`tests/Instar.FakeClaude`, a program built beside this assembly) and what it records.
 module Instar.Ai.Tests.Fake
 
 open System
@@ -39,20 +39,27 @@ type Call =
         Ended: bool
     }
 
-let private script =
-    use stream =
-        typeof<Call>.Assembly.GetManifestResourceStream "Instar.Ai.Tests.fake-claude"
+/// The fake's build output, beside this assembly's: `tests/Instar.FakeClaude/bin/<configuration>/<framework>`.
+let private built =
+    AppContext.BaseDirectory.Replace("Instar.Ai.Tests", "Instar.FakeClaude")
 
-    use reader = new StreamReader(stream, Encoding.UTF8)
-    reader.ReadToEnd()
+/// The fake's program as a folder holds it: `claude.exe` on Windows, `claude` elsewhere.
+let programName =
+    if OperatingSystem.IsWindows() then
+        "claude.exe"
+    else
+        "claude"
 
-/// Runs `f` with a fresh copy of the fake, named `claude`, deleted afterwards.
+/// Copies the fake (its program and what it runs on) into `dir`, and gives the program's full path.
+let copyTo (dir: string) =
+    for file in Directory.GetFiles built do
+        File.Copy(file, Path.Combine(dir, Path.GetFileName file))
+
+    Path.Combine(dir, programName)
+
+/// Runs `f` with a fresh copy of the fake, deleted afterwards.
 let withFake (f: Fake -> 'a) =
-    withTempDir "instar-fake-claude-" (fun dir ->
-        let command = Path.Combine(dir, "claude")
-        File.WriteAllText(command, script)
-        File.SetUnixFileMode(command, enum<UnixFileMode> 0o755)
-        f { Folder = dir; Command = command })
+    withTempDir "instar-fake-claude-" (fun dir -> f { Folder = dir; Command = copyTo dir })
 
 /// Sets a reply file: `reply.<part>` for every call, or `reply.<n>.<part>` for call n (`out`, `err`, `exit`, `sleep`).
 let reply (fake: Fake) (call: int option) (part: string) (text: string) =

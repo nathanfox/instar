@@ -1,4 +1,4 @@
-/// The `claude` provider running real processes: the fake CLI (`tests/fake-claude/claude`), which records each call
+/// The `claude` provider running real processes: the fake CLI (`tests/Instar.FakeClaude`), which records each call
 /// (exit criterion 5) and answers as each test says. No model is called.
 module Instar.Ai.Tests.FakeClaudeTests
 
@@ -33,24 +33,25 @@ let private settings (fake: Fake) =
 let private judge (s: Claude.Settings) (r: Request) =
     (Claude.provider s).Judge r CancellationToken.None
 
-let private posixOnly () =
-    Assert.SkipWhen(OperatingSystem.IsWindows(), "the fake claude is a POSIX shell script")
-
-/// The real temporary folder, links resolved, as `pwd -P` gives it (macOS: /var is /private/var).
+/// The real temporary folder, links resolved, as the fake records a working folder (macOS: /var is /private/var).
+/// Windows' is the one given.
 let private realTemp =
     lazy
-        (use p =
-            Process.Start(
-                ProcessStartInfo(
-                    "/bin/sh",
-                    [ "-c"; "cd \"$1\" && pwd -P"; "sh"; Path.GetTempPath() ],
-                    RedirectStandardOutput = true
+        if OperatingSystem.IsWindows() then
+            Path.TrimEndingDirectorySeparator(Path.GetTempPath())
+        else
+            use p =
+                Process.Start(
+                    ProcessStartInfo(
+                        "/bin/sh",
+                        [ "-c"; "cd \"$1\" && pwd -P"; "sh"; Path.GetTempPath() ],
+                        RedirectStandardOutput = true
+                    )
                 )
-            )
 
-         let real = p.StandardOutput.ReadToEnd().TrimEnd '\n'
-         p.WaitForExit()
-         real)
+            let real = p.StandardOutput.ReadToEnd().TrimEnd '\n'
+            p.WaitForExit()
+            real
 
 /// The call's folder was empty, made for it, and is gone.
 let private assertFolder (call: Call) =
@@ -66,8 +67,6 @@ let private assertIsolated (call: Call) =
 
 [<Fact>]
 let ``a call runs isolated: an empty folder made for it and deleted, the fixed flags, the prompt on stdin`` () =
-    posixOnly ()
-
     withFake (fun fake ->
         match judge (settings fake) request with
         | Error f -> failwith (JudgeError.message f)
@@ -100,8 +99,6 @@ let ``a call runs isolated: an empty folder made for it and deleted, the fixed f
 
 [<Fact>]
 let ``each call gets a folder of its own, and a large prompt arrives whole`` () =
-    posixOnly ()
-
     withFake (fun fake ->
         // Far beyond a pipe's buffer, so writing stdin and reading stdout must not wait on each other.
         let big =
@@ -120,8 +117,6 @@ let ``each call gets a folder of its own, and a large prompt arrives whole`` () 
 
 [<Fact>]
 let ``calls at the same time get folders of their own`` () =
-    posixOnly ()
-
     withFake (fun fake ->
         reply fake None "sleep" "1"
 
@@ -137,12 +132,13 @@ let ``calls at the same time get folders of their own`` () =
 
 [<Fact>]
 let ``the command is found by name on the PATH given`` () =
-    posixOnly ()
-
     withFake (fun fake ->
         let machine =
             { Claude.machine with
-                Find = Claude.resolve false (String.Join(Path.PathSeparator, [ "/nonexistent"; fake.Folder ]))
+                Find =
+                    Claude.resolve
+                        (OperatingSystem.IsWindows())
+                        (String.Join(Path.PathSeparator, [ "/nonexistent"; fake.Folder ]))
             }
 
         let provider = Claude.providerWith machine (Claude.defaults model)
@@ -156,8 +152,6 @@ let ``the command is found by name on the PATH given`` () =
 
 [<Fact>]
 let ``the check runs --version in an empty folder of its own`` () =
-    posixOnly ()
-
     withFake (fun fake ->
         match (Claude.provider (settings fake)).Check() with
         | Ok available ->
@@ -172,12 +166,10 @@ let ``the check runs --version in an empty folder of its own`` () =
 
 [<Fact>]
 let ``a missing CLI fails the check and the call, naming the setting, and nothing runs`` () =
-    posixOnly ()
-
     withTempDir "instar-missing-" (fun dir ->
         let s =
             { Claude.defaults model with
-                Command = Path.Combine(dir, "claude")
+                Command = Path.Combine(dir, programName)
             }
 
         match (Claude.provider s).Check() with
@@ -194,8 +186,6 @@ let ``a missing CLI fails the check and the call, naming the setting, and nothin
 
 [<Fact>]
 let ``a failing --version fails the check`` () =
-    posixOnly ()
-
     withFake (fun fake ->
         File.WriteAllText(Path.Combine(fake.Folder, "version"), "")
         File.WriteAllText(Path.Combine(fake.Folder, "version.exit"), "7")
@@ -206,8 +196,6 @@ let ``a failing --version fails the check`` () =
 
 [<Fact>]
 let ``a failing call is tried three times, each isolated, and the failure keeps the CLI's error`` () =
-    posixOnly ()
-
     withFake (fun fake ->
         reply fake None "out" (error "error_during_execution" "API Error: 529 overloaded" 0m)
         reply fake None "err" "something on stderr"
@@ -227,8 +215,6 @@ let ``a failing call is tried three times, each isolated, and the failure keeps 
 
 [<Fact>]
 let ``output that isn't JSON is tried three times, each isolated, and costs nothing`` () =
-    posixOnly ()
-
     withFake (fun fake ->
         reply fake None "out" "I think it's equivalent."
 
@@ -246,8 +232,6 @@ let ``output that isn't JSON is tried three times, each isolated, and costs noth
 
 [<Fact>]
 let ``a JSON answer off the schema is tried three times, each isolated`` () =
-    posixOnly ()
-
     withFake (fun fake ->
         reply fake None "out" (result model 0.01m """{"verdict":"equivalent","confidence":7}""")
 
@@ -264,8 +248,6 @@ let ``a JSON answer off the schema is tried three times, each isolated`` () =
 
 [<Fact>]
 let ``an answer written before the CLI exits is kept when a process it left holds stdout open`` () =
-    posixOnly ()
-
     withFake (fun fake ->
         reply fake None "linger" "15"
         let watch = Stopwatch.StartNew()
@@ -279,8 +261,6 @@ let ``an answer written before the CLI exits is kept when a process it left hold
 
 [<Fact>]
 let ``a bad first answer and a good second give the second, and both costs`` () =
-    posixOnly ()
-
     withFake (fun fake ->
         reply fake (Some 1) "out" (result model 0.01m """{"verdict":"equivalent","confidence":7}""")
         reply fake (Some 2) "out" (result model 0.02m answer)
@@ -300,8 +280,6 @@ let ``a bad first answer and a good second give the second, and both costs`` () 
 
 [<Fact>]
 let ``a call stopped at its ceiling isn't tried again`` () =
-    posixOnly ()
-
     withFake (fun fake ->
         reply fake None "out" (error "error_max_budget_usd" "" 0.06m)
         reply fake None "exit" "1"
@@ -323,8 +301,6 @@ let private gone (pid: int) =
 
 [<Fact>]
 let ``a call past its time limit is killed: a failed call of unknown cost`` () =
-    posixOnly ()
-
     withFake (fun fake ->
         reply fake None "sleep" "60"
 
@@ -353,8 +329,6 @@ let ``a call past its time limit is killed: a failed call of unknown cost`` () =
 
 [<Fact>]
 let ``cancelling kills the call in progress, deletes its folder and makes no other`` () =
-    posixOnly ()
-
     withFake (fun fake ->
         reply fake None "sleep" "60"
         use stop = new CancellationTokenSource(TimeSpan.FromSeconds 1.0)

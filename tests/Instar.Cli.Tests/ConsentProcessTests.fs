@@ -1,8 +1,8 @@
 /// Exit criterion 4 end to end (M4 decision D2): the built `instar`, run as its own process with the fake `claude`
-/// (tests/fake-claude/claude) first on PATH and HOME in a temporary folder, on every command path, with and without a
-/// terminal. A terminal is a pseudo-terminal that python3 makes and answers the question on. The fake records each
-/// time it's started, so "nothing reached the provider" is checked as "it was never started", `--version` included.
-/// POSIX only (the fake is a shell script); skipped without python3.
+/// (tests/Instar.FakeClaude) first on PATH and HOME in a temporary folder, on every command path, with and without a
+/// terminal. A terminal is a pseudo-terminal that python3 makes and answers the question on, so on Windows, and
+/// without python3, only the cases without a terminal run. The fake records each time it's started, so "nothing
+/// reached the provider" is checked as "it was never started", `--version` included.
 module Instar.Cli.Tests.ConsentProcessTests
 
 open System
@@ -25,12 +25,16 @@ let private repository =
 
     up (DirectoryInfo AppContext.BaseDirectory)
 
-let private fakeScript =
-    use stream =
-        typeof<RankTests.Seen>.Assembly.GetManifestResourceStream "Instar.Cli.Tests.fake-claude"
+/// The fake's build output, beside this assembly's: `tests/Instar.FakeClaude/bin/<configuration>/<framework>`.
+let private fakeBuilt =
+    AppContext.BaseDirectory.Replace("Instar.Cli.Tests", "Instar.FakeClaude")
 
-    use reader = new StreamReader(stream, Encoding.UTF8)
-    reader.ReadToEnd()
+/// The fake's program as a folder holds it, and as instar finds `claude` on PATH.
+let private programName =
+    if OperatingSystem.IsWindows() then
+        "claude.exe"
+    else
+        "claude"
 
 /// Drives a command on a pseudo-terminal: answers the question (`[y/N]`) with its first argument, or ends the input
 /// with `<eof>`, and prints everything the command wrote. Its exit code is the command's. On Linux, a Ctrl-D that
@@ -93,12 +97,21 @@ let private dotnet =
          |> Option.orElse (onPath "dotnet")
          |> Option.defaultWith (fun () -> failwith "dotnet not found"))
 
-let private skipUnlessPosix () =
+/// A pseudo-terminal can be made: python3's pty module is POSIX only.
+let private hasTerminal =
+    lazy (not (OperatingSystem.IsWindows()) && python.Value.IsSome)
+
+/// For a test that's all on a terminal.
+let private skipWithoutTerminal () =
     if OperatingSystem.IsWindows() then
-        Assert.Skip "The fake claude is a POSIX script."
+        Assert.Skip "No pseudo-terminal on Windows: python3's pty module is POSIX only."
 
     if python.Value.IsNone then
         Assert.Skip "python3 isn't on PATH: it makes the pseudo-terminal."
+
+/// The answers a test can give here: on a terminal (Some) only where one can be made, without one (None) always.
+let private answers (all: string option list) =
+    all |> List.filter (fun a -> a.IsNone || hasTerminal.Value)
 
 /// A test's machine: a working folder, HOME, and the fake first on PATH.
 type Box =
@@ -214,9 +227,8 @@ let private inBox (f: Box -> 'a) =
         for d in [ work; home; fake ] do
             Directory.CreateDirectory d |> ignore
 
-        let command = Path.Combine(fake, "claude")
-        File.WriteAllText(command, fakeScript)
-        File.SetUnixFileMode(command, enum<UnixFileMode> 0o755)
+        for file in Directory.GetFiles fakeBuilt do
+            File.Copy(file, Path.Combine(fake, Path.GetFileName file))
 
         let folder =
             Consent.folderFrom false (OperatingSystem.IsMacOS()) (fun name -> if name = "HOME" then Some home else None)
@@ -242,7 +254,7 @@ let private inBox (f: Box -> 'a) =
             ()
 
 /// The fake's full path, as instar finds it on PATH.
-let private fakeCommand (box: Box) = Path.Combine(box.Fake, "claude")
+let private fakeCommand (box: Box) = Path.Combine(box.Fake, programName)
 
 /// PATH with the fake first, and no other folder holding a `claude`: a test that sends must reach the fake, never
 /// a real CLI.
@@ -252,7 +264,7 @@ let private path (box: Box) =
          |> Option.ofObj
          |> Option.defaultValue "")
             .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
-        |> Array.filter (fun d -> not (File.Exists(Path.Combine(d, "claude"))))
+        |> Array.filter (fun d -> not (File.Exists(Path.Combine(d, programName))))
 
     String.Join(string Path.PathSeparator, Array.append [| box.Fake |] others)
 
@@ -386,8 +398,6 @@ let private withReport (f: Box -> string list -> unit) =
 
 [<Fact>]
 let ``rank without a terminal: not started, with or without consent kept; started with --consent`` () =
-    skipUnlessPosix ()
-
     withReport (fun box rank ->
         let code, out = instar box None rank
         nothingStarted box
@@ -406,12 +416,10 @@ let ``rank without a terminal: not started, with or without consent kept; starte
 
 [<Fact>]
 let ``rank --dry-run: not started, on a terminal or not, and the prompts are written`` () =
-    skipUnlessPosix ()
-
     withReport (fun box rank ->
         give box
 
-        for answer in [ None; Some "y" ] do
+        for answer in answers [ None; Some "y" ] do
             let code, out = instar box answer (rank @ [ "--dry-run" ])
             nothingStarted box
             Assert.Equal(ExitCode.Success, code)
@@ -426,7 +434,7 @@ let ``rank --dry-run: not started, on a terminal or not, and the prompts are wri
 
 [<Fact>]
 let ``rank on a terminal: no is not started, yes is started and kept, kept is started without asking`` () =
-    skipUnlessPosix ()
+    skipWithoutTerminal ()
 
     withReport (fun box rank ->
         for answer in [ "n"; ""; "<eof>" ] do
@@ -471,12 +479,10 @@ let ``rank on a terminal: no is not started, yes is started and kept, kept is st
 
 [<Fact>]
 let ``instar.json can't give consent: refused on a terminal or not, nothing started`` () =
-    skipUnlessPosix ()
-
     withReport (fun box rank ->
         File.WriteAllText(Path.Combine(box.Work, "instar.json"), """{ "ai": { "consent": true } }""")
 
-        for answer in [ None; Some "y" ] do
+        for answer in answers [ None; Some "y" ] do
             let code, out = instar box answer rank
             nothingStarted box
             Assert.Equal(ExitCode.UsageError, code)
@@ -515,12 +521,10 @@ let private withTiny (f: Box -> unit) =
 
 [<Fact>]
 let ``run: never started, with consent kept, on a terminal or not`` () =
-    skipUnlessPosix ()
-
     withTiny (fun box ->
         give box
 
-        for answer in [ None; Some "y" ] do
+        for answer in answers [ None; Some "y" ] do
             let code, out = instar box answer [ "run"; "--full" ]
             nothingStarted box
             Assert.Equal(ExitCode.BelowThreshold, code)
@@ -529,8 +533,6 @@ let ``run: never started, with consent kept, on a terminal or not`` () =
 
 [<Fact>]
 let ``run --rank without a terminal: not started without --consent, started with it, the run's exit code kept`` () =
-    skipUnlessPosix ()
-
     withTiny (fun box ->
         give box
         let code, out = instar box None [ "run"; "--full"; "--rank" ]
@@ -549,7 +551,7 @@ let ``run --rank without a terminal: not started without --consent, started with
 
 [<Fact>]
 let ``run --rank on a terminal: dry run and no are not started, yes is started, the run's exit code kept`` () =
-    skipUnlessPosix ()
+    skipWithoutTerminal ()
 
     withTiny (fun box ->
         let code, out = instar box (Some "y") [ "run"; "--full"; "--rank"; "--dry-run" ]
