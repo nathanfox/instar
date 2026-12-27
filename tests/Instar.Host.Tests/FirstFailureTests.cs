@@ -89,13 +89,15 @@ public sealed class FirstFailureTests : IDisposable
             Assert.Contains(nameof(FailingSubject.Fails), names[cut.FirstFailed!]);
             Assert.Null(cut.Unusable);
             Assert.InRange(cut.Finals.Count, 1, 5);
-            Assert.InRange(cut.Elapsed, TimeSpan.Zero, TimeSpan.FromSeconds(5));
 
             File.Delete(_switch);
             var next = await session.RunAsync(uids, Limit, [], atFailure: FirstFailureStop.Cancel);
             Assert.False(next.CutShort);
             Assert.Null(next.FirstFailed);
             Assert.Equal(7, next.Finals.Count(f => f.Value == "passed"));
+            // It didn't wait for the slow tests: shorter than the whole run (6 s of them at least) on the same
+            // machine, not than a fixed time, which a loaded Windows runner overran (5.9 s against 5, M5 T3).
+            Assert.True(cut.Elapsed < next.Elapsed, $"the cut run took {cut.Elapsed}, the whole run {next.Elapsed}");
         }
     });
 
