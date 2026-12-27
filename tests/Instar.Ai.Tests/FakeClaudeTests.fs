@@ -249,14 +249,15 @@ let ``a JSON answer off the schema is tried three times, each isolated`` () =
 [<Fact>]
 let ``an answer written before the CLI exits is kept when a process it left holds stdout open`` () =
     withFake (fun fake ->
-        reply fake None "linger" "15"
+        reply fake None "linger" "30"
         let watch = Stopwatch.StartNew()
 
         match judge (settings fake) request with
         | Error f -> failwith (JudgeError.message f)
         | Ok a -> Assert.Equal(1, a.Attempts)
 
-        Assert.True(watch.Elapsed < TimeSpan.FromSeconds 12.0, $"took {watch.Elapsed}")
+        // Not waiting for the process left behind, with room for the fake's start on a loaded Windows runner.
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds 25.0, $"took {watch.Elapsed}")
         let call = List.exactlyOne (calls fake)
 
         if OperatingSystem.IsWindows() then

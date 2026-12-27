@@ -79,6 +79,13 @@ public sealed class FirstFailureTests : IDisposable
     [Fact]
     public Task A_run_is_cancelled_at_its_first_failure_and_the_next_one_is_complete() => Session(async (session, uids) =>
     {
+        // Uncut, the failing run takes the slow tests' 6 s at least: on this machine, what a cut run must beat. A fixed
+        // bound (5 s) was overrun by a loaded Windows runner (5.9 s, M5 T3).
+        await File.WriteAllTextAsync(_switch, "fail", TestContext.Current.CancellationToken);
+        var whole = await session.RunAsync(uids, Limit, []);
+        Assert.False(whole.CutShort);
+        Assert.Equal(7, whole.Finals.Count);
+
         // Twice, as each cancel names its request by number.
         for (var i = 0; i < 2; i++)
         {
@@ -89,15 +96,13 @@ public sealed class FirstFailureTests : IDisposable
             Assert.Contains(nameof(FailingSubject.Fails), names[cut.FirstFailed!]);
             Assert.Null(cut.Unusable);
             Assert.InRange(cut.Finals.Count, 1, 5);
+            Assert.True(cut.Elapsed < whole.Elapsed, $"the cut run took {cut.Elapsed}, the whole run {whole.Elapsed}");
 
             File.Delete(_switch);
             var next = await session.RunAsync(uids, Limit, [], atFailure: FirstFailureStop.Cancel);
             Assert.False(next.CutShort);
             Assert.Null(next.FirstFailed);
             Assert.Equal(7, next.Finals.Count(f => f.Value == "passed"));
-            // It didn't wait for the slow tests: shorter than the whole run (6 s of them at least) on the same
-            // machine, not than a fixed time, which a loaded Windows runner overran (5.9 s against 5, M5 T3).
-            Assert.True(cut.Elapsed < next.Elapsed, $"the cut run took {cut.Elapsed}, the whole run {next.Elapsed}");
         }
     });
 

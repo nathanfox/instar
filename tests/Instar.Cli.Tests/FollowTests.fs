@@ -76,7 +76,12 @@ let ``nothing is estimated while a project's costs aren't known, and watching en
 
     Assert.False(following.Wait 1500)
     ended.Cancel()
-    Assert.True(following.Wait 5000)
+    // It ends at once, as soon as the thread pool runs it: a minute, as a loaded Windows runner took over 5 s (M5 T3).
+    Assert.True(
+        following.Wait(TimeSpan.FromMinutes 1.0),
+        $"thread pool: {ThreadPool.ThreadCount} threads, {ThreadPool.PendingWorkItemCount} items waiting"
+    )
+
     Assert.Empty said
     Assert.Equal(0, made)
 
