@@ -39,8 +39,9 @@ let private drainLimit = TimeSpan.FromSeconds 5.0
 
 /// Reads a stream's lines on a background thread of its own, not the thread pool's, and gives each to `take`: a
 /// starved pool held the process's output events back past the drain limit, so the run kept only part of its output,
-/// or none (Windows CI, 2026-12-26). No exception escapes (one would end Instar): reading fails once the process is
-/// disposed while a process it started still holds the pipe. The task completes when reading has ended.
+/// or none (Windows CI, 2026-12-26). No exception escapes (one would end Instar). The task completes at the stream's
+/// end. A process the command started can hold that off until it exits, and the thread waits with it: disposing the
+/// reader doesn't end a read in progress, but waits for it (60 s for the test's `sleep 60`), so it isn't done.
 let private readLines (name: string) (reader: IO.StreamReader) (take: string -> unit) =
     let ended = Threading.Tasks.TaskCompletionSource()
 

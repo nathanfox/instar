@@ -112,6 +112,12 @@ let ``a project with nothing to run is complete at once`` () =
                 made.Set())
             ended.Token
 
-    Assert.True(made.Wait 10000)
+    // The first look is half a second in. A minute, as on a loaded machine a timer can be 10 seconds late (Windows CI,
+    // 2026-12-27).
+    Assert.True(
+        made.Wait(TimeSpan.FromMinutes 1.0),
+        $"thread pool: {ThreadPool.ThreadCount} threads, {ThreadPool.PendingWorkItemCount} items waiting"
+    )
+
     ended.Cancel()
     following.Wait()

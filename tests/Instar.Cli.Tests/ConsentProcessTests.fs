@@ -427,7 +427,8 @@ let ``rank without a terminal: not started, with or without consent kept; starte
 
         let code, out = instar box None (rank @ [ "--consent" ])
         Assert.Equal(ExitCode.Success, code)
-        Assert.Contains($"Command:   {fakeCommand box} -p --model", out)
+        // Quoted as a shell would need it: on Windows, for its backslashes.
+        Assert.Contains($"Command:   {Rank.quoted (fakeCommand box)} -p --model", out)
         sent box 2)
 
 [<Fact>]
@@ -435,7 +436,9 @@ let ``rank --dry-run: not started, on a terminal or not, and the prompts are wri
     withReport (fun box rank ->
         give box
 
-        for answer in answers [ None; Some "y" ] do
+        let given = answers [ None; Some "y" ]
+
+        for answer in given do
             let code, out = instar box answer (rank @ [ "--dry-run" ])
             nothingStarted box
             Assert.Equal(ExitCode.Success, code)
@@ -443,7 +446,7 @@ let ``rank --dry-run: not started, on a terminal or not, and the prompts are wri
             Assert.DoesNotContain("[y/N]", out)
 
         let folders = Directory.GetDirectories(Path.Combine(box.Work, ".instar", "rank"))
-        Assert.Equal(2, folders.Length)
+        Assert.Equal(given.Length, folders.Length)
 
         for folder in folders do
             Assert.True(File.Exists(Path.Combine(folder, "prompts", "0002.txt"))))

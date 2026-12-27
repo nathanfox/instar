@@ -292,7 +292,7 @@ let private plural (n: int) (noun: string) =
     if n = 1 then $"1 {noun}" else $"{count n} {noun}s"
 
 /// An argument as a shell would need it, so the line can be read and copied.
-let private quoted (argument: string) =
+let quoted (argument: string) =
     if argument = "" then
         "\"\""
     elif
