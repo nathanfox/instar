@@ -314,9 +314,11 @@ let ``a call past its time limit is killed: a failed call of unknown cost`` () =
     withFake (fun fake ->
         reply fake None "sleep" "60"
 
+        // Long enough for the fake to have recorded the call (it's a .NET program, which a loaded Windows runner
+        // can take seconds to start), and far short of its sleep.
         let s =
             { settings fake with
-                TimeLimit = TimeSpan.FromSeconds 1.0
+                TimeLimit = TimeSpan.FromSeconds 10.0
             }
 
         let watch = Stopwatch.StartNew()
@@ -341,7 +343,22 @@ let ``a call past its time limit is killed: a failed call of unknown cost`` () =
 let ``cancelling kills the call in progress, deletes its folder and makes no other`` () =
     withFake (fun fake ->
         reply fake None "sleep" "60"
-        use stop = new CancellationTokenSource(TimeSpan.FromSeconds 1.0)
+        use stop = new CancellationTokenSource()
+        // Once the call is recorded (`started` is written last), and not before: a slow start isn't a test failure.
+        let started = Path.Combine(fake.Folder, "calls", "1", "started")
+
+        Tasks.Task.Run(
+            Action(fun () ->
+                SpinWait.SpinUntil((fun () -> File.Exists started), TimeSpan.FromMinutes 1.0)
+                |> ignore
+
+                try
+                    stop.Cancel()
+                with :? ObjectDisposedException ->
+                    ()) // the test ended first
+        )
+        |> ignore
+
         let watch = Stopwatch.StartNew()
 
         Assert.Throws<OperationCanceledException>(fun () ->
