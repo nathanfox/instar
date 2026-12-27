@@ -57,8 +57,20 @@ let copyTo (dir: string) =
 
     Path.Combine(dir, programName)
 
+/// The fake is a framework-dependent program, whose launcher finds .NET through DOTNET_ROOT unless it's in the default
+/// place. The provider starts it with this process's environment, so DOTNET_ROOT is set here when it isn't: to the
+/// .NET this process runs on (its runtime folder is `<root>/shared/Microsoft.NETCore.App/<version>/`).
+let private dotnetRootSet =
+    lazy
+        (if String.IsNullOrEmpty(Environment.GetEnvironmentVariable "DOTNET_ROOT") then
+             let runtime =
+                 DirectoryInfo(Runtime.InteropServices.RuntimeEnvironment.GetRuntimeDirectory())
+
+             Environment.SetEnvironmentVariable("DOTNET_ROOT", runtime.Parent.Parent.Parent.FullName))
+
 /// Runs `f` with a fresh copy of the fake, deleted afterwards.
 let withFake (f: Fake -> 'a) =
+    dotnetRootSet.Force()
     withTempDir "instar-fake-claude-" (fun dir -> f { Folder = dir; Command = copyTo dir })
 
 /// Sets a reply file: `reply.<part>` for every call, or `reply.<n>.<part>` for call n (`out`, `err`, `exit`, `sleep`).

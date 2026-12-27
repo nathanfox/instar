@@ -56,9 +56,12 @@ public class StallTests
     [Fact]
     public async Task A_run_that_goes_silent_is_stopped_and_names_the_test_still_running()
     {
-        var e = await Stopped("endless", TimeSpan.FromSeconds(60), Stall, stopStalled: true);
+        // Longer than the other tests' stall: one from the run's start, before the endless test is reported as running,
+        // names no test, and on Windows CI the first report has taken 3 to 5 s (2026-12-27).
+        var stall = TimeSpan.FromSeconds(10);
+        var e = await Stopped("endless", TimeSpan.FromSeconds(60), stall, stopStalled: true);
         Assert.True(e.Stalled);
-        Assert.InRange(e.After, Stall, TimeSpan.FromSeconds(30));
+        Assert.InRange(e.After, stall, TimeSpan.FromSeconds(40));
         Assert.Equal(e.After, e.StalledAt);
         Assert.StartsWith("stalled: no test started or finished for ", e.Why);
         Assert.Contains(nameof(StallSubject.Slow_or_endless), e.Why);

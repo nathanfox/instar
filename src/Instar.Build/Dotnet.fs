@@ -43,7 +43,8 @@ let private drainLimit = TimeSpan.FromSeconds 5.0
 /// end. A process the command started can hold that off until it exits, and the thread waits with it: disposing the
 /// reader doesn't end a read in progress, but waits for it (60 s for the test's `sleep 60`), so it isn't done.
 let private readLines (name: string) (reader: IO.StreamReader) (take: string -> unit) =
-    let ended = Threading.Tasks.TaskCompletionSource()
+    // True at the stream's end; false if reading failed first, as what was read may then not be all.
+    let ended = Threading.Tasks.TaskCompletionSource<bool>()
 
     Threading
         .Thread(
@@ -56,10 +57,18 @@ let private readLines (name: string) (reader: IO.StreamReader) (take: string -> 
                         while not (isNull line) do
                             take line
                             line <- reader.ReadLine()
+
+                        ended.TrySetResult true |> ignore
                     with _ ->
                         ()
                 finally
-                    ended.TrySetResult() |> ignore),
+                    // Process.Dispose leaves a stream read this way open: this thread, its only reader, closes it.
+                    try
+                        reader.Dispose()
+                    with _ ->
+                        ()
+
+                    ended.TrySetResult false |> ignore),
             IsBackground = true,
             Name = name
         )
@@ -141,7 +150,10 @@ let run (workingDirectory: string) (timeout: TimeSpan) (arguments: string list) 
     // Drains the redirected output, for a bounded time: a process `dotnet` started (a build server or worker node)
     // can keep the pipes open after `dotnet` exits, and waiting for them to close would then never end (M1's closing
     // review; the test host bounds it the same way).
-    let ended = Threading.Tasks.Task.WaitAll([| outputEnded; errorEnded |], drainLimit)
+    let ended =
+        Threading.Tasks.Task.WaitAll([| outputEnded :> Threading.Tasks.Task; errorEnded |], drainLimit)
+        && outputEnded.Result
+        && errorEnded.Result
 
     {
         Arguments = arguments
@@ -172,6 +184,8 @@ let sdkVersion (workingDirectory: string) =
         |> List.filter (String.IsNullOrWhiteSpace >> not)
         |> List.tryLast
     with
-    | _ when not asked.OutputEnded -> Error(cutShort asked)
     | Some version when succeeded asked -> Ok(version.Trim())
+    // A version line is the whole answer, ended or not. Without one, output that didn't end may be why: it says so
+    // (Windows CI, 2026-12-26).
+    | _ when not asked.OutputEnded -> Error(cutShort asked)
     | _ -> Error $"finding the .NET SDK failed:\n{String.concat Environment.NewLine asked.Output}"

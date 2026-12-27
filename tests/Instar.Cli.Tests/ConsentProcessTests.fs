@@ -318,7 +318,11 @@ let private instar (box: Box) (answer: string option) (args: string list) =
          |> Option.ofObj
          |> Option.defaultValue (Path.Combine(realHome, ".nuget", "packages")))
 
-    info.Environment["DOTNET_ROOT"] <- Path.GetDirectoryName dotnet.Value
+    // For the fake, a framework-dependent program: the .NET this test runs on (its runtime folder is
+    // `<root>/shared/Microsoft.NETCore.App/<version>/`), as `dotnet` on PATH may be a link or a shim.
+    info.Environment["DOTNET_ROOT"] <-
+        DirectoryInfo(Runtime.InteropServices.RuntimeEnvironment.GetRuntimeDirectory()).Parent.Parent.Parent.FullName
+
     info.Environment["DOTNET_NOLOGO"] <- "1"
     use proc = Process.Start info
     proc.StandardInput.Close()

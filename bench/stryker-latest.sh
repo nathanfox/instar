@@ -25,6 +25,9 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# The fake claude CLI is a framework-dependent program: its launcher needs DOTNET_ROOT for an install elsewhere.
+# shellcheck source=scripts/dotnet-root.sh
+. "$ROOT/scripts/dotnet-root.sh"
 REGISTRATION=https://api.nuget.org/v3/registration5-gz-semver2/dotnet-stryker/index.json
 
 usage() {
