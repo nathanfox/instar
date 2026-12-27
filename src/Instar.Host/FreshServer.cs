@@ -211,10 +211,14 @@ internal sealed class FreshServer(
             if (session is not null)
             {
                 // A clean exit when the run finished; a hung or broken process is stopped at once.
-                if (clean) await session.ExitAsync(ExitWait);
-                var stop = session.StopAsync();
-                if (await Task.WhenAny(stop, Task.Delay(StopLimit)) != stop)
+                var watch = Stopwatch.StartNew();
+                if (clean) await session.ExitAsync(ExitWait, stop);
+                var exit = watch.Elapsed;
+                var ending = session.StopAsync();
+                if (await Task.WhenAny(ending, Task.Delay(StopLimit)) != ending)
                     options.Log($"  a fresh test process didn't stop within {StopLimit.TotalSeconds:F0} s");
+                WarmServer.LogSlowStop(options.Log, "a fresh test process", exit, watch.Elapsed - exit,
+                    stop.IsCancellationRequested);
             }
         }
     }

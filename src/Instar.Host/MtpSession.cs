@@ -417,12 +417,15 @@ internal sealed class MtpSession
         return string.Join('\n', lines.Skip(Math.Max(0, lines.Length - count)));
     }
 
-    /// <summary>Asks the process to exit, waiting at most <paramref name="wait" />.</summary>
-    public async Task ExitAsync(TimeSpan wait)
+    /// <summary>
+    /// Asks the process to exit, waiting at most <paramref name="wait" />, and no longer once <paramref name="stop" />
+    /// is set: a run being stopped doesn't wait for a clean exit.
+    /// </summary>
+    public async Task ExitAsync(TimeSpan wait, CancellationToken stop)
     {
         try
         {
-            await _client.ExitAsync().WaitAsync(wait);
+            await _client.ExitAsync().WaitAsync(wait, stop);
         }
         catch (Exception)
         {
