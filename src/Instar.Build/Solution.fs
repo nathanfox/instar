@@ -31,6 +31,9 @@ let projects (solution: string) =
 
     if not (Dotnet.succeeded run) then
         Error $"listing the projects of {solution} failed:\n{String.concat Environment.NewLine run.Output}"
+    elif not run.OutputEnded then
+        // Not a solution without projects (Windows CI, 2026-12-26).
+        Error $"listing the projects of {solution} failed: {Dotnet.cutShort run}"
     else
         // A header ("Project(s)") and a rule of dashes come before the paths, which are relative to the solution.
         run.StandardOutput
