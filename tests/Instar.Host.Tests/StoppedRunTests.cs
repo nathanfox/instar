@@ -15,6 +15,7 @@ public sealed class StoppedRunTests : IDisposable
 
     private readonly string _folder = Directory.CreateTempSubdirectory("instar-stopped-").FullName;
     private readonly List<string> _log = [];
+    private readonly Stopwatch _since = Stopwatch.StartNew();
 
     public StoppedRunTests()
     {
@@ -52,7 +53,8 @@ public sealed class StoppedRunTests : IDisposable
             Environment = new Dictionary<string, string?> { ["INSTAR_SUBJECT_SOURCES"] = Sources },
             Log = line =>
             {
-                lock (_log) _log.Add(line);
+                // When, for a failure's message: where a slow stop spent its time.
+                lock (_log) _log.Add($"[{_since.Elapsed.TotalSeconds:F2} s] {line}");
                 onLog?.Invoke(line);
             },
         }, null, cancel);
@@ -61,6 +63,11 @@ public sealed class StoppedRunTests : IDisposable
     private static int SeedFor(params int[] order) =>
         Enumerable.Range(0, 10_000).First(seed => CalibrationOrder.Of(order.Select(id =>
             new PlannedMutant(id, CostClass.WarmWide, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(5))).ToList(), seed).SequenceEqual(order));
+
+    /// <summary>The run ended within <paramref name="limit" /> of the stop, or the failure says where its time went.</summary>
+    private void StoppedWithin(Stopwatch since, TimeSpan limit) =>
+        Assert.True(since.Elapsed <= limit,
+            $"{since.Elapsed} after the stop, at {_since.Elapsed.TotalSeconds:F2} s; {MachineLoad.Describe()}\n{Log}");
 
     private string Log
     {
@@ -118,7 +125,7 @@ public sealed class StoppedRunTests : IDisposable
             interrupt.CancelAfter(TimeSpan.FromMilliseconds(500));
         }, seed: SeedFor(Killed, Survivor, Hang, CrashLeavesFile));
 
-        Assert.InRange(since.Elapsed, TimeSpan.Zero, TimeSpan.FromSeconds(10));
+        StoppedWithin(since, TimeSpan.FromSeconds(10));
         Assert.Equal(new Dictionary<int, MutantStatus>
         {
             [Killed] = MutantStatus.Killed,
@@ -151,7 +158,7 @@ public sealed class StoppedRunTests : IDisposable
             budget.CancelAfter(TimeSpan.FromMilliseconds(500));
         }, outOfTime: budget.Token, first: [Killed, Survivor]);
 
-        Assert.InRange(since.Elapsed, TimeSpan.Zero, TimeSpan.FromSeconds(10));
+        StoppedWithin(since, TimeSpan.FromSeconds(10));
         Assert.Equal("not run: budget reached", result.Outcomes.Single(o => o.Id == Hang).Note);
         Assert.Equal([MutantStatus.Killed, MutantStatus.Survived, MutantStatus.Pending],
             new[] { Killed, Survivor, Hang }.Select(id => Verdicts(result)[id]));

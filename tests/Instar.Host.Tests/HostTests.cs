@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Reflection;
 using System.Reflection.Emit;
 
@@ -520,10 +521,15 @@ public class HostTests
     public async Task A_mutant_s_clock_counts_its_runs_and_not_the_waits_between_them()
     {
         var clock = new MutantClock();
+        // The upper bound is the time around the run: on a loaded machine a 50 ms delay can take seconds (Windows CI,
+        // 2026-12-26: 6.6 s).
+        var around = Stopwatch.StartNew();
         using (clock.Start())
         {
             await Task.Delay(50, TestContext.Current.CancellationToken);
-            Assert.InRange(clock.Time.TotalMilliseconds, 40, 5000); // under way
+            var time = clock.Time; // under way
+            Assert.True(time.TotalMilliseconds >= 40 && time <= around.Elapsed,
+                $"{time} against {around.Elapsed} around it; {MachineLoad.Describe()}");
         }
 
         var ran = clock.Time;

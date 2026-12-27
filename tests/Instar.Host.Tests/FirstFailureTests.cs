@@ -35,8 +35,16 @@ public class SlowSubject
         Assert.InRange(number, 1, 6);
         if (Switch.Now is not { } now) return;
         if (now == "fail and exit on cancel") TestContext.Current.CancellationToken.Register(() => Environment.Exit(0));
+        if (now == "fail and crash")
+        {
+            // Once the run has seen the failure, as its cancel says (for 30 s at most): a crash a fixed time after the
+            // start can come before the failure is reported on a loaded machine, and is then a crash without a known
+            // failure (Windows CI, 2026-12-26). A crash, not an exit on the cancel: its exit code isn't 0.
+            TestContext.Current.CancellationToken.WaitHandle.WaitOne(TimeSpan.FromSeconds(30));
+            Environment.Exit(3);
+        }
+
         Thread.Sleep(TimeSpan.FromSeconds(1));
-        if (now == "fail and crash") Environment.Exit(3);
         while (now == "fail and hang") Thread.SpinWait(1000);
     }
 }
@@ -108,8 +116,8 @@ public sealed class FirstFailureTests : IDisposable
         await File.WriteAllTextAsync(_switch, "fail and crash", TestContext.Current.CancellationToken);
         var run = await session.RunAsync(uids, Limit, [], atFailure: FirstFailureStop.Cancel);
         Assert.NotNull(run.FirstFailed);
-        // False when the cancel was sent before the crash; null when the process crashed first, as it can on Windows.
-        Assert.NotEqual(true, run.EndedOnCancel);
+        // The cancel was sent, and the process ended on it, but with a crash's exit code: not the framework honoring it.
+        Assert.Equal(false, run.EndedOnCancel);
         Assert.Contains("exit code", run.Unusable);
     });
 
