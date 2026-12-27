@@ -257,7 +257,17 @@ let ``an answer written before the CLI exits is kept when a process it left hold
         | Ok a -> Assert.Equal(1, a.Attempts)
 
         Assert.True(watch.Elapsed < TimeSpan.FromSeconds 12.0, $"took {watch.Elapsed}")
-        assertIsolated (List.exactlyOne (calls fake)))
+        let call = List.exactlyOne (calls fake)
+
+        if OperatingSystem.IsWindows() then
+            // The process left behind has the call's folder as its working folder, and Windows can't delete a folder
+            // a process is in: the provider leaves it (Claude.inEmptyFolder). Elsewhere it's deleted as usual.
+            Assert.Equal("", call.Listing)
+            Assert.StartsWith("instar-judge-", Path.GetFileName call.WorkingFolder)
+            Assert.True(call.Ended, $"call {call.ProcessId} didn't run to its end")
+            Assert.True(Directory.Exists call.WorkingFolder, $"{call.WorkingFolder} was deleted under a process")
+        else
+            assertIsolated call)
 
 [<Fact>]
 let ``a bad first answer and a good second give the second, and both costs`` () =

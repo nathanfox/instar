@@ -68,7 +68,10 @@ check 2 "ERROR: unrecognized argument: 'bogus'" bogus
 # builds only the tool) first on PATH and HOME in the work folder: without a terminal, nothing starts the fake unless
 # --consent is given. On Windows, instar finds the fake's claude.exe.
 fake="$work/fake"
-mkdir -p "$work/home"
+mkdir -p "$work/home/AppData/Roaming"
+# Consent is kept under HOME, and on Windows under APPDATA: both point into the work folder.
+appdata="$work/home/AppData/Roaming"
+if command -v cygpath >/dev/null 2>&1; then appdata="$(cygpath -w "$appdata")"; fi
 dotnet build "$root/tests/Instar.FakeClaude" -c Release -nologo -v q -o "$fake" > "$work/build-fake.txt" 2>&1 ||
   { cat "$work/build-fake.txt" >&2; fail "the fake claude CLI didn't build"; }
 cp "$root/tests/Instar.Cli.Tests/fixtures/tiny-report.json" "$empty/report.json"
@@ -76,7 +79,7 @@ cp "$root/tests/Instar.Cli.Tests/fixtures/tiny-report.json" "$empty/report.json"
 rank() {
   local want_code=$1 code=0
   shift
-  (cd "$empty" && HOME="$work/home" PATH="$fake:$PATH" "$instar" rank report.json "$@" < /dev/null > "$work/rank.txt" 2>&1) || code=$?
+  (cd "$empty" && HOME="$work/home" APPDATA="$appdata" PATH="$fake:$PATH" "$instar" rank report.json "$@" < /dev/null > "$work/rank.txt" 2>&1) || code=$?
   [ "$code" = "$want_code" ] || fail "instar rank $*: exit code $code, expected $want_code. Output: $(cat "$work/rank.txt")"
 }
 rank 4

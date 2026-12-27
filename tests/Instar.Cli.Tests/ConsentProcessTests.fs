@@ -79,12 +79,15 @@ sys.stdout.flush()
 sys.exit(os.WEXITSTATUS(status) if os.WIFEXITED(status) else 128 + os.WTERMSIG(status))
 """
 
+/// A program on PATH: on Windows, its `.exe`.
 let private onPath (name: string) =
+    let file = if OperatingSystem.IsWindows() then name + ".exe" else name
+
     (Environment.GetEnvironmentVariable "PATH"
      |> Option.ofObj
      |> Option.defaultValue "")
         .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
-    |> Array.map (fun d -> Path.Combine(d, name))
+    |> Array.map (fun d -> Path.Combine(d, file))
     |> Array.tryFind File.Exists
 
 let private python = lazy (onPath "python3")
@@ -215,6 +218,13 @@ let private describe (box: Box) =
 
     text.ToString()
 
+/// The variables that place the box's consent store, as instar is given them: HOME, and on Windows APPDATA.
+let private boxVariable (home: string) (name: string) =
+    match name with
+    | "HOME" -> Some home
+    | "APPDATA" -> Some(Path.Combine(home, "AppData", "Roaming"))
+    | _ -> None
+
 /// Runs `f` in a new box, deleted after. A failure's message gets what the box shows (`describe`).
 let private inBox (f: Box -> 'a) =
     let root = Directory.CreateTempSubdirectory("instar-consent-process-").FullName
@@ -231,7 +241,7 @@ let private inBox (f: Box -> 'a) =
             File.Copy(file, Path.Combine(fake, Path.GetFileName file))
 
         let folder =
-            Consent.folderFrom false (OperatingSystem.IsMacOS()) (fun name -> if name = "HOME" then Some home else None)
+            Consent.folderFrom (OperatingSystem.IsWindows()) (OperatingSystem.IsMacOS()) (boxVariable home)
             |> Result.defaultWith failwith
 
         let box =
@@ -287,9 +297,15 @@ let private instar (box: Box) (answer: string option) (args: string list) =
     info.RedirectStandardOutput <- true
     info.RedirectStandardError <- true
     info.UseShellExecute <- false
-    let realHome = Environment.GetEnvironmentVariable "HOME"
+    // Windows doesn't set HOME, as a rule.
+    let realHome =
+        [ "HOME"; "USERPROFILE" ]
+        |> List.tryPick (Environment.GetEnvironmentVariable >> Option.ofObj)
+        |> Option.defaultWith (fun () -> failwith "neither HOME nor USERPROFILE is set")
+
     info.Environment["PATH"] <- path box
     info.Environment["HOME"] <- box.Home
+    info.Environment["APPDATA"] <- (boxVariable box.Home "APPDATA").Value
     info.Environment.Remove "XDG_CONFIG_HOME" |> ignore
     // dotnet's own state and the package cache stay where they are, so builds restore offline as usual.
     info.Environment["DOTNET_CLI_HOME"] <-
