@@ -33,7 +33,8 @@ public class SlowSubject
     public void Slow(int number)
     {
         Assert.InRange(number, 1, 6);
-        if (Switch.Now is not { } now) return;
+        // Not run by Instar's tests, or switched off: nothing to wait for.
+        if (Switch.Now is not { } now || now == "off") return;
         if (now == "fail and exit on cancel") TestContext.Current.CancellationToken.Register(() => Environment.Exit(0));
         if (now == "fail and crash")
         {
@@ -44,7 +45,9 @@ public class SlowSubject
             Environment.Exit(3);
         }
 
-        Thread.Sleep(TimeSpan.FromSeconds(1));
+        // Long enough that a cut run is told from a whole one even when the cancel is slow: 6 of 7 had finished when it
+        // took effect on a loaded Windows runner with 1 s (M5 T3). Well under the hang test's 10-s stall limit.
+        Thread.Sleep(TimeSpan.FromSeconds(2));
         while (now == "fail and hang") Thread.SpinWait(1000);
     }
 }
@@ -79,12 +82,10 @@ public sealed class FirstFailureTests : IDisposable
     [Fact]
     public Task A_run_is_cancelled_at_its_first_failure_and_the_next_one_is_complete() => Session(async (session, uids) =>
     {
-        // Uncut, the failing run takes the slow tests' 6 s at least: on this machine, what a cut run must beat. A fixed
-        // bound (5 s) was overrun by a loaded Windows runner (5.9 s, M5 T3).
-        await File.WriteAllTextAsync(_switch, "fail", TestContext.Current.CancellationToken);
-        var whole = await session.RunAsync(uids, Limit, []);
-        Assert.False(whole.CutShort);
-        Assert.Equal(7, whole.Finals.Count);
+        // A run that passes at once first (switched off, so the slow tests return at once), so the first cut run isn't
+        // also the process's first.
+        var warm = await session.RunAsync(uids, Limit, []);
+        Assert.Equal(7, warm.Finals.Count(f => f.Value == "passed"));
 
         // Twice, as each cancel names its request by number.
         for (var i = 0; i < 2; i++)
@@ -95,8 +96,8 @@ public sealed class FirstFailureTests : IDisposable
             Assert.True(cut.CutShort);
             Assert.Contains(nameof(FailingSubject.Fails), names[cut.FirstFailed!]);
             Assert.Null(cut.Unusable);
-            Assert.InRange(cut.Finals.Count, 1, 5);
-            Assert.True(cut.Elapsed < whole.Elapsed, $"the cut run took {cut.Elapsed}, the whole run {whole.Elapsed}");
+            // Cut short: some test never ran. Not how long it took, which a loaded Windows runner stretches.
+            Assert.InRange(cut.Finals.Count, 1, 6);
 
             File.Delete(_switch);
             var next = await session.RunAsync(uids, Limit, [], atFailure: FirstFailureStop.Cancel);
@@ -132,13 +133,14 @@ public sealed class FirstFailureTests : IDisposable
     public Task A_hang_after_the_first_failure_ends_the_run_with_its_failure_not_as_a_timeout() => Session(async (session, uids) =>
     {
         await File.WriteAllTextAsync(_switch, "fail and hang", TestContext.Current.CancellationToken);
-        // With stalls only recorded too: the verdict is known, so there's nothing to check.
-        var run = await session.RunAsync(uids, Limit, [], TimeSpan.FromSeconds(3), stopStalled: false, FirstFailureStop.Cancel);
+        // With stalls only recorded too: the verdict is known, so there's nothing to check. A stall limit the silence
+        // before the failure doesn't reach on a loaded machine: on Windows CI the first report has taken 3 to 5 s.
+        var run = await session.RunAsync(uids, Limit, [], TimeSpan.FromSeconds(10), stopStalled: false, FirstFailureStop.Cancel);
         Assert.NotNull(run.FirstFailed);
         Assert.StartsWith("stalled", run.Unusable);
         Assert.Null(run.StalledAt);
         Assert.Null(run.EndedOnCancel);
-        Assert.InRange(run.Elapsed, TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(30));
+        Assert.InRange(run.Elapsed, TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(45));
     });
 
     [Fact]
