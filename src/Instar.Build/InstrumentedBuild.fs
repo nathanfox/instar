@@ -46,6 +46,11 @@ type Step =
     {
         Runs: Dotnet.Run list
         Duration: TimeSpan
+        /// What explains a failure beyond the commands' errors: for a restore, what a command a restore target ran
+        /// printed before it failed, which MSB3073 doesn't say.
+        Details: string list
+        /// The commands run again to find the details, at normal verbosity: for the log.
+        Again: Dotnet.Run list
     }
 
 /// Every command of the step succeeded.
@@ -76,6 +81,8 @@ let private each (settings: Settings) (command: string) (extra: string list) =
     {
         Runs = runs
         Duration = runs |> List.sumBy (fun r -> r.Duration.Ticks) |> TimeSpan.FromTicks
+        Details = []
+        Again = []
     }
 
 /// Creates Instar's output folder. A folder Instar creates, or its default `.instar`, gets a `.gitignore` of `*`, so
@@ -90,10 +97,79 @@ let prepareOutput (output: string) =
     if (isNew || name = ".instar") && not (File.Exists gitignore) then
         File.WriteAllText(gitignore, "*\n")
 
-/// Restores the projects into the artifacts folder, and marks Instar's output folder as never to be committed.
+/// What each command MSB3073 says failed printed first, from a log at normal verbosity on one node (so no other
+/// project's lines come between): the lines between MSBuild's echo of the command and the error, the last 30 of them.
+/// At quiet verbosity MSBuild gives only the error, that the command exited with a code (FSharpx's Paket under SDK 11,
+/// M2 T12). The command is matched with its whitespace collapsed; one without its echo in the log (a command of
+/// several lines) is left out.
+let internal commandOutput (log: string list) =
+    let failed =
+        Text.RegularExpressions.Regex(@"error MSB3073: The command ""(.*)"" exited with code -?\d+")
+
+    let collapsed (text: string) =
+        Text.RegularExpressions.Regex.Replace(text.Trim(), @"\s+", " ")
+
+    // A line as MSBuild writes it with several nodes: `1>` before it.
+    let plain (line: string) =
+        Text.RegularExpressions.Regex.Replace(line, @"^\s*\d+>", "").Trim()
+
+    [
+        for i, line in List.indexed log do
+            let m = failed.Match line
+
+            if m.Success then
+                let command = collapsed m.Groups[1].Value
+                let before = log |> List.take i |> List.map plain
+
+                match before |> List.tryFindIndexBack (fun l -> collapsed l = command) with
+                | Some echo ->
+                    let printed =
+                        before
+                        |> List.skip (echo + 1)
+                        |> List.filter (String.IsNullOrWhiteSpace >> not)
+                        |> List.rev
+                        |> List.truncate 30
+                        |> List.rev
+
+                    command, printed
+                | None -> ()
+    ]
+    |> List.distinctBy fst
+
+/// Restores the projects into the artifacts folder, and marks Instar's output folder as never to be committed. A
+/// project whose restore failed with MSB3073 is restored again, at normal verbosity on one node, for what the failing
+/// command printed (`commandOutput`), in the step's details: a restore target's command then runs a second time, once.
 let restore (settings: Settings) =
     prepareOutput settings.Output
-    each settings "restore" []
+    let step = each settings "restore" []
+
+    let again =
+        [
+            for r in step.Runs do
+                if not (Dotnet.succeeded r) && r.Output |> List.exists _.Contains("error MSB3073") then
+                    let normal =
+                        (r.Arguments |> List.map (fun a -> if a = "-v:q" then "-v:n" else a))
+                        @ [ "-m:1" ]
+
+                    Dotnet.run settings.Root settings.Timeout normal
+        ]
+
+    let details =
+        [
+            for a in again do
+                for command, printed in commandOutput a.Output do
+                    if printed.IsEmpty then
+                        $"`{command}` printed nothing before it failed."
+                    else
+                        $"`{command}` printed:"
+                        yield! printed |> List.map (fun l -> "  " + l)
+        ]
+
+    { step with
+        Details = details
+        Again = again
+        Duration = step.Duration + (again |> List.sumBy _.Duration.Ticks |> TimeSpan.FromTicks)
+    }
 
 /// The plain build: the baseline for timing, and what analysis reads referenced projects' assemblies from.
 let plainBuild (settings: Settings) =
