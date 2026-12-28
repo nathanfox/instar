@@ -137,9 +137,9 @@ let isExcluded (settings: Settings) (full: string) (asGiven: string option) =
                     yield! tails full
             ]
 
-        // The configuration's own folder (`.`, `./`, or its full path) is everything in it.
-        candidates
-        |> List.exists (fun c -> Glob.isFileOrFolderMatch Run.ignoreCase p.Pattern c))
+        // The configuration's own folder (`.`, `./`, or its full path) is everything in it. Case is ignored whatever the
+        // file system does, the safe side again: a report's path can come from a system whose case rule is another.
+        candidates |> List.exists (fun c -> Glob.isFileOrFolderMatch true p.Pattern c))
 
 // ---------------------------------------------------------------- the plan
 
@@ -908,7 +908,7 @@ let private expand (workingDirectory: string) (output: string) (name: string) : 
                         AttributesToSkip = FileAttributes.None
                     )
                 )
-                |> Seq.filter (fun f -> Glob.isMatch Run.ignoreCase rest (Path.GetRelativePath(folder, f)))
+                |> Seq.filter (fun f -> Glob.isMatch (Run.ignoreCaseIn folder) rest (Path.GetRelativePath(folder, f)))
                 |> Seq.filter (rankingsOwn output >> not)
                 |> Seq.sort
                 |> List.ofSeq

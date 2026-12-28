@@ -87,7 +87,7 @@ let ``two projects with one name in the build are refused, ignoring case`` () =
     let other = project "/r/other/lib/lib.fsproj" []
     let tests = project "/r/tests/T/T.fsproj" [ lib.Path; other.Path ]
 
-    match Run.checkNames [ lib; other; tests ] [ tests ] with
+    match Run.checkNames true [ lib; other; tests ] [ tests ] with
     | Error [ problem ] -> Assert.Contains("/r/other/lib/lib.fsproj, /r/src/Lib/Lib.fsproj", problem)
     | other -> failwith $"%A{other}"
 
@@ -97,7 +97,7 @@ let ``the name check follows references, and ignores projects outside the build`
     let core = project "/r/src/Core/Core.fsproj" [ lib.Path ]
     let unused = project "/r/samples/Lib/Lib.fsproj" []
     let tests = project "/r/tests/T/T.fsproj" [ core.Path ]
-    Assert.Equal(Ok(), Run.checkNames [ lib; core; unused; tests ] [ tests ])
+    Assert.Equal(Ok(), Run.checkNames true [ lib; core; unused; tests ] [ tests ])
 
     let deep = project "/r/deep/Lib/Lib.fsproj" []
 
@@ -106,15 +106,16 @@ let ``the name check follows references, and ignores projects outside the build`
             References = [ lib.Path; deep.Path ]
         }
 
-    Assert.True(Result.isError (Run.checkNames [ lib; core2; deep; tests ] [ tests ]))
+    Assert.True(Result.isError (Run.checkNames true [ lib; core2; deep; tests ] [ tests ]))
 
 [<Fact>]
-let ``the name check treats one project spelled in two cases as one, where the file system ignores case`` () =
-    if Run.ignoreCase then
-        let lib = project "/r/src/Lib/Lib.fsproj" []
-        let a = project "/r/tests/A/A.fsproj" [ lib.Path ]
-        let b = project "/r/tests/B/B.fsproj" [ "/r/src/lib/Lib.fsproj" ]
-        Assert.Equal(Ok(), Run.checkNames [ lib; a; b ] [ a; b ])
+let ``the name check treats one project spelled in two cases as one only where the file system ignores case`` () =
+    let lib = project "/r/src/Lib/Lib.fsproj" []
+    let a = project "/r/tests/A/A.fsproj" [ lib.Path ]
+    let b = project "/r/tests/B/B.fsproj" [ "/r/src/lib/Lib.fsproj" ]
+    Assert.Equal(Ok(), Run.checkNames true [ lib; a; b ] [ a; b ])
+    // Where case counts, `src/lib` is another folder: a second project named Lib.
+    Assert.True(Result.isError (Run.checkNames false [ lib; a; b ] [ a; b ]))
 
 [<Fact>]
 let ``a test project with one framework runs as built, whatever --target-framework names`` () =
@@ -169,5 +170,5 @@ let ``a test project may reach the mutants of the projects it references, direct
 
     let sites = [ site 1 "Core"; site 2 "App"; site 3 "Other" ]
 
-    Assert.Equal<int list>([ 1; 2 ], Run.reachable [ core; app; other; tests ] sites tests.Path [ 1; 2; 3 ])
-    Assert.Equal<int list>([ 2 ], Run.reachable [ core; app; other; tests ] sites tests.Path [ 2; 3 ])
+    Assert.Equal<int list>([ 1; 2 ], Run.reachable true [ core; app; other; tests ] sites tests.Path [ 1; 2; 3 ])
+    Assert.Equal<int list>([ 2 ], Run.reachable true [ core; app; other; tests ] sites tests.Path [ 2; 3 ])

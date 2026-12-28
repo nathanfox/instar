@@ -76,3 +76,64 @@ let ``a folder is named with either separator, and its case ignored only when as
 let ``the base folder chooses nothing rooted elsewhere`` () =
     // What Path.GetRelativePath gives for a file on another drive (Windows) or under another root.
     Assert.False(Glob.isFileOrFolderMatch false "." (System.IO.Path.GetFullPath "/elsewhere/A.fs"))
+
+// The case rule is asked of the folder, not taken from the operating system (M5 T4). CI's file systems are each
+// system's default: Linux's tell case apart, macOS's and Windows' don't.
+let private inTempFolder (f: string -> unit) =
+    let dir =
+        System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"instar-case-{System.Guid.NewGuid():N}")
+
+    System.IO.Directory.CreateDirectory dir |> ignore
+
+    try
+        f dir
+    finally
+        System.IO.Directory.Delete(dir, true)
+
+let private systemDefault = not (System.OperatingSystem.IsLinux())
+
+[<Fact>]
+let ``a folder's case rule is its file system's`` () =
+    inTempFolder (fun dir ->
+        System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "Probe.txt"), "")
+        // The fallback is the opposite of the answer expected, so it can't be what answers.
+        Assert.Equal(systemDefault, Glob.ignoresCase (not systemDefault) dir))
+
+[<Fact>]
+let ``two names that differ only in case make a folder case-sensitive`` () =
+    inTempFolder (fun dir ->
+        System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "a"), "")
+        let upper = System.IO.Path.Combine(dir, "A")
+
+        // Where case is ignored, "A" is "a": the folder can't hold both.
+        if not (System.IO.File.Exists upper) then
+            System.IO.File.WriteAllText(upper, "")
+            Assert.False(Glob.ignoresCase true dir))
+
+[<Fact>]
+let ``a folder with no cased names is asked of its parent`` () =
+    inTempFolder (fun dir ->
+        let inner = System.IO.Path.Combine(dir, "1")
+
+        System.IO.Directory.CreateDirectory(System.IO.Path.Combine(inner, "2"))
+        |> ignore
+
+        System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "Probe.txt"), "")
+        Assert.Equal(systemDefault, Glob.ignoresCase (not systemDefault) inner))
+
+[<Fact>]
+let ``a name whose cased letters aren't all ASCII isn't asked`` () =
+    // The file system's case folding can differ from .NET's for such letters: the parent is asked instead.
+    inTempFolder (fun dir ->
+        let inner = System.IO.Path.Combine(dir, "1")
+        System.IO.Directory.CreateDirectory inner |> ignore
+        System.IO.File.WriteAllText(System.IO.Path.Combine(inner, "\u00b5-\u00e9.txt"), "")
+        System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "Probe.txt"), "")
+        Assert.Equal(systemDefault, Glob.ignoresCase (not systemDefault) inner))
+
+[<Fact>]
+let ``a folder that isn't there is asked of the nearest one that is`` () =
+    inTempFolder (fun dir ->
+        System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "Probe.txt"), "")
+        let missing = System.IO.Path.Combine(dir, "not", "yet")
+        Assert.Equal(systemDefault, Glob.ignoresCase (not systemDefault) missing))

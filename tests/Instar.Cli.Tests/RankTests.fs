@@ -853,6 +853,14 @@ let ``ai.exclude matches a report's file however its path is spelled`` () =
     Assert.False(excluded "/work/repo/tests/src/Secret.cs" None)
 
 [<Fact>]
+let ``ai.exclude ignores case on every system, the safe side`` () =
+    // A report's path can come from a system whose case rule is another; a case-sensitive volume mustn't send it.
+    let settings = excluding "/work/repo" [ "src/Secret" ]
+    Assert.True(Rank.isExcluded settings "/work/repo/src/secret/Keys.cs" None)
+    Assert.True(Rank.isExcluded settings "/elsewhere/repo/SRC/SECRET/Keys.cs" None)
+    Assert.False(Rank.isExcluded settings "/work/repo/src/Public/Api.cs" None)
+
+[<Fact>]
 let ``ai.exclude matches a file reached through a link to the configuration's folder`` () =
     if not (OperatingSystem.IsWindows()) then
         withTempDir "instar-exclude-" (fun dir ->
