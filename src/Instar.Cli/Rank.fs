@@ -137,16 +137,9 @@ let isExcluded (settings: Settings) (full: string) (asGiven: string option) =
                     yield! tails full
             ]
 
-        let patterns =
-            match p.Pattern.TrimEnd('/', '\\') with
-            // The configuration's own folder (`.`, `./`, or its full path): everything in it.
-            | ""
-            | "." -> [ "**" ]
-            | plain when plain.IndexOfAny [| '*'; '?' |] < 0 -> [ plain; plain + "/**" ]
-            | _ -> [ p.Pattern ]
-
+        // The configuration's own folder (`.`, `./`, or its full path) is everything in it.
         candidates
-        |> List.exists (fun c -> patterns |> List.exists (fun q -> Glob.isMatch Run.ignoreCase q c)))
+        |> List.exists (fun c -> Glob.isFileOrFolderMatch Run.ignoreCase p.Pattern c))
 
 // ---------------------------------------------------------------- the plan
 
