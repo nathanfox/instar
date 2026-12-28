@@ -16,5 +16,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Instar.Build/Instar.Build.fsproj" />
+    <!-- Built first, not copied: the held-output test runs its claude.dll from its own folder, in linger mode. -->
+    <ProjectReference Include="../Instar.FakeClaude/Instar.FakeClaude.fsproj" ReferenceOutputAssembly="false" Private="false" />
   </ItemGroup>
 </Project>

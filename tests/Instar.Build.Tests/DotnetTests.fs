@@ -9,17 +9,29 @@ open Instar.Build.Tests.Fixtures
 
 [<Fact>]
 let ``a child that keeps the output open doesn't hold the run past dotnet's exit`` () =
-    Assert.SkipWhen(OperatingSystem.IsWindows(), "uses sleep, a Unix command")
-
     withTempDir "instar-dotnet-" (fun dir ->
-        // The script starts `sleep 60`, which inherits dotnet's redirected output, and exits at once.
+        // The script starts the fake claude in linger mode (it waits 60 s), which inherits dotnet's redirected output,
+        // and exits at once. Through the dotnet that runs the script, and with its input alone redirected, so that on
+        // Windows too .NET hands it the script's output and error.
         File.WriteAllText(
             Path.Combine(dir, "leave.fsx"),
-            "let p = System.Diagnostics.Process.Start(System.Diagnostics.ProcessStartInfo(\"sleep\", \"60\", UseShellExecute = false))\nprintfn \"started %d\" p.Id\n"
+            String.concat
+                "\n"
+                [
+                    "open System.Diagnostics"
+                    "let info = ProcessStartInfo(System.Environment.ProcessPath, [ fsi.CommandLineArgs[1]; \"--fake-claude-linger\"; \"60\" ], UseShellExecute = false, RedirectStandardInput = true)"
+                    "let p = Process.Start info"
+                    "printfn \"started %d\" p.Id"
+                    ""
+                ]
         )
 
+        let fake =
+            Path.Combine(AppContext.BaseDirectory.Replace("Instar.Build.Tests", "Instar.FakeClaude"), "claude.dll")
+
+        Assert.True(File.Exists fake, $"no fake claude at {fake}")
         let watch = Stopwatch.StartNew()
-        let run = Dotnet.run dir (TimeSpan.FromMinutes 2.0) [ "fsi"; "leave.fsx" ]
+        let run = Dotnet.run dir (TimeSpan.FromMinutes 2.0) [ "fsi"; "leave.fsx"; fake ]
         watch.Stop()
 
         let pid =
