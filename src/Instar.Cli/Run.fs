@@ -58,10 +58,15 @@ let private traverse (f: 'a -> Result<'b, 'e>) (items: 'a list) : Result<'b list
 
     go [] items
 
-/// The case rule of the file system, for matching paths: by operating system, as macOS and Windows volumes ignore case
-/// by default. A case-sensitive APFS volume is matched as if it ignored case (known, for M2: two projects differing
-/// only in case are reported as one name).
-let ignoreCase = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()
+/// The case rule of the file system `folder` is on, for matching paths there: asked of the folder (Glob.ignoresCase),
+/// as a case-sensitive APFS volume, or a case-sensitive folder on Windows, doesn't follow the operating system's
+/// default; that default (macOS and Windows ignore case) where the folder can't say. Asked once per folder (M5 T4), and
+/// applied to every path matched there: a path on another volume (an absolute pattern, a mount inside the folder)
+/// gets the folder's rule, not its own.
+let ignoreCaseIn: string -> bool =
+    let rules = Collections.Concurrent.ConcurrentDictionary<string, bool>()
+    let fallback = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()
+    fun folder -> rules.GetOrAdd(Path.GetFullPath folder, Glob.ignoresCase fallback)
 
 /// The stack of the thread `interruptible` works on: as large as the main thread's on Unix, since the compiler service
 /// and the generator recurse over the user's code.
@@ -174,7 +179,7 @@ let private mutators (settings: Settings) =
     |> Map.fold (fun enabled name on -> if on then Set.add name enabled else Set.remove name enabled) Mutators.names
 
 /// Test projects named by patterns, from the solution's projects (to restore before their facts are read).
-let private matching (patterns: PathPattern list) (projects: string list) =
+let private matching (ignoreCase: bool) (patterns: PathPattern list) (projects: string list) =
     projects
     |> List.filter (fun p ->
         patterns
@@ -184,7 +189,7 @@ let private matching (patterns: PathPattern list) (projects: string list) =
 
 /// The projects a build of `roots` builds, by lower-case path where the file system ignores case: the roots and those
 /// they reference, directly or not, each with the first spelling met.
-let private built (facts: Discovery.ProjectFacts list) (roots: string list) : Map<string, string> =
+let private built (ignoreCase: bool) (facts: Discovery.ProjectFacts list) (roots: string list) : Map<string, string> =
     // One project can be spelled in two cases where the file system ignores case.
     let key (path: string) =
         if ignoreCase then path.ToLowerInvariant() else path
@@ -209,6 +214,7 @@ let private built (facts: Discovery.ProjectFacts list) (roots: string list) : Ma
 /// The mutants a test project may reach, judging by its project references: those in the projects it builds. For one
 /// whose coverage isn't known, so that it doesn't withhold the verdicts of code it has nothing to do with.
 let internal reachable
+    (ignoreCase: bool)
     (facts: Discovery.ProjectFacts list)
     (sites: Generation.NumberedSite list)
     (testProject: string)
@@ -216,7 +222,7 @@ let internal reachable
     : int list =
     // Project names are unique in a build, ignoring case (`checkNames`).
     let names =
-        built facts [ testProject ]
+        built ignoreCase facts [ testProject ]
         |> Map.values
         |> Seq.map (fun p -> Path.GetFileNameWithoutExtension(p).ToLowerInvariant())
         |> Set.ofSeq
@@ -231,9 +237,9 @@ let internal reachable
 
 /// MSBuild's artifacts folder keys build output by project name, so two projects with one name in a build would
 /// overwrite each other's output: an error for each name that clashes.
-let internal checkNames (facts: Discovery.ProjectFacts list) (tests: Discovery.ProjectFacts list) =
+let internal checkNames (ignoreCase: bool) (facts: Discovery.ProjectFacts list) (tests: Discovery.ProjectFacts list) =
     let clashes =
-        built facts (tests |> List.map _.Path)
+        built ignoreCase facts (tests |> List.map _.Path)
         |> Map.values
         |> Seq.groupBy (fun p -> Path.GetFileNameWithoutExtension(p).ToLowerInvariant())
         |> Seq.filter (fun (_, ps) -> Seq.length ps > 1)
@@ -494,6 +500,7 @@ let private noteUnlisted
 let private plan (version: string) (purpose: Purpose) (settings: Settings) (o: Output) : Result<Plan, Stop> =
     result {
         let root = settings.WorkingDirectory
+        let ignoreCase = ignoreCaseIn root
         let shown = relativeTo root
 
         let! solution = Solution.find root |> orFail
@@ -546,7 +553,7 @@ let private plan (version: string) (purpose: Purpose) (settings: Settings) (o: O
             if settings.Tests.IsEmpty then
                 [ solution ]
             else
-                match matching settings.Tests inSolution with
+                match matching ignoreCase settings.Tests inSolution with
                 | [] -> [ solution ] // discovery reports the patterns that match nothing
                 | named -> named
 
@@ -568,7 +575,7 @@ let private plan (version: string) (purpose: Purpose) (settings: Settings) (o: O
         let! selection =
             Discovery.select ignoreCase settings facts |> Result.mapError CannotRun
 
-        do! checkNames facts selection.Tests |> Result.mapError CannotRun
+        do! checkNames ignoreCase facts selection.Tests |> Result.mapError CannotRun
 
         let names (ps: Discovery.ProjectFacts list) =
             ps
@@ -850,7 +857,7 @@ let private estimated
         [
             match changed with
             | Some c ->
-                let overlaps = Changes.overlaps ignoreCase c
+                let overlaps = Changes.overlaps (ignoreCaseIn settings.WorkingDirectory) c
 
                 {
                     Name = $"the code changed since {c.BaseRef} (the default)"
@@ -946,6 +953,7 @@ let private test
     : Result<Finished, Stop> =
     result {
         let root = settings.WorkingDirectory
+        let ignoreCase = ignoreCaseIn root
         let shown = relativeTo root
 
         let {
@@ -1214,7 +1222,7 @@ let private test
                 let withoutVerdicts (inShort: string) (why: string) (failed: bool) (left: string seq) =
                     ProjectResult.WithoutVerdicts(
                         a.Path,
-                        reachable facts generation.Sites a.Project toRun,
+                        reachable ignoreCase facts generation.Sites a.Project toRun,
                         inShort,
                         why,
                         failed,
