@@ -31,7 +31,14 @@ while [ $# -gt 0 ]; do
     *) echo "usage: scripts/benchmark.sh [--sdk <version>] [--out <folder>]" >&2; exit 2 ;;
   esac
 done
+# Its physical path: on macOS, mktemp's folder is under /var, a link to /private/var, and SDK 11's restore then takes
+# each project under both paths for two, which leaves the test projects' deps.json without their project references
+# (a plain `dotnet test` then fails to load them) or fails the restore ("... already exists") (M5 T4).
+# Not on Windows (Git Bash), where this doesn't arise and a junction can resolve to a volume path git and dotnet don't
+# take, as acceptance/run.fsx does. Two steps, so that a failing mktemp stops the script (set -e) before the trap below
+# would remove $work.
 work="$(mktemp -d)"
+case "$(uname -s)" in MINGW* | MSYS* | CYGWIN*) ;; *) work="$(cd "$work" && pwd -P)" ;; esac
 # Bash 3.2 (macOS's) exits with the EXIT trap's status after a `set -u` error, which is 0: a run that didn't reach
 # its end must not pass, so the last line sets `finished`.
 finish() {

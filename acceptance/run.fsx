@@ -333,6 +333,28 @@ let sdkIn (dir: string) =
 
 // ---------- the run ----------
 
+/// A folder's path without links (it must exist). On macOS the temp folder is under /var, a link to /private/var, and
+/// SDK 11's restore then takes each project under both paths for two, which leaves the test projects' deps.json
+/// without their project references (M5 T4). `pwd -P` in the folder resolves every link on the way; Windows, where
+/// this doesn't arise, keeps the path as given, as a junction can resolve to a volume path git and dotnet don't take.
+let physical (dir: string) =
+    if OperatingSystem.IsWindows() then
+        Path.GetFullPath dir
+    else
+        // By name, through PATH: not every system has /bin/pwd (NixOS).
+        let info = ProcessStartInfo("pwd", "-P", WorkingDirectory = dir, RedirectStandardOutput = true, UseShellExecute = false)
+
+        let path, code =
+            try
+                use p = Process.Start info
+                let path = p.StandardOutput.ReadToEnd().Trim()
+                p.WaitForExit()
+                path, p.ExitCode
+            with e ->
+                fail $"couldn't resolve the links in {dir}: pwd -P didn't start ({e.Message})"
+
+        if code <> 0 || path = "" then fail $"couldn't resolve the links in {dir}: pwd -P exited with {code}" else path
+
 let reportPath, workFolder, minutes, sdk =
     match options.TryFind "--report" with
     | Some report -> Path.GetFullPath report, None, None, None
@@ -346,8 +368,9 @@ let reportPath, workFolder, minutes, sdk =
             options.TryFind "--work"
             |> Option.defaultWith (fun () -> Path.Combine(Path.GetTempPath(), "instar-acceptance"))
 
+        Directory.CreateDirectory work |> ignore
         let stamp = DateTime.Now.ToString "yyyyMMdd-HHmmss"
-        let root = Path.Combine(Path.GetFullPath work, $"{name}-{stamp}")
+        let root = Path.Combine(physical work, $"{name}-{stamp}")
         let clone = Path.Combine(root, "repo")
         Directory.CreateDirectory root |> ignore
         let source = options.TryFind "--from" |> Option.defaultValue (text repo["repository"])
