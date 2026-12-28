@@ -17,8 +17,6 @@
     <!-- M4 T4: the tiny solution's report (fixtures/Tiny, run once, its root rewritten to /work/tiny), and T2's
          Stryker.NET reports. -->
     <None Include="fixtures/tiny-report.json" CopyToOutputDirectory="PreserveNewest" />
-    <!-- The fake claude CLI (M4 T3), written out by ConsentProcessTests. -->
-    <EmbeddedResource Include="../fake-claude/claude" LogicalName="Instar.Cli.Tests.fake-claude" />
     <None Include="../Instar.Report.Tests/fixtures/stryker/5.2.0/*.json" LinkBase="fixtures/stryker/5.2.0"
           CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
@@ -27,5 +25,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Instar.Cli/Instar.Cli.fsproj" />
+    <!-- Built first, not referenced: ConsentProcessTests copies its output folder (M4 T3, M5 T3). -->
+    <ProjectReference Include="../Instar.FakeClaude/Instar.FakeClaude.fsproj" ReferenceOutputAssembly="false" Private="false" />
   </ItemGroup>
 </Project>

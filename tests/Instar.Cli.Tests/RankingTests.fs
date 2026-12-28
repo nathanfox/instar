@@ -152,10 +152,18 @@ let ``the console gives each survivor's place, change, verdict, confidence and d
 let ``calls run 4 at a time, never more`` () =
     let running = ref 0
     let most = ref 0
+    use four = new ManualResetEventSlim false
 
     let reply (arguments: string list) (_: string) =
         let now = Interlocked.Increment running
         lock most (fun () -> most.Value <- max most.Value now)
+
+        // Each call waits for 4 to be running at once (for 10 seconds at most), so the 4 show on a slow machine too,
+        // where a call can end before the 4th has started (Windows CI, 2026-12-26: 3).
+        if now >= 4 then
+            four.Set()
+
+        four.Wait(TimeSpan.FromSeconds 10.0) |> ignore
         Thread.Sleep 40
         Interlocked.Decrement running |> ignore
         Ok(replyWith "not_equivalent" 0.9 0.01m arguments)

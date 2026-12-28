@@ -155,13 +155,15 @@ public static class ProjectRunner
         ConcurrentBag<(WarmServer Server, ControlFile Control, RunSlots.Lease Memory)> made,
         List<(Task<WarmServer?> Server, CancellationTokenSource Abort)> starting,
         List<Task> helping,
-        CancellationTokenSource stop) : IAsyncDisposable
+        CancellationTokenSource stop,
+        Action<string> log) : IAsyncDisposable
     {
         public async ValueTask DisposeAsync()
         {
             // A server still starting (given up, or the project left early by a failure) would outlive the project.
             var all = starting.Select(s => (Task)s.Server).Concat(helping).ToList();
             if (all.Exists(s => !s.IsCompleted)) await stop.CancelAsync();
+            var watch = Stopwatch.StartNew();
             try
             {
                 await Task.WhenAll(all);
@@ -170,6 +172,9 @@ public static class ProjectRunner
             {
                 // Reported where they were waited for, or stopped just now.
             }
+
+            if (watch.Elapsed > TimeSpan.FromSeconds(1))
+                log($"  the warm servers still starting, and their helpers, took {watch.Elapsed.TotalMilliseconds:F0} ms to end");
 
             await Task.WhenAll(made.Select(async m =>
             {
@@ -355,6 +360,10 @@ public static class ProjectRunner
             if (!cancel.IsCancellationRequested && !OutOfTime()) throw;
             if (e is not OperationCanceledException)
                 options.Log($"{Path.GetFileNameWithoutExtension(testAssembly)}: stopped ({e.GetType().Name}: {e.Message})");
+            // How long stopping took (M5 T3: an interrupted run on Windows CI took 12 to 62 s).
+            if (progress.Verdicts.Interrupted is { } at)
+                options.Log($"{Path.GetFileNameWithoutExtension(testAssembly)}: stopped " +
+                            $"{(DateTime.UtcNow - at).TotalMilliseconds:F0} ms after the interrupt");
             return progress.Stopped(cancel.IsCancellationRequested ? Interrupted : BudgetReached, failed: false);
         }
 
@@ -702,7 +711,7 @@ public static class ProjectRunner
         var made = new ConcurrentBag<(WarmServer Server, ControlFile Control, RunSlots.Lease Memory)>();
         var starting = new List<(Task<WarmServer?> Server, CancellationTokenSource Abort)>();
         var helping = new List<Task>(); // helpers waiting to map, or mapping
-        await using var extraServers = new ExtraServers(made, starting, helping, stop);
+        await using var extraServers = new ExtraServers(made, starting, helping, stop, options.Log);
         var noMemory = 0;
         var numbered = 0;
 

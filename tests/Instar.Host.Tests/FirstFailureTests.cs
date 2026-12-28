@@ -35,8 +35,16 @@ public class SlowSubject
         Assert.InRange(number, 1, 6);
         if (Switch.Now is not { } now) return;
         if (now == "fail and exit on cancel") TestContext.Current.CancellationToken.Register(() => Environment.Exit(0));
+        if (now == "fail and crash")
+        {
+            // Once the run has seen the failure, as its cancel says (for 30 s at most): a crash a fixed time after the
+            // start can come before the failure is reported on a loaded machine, and is then a crash without a known
+            // failure (Windows CI, 2026-12-26). A crash, not an exit on the cancel: its exit code isn't 0.
+            TestContext.Current.CancellationToken.WaitHandle.WaitOne(TimeSpan.FromSeconds(30));
+            Environment.Exit(3);
+        }
+
         Thread.Sleep(TimeSpan.FromSeconds(1));
-        if (now == "fail and crash") Environment.Exit(3);
         while (now == "fail and hang") Thread.SpinWait(1000);
     }
 }
@@ -71,6 +79,13 @@ public sealed class FirstFailureTests : IDisposable
     [Fact]
     public Task A_run_is_cancelled_at_its_first_failure_and_the_next_one_is_complete() => Session(async (session, uids) =>
     {
+        // Uncut, the failing run takes the slow tests' 6 s at least: on this machine, what a cut run must beat. A fixed
+        // bound (5 s) was overrun by a loaded Windows runner (5.9 s, M5 T3).
+        await File.WriteAllTextAsync(_switch, "fail", TestContext.Current.CancellationToken);
+        var whole = await session.RunAsync(uids, Limit, []);
+        Assert.False(whole.CutShort);
+        Assert.Equal(7, whole.Finals.Count);
+
         // Twice, as each cancel names its request by number.
         for (var i = 0; i < 2; i++)
         {
@@ -81,7 +96,7 @@ public sealed class FirstFailureTests : IDisposable
             Assert.Contains(nameof(FailingSubject.Fails), names[cut.FirstFailed!]);
             Assert.Null(cut.Unusable);
             Assert.InRange(cut.Finals.Count, 1, 5);
-            Assert.InRange(cut.Elapsed, TimeSpan.Zero, TimeSpan.FromSeconds(5));
+            Assert.True(cut.Elapsed < whole.Elapsed, $"the cut run took {cut.Elapsed}, the whole run {whole.Elapsed}");
 
             File.Delete(_switch);
             var next = await session.RunAsync(uids, Limit, [], atFailure: FirstFailureStop.Cancel);
@@ -108,8 +123,8 @@ public sealed class FirstFailureTests : IDisposable
         await File.WriteAllTextAsync(_switch, "fail and crash", TestContext.Current.CancellationToken);
         var run = await session.RunAsync(uids, Limit, [], atFailure: FirstFailureStop.Cancel);
         Assert.NotNull(run.FirstFailed);
-        // False when the cancel was sent before the crash; null when the process crashed first, as it can on Windows.
-        Assert.NotEqual(true, run.EndedOnCancel);
+        // The cancel was sent, and the process ended on it, but with a crash's exit code: not the framework honoring it.
+        Assert.Equal(false, run.EndedOnCancel);
         Assert.Contains("exit code", run.Unusable);
     });
 

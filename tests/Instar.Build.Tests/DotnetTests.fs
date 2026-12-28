@@ -33,6 +33,8 @@ let ``a child that keeps the output open doesn't hold the run past dotnet's exit
         try
             Assert.True(Dotnet.succeeded run, String.concat "\n" run.Output)
             Assert.True(pid.IsSome, String.concat "\n" run.Output)
+            // The output is kept, and the run says it may not be all.
+            Assert.False(run.OutputEnded)
             Assert.True(watch.Elapsed < TimeSpan.FromSeconds 45.0, $"took {watch.Elapsed}")
         finally
             pid

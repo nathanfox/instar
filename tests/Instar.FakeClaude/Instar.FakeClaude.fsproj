@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Test helper, not a test project: the fake `claude` CLI (M4 T3; M5 T3 made it a program, as Instar's provider
+       runs only programs on Windows). Its assembly is named claude, so the SDK's apphost is claude.exe on Windows and
+       claude elsewhere. The tests copy its output folder, the apphost included, into a folder of their own. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>claude</AssemblyName>
+    <RollForward>Major</RollForward>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.fs" />
+  </ItemGroup>
+</Project>

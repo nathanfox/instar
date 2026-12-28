@@ -619,8 +619,23 @@ internal sealed class WarmServer(
 
     public async ValueTask DisposeAsync()
     {
-        // A clean exit, unless the run is being stopped: its tests can be running still.
-        if (_session is not null && !stop.IsCancellationRequested) await _session.ExitAsync(TimeSpan.FromSeconds(10));
+        var watch = Stopwatch.StartNew();
+        // A clean exit, unless the run is being stopped (before or during the wait): its tests can be running still.
+        if (_session is not null && !stop.IsCancellationRequested)
+            await _session.ExitAsync(TimeSpan.FromSeconds(10), stop);
+        var exit = watch.Elapsed;
         await StopAsync();
+        LogSlowStop(options.Log, "a warm server", exit, watch.Elapsed - exit, stop.IsCancellationRequested);
+    }
+
+    /// <summary>
+    /// The time a test process's stop took, when it was long (over a second), for a log that says where a slow stop's
+    /// time went (M5 T3: an interrupted run on Windows CI took 12 to 62 s to stop).
+    /// </summary>
+    internal static void LogSlowStop(Action<string> log, string what, TimeSpan exit, TimeSpan kill, bool stopping)
+    {
+        if (exit + kill <= TimeSpan.FromSeconds(1)) return;
+        log($"  {what} took {(exit + kill).TotalMilliseconds:F0} ms to stop: {exit.TotalMilliseconds:F0} ms asking it to " +
+            $"exit, {kill.TotalMilliseconds:F0} ms ending its process" + (stopping ? " (the run is stopping)" : ""));
     }
 }

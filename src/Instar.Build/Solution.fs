@@ -43,7 +43,11 @@ let projects (solution: string) =
         // A classic .sln stores Windows separators. SDK 10's `sln list` already prints the system's; this keeps a
         // backslash from becoming part of a file name if an SDK prints them as stored.
         |> List.map (fun l -> Path.GetFullPath(Path.Combine(folder, l.Replace('\\', '/'))))
-        |> Ok
+        |> function
+            // Output that didn't end may be missing projects, or all of them (Windows CI, 2026-12-26): never taken for
+            // the solution's. `sln list` starts no process that could hold the pipes.
+            | _ when not run.OutputEnded -> Error $"listing the projects of {solution} failed: {Dotnet.cutShort run}"
+            | projects -> Ok projects
 
 /// What discovery needs to know about a project, read through MSBuild with the global properties. Whether it's a
 /// test application comes from packages' build files, so the project must have been restored with the same

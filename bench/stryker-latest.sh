@@ -4,7 +4,7 @@
 #   1. finds the newest stable, listed release of dotnet-stryker on nuget.org (or takes --version);
 #   2. runs it over the benchmark's seven (test project, library) pairs with bench/stryker-fixtures.sh, which installs
 #      it under a temporary tool path and rewrites the reports' machine root to /work/instar;
-#   3. ranks the seven reports with `instar rank --consent`, the fake claude CLI (tests/fake-claude/claude) first on
+#   3. ranks the seven reports with `instar rank --consent`, the fake claude CLI (tests/Instar.FakeClaude) first on
 #      PATH: no model is called, and HOME is a temporary folder, so no consent or cache is kept;
 #   4. checks ranking.json: every survivor ranked or listed as not ranked with a reason, the survivors the combined
 #      Survived, the untested the combined NoCoverage, one call to the fake per call recorded;
@@ -25,6 +25,9 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# The fake claude CLI is a framework-dependent program: its launcher needs DOTNET_ROOT for an install elsewhere.
+# shellcheck source=scripts/dotnet-root.sh
+. "$ROOT/scripts/dotnet-root.sh"
 REGISTRATION=https://api.nuget.org/v3/registration5-gz-semver2/dotnet-stryker/index.json
 
 usage() {
@@ -112,9 +115,9 @@ echo "Running Stryker.NET $version over the C# benchmark"
   fail "Stryker.NET $version: bench/stryker-fixtures.sh failed (exit $?): the release couldn't be installed or didn't run on the C# benchmark, or left a machine path in its reports (its output is above). Instar's reader wasn't reached."
 
 echo "Ranking the reports with the fake claude CLI"
-mkdir -p "$work/fake" "$work/home" "$work/rank"
-cp "$ROOT/tests/fake-claude/claude" "$work/fake/claude"
-chmod 755 "$work/fake/claude"
+mkdir -p "$work/home" "$work/rank"
+dotnet build "$ROOT/tests/Instar.FakeClaude" -c Release -nologo -v q -o "$work/fake" > "$work/build-fake.txt" 2>&1 ||
+  { cat "$work/build-fake.txt" >&2; fail "the fake claude CLI didn't build"; }
 # Outside the repository: its global.json selects the SDK, as in the tests.
 cp "$ROOT/global.json" "$work/rank/"
 code=0

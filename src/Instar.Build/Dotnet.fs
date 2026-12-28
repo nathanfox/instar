@@ -16,6 +16,9 @@ type Run =
         Duration: TimeSpan
         /// Killed after the timeout.
         TimedOut: bool
+        /// Both streams reached their end within the drain limit of the exit. False when a process `dotnet` started
+        /// still holds them, or their reading fell behind: what was read is kept, but it may not be all.
+        OutputEnded: bool
     }
 
 /// Exited with code 0 before the timeout.
@@ -33,6 +36,45 @@ let private inheritedMsbuild =
 
 /// How long to wait for a finished process's output to end.
 let private drainLimit = TimeSpan.FromSeconds 5.0
+
+/// Reads a stream's lines on a background thread of its own, not the thread pool's, and gives each to `take`: a
+/// starved pool held the process's output events back past the drain limit, so the run kept only part of its output,
+/// or none (Windows CI, 2026-12-26). No exception escapes (one would end Instar). The task completes at the stream's
+/// end. A process the command started can hold that off until it exits, and the thread waits with it: disposing the
+/// reader doesn't end a read in progress, but waits for it (60 s for the test's `sleep 60`), so it isn't done.
+let private readLines (name: string) (reader: IO.StreamReader) (take: string -> unit) =
+    // True at the stream's end; false if reading failed first, as what was read may then not be all.
+    let ended = Threading.Tasks.TaskCompletionSource<bool>()
+
+    Threading
+        .Thread(
+            (fun () ->
+                try
+                    try
+                        // A loop, not a recursion: a long output mustn't depend on tail calls (none in Debug).
+                        let mutable line = reader.ReadLine()
+
+                        while not (isNull line) do
+                            take line
+                            line <- reader.ReadLine()
+
+                        ended.TrySetResult true |> ignore
+                    with _ ->
+                        ()
+                finally
+                    // Process.Dispose leaves a stream read this way open: this thread, its only reader, closes it.
+                    try
+                        reader.Dispose()
+                    with _ ->
+                        ()
+
+                    ended.TrySetResult false |> ignore),
+            IsBackground = true,
+            Name = name
+        )
+        .Start()
+
+    ended.Task
 
 /// What stops the commands run by the current flow of control (`stoppable`): ambient, as a command can be many calls
 /// down, in parallel evaluations too.
@@ -75,27 +117,18 @@ let run (workingDirectory: string) (timeout: TimeSpan) (arguments: string list) 
     let standardOutput = ResizeArray<string>()
     let gate = obj ()
 
-    // Complete when each stream reaches its end (its event's data is null).
-    let outputEnded = Threading.Tasks.TaskCompletionSource()
-    let errorEnded = Threading.Tasks.TaskCompletionSource()
-
-    let receive (isStandardOutput: bool) (e: DataReceivedEventArgs) =
-        if isNull e.Data then
-            (if isStandardOutput then outputEnded else errorEnded).TrySetResult() |> ignore
-        else
-            lock gate (fun () ->
-                output.Add e.Data
-
-                if isStandardOutput then
-                    standardOutput.Add e.Data)
-
     let watch = Stopwatch.StartNew()
     use proc = new Process(StartInfo = info)
-    proc.OutputDataReceived.Add(receive true)
-    proc.ErrorDataReceived.Add(receive false)
     proc.Start() |> ignore
-    proc.BeginOutputReadLine()
-    proc.BeginErrorReadLine()
+
+    let outputEnded =
+        readLines "instar-dotnet-stdout" proc.StandardOutput (fun line ->
+            lock gate (fun () ->
+                output.Add line
+                standardOutput.Add line))
+
+    let errorEnded =
+        readLines "instar-dotnet-stderr" proc.StandardError (fun line -> lock gate (fun () -> output.Add line))
 
     // Only through the handle that started it.
     let kill () =
@@ -117,8 +150,10 @@ let run (workingDirectory: string) (timeout: TimeSpan) (arguments: string list) 
     // Drains the redirected output, for a bounded time: a process `dotnet` started (a build server or worker node)
     // can keep the pipes open after `dotnet` exits, and waiting for them to close would then never end (M1's closing
     // review; the test host bounds it the same way).
-    Threading.Tasks.Task.WaitAll([| outputEnded.Task; errorEnded.Task |], drainLimit)
-    |> ignore
+    let ended =
+        Threading.Tasks.Task.WaitAll([| outputEnded :> Threading.Tasks.Task; errorEnded |], drainLimit)
+        && outputEnded.Result
+        && errorEnded.Result
 
     {
         Arguments = arguments
@@ -128,7 +163,14 @@ let run (workingDirectory: string) (timeout: TimeSpan) (arguments: string list) 
         StandardOutput = lock gate (fun () -> List.ofSeq standardOutput)
         Duration = watch.Elapsed
         TimedOut = timedOut
+        OutputEnded = ended
     }
+
+/// The error for a command whose output didn't end: what it gave can't be taken for all of it.
+let cutShort (run: Run) =
+    let command = String.concat " " ("dotnet" :: run.Arguments)
+
+    $"`{command}`'s output didn't end within {drainLimit.TotalSeconds} s of its exit, so what it gave may not be all of it:\n{String.concat Environment.NewLine run.Output}"
 
 /// How long asking for the SDK's version may take.
 let private versionTimeout = TimeSpan.FromMinutes 1.0
@@ -143,4 +185,7 @@ let sdkVersion (workingDirectory: string) =
         |> List.tryLast
     with
     | Some version when succeeded asked -> Ok(version.Trim())
+    // A version line is the whole answer, ended or not. Without one, output that didn't end may be why: it says so
+    // (Windows CI, 2026-12-26).
+    | _ when not asked.OutputEnded -> Error(cutShort asked)
     | _ -> Error $"finding the .NET SDK failed:\n{String.concat Environment.NewLine asked.Output}"

@@ -15,6 +15,7 @@
     <Project Path="tests/Instar.Build.Tests/Instar.Build.Tests.fsproj" />
     <Project Path="tests/Instar.Cli.Tests/Instar.Cli.Tests.fsproj" />
     <Project Path="tests/Instar.Config.Tests/Instar.Config.Tests.fsproj" />
+    <Project Path="tests/Instar.FakeClaude/Instar.FakeClaude.fsproj" />
     <Project Path="tests/Instar.FSharp.Generator.Tests/Instar.FSharp.Generator.Tests.fsproj" />
     <Project Path="tests/Instar.Host.Subject/Instar.Host.Subject.csproj" />
     <Project Path="tests/Instar.Host.Tests/Instar.Host.Tests.csproj" />
