@@ -1,5 +1,6 @@
 /// Path patterns for `mutate` and `tests`: `*` matches within one folder, `**` across folders, `?` one character.
-/// Paths are compared with `/` separators; a pattern without wildcards must match the path exactly.
+/// Paths are compared with `/` separators; a pattern without wildcards must match the path exactly, except where a
+/// pattern chooses files (`isFileOrFolderMatch`), where it names a file or a folder.
 module Instar.Config.Glob
 
 open System
@@ -58,3 +59,17 @@ let toRegex (ignoreCase: bool) (pattern: string) =
 /// Whether `path` (relative, any separators) matches `pattern`.
 let isMatch (ignoreCase: bool) (pattern: string) (path: string) =
     (toRegex ignoreCase pattern).IsMatch(normalize path)
+
+/// Whether a pattern that chooses files chooses `path` (relative, any separators): one without wildcards names a file,
+/// or a folder and everything under it (`src/Secret`, or `src/Secret/`), and the base folder itself (`.`, or an empty
+/// pattern) everything in it, but nothing outside it (`../x.fs`, or a path on another drive). A glob is matched as it
+/// stands.
+let isFileOrFolderMatch (ignoreCase: bool) (pattern: string) (path: string) =
+    match pattern.TrimEnd('/', '\\') with
+    | ""
+    | "." ->
+        let p = normalize path
+        not (p = ".." || p.StartsWith "../" || Path.IsPathRooted path)
+    | plain when plain.IndexOfAny [| '*'; '?' |] < 0 ->
+        isMatch ignoreCase plain path || isMatch ignoreCase (plain + "/**") path
+    | _ -> isMatch ignoreCase pattern path

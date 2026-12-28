@@ -653,10 +653,11 @@ let private plan (version: string) (purpose: Purpose) (settings: Settings) (o: O
                 o.Log a.Errors)
 
         // Narrowing: source files to mutate (`mutate` entries that aren't projects) and never to (`exclude`), then changed
-        // code. Out-of-scope sites aren't instrumented at all (no verdict reuse in v0.1).
+        // code. Out-of-scope sites aren't instrumented at all (no verdict reuse in v0.1). A path without wildcards names
+        // a file or a folder, as `ai.exclude`'s do.
         let matchesAny (patterns: PathPattern list) (file: string) =
             patterns
-            |> List.exists (fun p -> Glob.isMatch ignoreCase p.Pattern (Path.GetRelativePath(p.Base, file)))
+            |> List.exists (fun p -> Glob.isFileOrFolderMatch ignoreCase p.Pattern (Path.GetRelativePath(p.Base, file)))
 
         let fileWanted (file: string) =
             (settings.MutateFiles.IsEmpty || matchesAny settings.MutateFiles file)

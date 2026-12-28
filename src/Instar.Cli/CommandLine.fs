@@ -52,7 +52,7 @@ type RunArguments =
                 "with --rank: the most the ranking may cost, in US dollars at the provider's reported rates. Overrides \"ai.maxCostUsd\" (default: 5)."
             | Project _ -> "mutate only these projects: a path or glob; repeat for more. Overrides \"mutate\"."
             | Mutate _ ->
-                "mutate only these projects (.fsproj) or source files: a path or glob; repeat for more. Overrides \"mutate\"."
+                "mutate only these projects (.fsproj) or source files: a path (a file or a folder) or glob; repeat for more. Overrides \"mutate\"."
             | Full -> "mutate all the code, not just the code changed since the base branch."
             | Parallel _ ->
                 $"run tests in at most this many processes at once (default: half the logical processors, {defaultParallel ()} here)."

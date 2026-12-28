@@ -12,12 +12,12 @@
     "mutate": {
       "type": "array",
       "items": { "type": "string", "minLength": 1 },
-      "description": "What to mutate: paths or globs (*, **, ?) relative to this file. Entries ending in .fsproj choose F# projects (default: the F# projects the test projects reach through their project references, directly or through other projects in the solution); other entries choose source files within them, such as src/Parser/**. The --project and --mutate options replace this list."
+      "description": "What to mutate: paths or globs (*, **, ?) relative to this file. Entries ending in .fsproj choose F# projects (default: the F# projects the test projects reach through their project references, directly or through other projects in the solution); other entries choose source files within them, such as src/Parser/**; a path without wildcards names a file or a folder, and everything under it. The --project and --mutate options replace this list."
     },
     "exclude": {
       "type": "array",
       "items": { "type": "string", "minLength": 1 },
-      "description": "Source files never to mutate, such as logging or generated code: paths or globs (*, **, ?) relative to this file."
+      "description": "Source files never to mutate, such as logging or generated code: paths or globs (*, **, ?) relative to this file; a path without wildcards names a file or a folder, and everything under it."
     },
     "tests": {
       "type": "array",
