@@ -21,7 +21,9 @@ public class StallSubject
             case "endless":
                 while (true) Thread.SpinWait(1000);
             case "slow":
-                Thread.Sleep(TimeSpan.FromSeconds(4));
+                // Well past the 2-s stall limit: the stall is recorded only if the session looks while the run is
+                // silent, and on a loaded Windows runner its look came after a 4-s test had ended (M5 T3).
+                Thread.Sleep(TimeSpan.FromSeconds(8));
                 break;
         }
     }
