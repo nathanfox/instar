@@ -12,6 +12,8 @@ let private project path isFSharp isTest references =
         Path = $"{root}/{path}"
         IsFSharp = isFSharp
         IsTestApplication = isTest
+        TargetFramework = "net10.0"
+        TargetFrameworks = []
         References = references |> List.map (fun r -> $"{root}/{r}")
     }
 

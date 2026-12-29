@@ -290,6 +290,54 @@ let testTargets (wanted: string option) (targets: (string * string) list) =
         |> List.filter (fun (framework, _) -> String.Equals(framework, f, StringComparison.OrdinalIgnoreCase))
     | _ -> targets
 
+/// The framework a project to mutate is analyzed for.
+type AnalysisFramework =
+    {
+        /// The framework to ask the loader for. `None` loads the project as MSBuild evaluates it.
+        Load: string option
+        /// What to tell the user: only for a project with several frameworks, where the choice decides what's mutated.
+        Note: string option
+    }
+
+/// The framework to analyze a project for: the one `--target-framework` names, if the project lists it in
+/// `TargetFrameworks`, else the first of them. The first is asked for by name because the project loader takes a list's
+/// first entry as it's written, and can't load an empty or padded one. A project with a `TargetFramework` is loaded as it
+/// is, as MSBuild builds it for that one only: analyzed for another, it would get mutants in code that's never compiled.
+/// That's so even if it has a list too, as when a `Directory.Build.props` sets a default `TargetFramework`.
+let analysisFramework (shown: string -> string) (wanted: string option) (project: Discovery.ProjectFacts) =
+    let isWanted (framework: string) =
+        wanted
+        |> Option.exists (fun w -> String.Equals(framework, w, StringComparison.OrdinalIgnoreCase))
+
+    let all = String.concat ", " project.TargetFrameworks
+
+    match project.TargetFramework, project.TargetFrameworks with
+    | "", first :: others ->
+        match project.TargetFrameworks |> List.tryFind isWanted, wanted with
+        | Some framework, _ -> { Load = Some framework; Note = None }
+        | None, _ when others.IsEmpty -> { Load = Some first; Note = None }
+        | None, None ->
+            {
+                Load = Some first
+                Note =
+                    Some
+                        $"Note: {shown project.Path} targets {all}; it's analyzed for {first}. --target-framework picks another."
+            }
+        | None, Some w ->
+            {
+                Load = Some first
+                Note =
+                    Some $"Note: {shown project.Path} doesn't target {w} (it targets {all}); it's analyzed for {first}."
+            }
+    | set, _ :: _ :: _ when not (isWanted set) ->
+        {
+            Load = None
+            Note =
+                Some
+                    $"Note: {shown project.Path} lists {all}, but also sets TargetFramework, so it's built and analyzed for {set} only."
+        }
+    | _ -> { Load = None; Note = None }
+
 /// The settings a report records as its `config`.
 let private config (settings: Settings) (root: string) (changed: Changes.Changed option) (seed: int option) =
     let shown (p: PathPattern) =
@@ -594,6 +642,13 @@ let private plan (version: string) (purpose: Purpose) (settings: Settings) (o: O
                 o
                 (selection.Tests @ selection.Mutate |> List.distinctBy _.Path)
 
+        // Said before the builds, so a run for the wrong framework can be stopped early.
+        let frameworks =
+            selection.Mutate
+            |> List.map (fun p -> p, analysisFramework shown settings.TargetFramework p)
+
+        frameworks |> List.iter (fun (_, choice) -> choice.Note |> Option.iter o.Say)
+
         let build =
             { build with
                 Projects = selection.Tests |> List.map _.Path
@@ -605,42 +660,13 @@ let private plan (version: string) (purpose: Purpose) (settings: Settings) (o: O
 
         let watch = Stopwatch.StartNew()
 
-        // The framework to analyze each project for: `targetFramework` only for a project that lists it among several in
-        // `<TargetFrameworks>`. A project with one framework is loaded as it is (given another, MSBuild would evaluate it
-        // for a framework it doesn't build), and a multi-targeted one without the setting for its first framework.
-        let analysisFramework (project: string) : Result<string option, Stop> =
-            match settings.TargetFramework with
-            | None -> Ok None
-            | Some wanted ->
-                Msbuild.properties root globals project [ "TargetFrameworks" ]
-                |> orFail
-                |> Result.map (fun properties ->
-                    let frameworks =
-                        properties["TargetFrameworks"]
-                            .Split(';', StringSplitOptions.RemoveEmptyEntries ||| StringSplitOptions.TrimEntries)
-
-                    let listed =
-                        frameworks
-                        |> Array.exists (fun f -> String.Equals(f, wanted, StringComparison.OrdinalIgnoreCase))
-
-                    if frameworks.Length > 1 && not listed then
-                        o.Say(
-                            $"Note: {shown project} doesn't build for {wanted}; it's analyzed for its first framework, "
-                            + frameworks[0]
-                        )
-
-                    if listed then Some wanted else None)
-
-        let! requests =
-            selection.Mutate
-            |> traverse (fun p ->
-                analysisFramework p.Path
-                |> Result.map (fun framework ->
-                    ({
-                        Path = p.Path
-                        TargetFramework = framework
-                    }
-                    : Projects.ProjectRequest)))
+        let requests: Projects.ProjectRequest list =
+            frameworks
+            |> List.map (fun (project, choice) ->
+                {
+                    Path = project.Path
+                    TargetFramework = choice.Load
+                })
 
         let! analyses =
             Projects.loadAndAnalyze

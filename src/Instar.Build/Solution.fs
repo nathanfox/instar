@@ -53,12 +53,19 @@ let projects (solution: string) =
 /// test application comes from packages' build files, so the project must have been restored with the same
 /// properties.
 let facts (workingDirectory: string) (globalProperties: (string * string) list) (project: string) =
-    Msbuild.query workingDirectory globalProperties project [ "IsTestingPlatformApplication" ] [ "ProjectReference" ]
+    Msbuild.query
+        workingDirectory
+        globalProperties
+        project
+        [ "IsTestingPlatformApplication"; "TargetFramework"; "TargetFrameworks" ]
+        [ "ProjectReference" ]
     |> Result.map (fun e ->
         {
             Path = project
             IsFSharp = project.EndsWith(".fsproj", StringComparison.OrdinalIgnoreCase)
             IsTestApplication =
                 e.Properties["IsTestingPlatformApplication"].Equals("true", StringComparison.OrdinalIgnoreCase)
+            TargetFramework = e.Properties["TargetFramework"].Trim()
+            TargetFrameworks = Msbuild.entries e.Properties["TargetFrameworks"]
             References = e.Items["ProjectReference"]
         })

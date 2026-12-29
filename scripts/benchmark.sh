@@ -76,10 +76,11 @@ summary="$work/summary.md"
 } > "$summary"
 
 # bench <suite> <solution> <marked sites> <sites that should get a mutant> <mutants> <mutants on unmarked lines>
+#       <libraries that list several frameworks>
 # The counts are PoC 2's for the suite, so a change in what the generator finds fails here until it's explained and
 # the expectation updated.
 bench() {
-  local suite=$1 solution=$2 expectMarked=$3 expectShould=$4 expectMutants=$5 expectUnmarked=$6
+  local suite=$1 solution=$2 expectMarked=$3 expectShould=$4 expectMutants=$5 expectUnmarked=$6 expectNoted=$7
   local copy="$work/$suite"
   echo
   echo "=== $suite"
@@ -118,6 +119,10 @@ bench() {
   [ -n "$out" ] && cp "$work/$suite.run.txt" "$out/$suite.console.txt"
   [ "$code" = 0 ] || fail "$suite: instar run exited with $code"
   grep -q "^Mutation score: " "$work/$suite.run.txt" || fail "$suite: no score in the console summary"
+  # The run says which framework a library that lists several is analyzed for, and nothing about the others.
+  local noted
+  noted="$(grep -c "^Note: .* analyzed for " "$work/$suite.run.txt" || true)"
+  [ "$noted" = "$expectNoted" ] || fail "$suite: $noted libraries noted as listing several frameworks, expected $expectNoted"
   local runs=(.instar/runs/*)
   [ "${#runs[@]}" = 1 ] || fail "$suite: expected one run folder, found ${#runs[@]}"
   local run="${runs[0]}"
@@ -248,8 +253,8 @@ estimated() {
 }
 
 # EdgeCases' counts with M6's Numeric, Empty, List and Format mutators and the markers written for them (M6 T2 to T5).
-bench EdgeCases EdgeCases.slnx 187 177 297 6
-bench EdgeCasesPaket Inventory.slnx 3 3 5 1
+bench EdgeCases EdgeCases.slnx 187 177 297 6 1
+bench EdgeCasesPaket Inventory.slnx 3 3 5 1 0
 estimated EdgeCases
 case "$(uname -s)" in Linux | Darwin) interrupted EdgeCases ;; esac
 
