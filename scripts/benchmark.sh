@@ -123,6 +123,8 @@ bench() {
   local noted
   noted="$(grep -c "^Note: .* analyzed for " "$work/$suite.run.txt" || true)"
   [ "$noted" = "$expectNoted" ] || fail "$suite: $noted libraries noted as listing several frameworks, expected $expectNoted"
+  # The suites' analysis has no type errors, which could hide mutants.
+  if grep "the compiler service reported" "$work/$suite.run.txt"; then fail "$suite: the analysis had type errors"; fi
   local runs=(.instar/runs/*)
   [ "${#runs[@]}" = 1 ] || fail "$suite: expected one run folder, found ${#runs[@]}"
   local run="${runs[0]}"

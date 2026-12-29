@@ -188,6 +188,32 @@ let ``a project with one framework is analyzed for it, without a note`` () =
         Assert.Equal((Some "net10.0", None), chosen wanted "" [ "net10.0" ])
 
 [<Fact>]
+let ``type errors in the analysis are said, with --target-framework where it can pick another framework`` () =
+    let said framework frameworks errors =
+        let lib =
+            { project "/r/src/Lib/Lib.fsproj" [] with
+                TargetFramework = framework
+                TargetFrameworks = frameworks
+            }
+
+        Run.analysisErrors System.IO.Path.GetFileName lib "net8.0" errors
+
+    let note count =
+        $"Note: Lib.fsproj: the compiler service reported {count} analyzing it for net8.0, so mutants may be missing (see the log)."
+
+    Assert.Equal(None, said "" [ "net8.0"; "net10.0" ] 0)
+
+    Assert.Equal(
+        Some(note "210 errors" + " --target-framework picks another framework."),
+        said "" [ "net8.0"; "net10.0" ] 210
+    )
+
+    Assert.Equal(Some(note "1 error"), said "net8.0" [] 1)
+    Assert.Equal(Some(note "1 error"), said "" [ "net8.0" ] 1)
+    // Built for its TargetFramework only, whatever the option names.
+    Assert.Equal(Some(note "1 error"), said "net8.0" [ "net8.0"; "net10.0" ] 1)
+
+[<Fact>]
 let ``a test project may reach the mutants of the projects it references, directly or not`` () =
     let core = project "/r/src/Core/Core.fsproj" []
     let app = project "/r/src/App/App.fsproj" [ core.Path ]
