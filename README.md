@@ -84,7 +84,8 @@ to be partial. The builds and the coverage run are finished whatever the budget,
 **Options** (`instar run --help` lists them): `--full` and `--since <ref>` set the scope (above); `--project <glob>`
 and `--tests <glob>` choose the projects to mutate and the test projects (repeatable); `--mutate <glob>` chooses
 projects (`.fsproj`) or source files, such as `src/Parser/**` or the folder `src/Parser` (repeatable);
-`--target-framework` picks the framework for multi-targeted projects; `--configuration <name>` picks the build
+`--target-framework` picks the framework for multi-targeted projects (by default a library is analyzed for the first
+it lists, which the run says, and tests run on all of theirs); `--configuration <name>` picks the build
 configuration (below); `--parallel <n>` caps the test processes running at once (default: half the logical
 processors; test projects run side by side, and a project's mutants spread across several test processes, as many
 as fit in 80% of the memory available when the run starts, each counted at its coverage run's peak plus a quarter; a

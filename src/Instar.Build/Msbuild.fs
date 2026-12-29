@@ -114,6 +114,13 @@ let properties
     query workingDirectory globalProperties project names []
     |> Result.map _.Properties
 
+/// The entries of a property that holds a list, such as `TargetFrameworks`: trimmed, without empty ones, each once, as
+/// MSBuild reads them.
+let entries (value: string) =
+    value.Split(';', StringSplitOptions.RemoveEmptyEntries ||| StringSplitOptions.TrimEntries)
+    |> List.ofArray
+    |> List.distinct
+
 /// The assemblies a project builds, with the framework of each: its `TargetPath`, or, for a project with
 /// `<TargetFrameworks>` (even listing one framework, its outer evaluation has no `TargetPath`), one per framework. An
 /// error when it builds none.
@@ -122,10 +129,7 @@ let targets (workingDirectory: string) (globalProperties: (string * string) list
     |> Result.bind (fun outer ->
         match outer["TargetPath"] with
         | "" ->
-            let frameworks =
-                outer["TargetFrameworks"]
-                    .Split(';', StringSplitOptions.RemoveEmptyEntries ||| StringSplitOptions.TrimEntries)
-                |> List.ofArray
+            let frameworks = entries outer["TargetFrameworks"]
 
             if frameworks.IsEmpty then
                 Error $"{project} has neither a TargetPath nor TargetFrameworks: it builds no assembly"

@@ -12,6 +12,10 @@ type ProjectFacts =
         IsFSharp: bool
         /// Whether it is a Microsoft.Testing.Platform test application.
         IsTestApplication: bool
+        /// Its `TargetFramework`: empty for a project MSBuild builds for each of its `TargetFrameworks`.
+        TargetFramework: string
+        /// The entries of its `TargetFrameworks`, in order: empty for a project with only a `TargetFramework`.
+        TargetFrameworks: string list
         /// Full paths of the projects it references directly.
         References: string list
     }

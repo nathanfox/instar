@@ -47,6 +47,27 @@ let ``projects and their facts, read through dotnet and MSBuild`` () =
         Assert.Empty libFacts.References)
 
 [<Fact>]
+let ``a project's frameworks are read as MSBuild reads them: trimmed, without empty entries`` () =
+    withTempDir "instar-solution-" (fun dir ->
+        let frameworks (properties: string) =
+            let project = Path.Combine(dir, "Lib.fsproj")
+
+            File.WriteAllText(
+                project,
+                $"<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup>{properties}</PropertyGroup></Project>"
+            )
+
+            let facts = Solution.facts dir [] project |> Result.defaultWith failwith
+            facts.TargetFramework, facts.TargetFrameworks
+
+        Assert.Equal(("net10.0", []), frameworks "<TargetFramework>net10.0</TargetFramework>")
+
+        Assert.Equal(
+            ("", [ "net8.0"; "net10.0" ]),
+            frameworks "<TargetFrameworks>\n  ;net8.0;\n  net10.0;\n</TargetFrameworks>"
+        ))
+
+[<Fact>]
 let ``facts of a project MSBuild can't evaluate are an error`` () =
     withTempDir "instar-solution-" (fun dir ->
         let broken = Path.Combine(dir, "Broken.fsproj")

@@ -78,6 +78,8 @@ let private project path references : Discovery.ProjectFacts =
         Path = path
         IsFSharp = true
         IsTestApplication = false
+        TargetFramework = "net10.0"
+        TargetFrameworks = []
         References = references
     }
 
@@ -130,6 +132,60 @@ let ``--target-framework picks among a test project's frameworks, ignoring case,
     Assert.Equal<(string * string) list>([ several[1] ], Run.testTargets (Some "NET10.0") several)
     Assert.Equal<(string * string) list>(several, Run.testTargets None several)
     Assert.Empty(Run.testTargets (Some "net8.0") several)
+
+/// The framework chosen for a project with these `TargetFramework` and `TargetFrameworks`.
+let private chosen wanted framework frameworks =
+    let choice =
+        Run.analysisFramework
+            System.IO.Path.GetFileName
+            wanted
+            { project "/r/src/Lib/Lib.fsproj" [] with
+                TargetFramework = framework
+                TargetFrameworks = frameworks
+            }
+
+    choice.Load, choice.Note
+
+[<Fact>]
+let ``without --target-framework, a project with several frameworks is analyzed for its first, and the run says so``
+    ()
+    =
+    Assert.Equal(
+        (Some "net8.0",
+         Some "Note: Lib.fsproj targets net8.0, net10.0; it's analyzed for net8.0. --target-framework picks another."),
+        chosen None "" [ "net8.0"; "net10.0" ]
+    )
+
+[<Fact>]
+let ``--target-framework picks among a project's frameworks, ignoring case, without a note`` () =
+    Assert.Equal((Some "net10.0", None), chosen (Some "NET10.0") "" [ "net8.0"; "net10.0" ])
+
+[<Fact>]
+let ``a project that doesn't list --target-framework's says what it's analyzed for`` () =
+    Assert.Equal(
+        (Some "net8.0",
+         Some "Note: Lib.fsproj doesn't target net9.0 (it targets net8.0, net10.0); it's analyzed for net8.0."),
+        chosen (Some "net9.0") "" [ "net8.0"; "net10.0" ]
+    )
+
+[<Fact>]
+let ``a project that also sets a TargetFramework is analyzed for that one only, as MSBuild builds it`` () =
+    let only =
+        None,
+        Some
+            "Note: Lib.fsproj lists net8.0, net10.0, but also sets TargetFramework, so it's built and analyzed for net10.0 only."
+
+    // Even for one it lists: the build doesn't compile it for that one.
+    for wanted in [ None; Some "net8.0"; Some "net9.0" ] do
+        Assert.Equal(only, chosen wanted "net10.0" [ "net8.0"; "net10.0" ])
+
+    Assert.Equal((None, None), chosen (Some "NET10.0") "net10.0" [ "net8.0"; "net10.0" ])
+
+[<Fact>]
+let ``a project with one framework is analyzed for it, without a note`` () =
+    for wanted in [ None; Some "net9.0" ] do
+        Assert.Equal((None, None), chosen wanted "netstandard2.0" [])
+        Assert.Equal((Some "net10.0", None), chosen wanted "" [ "net10.0" ])
 
 [<Fact>]
 let ``a test project may reach the mutants of the projects it references, directly or not`` () =

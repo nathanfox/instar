@@ -10,8 +10,10 @@ open FSharp.Compiler.Text
 open Ionide.ProjInfo
 
 /// A project to load, and the framework to load it for: a multi-targeted project needs the one its tests build
-/// against, or MSBuild picks the first entry of `<TargetFrameworks>`, whose referenced outputs may not be built
-/// (real-world trial: FsToolkit's netstandard2.1). `None` for a single-targeted project, which must not be given one.
+/// against, as the referenced outputs of another may not be built (real-world trial: FsToolkit's netstandard2.1).
+/// `None` for a single-targeted project, which must not be given one. For a multi-targeted project, `None` leaves the
+/// choice to Ionide.ProjInfo: its `TargetFramework` if it sets one too, else the first entry of `TargetFrameworks` as
+/// it's written, and an empty or padded entry doesn't load.
 type ProjectRequest =
     {
         Path: string
