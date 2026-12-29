@@ -168,10 +168,11 @@ let private errorLines (step: InstrumentedBuild.Step) =
         |> List.filter (fun l -> l.Contains(": error ", StringComparison.Ordinal))
         |> List.distinct
 
-    if errors.IsEmpty then
-        InstrumentedBuild.output step |> List.rev |> List.truncate 20 |> List.rev
-    else
-        errors |> List.truncate 20
+    (if errors.IsEmpty then
+         InstrumentedBuild.output step |> List.rev |> List.truncate 20 |> List.rev
+     else
+         errors |> List.truncate 20)
+    @ step.Details
 
 /// The mutators switched on: the defaults, changed by the configuration's `mutators`.
 let private mutators (settings: Settings) =
@@ -537,7 +538,7 @@ let private plan (version: string) (purpose: Purpose) (settings: Settings) (o: O
         let globals = InstrumentedBuild.globalProperties build
 
         let step (name: string) (outcome: InstrumentedBuild.Step) : Result<unit, Stop> =
-            o.Log(InstrumentedBuild.output outcome)
+            o.Log(InstrumentedBuild.output outcome @ (outcome.Again |> List.collect _.Output))
 
             if InstrumentedBuild.succeeded outcome then
                 o.Say $"{name}: {seconds outcome.Duration}"
