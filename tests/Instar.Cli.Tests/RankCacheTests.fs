@@ -661,6 +661,7 @@ let ``a write waits for another process's hold on the file`` () =
         let cache = RankCache.at outputs context true now
         Assert.Equal(Ok(), cache.Keep "v" "s" "first" (anAnswer 0.1))
         let held = new ManualResetEventSlim()
+        let releasing = new ManualResetEventSlim()
 
         let holder =
             Task.Run(fun () ->
@@ -668,11 +669,12 @@ let ``a write waits for another process's hold on the file`` () =
                     new FileStream(cacheFile outputs, FileMode.Open, FileAccess.ReadWrite, FileShare.None)
 
                 held.Set()
-                Thread.Sleep 400)
+                Thread.Sleep 400
+                releasing.Set())
 
         held.Wait()
-        let clock = Stopwatch.StartNew()
         Assert.Equal(Ok(), cache.Keep "v" "s" "second" (anAnswer 0.2))
-        Assert.True(clock.ElapsedMilliseconds >= 300L, $"{clock.ElapsedMilliseconds} ms")
+        // By order, not by the clock: a loaded machine can be late to see the hold (264 ms of its 400 were left on CI).
+        Assert.True(releasing.IsSet, "written while the file was held")
         holder.Wait()
         Assert.Equal(2, File.ReadAllLines(cacheFile outputs).Length))
