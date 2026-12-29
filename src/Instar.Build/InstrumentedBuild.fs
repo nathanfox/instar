@@ -201,10 +201,26 @@ let rollbackCauses (result: Result) : Map<int, Rollback.CompileError> =
     |> List.rev
     |> List.fold (fun causes round -> Map.fold (fun m id e -> Map.add id e m) causes round.Mapping.Causes) Map.empty
 
+/// The properties that make errors of warnings, off: the compiler's, and MSBuild's own pair, which make errors of the
+/// warnings the compiler leaves as warnings. As global properties, no project file can set them again.
+let private warningsNotErrors =
+    [
+        "TreatWarningsAsErrors", "false"
+        "WarningsAsErrors", ""
+        "MSBuildTreatWarningsAsErrors", "false"
+        "MSBuildWarningsAsErrors", ""
+    ]
+
 /// Generates (with the sites dropped so far), writes the glue, and builds; on compile errors, drops the sites they map
 /// to and tries again, at most `maxRounds` times after the first. `generate` must number sites the same way each
 /// time (`Generation.generate` does), so a dropped id always names the same site. `ignoreCase` follows the file
 /// system, for matching error paths.
+///
+/// Warnings aren't errors in it, whatever the projects set: a warning in instrumented code can come from Instar's own
+/// wrapping, and can name no mutant to roll back, which failed the whole build (FSharpLint in Release: FS3569 at every
+/// recursive call of a `[<TailCall>]` function; M5 T4). The user's code is checked under the user's settings by the plain
+/// build, which comes first. `Glue.instarTargets` undoes `--warnaserror+` in `OtherFlags`; codes listed there
+/// (`--warnaserror:25`) and MSBuild's own `-warnaserror` in a `Directory.Build.rsp` still hold.
 let build (settings: Settings) (ignoreCase: bool) (maxRounds: int) (generate: Set<int> -> Generation.Generation) =
     let generated = generatedPath settings
 
@@ -218,7 +234,8 @@ let build (settings: Settings) (ignoreCase: bool) (maxRounds: int) (generate: Se
                 "build"
                 [
                     "--no-restore"
-                    yield! Msbuild.propertyArguments [ "CustomAfterMicrosoftCommonTargets", targets ]
+                    yield!
+                        Msbuild.propertyArguments (("CustomAfterMicrosoftCommonTargets", targets) :: warningsNotErrors)
                 ]
 
         if succeeded step then

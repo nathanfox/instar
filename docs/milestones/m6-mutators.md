@@ -140,6 +140,12 @@ the instrumented build rolls that mutant back as a CompileError, out of the scor
 | **A. Keep the projects' own warning settings; count each new mutator's rollbacks in the reference session; revisit if a mutator loses more than 10% of its mutants to warnings** (recommended) | The build that's tested is the one the user has; decided on data | A mutator could lose some mutants to warnings |
 | B. Build instrumented with warnings not treated as errors | More mutants tested | Ignores the user's setting in the build that's tested; moves the references for every mutator, not only the new ones |
 
+**Changed in M5 T4 (2026-12-29) to B, for every mutator.** No mutator lost mutants to warnings, but FSharpLint's
+instrumented build failed altogether in Release, where it treats warnings as errors: FS3569, set off by Instar's own
+wrapping, was reported at each recursive call of a `[<TailCall>]` function, where no mutant could be found to roll
+back. The user's setting still applies to the plain build, which comes first. The references don't move: none of their
+mutants is a CompileError.
+
 ### D6. The benchmark's markers
 
 The benchmark has a marker on most lines. Its `*=` rules were written for the eleven mutators, and the new ones will add

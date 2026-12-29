@@ -1,0 +1,11 @@
+<Project>
+  <!-- Warnings as errors, in every way a project's files can ask for it and in the file that has the last word. The
+       instrumented build must undo each. -->
+  <PropertyGroup>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <WarningsAsErrors>FS3569;$(WarningsAsErrors)</WarningsAsErrors>
+    <MSBuildTreatWarningsAsErrors>true</MSBuildTreatWarningsAsErrors>
+    <MSBuildWarningsAsErrors>FS3569;$(MSBuildWarningsAsErrors)</MSBuildWarningsAsErrors>
+    <OtherFlags>$(OtherFlags) --warnaserror+</OtherFlags>
+  </PropertyGroup>
+</Project>

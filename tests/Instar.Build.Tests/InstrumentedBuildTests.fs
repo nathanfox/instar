@@ -10,7 +10,9 @@ open Instar.Build.Tests.Fixtures
 let private ignoreCase = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()
 
 [<Fact>]
-let ``the instrumented build rolls back FS3569 and a broken inline function, then succeeds, all inside .instar`` () =
+let ``the instrumented build rolls back a broken inline function but no warning, then succeeds, all inside .instar``
+    ()
+    =
     withFixtures (fun root ->
         let settings: InstrumentedBuild.Settings =
             {
@@ -63,22 +65,27 @@ let ``the instrumented build rolls back FS3569 and a broken inline function, the
 
         match result.Outcome with
         | InstrumentedBuild.Built(generation, _) ->
-            Assert.Equal<Set<int>>(set [ 1; 3 ], generation.Sites |> List.filter _.Dropped |> List.map _.Id |> set)
+            Assert.Equal<Set<int>>(set [ 1 ], generation.Sites |> List.filter _.Dropped |> List.map _.Id |> set)
         | InstrumentedBuild.Failed mapping -> failwithf "the build failed: %A" mapping.Unmapped
 
-        // Round 0: Lib fails on FS3569 at the mutated ||, so App isn't built. Round 1: App fails on addGeneric, the
-        // inline function the real compiler names in its message.
+        // Lib builds: FS3569 at the mutated || stays a warning, though Lib treats warnings as errors. App fails on
+        // addGeneric, the inline function the real compiler names in its message.
         Assert.Equal<(Set<int> * string list * int list) list>(
-            [ Set.empty, [ "FS3569" ], [ 3 ]; set [ 3 ], [ "FS0001" ], [ 1 ] ],
+            [ Set.empty, [ "FS0001" ], [ 1 ] ],
             result.Rounds
             |> List.map (fun r -> r.Dropped, r.Errors |> List.map _.Code |> List.distinct, r.Mapping.Sites)
         )
 
         Assert.Equal<(int * string) list>(
-            [ 1, "FS0001"; 3, "FS3569" ],
+            [ 1, "FS0001" ],
             InstrumentedBuild.rollbackCauses result
             |> Map.toList
             |> List.map (fun (id, e) -> id, e.Code)
+        )
+
+        Assert.Contains(
+            InstrumentedBuild.output result.Rounds.Head.Step,
+            fun l -> l.Contains("warning FS3569", StringComparison.Ordinal)
         )
 
         // The test assembly is in the artifacts folder, with the switch beside it.
