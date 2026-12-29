@@ -14,7 +14,8 @@ public class HostTests
     }
 
     [Theory]
-    [InlineData(100, 3_000)] // at least 3 s
+    [InlineData(100, 10_000)] // at least a third of the extra time: a pause doesn't shrink with the tests
+    [InlineData(499, 10_000)]
     [InlineData(1_000, 20_000)] // 20 times a short run
     [InlineData(99_000, 327_000)] // 3 times plus 30 s for a long one (not 33 minutes)
     public void A_mutants_time_limit_follows_its_expected_time(int expectedMs, int limitMs) =>
@@ -24,6 +25,15 @@ public class HostTests
     public void The_extra_timeout_is_configurable() =>
         Assert.Equal(TimeSpan.FromSeconds(307),
             new HostOptions { ExtraTimeout = TimeSpan.FromSeconds(10) }.LimitFor(TimeSpan.FromSeconds(99)));
+
+    [Theory]
+    [InlineData(60, 20_000)] // more extra time helps the short runs too
+    [InlineData(300, 30_000)] // but a hang never costs them over 30 s
+    [InlineData(6, 3_000)] // at least 3 s
+    [InlineData(0, 3_000)]
+    public void The_least_time_limit_follows_the_extra_timeout(int extraSeconds, int limitMs) =>
+        Assert.Equal(TimeSpan.FromMilliseconds(limitMs),
+            new HostOptions { ExtraTimeout = TimeSpan.FromSeconds(extraSeconds) }.LimitFor(TimeSpan.FromMilliseconds(50)));
 
     [Theory]
     [InlineData(1, 1023, CostClass.Warm)]
