@@ -71,3 +71,5 @@ let ``the injected targets file names the switch and the glue by escaped paths``
     Assert.Contains("it%27s", text)
     Assert.DoesNotContain("it's", text)
     Assert.Contains("/$(MSBuildProjectName).targets", text)
+    // In the shared file, as a project without mutants, such as a test project, can set the flag too.
+    Assert.Contains("<OtherFlags>$(OtherFlags) --warnaserror-</OtherFlags>", text)

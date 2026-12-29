@@ -294,7 +294,7 @@ The release workflow holds the right to publish, and since 2026-12-26 the reposi
 | `--target-framework` defaults to the first framework of a multi-targeted library | M1, M2 | `doctor` names it (D3), and `run` says which it picked |
 | A run stopped early skips D14's last whole-suite run (documented) | M2 | Keep: documented |
 | An end-to-end test of the shared record of files moved aside (two test projects sharing one source folder) | M2 | Defer: can't arise on the acceptance repositories; the unit test stays |
-| Building with warnings not treated as errors (M6 D5), undecided | M2, M6 | Decide in T4, for the release: keep as is unless the owner chooses otherwise, and document |
+| Building with warnings not treated as errors (M6 D5) | M2, M6 | Decided in T4 (the owner, 2026-12-29): the instrumented build treats no warning as an error, and the README says so |
 | About one FSharpx run in 17 can miss the estimate's ±30% | M2 | Keep: documented in the README's estimate paragraph |
 | The 2026-12-19 nightly's Windows failure (`FirstFailureTests`); its fix 8f927c6 run on Linux only | M6 | T3 |
 | Ranking untested on Windows: the fake `claude` is a POSIX script; `%APPDATA%` and a Windows terminal unexercised | M4 | T3 |

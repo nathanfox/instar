@@ -36,6 +36,10 @@ let escape (path: string) =
 /// copied into callers, and test processes load the switch at run time. Projects with mutants also import their own
 /// glue. Paths are written escaped rather than through `$(MSBuildThisFileDirectory)`: unescaped, an apostrophe in the
 /// repository's path breaks MSBuild's copy of the switch to the output folder (MSB3094).
+///
+/// Every F# project's `--warnaserror+` in `OtherFlags` is undone too, as `InstrumentedBuild.build` undoes the properties
+/// that make errors of warnings. That's done just before compiling, so also where `Directory.Build.targets`, which is
+/// read after this file, sets it.
 let instarTargets (generated: string) =
     let dll = escape (Path.Combine(generated, "Instar.MutantControl.dll"))
 
@@ -50,6 +54,11 @@ let instarTargets (generated: string) =
       <Private>true</Private>
     </Reference>
   </ItemGroup>
+  <Target Name="InstarWarningsNotErrors" BeforeTargets="CoreCompile">
+    <PropertyGroup>
+      <OtherFlags>$(OtherFlags) --warnaserror-</OtherFlags>
+    </PropertyGroup>
+  </Target>
   <Import Project="{glue}" Condition="Exists('{glue}')" />
 </Project>
 """

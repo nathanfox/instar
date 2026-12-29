@@ -136,8 +136,12 @@ each mutator makes, and how they compare with other tools'. Added in M6:
 `instar.json`) mutates and tests what you ship instead. The compiler can turn the same source into different code in
 each, above all in libraries with much `inline` code, so a mutant can get another verdict. The report records the
 configuration and the SDK: compare verdicts only between runs that share both. Name the projects' configuration, not one
-your solution maps to it. Where that configuration turns warnings into errors, a mutant that causes a warning doesn't
-compile, and is left out of the score like any other compile error.
+your solution maps to it.
+
+**Warnings as errors:** Instar first builds your code as your projects set it, then builds it with the mutants in place
+and warnings not treated as errors. A mutant that only causes a warning is therefore tested like any other, even where
+your own build would refuse it. Two settings still hold: warnings that `OtherFlags` lists by number
+(`--warnaserror:25`), and `-warnaserror` in a `Directory.Build.rsp`.
 
 **Timeouts:** a mutant that makes the tests hang is a Timeout, which counts as detected. Its run is stopped at its
 time limit (at most 3 times the expected time plus `extraSeconds`, and at least a third of `extraSeconds`, up to 30
