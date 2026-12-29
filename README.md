@@ -139,10 +139,10 @@ configuration and the SDK: compare verdicts only between runs that share both. N
 your solution maps to it. Where that configuration turns warnings into errors, a mutant that causes a warning doesn't
 compile, and is left out of the score like any other compile error.
 
-**Timeouts:** a mutant that makes the tests hang is a Timeout, which counts as detected. Its run is stopped at its time
-limit (at most 3 times the expected time plus `extraSeconds`), or earlier, once no test has started or finished for 5
-times the slowest test's time plus a third of `extraSeconds`. Raise `extraSeconds` if healthy mutants time out on a busy
-machine.
+**Timeouts:** a mutant that makes the tests hang is a Timeout, which counts as detected. Its run is stopped at its
+time limit (at most 3 times the expected time plus `extraSeconds`, and at least a third of `extraSeconds`, up to 30
+s), or earlier, once no test has started or finished for 5 times the slowest test's time plus a third of
+`extraSeconds`. Raise `extraSeconds` if healthy mutants time out on a busy machine.
 
 **Stopping a run:** Ctrl+C stops the tests and writes the reports with the verdicts so far; a second one, a second or more
 later, exits at once without a report. Mutants that weren't run are listed as not run (`Pending` in the report) and left

@@ -162,9 +162,10 @@ public sealed class RestartTests : IDisposable
     [Fact]
     public async Task A_test_s_first_run_in_a_restarted_process_gets_more_time()
     {
-        var result = await Run([Hang, SurvivorSlowFirst], Options(("SLOW_FIRST", "1")));
+        // With 9 s of extra time, its limit is 3 s in a process that has run the test, and the first run takes 5 s.
+        var result = await Run([Hang, SurvivorSlowFirst],
+            Options(("SLOW_FIRST", "1")) with { ExtraTimeout = TimeSpan.FromSeconds(9) });
         Assert.Equal(MutantStatus.Timeout, Of(result, Hang).Status);
-        // Its limit is 3 s in a process that has run the test, and the first run takes 5 s.
         Assert.Equal(MutantStatus.Survived, Of(result, SurvivorSlowFirst).Status);
         Assert.True(Of(result, SurvivorSlowFirst).Duration > TimeSpan.FromSeconds(4), Log);
         Assert.Contains("its tests passed after restart #1", Log);

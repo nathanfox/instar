@@ -57,8 +57,8 @@ public sealed record HostOptions
 
     /// <summary>
     /// Added to three times the expected time of a mutant's run: its limit is the smaller of 20 times and 3 times plus
-    /// this, and at least 3 seconds (PoC 1, capped by the real-world trial: a 99 s suite would otherwise wait 33 minutes
-    /// per hang).
+    /// this (PoC 1, capped by the real-world trial: a 99 s suite would otherwise wait 33 minutes per hang), and at least a
+    /// third of it, up to 30 s (<see cref="LimitFor" />).
     /// </summary>
     public TimeSpan ExtraTimeout { get; init; } = TimeSpan.FromSeconds(30);
 
@@ -155,10 +155,21 @@ public sealed record HostOptions
     /// <summary>Receives progress lines.</summary>
     public Action<string> Log { get; init; } = _ => { };
 
-    /// <summary>The time limit for a run expected to take <paramref name="expected" />.</summary>
+    /// <summary>
+    /// The time limit for a run expected to take <paramref name="expected" />: at least what a pause may take, however
+    /// short the run. With 3 s, a mutant that survived a test of 0.19 s in 3.04 s was 0.7 s from a false Timeout, and 16
+    /// checks of FSharpLint's kills ran out of time (M5 T4).
+    /// </summary>
     public TimeSpan LimitFor(TimeSpan expected) =>
-        TimeSpan.FromMilliseconds(Math.Max(3_000,
+        MtpSession.Longer(Pause, TimeSpan.FromMilliseconds(
             Math.Min(expected.TotalMilliseconds * 20, expected.TotalMilliseconds * 3 + ExtraTimeout.TotalMilliseconds)));
+
+    /// <summary>
+    /// How long a healthy test process may pause (a collection, paging, a busy machine), which doesn't shrink with the
+    /// tests: a third of <see cref="ExtraTimeout" /> (10 s by default), at least 3 s, and at most 30 s, as each hang of a
+    /// short test takes that long.
+    /// </summary>
+    private TimeSpan Pause => TimeSpan.FromSeconds(Math.Clamp(ExtraTimeout.TotalSeconds / 3, 3, 30));
 
     /// <summary>
     /// How long a mutant's run may go without a test starting or finishing, when <paramref name="longest" /> is the
