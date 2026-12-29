@@ -338,6 +338,23 @@ let analysisFramework (shown: string -> string) (wanted: string option) (project
         }
     | _ -> { Load = None; Note = None }
 
+/// What to tell the user when a project's analysis for `framework` had type errors: code the compiler service can't type
+/// gets no mutants, so the score would cover less than it seems to. The build can still pass: it compiles the project
+/// only for the frameworks the tests need, whose references are there.
+let analysisErrors (shown: string -> string) (project: Discovery.ProjectFacts) (framework: string) (errors: int) =
+    let another =
+        match project.TargetFramework, project.TargetFrameworks with
+        | "", _ :: _ :: _ -> " --target-framework picks another framework."
+        | _ -> ""
+
+    if errors = 0 then
+        None
+    else
+        let count = plural errors "error"
+
+        Some
+            $"Note: {shown project.Path}: the compiler service reported {count} analyzing it for {framework}, so mutants may be missing (see the log).{another}"
+
 /// The settings a report records as its `config`.
 let private config (settings: Settings) (root: string) (changed: Changes.Changed option) (seed: int option) =
     let shown (p: PathPattern) =
@@ -680,11 +697,13 @@ let private plan (version: string) (purpose: Purpose) (settings: Settings) (o: O
                 requests
             |> traverse orFail
 
-        analyses
-        |> List.iter (fun a ->
-            if not a.Errors.IsEmpty then
-                o.Detail $"{shown a.Path}: the compiler service reported {a.Errors.Length} errors (see the log)."
-                o.Log a.Errors)
+        // One analysis per project to mutate, in the same order.
+        List.zip selection.Mutate analyses
+        |> List.iter (fun (project, a) ->
+            analysisErrors shown project a.TargetFramework a.Errors.Length
+            |> Option.iter (fun note ->
+                o.Say note
+                o.Log a.Errors))
 
         // Narrowing: source files to mutate (`mutate` entries that aren't projects) and never to (`exclude`), then changed
         // code. Out-of-scope sites aren't instrumented at all (no verdict reuse in v0.1). A path without wildcards names
