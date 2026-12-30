@@ -632,7 +632,7 @@ let checkEntryPoints (settings: Settings) (tests: Project list) : Finding list =
             problem
                 $"has its own [<EntryPoint>], in {shown settings own.File}:{own.Line}, and GenerateProgramFile set to true, so Microsoft.NET.Test.Sdk generates another, and it doesn't compile ({clash})."
                 [
-                    "Remove GenerateProgramFile from the project, or the package Microsoft.NET.Test.Sdk, which is for VSTest."
+                    "Set GenerateProgramFile to false in the project, or remove the package Microsoft.NET.Test.Sdk, which is for VSTest: it sets that to true by default."
                 ]
             |> Some
         // F# allows one only in the last file.
@@ -669,7 +669,7 @@ let checkEntryPoints (settings: Settings) (tests: Project list) : Finding list =
             problem
                 $"has GenerateProgramFile set to true, so Microsoft.NET.Test.Sdk generates an entry point besides the one {generator} generates, and it doesn't compile ({clash})."
                 [
-                    "Remove GenerateProgramFile from the project, or the package Microsoft.NET.Test.Sdk, which is for VSTest."
+                    "Set GenerateProgramFile to false in the project, or remove the package Microsoft.NET.Test.Sdk, which is for VSTest: it sets that to true by default."
                 ]
             |> Some
         // C#'s own isn't looked for.
@@ -681,7 +681,7 @@ let checkEntryPoints (settings: Settings) (tests: Project list) : Finding list =
                 problem
                     $"has {property} set to false and GenerateProgramFile to true, {what}"
                     [
-                        $"Remove both properties from the project: the entry point that {generator} generates then runs the tests."
+                        $"Remove {property} from the project, and set GenerateProgramFile to false: the entry point that {generator} generates then runs the tests."
                     ]
             else
                 problem

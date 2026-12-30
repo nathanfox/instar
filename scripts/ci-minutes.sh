@@ -10,8 +10,22 @@ set -euo pipefail
 included="${1:-2000}"
 since="$(date -u +%Y-%m-01)"
 
-gh run list --limit 500 --created ">=$since" --json databaseId,event -q '.[] | "\(.databaseId) \(.event)"' |
+# Before anything is counted: without the list the total would be 0.
+listed=""
+for attempt in 1 2 3; do
+  if listed="$(gh run list --limit 500 --created ">=$since" --json databaseId,event -q '.[] | "\(.databaseId) \(.event)"')"; then
+    break
+  fi
+  if [ "$attempt" = 3 ]; then
+    echo "the month's runs could not be listed, so there's no total" >&2
+    exit 1
+  fi
+  sleep "$attempt"
+done
+
+printf '%s\n' "$listed" |
   while read -r id event; do
+    [ -n "$id" ] || continue # no runs this month
     # A network error must not end the loop (set -e would, silently dropping every later run): retry, then report the
     # run as unread, which makes the total fail.
     jobs=""

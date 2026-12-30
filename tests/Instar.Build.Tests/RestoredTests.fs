@@ -117,7 +117,8 @@ let ``a restored project says how it gets its entry point`` () =
             names |> List.map show |> String.concat ", "
 
         let resolved =
-            entries (fun name -> $"\"{name}/2.5.3\": {{ \"type\": \"package\" }}")
+            entries (fun name ->
+                $"\"{name}/2.5.3\": {{ \"type\": \"package\", \"build\": {{ \"build/net8.0/{name}.props\": {{ }}, \"build/net8.0/{name}.targets\": {{ }} }} }}")
 
         $"{{ \"targets\": {{ \"net10.0\": {{ {resolved} }} }}, \"project\": {{ \"frameworks\": {{ \"net10.0\": {{ }} }} }} }}"
 
@@ -220,6 +221,14 @@ let ``a restored project says how it gets its entry point`` () =
     Assert.False (entryPoint program "" []).IsVSTestsGenerated
     Assert.True (entryPoint program sources testSdk).IsVSTestsGenerated
     Assert.False (entryPoint program "<Compile Include=\"Program.fs\" />" testSdk).IsVSTestsGenerated
+
+    // Nor when the package comes through another project, which leaves its build files out.
+    let through =
+        (withPackages testSdk)
+            .Replace("Microsoft.NET.Test.Sdk.props", "_._")
+            .Replace("Microsoft.NET.Test.Sdk.targets", "_._")
+
+    Assert.False (read (one + program) sources (Some through)).Frameworks.Head.EntryPoint.IsVSTestsGenerated
 
     // Nor for .NET Framework, whatever the property says.
     let onFramework =
