@@ -290,6 +290,17 @@ let testTargets (wanted: string option) (targets: (string * string) list) =
         |> List.filter (fun (framework, _) -> String.Equals(framework, f, StringComparison.OrdinalIgnoreCase))
     | _ -> targets
 
+/// Of a test project's (framework, path) targets, those that are Microsoft.Testing.Platform test applications: any other
+/// would run no test, and call the mutants that only it reaches uncovered.
+let testable (project: Discovery.ProjectFacts) (targets: (string * string) list) =
+    if project.TestFrameworks.IsEmpty then
+        targets
+    else
+        targets
+        |> List.filter (fun (framework, _) ->
+            project.TestFrameworks
+            |> List.exists (fun f -> String.Equals(framework, f, StringComparison.OrdinalIgnoreCase)))
+
 /// The framework a project to mutate is analyzed for.
 type AnalysisFramework =
     {
@@ -638,6 +649,17 @@ let private plan (version: string) (purpose: Purpose) (settings: Settings) (o: O
                     o.Log [ e ]
                     None)
 
+        // Only a note: if the project is built, that says what's wrong. But a test project whose tests are for that
+        // framework alone isn't seen as one, so it isn't built.
+        facts
+        |> List.iter (fun p ->
+            p.Unevaluated
+            |> List.iter (fun (framework, e) ->
+                o.Say
+                    $"Note: MSBuild can't evaluate {shown p.Path} for {framework}, so any tests it has only there don't run (see the log)."
+
+                o.Log [ e ]))
+
         let! selection =
             Discovery.select ignoreCase settings facts |> Result.mapError CannotRun
 
@@ -650,6 +672,7 @@ let private plan (version: string) (purpose: Purpose) (settings: Settings) (o: O
 
         o.Say $"Test projects: {names selection.Tests}"
         o.Say $"Mutating: {names selection.Mutate}"
+        selection.Notes |> List.iter o.Say
 
         do!
             noteUnlisted
@@ -1055,7 +1078,7 @@ let private test
             result {
                 let! targets = Msbuild.targets root globals project.Path |> orFail
 
-                let chosen = testTargets settings.TargetFramework targets
+                let chosen = targets |> testTargets settings.TargetFramework |> testable project
 
                 if chosen.IsEmpty then
                     match settings.TargetFramework with

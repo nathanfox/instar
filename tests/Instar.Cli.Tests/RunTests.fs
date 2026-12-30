@@ -77,7 +77,10 @@ let private project path references : Discovery.ProjectFacts =
     {
         Path = path
         IsFSharp = true
+        IsTestProject = false
         IsTestApplication = false
+        TestFrameworks = []
+        Unevaluated = []
         TargetFramework = "net10.0"
         TargetFrameworks = []
         References = references
@@ -132,6 +135,23 @@ let ``--target-framework picks among a test project's frameworks, ignoring case,
     Assert.Equal<(string * string) list>([ several[1] ], Run.testTargets (Some "NET10.0") several)
     Assert.Equal<(string * string) list>(several, Run.testTargets None several)
     Assert.Empty(Run.testTargets (Some "net8.0") several)
+
+[<Fact>]
+let ``only the frameworks a test project is a test application for are tested`` () =
+    let several = [ "net9.0", "/t/bin/net9.0/T.dll"; "net10.0", "/t/bin/net10.0/T.dll" ]
+    let tests = project "/r/tests/T/T.fsproj" []
+
+    let only (frameworks: string list) =
+        Run.testable
+            { tests with
+                TestFrameworks = frameworks
+            }
+            several
+
+    Assert.Equal<(string * string) list>([ several[1] ], only [ "NET10.0" ])
+    Assert.Equal<(string * string) list>(several, only [ "net9.0"; "net10.0" ])
+    // A project with a `TargetFramework` lists none: it runs as built.
+    Assert.Equal<(string * string) list>(several, only [])
 
 /// The framework chosen for a project with these `TargetFramework` and `TargetFrameworks`.
 let private chosen wanted framework frameworks =
