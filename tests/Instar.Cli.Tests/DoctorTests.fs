@@ -1682,7 +1682,8 @@ let ``a repository at a root holds every command on it`` () =
 let ``a submodule is in its outer repository, and no other`` () =
     RankTests.withTempDir "instar-doctor-" (fun dir ->
         let dir = Paths.physical dir
-        let at (path: string) = Path.Combine(dir, path)
+        // With Windows' separators there.
+        let at (path: string) = Path.GetFullPath(path, dir)
 
         for folder in [ "home/.git"; "home/outer/.git"; "home/outer/lib"; "tree" ] do
             Directory.CreateDirectory(at folder) |> ignore
