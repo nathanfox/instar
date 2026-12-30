@@ -67,6 +67,96 @@ let ``a project's frameworks are read as MSBuild reads them: trimmed, without em
             frameworks "<TargetFrameworks>\n  ;net8.0;\n  net10.0;\n</TargetFrameworks>"
         ))
 
+/// What the facts say of the tests of a project with these properties: whether it's a test project, whether it's a test
+/// application, and for which of its frameworks.
+let private testFacts (properties: string) =
+    withTempDir "instar-solution-" (fun dir ->
+        let project = Path.Combine(dir, "Tests.fsproj")
+
+        File.WriteAllText(
+            project,
+            $"<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup>{properties}</PropertyGroup></Project>"
+        )
+
+        let facts = Solution.facts dir [] project |> Result.defaultWith failwith
+        facts.IsTestProject, facts.IsTestApplication, facts.TestFrameworks)
+
+/// A property as a package's build files set it: under a condition on the framework.
+let private whenFramework (condition: string) (property: string) =
+    $"<{property} Condition=\"'$(TargetFramework)' {condition}\">True</{property}>"
+
+[<Fact>]
+let ``a project with several frameworks is a test application for those whose own evaluation says so`` () =
+    let several = "<TargetFrameworks>net9.0;net10.0</TargetFrameworks>"
+    let program = several + "<OutputType>Exe</OutputType>"
+
+    let application condition =
+        whenFramework condition "IsTestingPlatformApplication"
+
+    // As a whole it says yes, and for each framework no: YoloDev.Expecto.TestSdk 0.15.3 with VSTest.
+    Assert.Equal((false, false, []), testFacts (program + application "== ''"))
+    Assert.Equal((true, false, []), testFacts (program + application "== ''" + whenFramework "!= ''" "IsTestProject"))
+    // The reverse: a package whose build files aren't imported for the project as a whole.
+    Assert.Equal((true, true, [ "net9.0"; "net10.0" ]), testFacts (program + application "!= ''"))
+    Assert.Equal((true, true, [ "net10.0" ]), testFacts (program + application "== 'net10.0'"))
+    Assert.Equal((false, false, []), testFacts program)
+    Assert.Equal((false, false, []), testFacts several)
+    // On VSTest, Microsoft.NET.Test.Sdk makes a program of it only when it's evaluated for a framework.
+    Assert.Equal((true, false, []), testFacts (several + whenFramework "!= ''" "IsTestProject"))
+
+    // The first framework says nothing of the others.
+    Assert.Equal(
+        (true, true, [ "net10.0" ]),
+        testFacts (
+            "<TargetFrameworks>netstandard2.0;net10.0</TargetFrameworks>"
+            + application "== 'net10.0'"
+        )
+    )
+
+    // A list of one is still evaluated as a whole.
+    let listOfOne = "<TargetFrameworks>net10.0</TargetFrameworks>"
+    Assert.Equal((false, false, []), testFacts (listOfOne + application "== ''"))
+    Assert.Equal((true, true, [ "net10.0" ]), testFacts (listOfOne + application "!= ''"))
+
+[<Fact>]
+let ``a framework that can't be evaluated doesn't drop the project, unless none can`` () =
+    let importing (condition: string) (properties: string) =
+        withTempDir "instar-solution-" (fun dir ->
+            let project = Path.Combine(dir, "Tests.fsproj")
+
+            File.WriteAllText(
+                project,
+                $"<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFrameworks>net48;net9.0;net10.0</TargetFrameworks>{properties}</PropertyGroup><Import Project=\"missing.props\" Condition=\"'$(TargetFramework)' {condition}\" /></Project>"
+            )
+
+            Solution.facts dir [] project)
+
+    // A library, with the error kept.
+    match importing "== 'net48'" "" with
+    | Ok facts ->
+        Assert.False facts.IsTestProject
+        let framework, error = Assert.Single facts.Unevaluated
+        Assert.Equal("net48", framework)
+        Assert.Contains("missing.props", error)
+    | Error e -> failwith e
+
+    // A test project is built for net48 too, and that build gives the reason: discovery doesn't make one up.
+    match importing "== 'net48'" (whenFramework "== 'net10.0'" "IsTestingPlatformApplication") with
+    | Ok facts -> Assert.Equal<string list>([ "net48"; "net10.0" ], facts.TestFrameworks)
+    | Error e -> failwith e
+
+    match importing "!= ''" "" with
+    | Error e -> Assert.Contains("missing.props", e)
+    | Ok facts -> failwith $"%A{facts}"
+
+[<Fact>]
+let ``a project with one framework is a test project as MSBuild evaluates it`` () =
+    let one = "<TargetFramework>net10.0</TargetFramework>"
+    let set property = whenFramework "== 'net10.0'" property
+    Assert.Equal((true, true, []), testFacts (one + set "IsTestingPlatformApplication"))
+    Assert.Equal((true, false, []), testFacts (one + set "IsTestProject"))
+    Assert.Equal((false, false, []), testFacts one)
+
 [<Fact>]
 let ``facts of a project MSBuild can't evaluate are an error`` () =
     withTempDir "instar-solution-" (fun dir ->

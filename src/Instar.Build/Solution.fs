@@ -49,23 +49,97 @@ let projects (solution: string) =
             | _ when not run.OutputEnded -> Error $"listing the projects of {solution} failed: {Dotnet.cutShort run}"
             | projects -> Ok projects
 
+/// An MSBuild property's value read as a condition would: `true` in any case.
+let private isTrue (value: string) =
+    value.Trim().Equals("true", StringComparison.OrdinalIgnoreCase)
+
+/// What one evaluation says of a project's tests: whether it's a Microsoft.Testing.Platform test application, and whether
+/// it holds tests at all (`IsTestProject`, which Microsoft.NET.Test.Sdk sets, for VSTest).
+type private Tests = { Application: bool; Project: bool }
+
+let private testProperties = [ "IsTestingPlatformApplication"; "IsTestProject" ]
+
+let private testsOf (properties: Map<string, string>) =
+    let application = isTrue properties["IsTestingPlatformApplication"]
+
+    {
+        Application = application
+        Project = application || isTrue properties["IsTestProject"]
+    }
+
+/// What a project built for each of its `TargetFrameworks` says of its tests for each, evaluated as its builds are. Its
+/// evaluation as a whole doesn't get all its packages' build files, so it can be wrong either way. One that can't be
+/// evaluated isn't the project's end: its build gives the error in full. An error if none can be.
+let private testsForEach
+    (workingDirectory: string)
+    (globalProperties: (string * string) list)
+    (project: string)
+    (frameworks: string list)
+    : Result<(string * Result<Tests, string>) list, string> =
+    let answers =
+        frameworks
+        |> List.map (fun framework ->
+            framework,
+            Msbuild.properties
+                workingDirectory
+                (globalProperties @ [ "TargetFramework", framework ])
+                project
+                testProperties
+            |> Result.map testsOf)
+
+    match answers with
+    | (_, Error e) :: _ when answers |> List.forall (snd >> Result.isError) -> Error e
+    | _ -> Ok answers
+
 /// What discovery needs to know about a project, read through MSBuild with the global properties. Whether it's a
 /// test application comes from packages' build files, so the project must have been restored with the same
-/// properties.
+/// properties. For a project with several frameworks each is asked (`testsForEach`): as a whole, a VSTest-only project
+/// (YoloDev.Expecto.TestSdk 0.15.3) called itself a test application, ran no test, and left every mutant NoCoverage in a
+/// run that succeeded (M5 T5).
 let facts (workingDirectory: string) (globalProperties: (string * string) list) (project: string) =
     Msbuild.query
         workingDirectory
         globalProperties
         project
-        [ "IsTestingPlatformApplication"; "TargetFramework"; "TargetFrameworks" ]
+        (testProperties @ [ "TargetFramework"; "TargetFrameworks" ])
         [ "ProjectReference" ]
-    |> Result.map (fun e ->
-        {
-            Path = project
-            IsFSharp = project.EndsWith(".fsproj", StringComparison.OrdinalIgnoreCase)
-            IsTestApplication =
-                e.Properties["IsTestingPlatformApplication"].Equals("true", StringComparison.OrdinalIgnoreCase)
-            TargetFramework = e.Properties["TargetFramework"].Trim()
-            TargetFrameworks = Msbuild.entries e.Properties["TargetFrameworks"]
-            References = e.Items["ProjectReference"]
-        })
+    |> Result.bind (fun e ->
+        let framework = e.Properties["TargetFramework"].Trim()
+        let frameworks = Msbuild.entries e.Properties["TargetFrameworks"]
+
+        let answers =
+            if framework = "" && not frameworks.IsEmpty then
+                testsForEach workingDirectory globalProperties project frameworks
+            else
+                Ok [ framework, Ok(testsOf e.Properties) ]
+
+        answers
+        |> Result.map (fun answers ->
+            let isAny (holds: Tests -> bool) =
+                answers |> List.exists (snd >> Result.exists holds)
+
+            // A framework that couldn't be evaluated counts as one a test application is for: a test project is built
+            // for all its frameworks, and that build says what's wrong.
+            let testFrameworks =
+                if isAny _.Application then
+                    answers
+                    |> List.filter (fun (_, tests) -> tests |> Result.forall _.Application)
+                    |> List.map fst
+                else
+                    []
+
+            {
+                Path = project
+                IsFSharp = project.EndsWith(".fsproj", StringComparison.OrdinalIgnoreCase)
+                IsTestProject = isAny _.Project
+                IsTestApplication = not testFrameworks.IsEmpty
+                TestFrameworks = if framework = "" then testFrameworks else []
+                Unevaluated =
+                    answers
+                    |> List.choose (function
+                        | f, Error e -> Some(f, e)
+                        | _ -> None)
+                TargetFramework = framework
+                TargetFrameworks = frameworks
+                References = e.Items["ProjectReference"]
+            }))

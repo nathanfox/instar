@@ -11,7 +11,10 @@ let private project path isFSharp isTest references =
     {
         Path = $"{root}/{path}"
         IsFSharp = isFSharp
+        IsTestProject = isTest
         IsTestApplication = isTest
+        TestFrameworks = []
+        Unevaluated = []
         TargetFramework = "net10.0"
         TargetFrameworks = []
         References = references |> List.map (fun r -> $"{root}/{r}")
@@ -32,7 +35,9 @@ let private props =
     project "tests/Props/Props.fsproj" true true [ "src/Core/Core.fsproj" ]
 
 let private legacy =
-    project "tests/Legacy/Legacy.fsproj" true false [ "src/Core/Core.fsproj" ]
+    { project "tests/Legacy/Legacy.fsproj" true false [ "src/Core/Core.fsproj" ] with
+        IsTestProject = true
+    }
 
 let private solution = [ core; helper; sample; unit; props; legacy ]
 
@@ -59,6 +64,8 @@ let ``by default: every MTP test project, and the F# projects they reach`` () =
     | Ok s ->
         Assert.Equal<string list>([ "Props"; "Unit" ], names s.Tests)
         Assert.Equal<string list>([ "Core" ], names s.Mutate) // not the C# helper, not the untested sample
+        let note = Assert.Single s.Notes // the VSTest project's tests don't run
+        Assert.StartsWith("Note: tests/Legacy/Legacy.fsproj is marked as a test project but isn't on", note)
     | Error e -> failwith $"%A{e}"
 
 [<Fact>]
@@ -108,9 +115,102 @@ let ``a test project reached from another is run, not mutated`` () =
     | Error e -> failwith $"%A{e}"
 
 [<Fact>]
+let ``a project marked as a test project is mutated only when named, and that's said`` () =
+    let main =
+        project "tests/Main/Main.fsproj" true true [ "tests/Legacy/Legacy.fsproj" ]
+
+    let notMutated =
+        "Note: tests/Legacy/Legacy.fsproj isn't mutated, as it's marked as a test project (IsTestProject): \"mutate\" can name it."
+
+    // Said whether the test projects are chosen or found; when found, its own tests get a note too.
+    for tests, notes in [ [ "tests/Main/*.fsproj" ], 1; [], 2 ] do
+        match select false (settings [] tests) [ core; legacy; main ] with
+        | Ok s ->
+            Assert.Equal<string list>([ "Main" ], names s.Tests)
+            Assert.Equal<string list>([ "Core" ], names s.Mutate)
+            Assert.Equal(notes, s.Notes.Length)
+            Assert.Contains(notMutated, s.Notes)
+        | Error e -> failwith $"%A{e}"
+
+    // With nothing else to mutate, it's part of why the run stops.
+    let alone = { legacy with References = [] }
+
+    match select false (settings [] [ "tests/Main/*.fsproj" ]) [ alone; main ] with
+    | Error [ problem; note ] ->
+        Assert.StartsWith("no F# projects to mutate", problem)
+        Assert.Equal(notMutated, note)
+    | other -> failwith $"%A{other}"
+
+    match select false (settings [ "tests/Legacy/*.fsproj" ] []) solution with
+    | Ok s -> Assert.Equal<string list>([ "Legacy" ], names s.Mutate)
+    | Error e -> failwith $"%A{e}"
+
+    // Naming source files alone keeps it: they may be its files.
+    match select false (settings [ "tests/Legacy/**" ] [ "tests/Main/*.fsproj" ]) [ core; legacy; main ] with
+    | Ok s ->
+        Assert.Equal<string list>([ "Core"; "Legacy" ], names s.Mutate)
+        Assert.Empty s.Notes
+    | Error e -> failwith $"%A{e}"
+
+/// A test project for net9.0 and net10.0, on Microsoft.Testing.Platform for those given.
+let private several name testFrameworks =
+    { project $"tests/{name}/{name}.fsproj" true true [ "src/Core/Core.fsproj" ] with
+        TargetFramework = ""
+        TargetFrameworks = [ "net9.0"; "net10.0" ]
+        TestFrameworks = testFrameworks
+    }
+
+[<Fact>]
+let ``--target-framework leaves out a test project that is no test application for it`` () =
+    let both = several "Both" [ "net9.0"; "net10.0" ]
+    let one = several "One" [ "net10.0" ]
+
+    let wanting framework tests =
+        { settings [] tests with
+            TargetFramework = framework
+        }
+
+    let problem =
+        "tests/One/One.fsproj isn't a Microsoft.Testing.Platform test application for NET9.0 (it is for net10.0)"
+
+    // Beside another that is, with a note; alone or named, it's a problem.
+    match select false (wanting (Some "NET9.0") []) [ core; both; one ] with
+    | Ok s ->
+        Assert.Equal<string list>([ "Both" ], names s.Tests)
+        Assert.Equal<string list>([ $"Note: {problem}, so its tests don't run." ], s.Notes)
+    | Error e -> failwith $"%A{e}"
+
+    Assert.Equal(Error [ problem ], select false (wanting (Some "NET9.0") []) [ core; one ])
+
+    Assert.Equal(
+        Error [ $"tests: {problem}" ],
+        select false (wanting (Some "NET9.0") [ "tests/**/*.fsproj" ]) [ core; both; one ]
+    )
+
+    // The framework it is one for, and one it doesn't list at all (which stops the run later, as for any project).
+    for framework in [ "net10.0"; "net8.0" ] do
+        match select false (wanting (Some framework) []) [ core; both; one ] with
+        | Ok s ->
+            Assert.Equal<string list>([ "Both"; "One" ], names s.Tests)
+            Assert.Empty s.Notes
+        | Error e -> failwith $"%A{e}"
+
+    // Without the option it runs where it can, and says where it doesn't.
+    match select false (wanting None []) [ core; both; one ] with
+    | Ok s ->
+        Assert.Equal<string list>([ "Both"; "One" ], names s.Tests)
+
+        Assert.Contains(
+            "One.fsproj isn't a Microsoft.Testing.Platform test application for net9.0,",
+            Assert.Single s.Notes
+        )
+    | Error e -> failwith $"%A{e}"
+
+[<Fact>]
 let ``patterns choose projects instead`` () =
     match select false (settings [ "samples/**/*.fsproj" ] [ "tests/Unit/*.fsproj" ]) solution with
     | Ok s ->
+        Assert.Empty s.Notes // the tests were chosen: nothing to say of the others
         Assert.Equal<string list>([ "Unit" ], names s.Tests)
         Assert.Equal<string list>([ "App" ], names s.Mutate)
     | Error e -> failwith $"%A{e}"
@@ -138,7 +238,9 @@ let ``patterns that match nothing, or the wrong kind of project, are reported to
 [<Fact>]
 let ``no test projects, or nothing to mutate, is explained`` () =
     match select false (settings [] []) [ core; legacy ] with
-    | Error [ problem ] -> Assert.StartsWith("no test projects found", problem)
+    | Error [ problem ] ->
+        Assert.StartsWith("no test projects found", problem)
+        Assert.EndsWith("these aren't on it: tests/Legacy/Legacy.fsproj", problem)
     | other -> failwith $"%A{other}"
 
     match
