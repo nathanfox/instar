@@ -8,7 +8,7 @@
 //                                        [--fresh-tests auto|selected|all|both] [--stalls stop|ignore|check]
 //                                        [--change repo|<file>:<line>]
 //                                        [--parallel <n>] [--estimate first|only] [--budget <time>]
-//                                        [--new-mutators <name,...>]
+//                                        [--new-mutators <name,...>] [--doctor only]
 //   dotnet fsi acceptance/run.fsx <name> --report <mutation-report.json> [--change repo|<file>:<line>]
 //                                        [--new-mutators <name,...>]
 //   dotnet fsi acceptance/run.fsx <name> --report <mutation-report.json> --record <folder>
@@ -51,6 +51,10 @@
 // `--estimate first` runs `instar estimate` before the run, in the same clone, and records how far off it was (M2 exit
 // criterion 4); `only` ends there, and works without expected verdicts.
 //
+// `--doctor only` runs `instar doctor` instead of a run, with the same projects and options, after a restore of the test
+// projects and no build (M5 exit criterion 3): it must find neither a problem nor a warning, exit 0, and change no file.
+// It works without expected verdicts.
+//
 // `--budget` checks a run with a time budget (M2 exit criterion 5), such as 10m: it must end within the budget plus 30 s,
 // mark its report partial if it left mutants, and call none of those a survivor. It isn't compared, and works without
 // expected verdicts.
@@ -91,6 +95,7 @@ let usage () =
     eprintfn "                                       [--sample-per-class <n> [--seed <seed>] [--sample-class <c,...>]]"
     eprintfn "                                       [--fresh-tests auto|selected|all|both] [--stalls stop|ignore|check] [--change repo|<file>:<line>]"
     eprintfn "                                       [--parallel <n>] [--estimate first|only] [--budget <time>] [--new-mutators <name,...>]"
+    eprintfn "                                       [--doctor only]"
     eprintfn "       dotnet fsi acceptance/run.fsx <name> --report <mutation-report.json> [--change repo|<file>:<line>] [--new-mutators <name,...>]"
     eprintfn "       dotnet fsi acceptance/run.fsx <name> --report <mutation-report.json> --record <folder>"
     eprintfn "       dotnet fsi acceptance/run.fsx <name> --report <mutation-report.json> --new-mutators <name,...> --record <folder>"
@@ -130,6 +135,7 @@ for key in options.Keys do
                     "--parallel"
                     "--estimate"
                     "--budget"
+                    "--doctor"
                     "--record"
                     "--new-mutators"
                 ]
@@ -224,6 +230,17 @@ match estimate with
 | Some("first" | "only") when perClass.IsNone && change.IsNone && freshTests.IsNone && stalls.IsNone -> ()
 | Some _ -> usage ()
 
+/// `--doctor only`: no run, so nothing that shapes one.
+let doctorOnly =
+    match options.TryFind "--doctor" with
+    | None -> false
+    | Some "only" when
+        options.Keys
+        |> Seq.forall (fun key -> List.contains key [ "--doctor"; "--instar"; "--from"; "--work"; "--sdk" ])
+        ->
+        true
+    | Some _ -> usage ()
+
 /// The budget, as Instar takes it, and in seconds.
 let budget =
     options.TryFind "--budget"
@@ -255,6 +272,7 @@ let firstReference =
     && change.IsNone
     && budget.IsNone
     && estimate <> Some "only"
+    && not doctorOnly
 
 if firstReference && (freshTests.IsSome || stalls.IsSome) then
     fail $"{name} has no expected verdicts yet, and its first reference is a run with Instar's own choices: no --fresh-tests or --stalls"
@@ -528,6 +546,48 @@ let reportPath, workFolder, minutes, sdk =
                     "--target-framework"
                     text f
             ]
+
+        if doctorOnly then
+            // As a run restores them, so that the packages are those of its build configuration.
+            for t in strings repo["build"] do
+                mustRun clone "dotnet" [ "restore"; t; "-p:Configuration=Debug" ]
+
+            /// Every file but git's own, with its content's hash.
+            let files () =
+                Directory.GetFiles(clone, "*", SearchOption.AllDirectories)
+                |> Array.filter (fun f -> not (f.StartsWith(Path.Combine(clone, ".git") + string Path.DirectorySeparatorChar)))
+                |> Array.sort
+                |> Array.map (fun f -> f, Convert.ToHexString(Security.Cryptography.SHA256.HashData(File.ReadAllBytes f)))
+
+            let before = files ()
+
+            // What `doctor` takes of the options above.
+            let rec only =
+                function
+                | "--output" :: _ :: rest -> only rest
+                | a :: rest when a = "run" || a = "--full" -> only rest
+                | a :: rest -> a :: only rest
+                | [] -> []
+
+            let arguments = "doctor" :: only arguments
+            printfn "== instar %s" (String.concat " " arguments)
+            let log = Path.Combine(root, "doctor.txt")
+            let code = run clone instar arguments (Some log)
+
+            let found =
+                File.ReadAllLines log
+                |> Array.filter (fun line -> line.StartsWith "problem " || line.StartsWith "warning ")
+
+            if code <> 0 || found.Length > 0 then
+                eprintfn "FAIL: %s: instar doctor exited with %d, with %d problems or warnings; see %s" name code found.Length log
+                exit 1
+
+            if files () <> before then
+                eprintfn "FAIL: %s: instar doctor changed files in %s" name clone
+                exit 1
+
+            printfn "PASS: %s: instar doctor found nothing wrong, and changed no file (SDK %s)" name sdk
+            exit 0
 
         // What `estimate` takes of the options above.
         let estimated =

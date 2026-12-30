@@ -103,7 +103,9 @@ let internal onlyReads (arguments: string list) =
     match arguments with
     | [ "--version" ]
     | [ "--list-sdks" ]
-    | [ "sln"; _; "list" ] -> true
+    | [ "sln"; _; "list" ]
+    | [ "tool"; "list" ]
+    | [ "tool"; "list"; "--global" ] -> true
     // Without a target, MSBuild answers `-getProperty` and `-getItem` from the evaluation alone. A Directory.Build.rsp can
     // hold one, or `-restore`.
     | "msbuild" :: _ :: options ->
@@ -241,3 +243,31 @@ let installedSdks (workingDirectory: string) =
         match line.Trim().Split(' ') |> List.ofArray with
         | version :: _ when version <> "" && Char.IsDigit version[0] -> Some version
         | _ -> None)
+
+/// The .NET tools that commands in `workingDirectory` can use, each with its version: those of the nearest tool manifests,
+/// restored or not, or with `isGlobal` the user's own. An error carries what `dotnet` said, as of a manifest it can't read.
+let tools (workingDirectory: string) (isGlobal: bool) : Result<(string * string) list, string> =
+    let asked =
+        run
+            workingDirectory
+            versionTimeout
+            [
+                "tool"
+                "list"
+                if isGlobal then
+                    "--global"
+            ]
+
+    if not (succeeded asked) then
+        Error(String.concat Environment.NewLine asked.Output)
+    elif not asked.OutputEnded then
+        Error(cutShort asked)
+    else
+        // A header and a rule of dashes, then `paket   12.0.1   paket   /r/dotnet-tools.json`.
+        asked.StandardOutput
+        |> List.skipWhile (fun line -> not (line.StartsWith("---", StringComparison.Ordinal)))
+        |> List.choose (fun line ->
+            match line.Split(' ', StringSplitOptions.RemoveEmptyEntries) |> List.ofArray with
+            | name :: version :: _ -> Some(name, version)
+            | _ -> None)
+        |> Ok

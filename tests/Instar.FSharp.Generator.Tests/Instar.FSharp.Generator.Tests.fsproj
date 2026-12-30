@@ -8,6 +8,7 @@
     <Compile Include="MutatorsTests.fs" />
     <Compile Include="SitesTests.fs" />
     <Compile Include="ProjectsTests.fs" />
+    <Compile Include="EntryPointsTests.fs" />
     <Compile Include="RenderTests.fs" />
     <Compile Include="GenerationTests.fs" />
     <Compile Include="RollbackTests.fs" />

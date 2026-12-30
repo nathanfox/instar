@@ -2,6 +2,7 @@
 # M1's benchmark with the installed tool (exit criteria 1, 2 and 5). Packs and installs Instar
 # (scripts/test-install.sh), then for each suite, bench/EdgeCases and bench/EdgeCasesPaket:
 #   - copies it into a git repository and builds it as a developer would (bin/ and obj/ in the tree);
+#   - runs `instar doctor`, which must find nothing wrong and write nothing (M5 exit criterion 3);
 #   - runs `instar run` and checks the console summary and the reports;
 #   - scores the JSON report with tools/compare/compare.fsx against the suite's verdict markers and checks criterion 1:
 #     at least PoC 2's share of the sites that should get a mutant get one (149 of 162, 91.98%, which the criterion
@@ -109,6 +110,17 @@ bench() {
   snapshot > "$work/$suite.before.txt"
   git status --porcelain > "$work/$suite.status-before.txt"
   grep -q "/bin/" "$work/$suite.before.txt" || fail "$suite: the snapshot has no bin/ files"
+
+  echo "Running instar doctor"
+  local examined=0
+  "$instar" doctor > "$work/$suite.doctor.txt" 2>&1 || examined=$?
+  cat "$work/$suite.doctor.txt"
+  [ -n "$out" ] && cp "$work/$suite.doctor.txt" "$out/$suite.doctor.txt"
+  [ "$examined" = 0 ] || fail "$suite: instar doctor exited with $examined"
+  grep -q '^Nothing found that would stop `instar run`\.' "$work/$suite.doctor.txt" ||
+    fail "$suite: instar doctor found something wrong"
+  [ ! -e .instar ] || fail "$suite: instar doctor wrote .instar"
+  snapshot | diff "$work/$suite.before.txt" - || fail "$suite: instar doctor changed files"
 
   echo "Running instar run"
   local code=0 started=$SECONDS
