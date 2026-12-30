@@ -91,12 +91,55 @@ let stoppable (stop: Threading.CancellationToken) (work: unit -> 'a) : 'a =
     finally
         stopping.Value <- before
 
+/// Whether a command only reads: it changes no file of the user's, and restores, builds and runs nothing.
+let internal onlyReads (arguments: string list) =
+    let asksOnly =
+        List.forall (fun (a: string) ->
+            a = "-nologo"
+            || a = "-noAutoResponse"
+            || [ "-p:"; "-getProperty:"; "-getItem:" ]
+               |> List.exists (fun prefix -> a.StartsWith(prefix, StringComparison.Ordinal)))
+
+    match arguments with
+    | [ "--version" ]
+    | [ "--list-sdks" ]
+    | [ "sln"; _; "list" ] -> true
+    // Without a target, MSBuild answers `-getProperty` and `-getItem` from the evaluation alone. A Directory.Build.rsp can
+    // hold one, or `-restore`.
+    | "msbuild" :: _ :: options ->
+        asksOnly options
+        && options |> List.contains "-noAutoResponse"
+        && options |> List.exists _.StartsWith("-get", StringComparison.Ordinal)
+    | _ -> false
+
+/// Whether only commands that read may run (`reading`): ambient, as `stopping` is.
+let private readOnly = Threading.AsyncLocal<bool>()
+
+/// Whether this is within `reading`.
+let isReading () = readOnly.Value
+
+/// Runs `work`, in which any command but one that only reads (`onlyReads`) throws InvalidOperationException instead of
+/// starting: what makes sure that `instar doctor` builds nothing.
+let reading (work: unit -> 'a) : 'a =
+    let before = readOnly.Value
+    readOnly.Value <- true
+
+    try
+        work ()
+    finally
+        readOnly.Value <- before
+
 /// Runs `dotnet` (the first on PATH, as for the user's own builds and for project loading) with the arguments in
 /// `workingDirectory`, and waits for it, at most `timeout`: then the process tree it started is killed. The terminal
 /// logger is off so that MSBuild's errors come one per line, and messages are in English, since rollback reads them.
 let run (workingDirectory: string) (timeout: TimeSpan) (arguments: string list) =
     let stop = stopping.Value
     stop.ThrowIfCancellationRequested()
+
+    if readOnly.Value && not (onlyReads arguments) then
+        let command = String.concat " " ("dotnet" :: arguments)
+        invalidOp $"`{command}` isn't a command that only reads"
+
     let info = ProcessStartInfo("dotnet", arguments)
     info.WorkingDirectory <- workingDirectory
     info.RedirectStandardOutput <- true
@@ -189,3 +232,12 @@ let sdkVersion (workingDirectory: string) =
     // (Windows CI, 2026-12-26).
     | _ when not asked.OutputEnded -> Error(cutShort asked)
     | _ -> Error $"finding the .NET SDK failed:\n{String.concat Environment.NewLine asked.Output}"
+
+/// The versions of the SDKs installed beside the `dotnet` on PATH, in its order.
+let installedSdks (workingDirectory: string) =
+    (run workingDirectory versionTimeout [ "--list-sdks" ]).StandardOutput
+    // Each line is `10.0.400 [/usr/share/dotnet/sdk]`.
+    |> List.choose (fun line ->
+        match line.Trim().Split(' ') |> List.ofArray with
+        | version :: _ when version <> "" && Char.IsDigit version[0] -> Some version
+        | _ -> None)

@@ -2,8 +2,10 @@
 module Instar.Build.Msbuild
 
 open System
+open System.IO
 open System.Text
 open System.Text.Json
+open System.Text.RegularExpressions
 
 /// A property value as MSBuild's command line needs it: `;` and `,` would split it into several values, and `%XX`
 /// would be unescaped, so those characters are escaped themselves. So is `'`: MSBuild keeps an escaped value escaped
@@ -27,25 +29,126 @@ let escapeValue (value: string) =
 let propertyArguments (properties: (string * string) list) =
     properties |> List.map (fun (k, v) -> $"-p:{k}={escapeValue v}")
 
+/// A part of a response file: a switch, or another response file, whose own parts follow it.
+type private ResponsePart =
+    | Switch of string
+    | Another of file: string
+
+/// The properties that the project's `Directory.Build.rsp` sets, as `-p:` arguments. MSBuild adds the nearest one's
+/// switches to its command line by itself, a target or `-restore` too, and then a query isn't only that. An error for
+/// what stops MSBuild whatever it's asked: a file that can't be read, or one named there that doesn't exist, or twice.
+let internal responseFileProperties (workingDirectory: string) (project: string) : Result<string list, string> =
+    let rec nearest (folder: string) =
+        let file = Path.Combine(folder, "Directory.Build.rsp")
+
+        if File.Exists file then
+            Some file
+        else
+            match Path.GetDirectoryName folder with
+            | null -> None
+            | parent -> nearest parent
+
+    let rec parts (parents: string list) (file: string) : ResponsePart list =
+        let ofThisFile = Path.GetDirectoryName file + string Path.DirectorySeparatorChar
+
+        File.ReadAllLines file
+        |> List.ofArray
+        |> List.map _.Trim()
+        |> List.filter (fun line -> not (line.StartsWith '#'))
+        |> List.map (fun line ->
+            Environment.ExpandEnvironmentVariables(line.Replace("%MSBuildThisFileDirectory%", ofThisFile)))
+        // Switches are separated by spaces, but for those within quotes.
+        |> List.collect (fun line ->
+            Regex.Matches(line, "(?:\\\\\"|\"(?:\\\\\"|[^\"])*\"|[^\\s\"])+")
+            |> Seq.map _.Value
+            |> List.ofSeq)
+        // Quotes around a whole switch only hold it together. Those within one stay, as they keep a value's `;` from
+        // starting another property.
+        |> List.map (fun switch -> Regex.Replace(switch, "^\"([^\"]*)\"$", "$1"))
+        // It can name others, whose switches come in its place.
+        |> List.collect (fun switch ->
+            if switch.StartsWith '@' then
+                let other =
+                    Path.GetFullPath(switch.Substring(1).Replace("\"", ""), workingDirectory)
+
+                let read = file :: parents
+
+                Another other
+                :: (if File.Exists other && not (List.contains other read) then
+                        parts read other
+                    else
+                        [])
+            else
+                [ Switch switch ])
+
+    let read (file: string) =
+        try
+            Ok(Another file :: parts [] file)
+        with
+        | :? IOException
+        | :? UnauthorizedAccessException as e ->
+            Error $"{file} : error MSB1023: Cannot read the response file. {e.Message}"
+
+    match nearest (Path.GetDirectoryName(Path.GetFullPath project)) with
+    | None -> Ok []
+    | Some file ->
+        read file
+        |> Result.bind (fun all ->
+            let files =
+                all
+                |> List.choose (function
+                    | Another file -> Some file
+                    | Switch _ -> None)
+
+            match
+                files |> List.tryFind (File.Exists >> not),
+                files |> List.countBy id |> List.tryFind (fun (_, n) -> n > 1)
+            with
+            | Some missing, _ -> Error $"{file} : error MSB1022: Response file does not exist: {missing}"
+            | _, Some(twice, _) -> Error $"{file} : error MSB1013: The response file was specified twice: {twice}"
+            | None, None ->
+                all
+                |> List.choose (function
+                    | Switch switch ->
+                        let m =
+                            Regex.Match(switch, "^(?:--?|/)(?:p|property):(.*)$", RegexOptions.IgnoreCase)
+
+                        if m.Success then Some m.Groups[1].Value else None
+                    | Another _ -> None)
+                // In `-p:"A=1;B=2"`, `1;B=2` is A's value in a file, but not in an argument.
+                |> List.map (fun value -> "-p:" + Regex.Replace(value, "^\"([^\"=]*=)", "$1\""))
+                |> Ok)
+
 /// How long a property query may take.
 let private queryTimeout = TimeSpan.FromMinutes 5.0
 
-/// What an evaluation query returns: properties by name, and each item type's items by their full paths.
+/// What an evaluation query returns: properties by name, and each item type's items, by their metadata (`Identity` and
+/// `FullPath` among them).
 type Evaluation =
     {
         Properties: Map<string, string>
-        Items: Map<string, string list>
+        Items: Map<string, Map<string, string> list>
     }
 
-/// Evaluates `project` with the global properties and returns the named properties and items. An error carries
-/// MSBuild's output when the project can't be evaluated.
-let query
+/// An item's metadata, if it isn't blank. MSBuild gives its name as the project writes it, in any case.
+let metadata (name: string) (item: Map<string, string>) =
+    item
+    |> Map.tryPick (fun key value ->
+        if String.Equals(key, name, StringComparison.OrdinalIgnoreCase) then
+            Some value
+        else
+            None)
+    |> Option.filter (String.IsNullOrWhiteSpace >> not)
+
+/// As `query`, with these arguments as well.
+let private ask
     (workingDirectory: string)
     (globalProperties: (string * string) list)
     (project: string)
     (properties: string list)
     (items: string list)
-    =
+    (arguments: string list)
+    : Result<Evaluation, string> =
     // Asking for two or more values makes MSBuild answer in JSON, {"Properties": {"A": "...", ...}, "Items": {...}},
     // which can't be confused with any other line it prints.
     let asked = properties @ [ "MSBuildProjectFullPath" ] |> List.distinct
@@ -58,6 +161,7 @@ let query
                 "msbuild"
                 project
                 "-nologo"
+                yield! arguments
                 yield! propertyArguments globalProperties
                 for n in asked do
                     $"-getProperty:{n}"
@@ -86,7 +190,13 @@ let query
                     match root.TryGetProperty "Items" with
                     | true, all ->
                         match all.TryGetProperty name with
-                        | true, list -> [ for i in list.EnumerateArray() -> i.GetProperty("FullPath").GetString() ]
+                        | true, list ->
+                            [
+                                for item in list.EnumerateArray() ->
+                                    item.EnumerateObject()
+                                    |> Seq.map (fun p -> p.Name, p.Value.GetString())
+                                    |> Map.ofSeq
+                            ]
                         | _ -> []
                     | _ -> []
 
@@ -102,6 +212,25 @@ let query
             | :? JsonException
             | :? InvalidOperationException
             | :? Collections.Generic.KeyNotFoundException -> failure ()
+
+/// Evaluates `project` with the global properties and returns the named properties and items. An error carries
+/// MSBuild's output when the project can't be evaluated.
+let query
+    (workingDirectory: string)
+    (globalProperties: (string * string) list)
+    (project: string)
+    (properties: string list)
+    (items: string list)
+    =
+    let fromFile =
+        if Dotnet.isReading () then
+            responseFileProperties workingDirectory project
+            |> Result.map (fun properties -> "-noAutoResponse" :: properties)
+        else
+            Ok []
+
+    fromFile
+    |> Result.bind (ask workingDirectory globalProperties project properties items)
 
 /// The evaluated values of `names` in `project`, with the global properties. An error carries MSBuild's output when the
 /// project can't be evaluated.

@@ -119,11 +119,23 @@ let parseDiff (diff: string) : Map<string, Set<int>> =
 
     files
 
-/// The changed code in the repository holding `folder`, against `since` (else `origin/HEAD`, `main`, `master`).
-let find (folder: string) (since: string option) : Result<Changed, Problem> =
-    let run arguments =
-        let code, output, error = git folder arguments
-        code, output.Trim(), error.Trim()
+/// What changed code is measured from.
+type Base =
+    {
+        /// The repository's top folder.
+        Root: string
+        Ref: string
+        MergeBase: string
+    }
+
+let private trimmed (folder: string) (arguments: string list) =
+    let code, output, error = git folder arguments
+    code, output.Trim(), error.Trim()
+
+/// The base of the changed code in the repository holding `folder`: `since`'s merge base with HEAD (else that of
+/// `origin/HEAD`, `main`, `master`). Writes nothing, not even git's index.
+let findBase (folder: string) (since: string option) : Result<Base, Problem> =
+    let run = trimmed folder
 
     // The top folder as a path relative to `folder`, so the root keeps the caller's spelling: --show-toplevel resolves
     // links (macOS's /var is /private/var), and changed files must compare equal to the paths Instar analyzed.
@@ -149,61 +161,74 @@ let find (folder: string) (since: string option) : Result<Changed, Problem> =
             match run [ "merge-base"; "HEAD"; baseRef ] with
             | code, _, _ when code <> 0 -> Error(NoMergeBase baseRef)
             | _, mergeBase, _ ->
-                let diffArgs =
+                Ok
+                    {
+                        Root = root
+                        Ref = baseRef
+                        MergeBase = mergeBase
+                    }
+
+/// The changed code in the repository holding `folder`, since its base (`findBase`).
+let find (folder: string) (since: string option) : Result<Changed, Problem> =
+    let run = trimmed folder
+
+    findBase folder since
+    |> Result.bind (fun from ->
+        let diffArgs =
+            [
+                "-c"
+                "core.quotePath=false"
+                "diff"
+                "--unified=0"
+                "--no-color"
+                "--no-ext-diff"
+                "--find-renames"
+                // Fixed whatever the user's config says (diff.mnemonicPrefix, diff.noprefix, diff.relative):
+                // paths from the top folder, after a/ and b/.
+                "--src-prefix=a/"
+                "--dst-prefix=b/"
+                "--no-relative"
+                from.MergeBase
+                "--"
+            ]
+
+        match run diffArgs with
+        | code, _, error when code <> 0 -> Error(GitFailed("git diff", error))
+        | _, diff, _ ->
+            match
+                run
                     [
                         "-c"
                         "core.quotePath=false"
-                        "diff"
-                        "--unified=0"
-                        "--no-color"
-                        "--no-ext-diff"
-                        "--find-renames"
-                        // Fixed whatever the user's config says (diff.mnemonicPrefix, diff.noprefix, diff.relative):
-                        // paths from the top folder, after a/ and b/.
-                        "--src-prefix=a/"
-                        "--dst-prefix=b/"
-                        "--no-relative"
-                        mergeBase
+                        "ls-files"
+                        "--others"
+                        "--exclude-standard"
+                        "--full-name"
+                        // The whole repository, not only the folder Instar runs in: its projects can reach
+                        // sources outside it.
                         "--"
+                        ":/"
                     ]
+            with
+            | code, _, error when code <> 0 -> Error(GitFailed("git ls-files", error))
+            | _, untracked, _ ->
+                let full (relative: string) =
+                    Path.GetFullPath(Path.Combine(from.Root, relative.Replace('/', Path.DirectorySeparatorChar)))
 
-                match run diffArgs with
-                | code, _, error when code <> 0 -> Error(GitFailed("git diff", error))
-                | _, diff, _ ->
-                    match
-                        run
-                            [
-                                "-c"
-                                "core.quotePath=false"
-                                "ls-files"
-                                "--others"
-                                "--exclude-standard"
-                                "--full-name"
-                                // The whole repository, not only the folder Instar runs in: its projects can reach
-                                // sources outside it.
-                                "--"
-                                ":/"
-                            ]
-                    with
-                    | code, _, error when code <> 0 -> Error(GitFailed("git ls-files", error))
-                    | _, untracked, _ ->
-                        let full (relative: string) =
-                            Path.GetFullPath(Path.Combine(root, relative.Replace('/', Path.DirectorySeparatorChar)))
+                let changedLines =
+                    parseDiff diff |> Map.toSeq |> Seq.map (fun (p, lines) -> full p, Lines lines)
 
-                        let changedLines =
-                            parseDiff diff |> Map.toSeq |> Seq.map (fun (p, lines) -> full p, Lines lines)
+                let newFiles =
+                    untracked.Split('\n', StringSplitOptions.RemoveEmptyEntries)
+                    |> Seq.map (fun p -> full (p.TrimEnd '\r'), WholeFile)
 
-                        let newFiles =
-                            untracked.Split('\n', StringSplitOptions.RemoveEmptyEntries)
-                            |> Seq.map (fun p -> full (p.TrimEnd '\r'), WholeFile)
-
-                        Ok
-                            {
-                                BaseRef = baseRef
-                                MergeBase = mergeBase
-                                Root = root
-                                Files = Seq.append changedLines newFiles |> Map.ofSeq
-                            }
+                Ok
+                    {
+                        BaseRef = from.Ref
+                        MergeBase = from.MergeBase
+                        Root = from.Root
+                        Files = Seq.append changedLines newFiles |> Map.ofSeq
+                    })
 
 /// A lookup of the changed lines: whether lines `first` to `last` of a file changed. Paths are compared ignoring case
 /// when the file system does; built once, as each site asks.

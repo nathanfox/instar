@@ -35,10 +35,68 @@ type Selection =
         Notes: string list
     }
 
+/// A project's path as messages show it: relative to where instar runs.
+let shown (settings: Settings) (project: string) =
+    Path.GetRelativePath(settings.WorkingDirectory, project).Replace('\\', '/')
+
+/// What `select` says of test projects that aren't on Microsoft.Testing.Platform. `instar doctor` says how to move them
+/// there instead, so it leaves these out (`isOffPlatform`).
+module private OffPlatform =
+    [<Literal>]
+    let NotRun = "is marked as a test project but isn't on Microsoft.Testing.Platform"
+
+    [<Literal>]
+    let NotApplication = "isn't a Microsoft.Testing.Platform test application"
+
+    [<Literal>]
+    let NoneFound = "no test projects found"
+
+/// Whether a note or problem of `select`'s is about the test projects, by their shown paths, not being on
+/// Microsoft.Testing.Platform, or about there being none that is.
+let isOffPlatform (projects: string list) (message: string) =
+    message.StartsWith(OffPlatform.NoneFound, System.StringComparison.Ordinal)
+    || projects
+       |> List.exists (fun p ->
+           message.StartsWith($"Note: {p} {OffPlatform.NotRun}", System.StringComparison.Ordinal)
+           || message = $"tests: {p} {OffPlatform.NotApplication}")
+
+/// What `select` says of a pattern in `tests` or `mutate` (the setting) that matches no project.
+let unmatched (setting: string) (pattern: PathPattern) =
+    $"{setting}: \"{pattern.Pattern}\" matches no project in the solution"
+
+/// The projects matching any of the patterns, each relative to its own base, and a problem for each pattern that matches
+/// nothing: it's almost always a typo.
+let private matching (ignoreCase: bool) (setting: string) (patterns: PathPattern list) (projects: ProjectFacts list) =
+    let found =
+        patterns
+        |> List.map (fun pattern ->
+            let regex = Glob.toRegex ignoreCase pattern.Pattern
+
+            pattern,
+            projects
+            |> List.filter (fun p -> regex.IsMatch(Path.GetRelativePath(pattern.Base, p.Path).Replace('\\', '/'))))
+
+    found |> List.collect snd |> List.distinctBy _.Path,
+    found
+    |> List.filter (snd >> List.isEmpty)
+    |> List.map (fst >> unmatched setting)
+
+let private notFSharp (settings: Settings) (p: ProjectFacts) =
+    $"mutate: {shown settings p.Path} isn't an F# project (for C#, use Stryker.NET)"
+
+/// Those of `select`'s problems that don't depend on which projects are test projects, which only their restored
+/// packages say.
+let mistakes (ignoreCase: bool) (settings: Settings) (projects: ProjectFacts list) : string list =
+    let _, tests = matching ignoreCase "tests" settings.Tests projects
+    let chosen, mutate = matching ignoreCase "mutate" settings.Mutate projects
+
+    tests
+    @ mutate
+    @ (chosen |> List.filter (fun p -> not p.IsFSharp) |> List.map (notFSharp settings))
+
 /// Selects the projects for a run. `ignoreCase` is for file systems that ignore case, as Windows does.
 let select (ignoreCase: bool) (settings: Settings) (projects: ProjectFacts list) : Result<Selection, string list> =
-    let shown (p: ProjectFacts) =
-        Path.GetRelativePath(settings.WorkingDirectory, p.Path).Replace('\\', '/')
+    let shown (p: ProjectFacts) = shown settings p.Path
 
     let comparison =
         if ignoreCase then
@@ -48,24 +106,10 @@ let select (ignoreCase: bool) (settings: Settings) (projects: ProjectFacts list)
 
     let problems = ResizeArray<string>()
 
-    // Projects matching any of the patterns, each relative to its own base. A pattern that matches nothing is
-    // reported: it's almost always a typo.
     let matching (setting: string) (patterns: PathPattern list) =
-        [
-            for pattern in patterns do
-                let regex = Glob.toRegex ignoreCase pattern.Pattern
-
-                let found =
-                    projects
-                    |> List.filter (fun p ->
-                        regex.IsMatch(Path.GetRelativePath(pattern.Base, p.Path).Replace('\\', '/')))
-
-                if List.isEmpty found then
-                    problems.Add $"{setting}: \"{pattern.Pattern}\" matches no project in the solution"
-
-                yield! found
-        ]
-        |> List.distinctBy (fun p -> p.Path)
+        let found, mistaken = matching ignoreCase setting patterns projects
+        problems.AddRange mistaken
+        found
 
     let lists (framework: string) (frameworks: string list) =
         frameworks
@@ -96,7 +140,7 @@ let select (ignoreCase: bool) (settings: Settings) (projects: ProjectFacts list)
 
             for p in legacy do
                 notes.Add
-                    $"Note: {shown p} is marked as a test project but isn't on Microsoft.Testing.Platform, so any tests in it don't run: code only they reach counts as not covered."
+                    $"Note: {shown p} {OffPlatform.NotRun}, so any tests in it don't run: code only they reach counts as not covered."
 
             for p in left do
                 let problem = notFor settings.TargetFramework.Value p
@@ -113,7 +157,7 @@ let select (ignoreCase: bool) (settings: Settings) (projects: ProjectFacts list)
 
             for p in chosen do
                 if not p.IsTestApplication then
-                    problems.Add $"tests: {shown p} isn't a Microsoft.Testing.Platform test application"
+                    problems.Add $"tests: {shown p} {OffPlatform.NotApplication}"
                 else
                     unsuited p |> Option.iter (fun f -> problems.Add $"tests: {notFor f p}")
 
@@ -171,7 +215,7 @@ let select (ignoreCase: bool) (settings: Settings) (projects: ProjectFacts list)
                 if p.IsTestApplication then
                     problems.Add $"mutate: {shown p} is a test project"
                 elif not p.IsFSharp then
-                    problems.Add $"mutate: {shown p} isn't an F# project (for C#, use Stryker.NET)"
+                    problems.Add(notFSharp settings p)
 
             chosen |> List.filter (fun p -> p.IsFSharp && not p.IsTestApplication)
 
@@ -184,7 +228,7 @@ let select (ignoreCase: bool) (settings: Settings) (projects: ProjectFacts list)
                     let names = legacy |> List.map shown |> String.concat ", "
                     $", and these aren't on it: {names}"
 
-            problems.Add $"no test projects found: Instar runs test projects on Microsoft.Testing.Platform{others}"
+            problems.Add $"{OffPlatform.NoneFound}: Instar runs test projects on Microsoft.Testing.Platform{others}"
         elif List.isEmpty mutate then
             problems.Add "no F# projects to mutate: the test projects reach none (set \"mutate\" to choose them)"
             problems.AddRange notes

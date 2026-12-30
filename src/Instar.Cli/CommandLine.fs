@@ -108,6 +108,28 @@ type EstimateArguments =
             | Output path -> asRun (RunArguments.Output path)
             | Verbose -> asRun RunArguments.Verbose
 
+/// `instar doctor`'s options: those of `run` that choose the projects and how they're built.
+[<RequireQualifiedAccess; HelpFlags("--help", "-h")>]
+type DoctorArguments =
+    | [<Unique>] Config of path: string
+    | [<AltCommandLine("-p")>] Project of pattern: string
+    | Mutate of pattern: string
+    | Tests of pattern: string
+    | [<Unique>] Target_Framework of tfm: string
+    | [<Unique; AltCommandLine("-c")>] Configuration of name: string
+
+    interface IArgParserTemplate with
+        member this.Usage =
+            let asRun (argument: RunArguments) = (argument :> IArgParserTemplate).Usage
+
+            match this with
+            | Config path -> asRun (RunArguments.Config path)
+            | Project pattern -> asRun (RunArguments.Project pattern)
+            | Mutate pattern -> asRun (RunArguments.Mutate pattern)
+            | Tests pattern -> asRun (RunArguments.Tests pattern)
+            | Target_Framework tfm -> asRun (RunArguments.Target_Framework tfm)
+            | Configuration name -> asRun (RunArguments.Configuration name)
+
 /// `instar rank`'s options (M4 decisions D1 and D2).
 [<RequireQualifiedAccess; HelpFlags("--help", "-h")>]
 type RankArguments =
@@ -140,13 +162,13 @@ type RankArguments =
             | Max_Cost_Usd _ ->
                 "the most this ranking may cost, in US dollars at the provider's reported rates; the rest are listed as not ranked. Overrides \"ai.maxCostUsd\" (default: 5)."
 
-/// What Argu parses. Each command is a subcommand; M1+ give them options of their own.
+/// What Argu parses. Each command is a subcommand, with options of its own.
 [<RequireQualifiedAccess; HelpFlags("--help", "-h")>]
 type Arguments =
     | [<SubCommand; CliPrefix(CliPrefix.None)>] Run of ParseResults<RunArguments>
     | [<SubCommand; CliPrefix(CliPrefix.None)>] Estimate of ParseResults<EstimateArguments>
     | [<SubCommand; CliPrefix(CliPrefix.None)>] Rank of ParseResults<RankArguments>
-    | [<SubCommand; CliPrefix(CliPrefix.None)>] Doctor
+    | [<SubCommand; CliPrefix(CliPrefix.None)>] Doctor of ParseResults<DoctorArguments>
     | Version
 
     interface IArgParserTemplate with
@@ -155,7 +177,7 @@ type Arguments =
             | Run _ -> "mutation-test the F# projects."
             | Estimate _ -> "estimate how long a run would take: all the code, the changed code and each project."
             | Rank _ -> "rank surviving mutants, Instar's and Stryker.NET's, with AI, as advice (opt-in)."
-            | Doctor -> "check the environment: .NET SDK, test frameworks, Stryker.NET."
+            | Doctor _ -> "say what would stop a run here, and the fix, without building anything or sending any code."
             | Version -> "print the version and exit."
 
 /// `instar rank`, as parsed.
@@ -172,23 +194,7 @@ type Command =
     | Run of CommandLineSettings * Rank.Options option
     | Estimate of CommandLineSettings
     | Rank of RankRequest
-    | Doctor
-
-module Command =
-    let name =
-        function
-        | Run _ -> "run"
-        | Estimate _ -> "estimate"
-        | Rank _ -> "rank"
-        | Doctor -> "doctor"
-
-    /// The milestone in the product plan that delivers the command.
-    let plannedFor =
-        function
-        | Run _ -> "M1"
-        | Estimate _ -> "M2"
-        | Rank _ -> "M4"
-        | Doctor -> "M5"
+    | Doctor of CommandLineSettings
 
 type ParseOutcome =
     | Help of usage: string
@@ -234,6 +240,16 @@ let private estimateSettings (r: ParseResults<EstimateArguments>) : CommandLineS
         Configuration = r.TryGetResult EstimateArguments.Configuration
         Output = r.TryGetResult EstimateArguments.Output
         Verbose = r.Contains EstimateArguments.Verbose
+    }
+
+let private doctorSettings (r: ParseResults<DoctorArguments>) : CommandLineSettings =
+    { noCommandLineSettings with
+        Config = r.TryGetResult DoctorArguments.Config
+        Projects = r.GetResults DoctorArguments.Project
+        Mutate = r.GetResults DoctorArguments.Mutate
+        Tests = r.GetResults DoctorArguments.Tests
+        TargetFramework = r.TryGetResult DoctorArguments.Target_Framework
+        Configuration = r.TryGetResult DoctorArguments.Configuration
     }
 
 let parse (argv: string array) : ParseOutcome =
@@ -315,8 +331,8 @@ let parse (argv: string array) : ParseOutcome =
                             Withdraw = withdraw
                         }
                 )
-        | [ Arguments.Doctor ] -> Execute Doctor
-        // Argu rejects a second subcommand itself ("cannot run multiple subcommands"), so nothing else gets here.
+        | [ Arguments.Doctor r ] -> Execute(Doctor(doctorSettings r))
+        // Argu rejects a second subcommand itself, so nothing else gets here.
         | other -> invalidOp $"Unexpected arguments from Argu: %A{other}"
     with
     | :? ArguParseException as e when e.ErrorCode = ErrorCode.HelpText -> Help e.Message
@@ -329,10 +345,6 @@ let version () =
     match assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>() with
     | null -> string (assembly.GetName().Version)
     | attribute -> attribute.InformationalVersion
-
-let private notImplemented (err: TextWriter) command =
-    err.WriteLine $"instar {Command.name command}: not implemented yet (planned for {Command.plannedFor command})."
-    ExitCode.NotImplemented
 
 /// A folder's path with every symbolic link in it resolved (Paths.physical).
 let physicalPath (folder: string) = Paths.physical folder
@@ -360,9 +372,12 @@ let runWith
     : int =
     let workingDirectory = physicalPath workingDirectory
 
+    let load (cli: CommandLineSettings) =
+        Settings.load workingDirectory Instar.FSharp.Generator.Mutators.names cli
+
     // A bad configuration is a usage error, reported in full before anything runs.
     let withSettings (cli: CommandLineSettings) (go: Settings -> int) =
-        match Settings.load workingDirectory Instar.FSharp.Generator.Mutators.names cli with
+        match load cli with
         | Error problems ->
             for problem in problems do
                 err.WriteLine $"ERROR: {problem}"
@@ -397,7 +412,8 @@ let runWith
                 Rank.withdraw host.Rank settings out err
             else
                 Rank.rank host.Rank settings request.Options request.Reports interrupt out err)
-    | Execute command -> notImplemented err command
+    // Here a bad configuration is one more finding.
+    | Execute(Doctor cli) -> Doctor.run (version ()) workingDirectory (load cli) interrupt out err
 
 /// Runs the command line in `workingDirectory`, writing to `out` and `err`, and returns the exit code. `interrupt`
 /// (Ctrl+C) stops a run early.

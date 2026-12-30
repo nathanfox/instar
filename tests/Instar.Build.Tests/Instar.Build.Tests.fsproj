@@ -8,6 +8,7 @@
     <Compile Include="DotnetTests.fs" />
     <Compile Include="GlueTests.fs" />
     <Compile Include="SolutionTests.fs" />
+    <Compile Include="RestoredTests.fs" />
     <Compile Include="InstrumentedBuildTests.fs" />
     <Compile Include="ChangesTests.fs" />
   </ItemGroup>

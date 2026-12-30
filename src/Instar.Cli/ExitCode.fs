@@ -13,13 +13,9 @@ let BelowThreshold = 1
 [<Literal>]
 let UsageError = 2
 
-/// The command exists but isn't implemented yet.
-[<Literal>]
-let NotImplemented = 3
-
 /// The run can't produce verdicts, or not all of them: discovery found nothing to run, a build failed even after rollback, the tests
 /// fail with no mutant active, or a test framework can't run warm (NUnit 3). With several test projects, the others
-/// still run and a partial report is written.
+/// still run and a partial report is written. From `instar doctor`: it found a problem that would stop a run.
 [<Literal>]
 let CannotRun = 4
 

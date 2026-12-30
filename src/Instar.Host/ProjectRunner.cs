@@ -314,7 +314,7 @@ public static class ProjectRunner
         }
 
         return version is { Major: < 4 }
-            ? $"{Path.GetFileName(testAssembly)} uses NUnit {version.ToString(3)}, which serves only one test run per process under Microsoft.Testing.Platform, so Instar can't reuse a test process. Update NUnit to 4 or later (NUnit3TestAdapter 5 or later runs it)."
+            ? $"{Path.GetFileName(testAssembly)} uses NUnit {version.ToString(3)}, which serves only one test run per process under Microsoft.Testing.Platform, so Instar can't reuse a test process. Update NUnit to 4 or later, and NUnit3TestAdapter to 6 or later."
             : null;
     }
 

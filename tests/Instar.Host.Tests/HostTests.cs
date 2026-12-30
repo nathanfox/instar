@@ -452,7 +452,7 @@ public class HostTests
         var refusal = ProjectRunner.WarmRefusal(TestApplicationWithNUnit(new Version(3, 14, 0, 0)));
         Assert.NotNull(refusal);
         Assert.Contains("NUnit 3.14.0", refusal);
-        Assert.Contains("Update NUnit to 4 or later", refusal);
+        Assert.Contains("Update NUnit to 4 or later, and NUnit3TestAdapter to 6 or later", refusal);
     }
 
     [Fact]

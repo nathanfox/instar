@@ -7,6 +7,7 @@
     <Compile Include="CommandLineTests.fs" />
     <Compile Include="FollowTests.fs" />
     <Compile Include="RunTests.fs" />
+    <Compile Include="DoctorTests.fs" />
     <Compile Include="RankTests.fs" />
     <Compile Include="RankPromptTests.fs" />
     <Compile Include="RankingTests.fs" />
