@@ -23,6 +23,34 @@ let ``find: exactly one solution file`` () =
         | Ok s -> failwith $"found {s}")
 
 [<Fact>]
+let ``a solution's configurations`` () =
+    withTempDir "instar-solution-" (fun dir ->
+        let configurations (name: string) (text: string) =
+            let file = Path.Combine(dir, name)
+            File.WriteAllText(file, text)
+            Solution.configurations file
+
+        Assert.Equal(Some [ "Debug"; "Release" ], configurations "S.slnx" "<Solution />")
+
+        Assert.Equal(
+            Some [ "Debug"; "CI" ],
+            configurations
+                "S.slnx"
+                "<Solution><Configurations><BuildType Name=\"Debug\" /><BuildType Name=\"CI\" /></Configurations><Project Path=\"L.fsproj\"><BuildType Solution=\"CI|*\" Project=\"Release\" /></Project></Solution>"
+        )
+
+        Assert.Equal(
+            Some [ "Debug"; "Release" ],
+            configurations
+                "S.sln"
+                "Global\r\n\tGlobalSection(SolutionConfigurationPlatforms) = preSolution\r\n\t\tDebug|Any CPU = Debug|Any CPU\r\n\t\tDebug|x64 = Debug|x64\r\n\t\tRelease|Any CPU = Release|Any CPU\r\n\tEndGlobalSection\r\n\tGlobalSection(ProjectConfigurationPlatforms) = postSolution\r\n\t\t{1}.Other|Any CPU.Build.0 = Debug|Any CPU\r\n\tEndGlobalSection\r\nEndGlobal\r\n"
+        )
+
+        // It can't be told.
+        Assert.Equal(None, configurations "S.sln" "")
+        Assert.Equal(None, configurations "S.slnx" "<Solution"))
+
+[<Fact>]
 let ``projects and their facts, read through dotnet and MSBuild`` () =
     withFixtures (fun root ->
 

@@ -52,18 +52,10 @@ let ``--version prints the tool's version`` () =
     Assert.Equal("", err)
 
 [<Theory>]
-[<InlineData("doctor", "M5")>]
-let ``each command is a stub that says when it arrives`` (command: string, milestone: string) =
-    let code, out, err = instar command
-    Assert.Equal(ExitCode.NotImplemented, code)
-    Assert.Equal($"instar {command}: not implemented yet (planned for {milestone}).", err.TrimEnd())
-    Assert.Equal("", out)
-
-[<Theory>]
 [<InlineData("", "ERROR: no command given.")>]
 [<InlineData("bogus", "ERROR: unrecognized argument: 'bogus'.")>]
 [<InlineData("run --bogus", "ERROR: unrecognized argument: '--bogus'.")>]
-[<InlineData("doctor rank", "ERROR: cannot run multiple subcommands.")>]
+[<InlineData("doctor rank", "ERROR: unrecognized argument: 'rank'.")>]
 [<InlineData("run estimate", "ERROR: unrecognized argument: 'estimate'.")>] // run has options of its own now
 let ``invalid command lines are usage errors with the usage on stderr`` (args: string, error: string) =
     let code, out, err = instar args
@@ -79,7 +71,6 @@ let ``exit codes are distinct`` () =
             ExitCode.Success
             ExitCode.BelowThreshold
             ExitCode.UsageError
-            ExitCode.NotImplemented
             ExitCode.CannotRun
             ExitCode.Interrupted
         ]
@@ -117,6 +108,25 @@ let ``run --help lists run's own options`` () =
             "--sample"
             "--seed"
             "--verbose"
+        ] do
+        Assert.Contains(option, out)
+
+    Assert.Equal("", err)
+
+[<Fact>]
+let ``doctor takes run's options that choose the projects`` () =
+    let code, out, err = instar "doctor --help"
+    Assert.Equal(ExitCode.Success, code)
+    Assert.StartsWith("USAGE: instar doctor", out)
+
+    for option in
+        [
+            "--config"
+            "--project"
+            "--mutate"
+            "--tests"
+            "--target-framework"
+            "--configuration"
         ] do
         Assert.Contains(option, out)
 

@@ -5,6 +5,7 @@
   <ItemGroup>
     <Compile Include="Json.fs" />
     <Compile Include="ConfigFile.fs" />
+    <Compile Include="Paths.fs" />
     <Compile Include="Glob.fs" />
     <Compile Include="Settings.fs" />
     <Compile Include="Discovery.fs" />

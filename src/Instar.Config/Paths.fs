@@ -1,5 +1,5 @@
 /// Paths as the file system has them.
-module Instar.Cli.Paths
+module Instar.Config.Paths
 
 open System
 open System.IO

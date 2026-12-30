@@ -74,7 +74,7 @@ let private workStack = 16 <<< 20
 
 /// How long to wait after a Ctrl+C for what it stopped to end, and for a Ctrl+C after a step that failed: a terminal
 /// sends it to the commands Instar runs too, perhaps before Instar has seen it.
-let private interruptWait = TimeSpan.FromMilliseconds 500.0
+let internal interruptWait = TimeSpan.FromMilliseconds 500.0
 
 /// Does work that can't be stopped halfway in a thread of its own, and gives it up when the run is interrupted: the
 /// commands it runs are stopped, and the rest of it ends with Instar.
@@ -180,7 +180,7 @@ let private mutators (settings: Settings) =
     |> Map.fold (fun enabled name on -> if on then Set.add name enabled else Set.remove name enabled) Mutators.names
 
 /// Test projects named by patterns, from the solution's projects (to restore before their facts are read).
-let private matching (ignoreCase: bool) (patterns: PathPattern list) (projects: string list) =
+let internal matching (ignoreCase: bool) (patterns: PathPattern list) (projects: string list) =
     projects
     |> List.filter (fun p ->
         patterns
@@ -188,9 +188,27 @@ let private matching (ignoreCase: bool) (patterns: PathPattern list) (projects: 
             (Glob.toRegex ignoreCase pattern.Pattern)
                 .IsMatch(Path.GetRelativePath(pattern.Base, p).Replace('\\', '/'))))
 
+/// Whether a source-file pattern matches a file. A path without wildcards names a file or a folder, as `ai.exclude`'s do.
+let internal matchesFile (ignoreCase: bool) (file: string) (pattern: PathPattern) =
+    Glob.isFileOrFolderMatch ignoreCase pattern.Pattern (Path.GetRelativePath(pattern.Base, file))
+
+/// Whether "mutate" and "exclude" leave a source file to mutate.
+let internal isFileWanted (ignoreCase: bool) (settings: Settings) (file: string) =
+    let matchesAny = List.exists (matchesFile ignoreCase file)
+
+    (settings.MutateFiles.IsEmpty || matchesAny settings.MutateFiles)
+    && not (matchesAny settings.Exclude)
+
+/// A source-file pattern that matches nothing is a mistake (a typo would otherwise leave nothing to mutate, and a
+/// changed-code run would end successfully having tested nothing): the first of the patterns that does, as a problem.
+let internal unmatchedFile (ignoreCase: bool) (patterns: PathPattern list) (files: string list) : string option =
+    patterns
+    |> List.tryFind (fun p -> not (files |> List.exists (fun file -> matchesFile ignoreCase file p)))
+    |> Option.map (fun p -> $"mutate: \"{p.Pattern}\" matches no source file of the projects to mutate")
+
 /// The projects a build of `roots` builds, by lower-case path where the file system ignores case: the roots and those
 /// they reference, directly or not, each with the first spelling met.
-let private built (ignoreCase: bool) (facts: Discovery.ProjectFacts list) (roots: string list) : Map<string, string> =
+let internal built (ignoreCase: bool) (facts: Discovery.ProjectFacts list) (roots: string list) : Map<string, string> =
     // One project can be spelled in two cases where the file system ignores case.
     let key (path: string) =
         if ignoreCase then path.ToLowerInvariant() else path
@@ -289,6 +307,11 @@ let testTargets (wanted: string option) (targets: (string * string) list) =
         targets
         |> List.filter (fun (framework, _) -> String.Equals(framework, f, StringComparison.OrdinalIgnoreCase))
     | _ -> targets
+
+/// What to tell the user of a test project that has no target for the framework asked for.
+let internal notBuiltFor (wanted: string) (built: string list) =
+    let built = String.concat ", " built
+    $"doesn't build for {wanted} (it builds for {built})"
 
 /// Of a test project's (framework, path) targets, those that are Microsoft.Testing.Platform test applications: any other
 /// would run no test, and call the mutants that only it reaches uncovered.
@@ -479,37 +502,37 @@ type Purpose =
     /// Finding out how long that would take: `instar estimate`, which runs mutants only until it can tell.
     | Estimating
 
-/// The code changed since `since`, or the base branch.
-let private changedCode (purpose: Purpose) (root: string) (since: string option) : Result<Changes.Changed, Stop> =
-    let shown = relativeTo root
-
+/// Why the changed code can't be found, and what to do instead.
+let internal noChange (purpose: Purpose) (root: string) (problem: Changes.Problem) : string =
     let otherwise =
         match purpose with
         | Testing -> "pass --full to mutate everything"
         | Estimating -> "leave out --since (and \"since\" in instar.json) to estimate the whole code only"
 
-    match Changes.find root since with
-    | Ok c -> Ok c
-    | Error Changes.NotARepository ->
-        Error(
-            NeedsOption $"{shown root} isn't in a git repository, so Instar can't tell which code changed: {otherwise}"
-        )
-    | Error(Changes.NoBaseRef [ r ]) ->
-        Error(
-            NeedsOption
-                $"no commit or ref named {r} (from --since, or \"since\" in instar.json): fetch it, or {otherwise}"
-        )
-    | Error(Changes.NoBaseRef tried) ->
+    match problem with
+    | Changes.NotARepository ->
+        $"this folder isn't in a git repository, or git isn't installed or refuses it, so Instar can't tell which code changed: {otherwise}"
+    | Changes.NoBaseRef [ r ] ->
+        $"no commit or ref named {r} (from --since, or \"since\" in instar.json): fetch it, or {otherwise}"
+    | Changes.NoBaseRef tried ->
         let refs = String.concat ", " tried
 
-        Error(
-            NeedsOption
-                $"no base branch to compare with (tried {refs}): pass --since <ref>, set \"since\" in instar.json, or pass --full"
-        )
-    | Error(Changes.NoMergeBase r) ->
-        fail
-            $"HEAD and {r} have no common commit here, as in a shallow clone: fetch the history (actions/checkout's fetch-depth: 0), or {otherwise}"
-    | Error(Changes.GitFailed(command, output)) -> fail $"{command} failed: {output}"
+        $"no base branch to compare with (tried {refs}): pass --since <ref>, set \"since\" in instar.json, or pass --full"
+    | Changes.NoMergeBase r ->
+        $"HEAD and {r} have no common commit here, as in a shallow clone: fetch the history (actions/checkout's fetch-depth: 0), or {otherwise}"
+    | Changes.GitFailed(command, output) -> $"{command} failed: {output}"
+
+/// The code changed since `since`, or the base branch.
+let private changedCode (purpose: Purpose) (root: string) (since: string option) : Result<Changes.Changed, Stop> =
+    Changes.find root since
+    |> Result.mapError (fun problem ->
+        let text = noChange purpose root problem
+
+        match problem with
+        | Changes.NotARepository
+        | Changes.NoBaseRef _ -> NeedsOption text
+        | Changes.NoMergeBase _
+        | Changes.GitFailed _ -> CannotRun [ text ])
 
 /// What the first phase leaves for the instrumented build and the tests.
 type private Planned =
@@ -539,6 +562,34 @@ type private Plan =
     /// Mutants to build instrumented and test.
     | Mutants of Planned
 
+/// The configurations a project lists, when the one to build isn't among them. Any project has Debug and Release.
+let internal unlisted
+    (configuration: string)
+    (root: string)
+    (globals: (string * string) list)
+    (project: string)
+    : Result<string list option, string> =
+    let isConfiguration (name: string) =
+        String.Equals(name, configuration, StringComparison.OrdinalIgnoreCase)
+
+    if [ "Debug"; "Release" ] |> List.exists isConfiguration then
+        Ok None
+    else
+        Msbuild.properties root globals project [ "Configurations" ]
+        |> Result.map (fun properties ->
+            let listed = Msbuild.entries properties["Configurations"]
+
+            if List.exists isConfiguration listed then
+                None
+            else
+                Some listed)
+
+/// What to tell the user of a project that doesn't list the configuration.
+let internal unlistedNote (configuration: string) (project: string) (listed: string list) =
+    let known = String.concat ", " listed
+
+    $"{project} doesn't list the configuration {configuration} (it lists {known}). Instar builds projects directly, so name a project's configuration, not one the solution maps to it."
+
 /// Says which projects don't list a configuration other than Debug and Release. MSBuild builds a project in any
 /// configuration it's given, without optimization or that configuration's settings, so a misspelt one would go
 /// unnoticed: restoring the whole solution refuses one the solution doesn't have, but restoring the projects `tests`
@@ -551,27 +602,14 @@ let private noteUnlisted
     (o: Output)
     (projects: Discovery.ProjectFacts list)
     : Result<unit, Stop> =
-    let isConfiguration (name: string) =
-        String.Equals(name, configuration, StringComparison.OrdinalIgnoreCase)
-
-    if [ "Debug"; "Release" ] |> List.exists isConfiguration then
-        Ok()
-    else
-        projects
-        |> traverse (fun p ->
-            Msbuild.properties root globals p.Path [ "Configurations" ]
-            |> orFail
-            |> Result.map (fun properties ->
-                let listed =
-                    properties["Configurations"]
-                        .Split(';', StringSplitOptions.RemoveEmptyEntries ||| StringSplitOptions.TrimEntries)
-
-                if not (Array.exists isConfiguration listed) then
-                    let known = String.concat ", " listed
-
-                    o.Say
-                        $"Note: {relativeTo root p.Path} doesn't list the configuration {configuration} (it lists {known}). Instar builds projects directly, so name a project's configuration, not one the solution maps to it."))
-        |> Result.map ignore
+    projects
+    |> traverse (fun p ->
+        unlisted configuration root globals p.Path
+        |> orFail
+        |> Result.map (
+            Option.iter (fun listed -> o.Say $"Note: {unlistedNote configuration (relativeTo root p.Path) listed}")
+        ))
+    |> Result.map ignore
 
 /// The first phase: the solution, changed code, discovery, the plain build, analysis and the first generation.
 let private plan (version: string) (purpose: Purpose) (settings: Settings) (o: Output) : Result<Plan, Stop> =
@@ -729,15 +767,8 @@ let private plan (version: string) (purpose: Purpose) (settings: Settings) (o: O
                 o.Log a.Errors))
 
         // Narrowing: source files to mutate (`mutate` entries that aren't projects) and never to (`exclude`), then changed
-        // code. Out-of-scope sites aren't instrumented at all (no verdict reuse in v0.1). A path without wildcards names
-        // a file or a folder, as `ai.exclude`'s do.
-        let matchesAny (patterns: PathPattern list) (file: string) =
-            patterns
-            |> List.exists (fun p -> Glob.isFileOrFolderMatch ignoreCase p.Pattern (Path.GetRelativePath(p.Base, file)))
-
-        let fileWanted (file: string) =
-            (settings.MutateFiles.IsEmpty || matchesAny settings.MutateFiles file)
-            && not (matchesAny settings.Exclude file)
+        // code. Out-of-scope sites aren't instrumented at all (no verdict reuse in v0.1).
+        let fileWanted = isFileWanted ignoreCase settings
 
         let inChange = scope |> Option.map (Changes.overlaps ignoreCase)
 
@@ -746,16 +777,11 @@ let private plan (version: string) (purpose: Purpose) (settings: Settings) (o: O
             | None -> true
             | Some overlaps -> overlaps file (fst site.Declaration) (snd site.Declaration)
 
-        // A source-file pattern that matches nothing is a mistake (a typo would otherwise leave nothing to mutate, and a
-        // changed-code run would end successfully having tested nothing).
         let analyzedFiles =
             analyses |> List.collect (fun a -> a.Files |> List.map _.File.Path)
 
-        match
-            settings.MutateFiles
-            |> List.tryFind (fun p -> not (analyzedFiles |> List.exists (fun f -> matchesAny [ p ] f)))
-        with
-        | Some p -> return! fail $"mutate: \"{p.Pattern}\" matches no source file of the projects to mutate"
+        match unmatchedFile ignoreCase settings.MutateFiles analyzedFiles with
+        | Some problem -> return! fail problem
         | None -> ()
 
         let mutantsIn (analyses: Projects.ProjectAnalysis list) =
@@ -1083,8 +1109,8 @@ let private test
                 if chosen.IsEmpty then
                     match settings.TargetFramework with
                     | Some f ->
-                        let built = targets |> List.map fst |> String.concat ", "
-                        return! fail $"{shown project.Path} doesn't build for {f} (it builds for {built})"
+                        let built = targets |> List.map fst
+                        return! fail $"{shown project.Path} {notBuiltFor f built}"
                     | None -> return! fail $"{shown project.Path} has no target framework to test"
 
                 return

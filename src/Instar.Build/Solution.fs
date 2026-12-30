@@ -3,6 +3,8 @@ module Instar.Build.Solution
 
 open System
 open System.IO
+open System.Xml
+open System.Xml.Linq
 open Instar.Config.Discovery
 
 /// The solution file in `folder`: there must be exactly one `.sln` or `.slnx`.
@@ -48,6 +50,38 @@ let projects (solution: string) =
             // the solution's. `sln list` starts no process that could hold the pipes.
             | _ when not run.OutputEnded -> Error $"listing the projects of {solution} failed: {Dotnet.cutShort run}"
             | projects -> Ok projects
+
+/// The build configurations a solution has: a restore of it fails for any other. None if it can't be told.
+let configurations (solution: string) : string list option =
+    let text = File.ReadAllText solution
+
+    let found =
+        if solution.EndsWith(".slnx", StringComparison.OrdinalIgnoreCase) then
+            try
+                (XDocument.Parse text).Descendants(XName.Get "BuildType")
+                // Those inside a project map the solution's to the project's.
+                |> Seq.filter (fun e -> e.Parent.Name.LocalName = "Configurations")
+                |> Seq.choose (fun e -> e.Attribute(XName.Get "Name") |> Option.ofObj |> Option.map _.Value)
+                |> List.ofSeq
+                |> function
+                    | [] -> [ "Debug"; "Release" ] // the format's defaults
+                    | named -> named
+            with :? XmlException ->
+                []
+        else
+            // `Debug|Any CPU = Debug|Any CPU`, in a section of its own.
+            text.Split('\n')
+            |> List.ofArray
+            |> List.map _.Trim()
+            |> List.skipWhile (fun line ->
+                not (line.StartsWith("GlobalSection(SolutionConfigurationPlatforms)", StringComparison.Ordinal)))
+            |> List.takeWhile (fun line -> line <> "EndGlobalSection")
+            |> List.filter _.Contains('|')
+            |> List.map (fun line -> line.Split('|')[0])
+
+    match List.distinct found with
+    | [] -> None
+    | names -> Some names
 
 /// An MSBuild property's value read as a condition would: `true` in any case.
 let private isTrue (value: string) =
@@ -141,5 +175,5 @@ let facts (workingDirectory: string) (globalProperties: (string * string) list) 
                         | _ -> None)
                 TargetFramework = framework
                 TargetFrameworks = frameworks
-                References = e.Items["ProjectReference"]
+                References = e.Items["ProjectReference"] |> List.map (fun reference -> reference["FullPath"])
             }))

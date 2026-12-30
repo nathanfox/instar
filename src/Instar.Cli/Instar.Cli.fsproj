@@ -17,8 +17,8 @@
   <ItemGroup>
     <Compile Include="ExitCode.fs" />
     <Compile Include="Follow.fs" />
-    <Compile Include="Paths.fs" />
     <Compile Include="Run.fs" />
+    <Compile Include="Doctor.fs" />
     <Compile Include="RankPrompt.fs" />
     <Compile Include="RankCache.fs" />
     <Compile Include="RankOutput.fs" />
