@@ -25,6 +25,8 @@ Then, in the folder of a solution with F# projects and their tests:
 instar run
 ```
 
+If it can't run there, `instar doctor` says why, and what to do about it ([below](#checking-a-repository)).
+
 **What it needs:** one solution file (`.sln` or `.slnx`) in the folder; test projects on
 [Microsoft.Testing.Platform](https://learn.microsoft.com/dotnet/core/testing/microsoft-testing-platform-intro) (the
 default for new .NET 10 test projects); and tests that pass. Instar builds everything in its own folder, `.instar/`,
@@ -85,7 +87,8 @@ to be partial. The builds and the coverage run are finished whatever the budget,
 and `--tests <glob>` choose the projects to mutate and the test projects (repeatable); `--mutate <glob>` chooses
 projects (`.fsproj`) or source files, such as `src/Parser/**` or the folder `src/Parser` (repeatable);
 `--target-framework` picks the framework for multi-targeted projects (by default a library is analyzed for the first
-it lists, which the run says, and tests run on all of theirs); `--configuration <name>` picks the build
+it lists, which the run says, and tests run on all of theirs: `instar doctor` warns where the tests use another);
+`--configuration <name>` picks the build
 configuration (below); `--parallel <n>` caps the test processes running at once (default: half the logical
 processors; test projects run side by side, and a project's mutants spread across several test processes, as many
 as fit in 80% of the memory available when the run starts, each counted at its coverage run's peak plus a quarter; a
@@ -167,15 +170,61 @@ existing files back.
 mutants that have survived so far count as survivors); 2 the command line or configuration is invalid, or the run needs
 `--full` (no git repository, or no base branch to compare with); 4 the run can't produce verdicts (no solution, a build
 that fails even after rollback, tests failing without mutants, NUnit 3), or one of several test projects can't, with the
-reason and the log's path; 130 interrupted.
+reason and the log's path; 130 interrupted. `instar doctor` has [its own](#checking-a-repository).
 
 **Test frameworks:** xUnit v3, NUnit 4, MSTest, Expecto (YoloDev's adapter with MTP) and FsCheck through them, all on
-Microsoft.Testing.Platform. NUnit 3 is refused (its runner can't serve a warm process); VSTest-only projects aren't
-supported yet.
+Microsoft.Testing.Platform. NUnit 3 is refused (its runner can't serve a warm process). Projects for VSTest only
+aren't supported yet: a run names those it leaves out, and `instar doctor` gives the steps to move them.
+
+**Test projects aren't mutated:** a project marked as one (`IsTestProject`), such as a library of test helpers, is
+mutated only if `--project`, `--mutate` or `"mutate"` names it.
 
 **Not yet:** a full run of a large suite still takes one to two and a half hours on a 16-vCPU machine (FSharpLint's
 2,895 mutants 138 min, FSharpx.Collections' 4,396 93 min): `instar estimate` says beforehand, and `--budget` and Ctrl+C keep the verdicts
 so far.
+
+## Checking a repository
+
+`instar doctor`, in the solution's folder, answers "why won't Instar run here?" in a few seconds. It builds, restores
+and sends nothing, and changes no file. Each check prints `ok`, `warning` or `problem`, with the fix:
+
+```text
+Instar 0.1.0
+ok       .NET SDK 10.0.405
+ok       Solution: FSharpx.Collections.sln
+ok       Settings: no instar.json, so the defaults
+problem  2 projects target net10.0, which Paket 9.0.2 doesn't know, so its restore fails:
+           tests/FSharpx.Collections.Experimental.Tests/FSharpx.Collections.Experimental.Tests.fsproj
+           tests/FSharpx.Collections.Tests/FSharpx.Collections.Tests.fsproj
+         Fix: Update Paket to 10.0.1 or later: `dotnet tool update paket`, then `dotnet paket restore`.
+...
+1 problem would stop `instar run`.
+```
+
+**What it checks:**
+- the .NET SDK that `global.json` selects, the solution, and `instar.json`;
+- whether git can tell which code changed, as `instar run` needs without `--full`;
+- each project: that MSBuild can evaluate it, that it's restored, and that the restore still matches it;
+- each test project: that it's on Microsoft.Testing.Platform, with the steps to move it there if not, and that Instar
+  supports its test framework's version;
+- what moving a test project often leaves behind: its own `[<EntryPoint>]` beside the generated one, or
+  `GenerateProgramFile`, neither of which compiles;
+- Paket: its `Paket.Restore.targets`, and a version that knows the projects' frameworks;
+- libraries with several frameworks: whether each would be mutated for one that the tests use, and the
+  `--target-framework` that would do it;
+- what's optional: Stryker.NET, if the solution has C# projects, and the command that `instar rank` uses.
+
+It takes `run`'s options that choose the projects and how they're built, and checks what such a run would use:
+`--config`, `--project`, `--mutate`, `--tests`, `--target-framework` and `--configuration`.
+
+**Restore first.** Only the restored packages say which test platform a project uses. `doctor` doesn't restore; for a
+project that isn't restored, it warns and gives the command.
+
+**Its exit codes:** 0 nothing found that would stop a run, though there may be warnings; 2 an invalid command line; 4
+a problem that would stop a run, an invalid `instar.json` included; 130 interrupted.
+
+**One download:** if a project names an SDK that is itself a package (`Sdk="MSTest.Sdk/4.5.3"`) and it isn't in your
+package folder, MSBuild downloads it to evaluate the project.
 
 ## Ranking survivors with AI
 
@@ -204,7 +253,9 @@ repository:
 Another command, or `claude` found somewhere else on PATH, asks again. Without a terminal (standard input and output
 both one), as in CI or `instar rank | tee`, only `--consent` gives consent, for that run only, and nothing is kept.
 `instar rank --withdraw-consent` removes what was kept. `instar.json` can't give consent: a key that tries is an
-error. Until there is consent, nothing of the provider runs, not even its `--version`.
+error. Until there is consent, `instar rank` and `instar run` start nothing of the provider, not even its `--version`.
+`instar doctor`, which sends nothing, does ask that of `claude` found on PATH. It asks another command, or one inside
+the repository, only once you have consented to it, as that can come with a clone.
 
 **What is sent, and to which command:** one call per survivor, to the `claude` CLI (Claude Code), with
 `claude -p --model <id> --effort <level> --output-format stream-json --verbose --json-schema <schema>

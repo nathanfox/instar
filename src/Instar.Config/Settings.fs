@@ -165,6 +165,10 @@ let DefaultConfigFile = "instar.json"
 [<Literal>]
 let DefaultModel = "claude-sonnet-5-5"
 
+/// The command that ranks survivors, looked up on PATH.
+[<Literal>]
+let DefaultCommand = "claude"
+
 [<Literal>]
 let DefaultEffort = "medium"
 
@@ -290,7 +294,7 @@ let merge (workingDirectory: string) (configFile: string option) (file: FileSett
                         | Some c when c.Contains '/' || c.Contains '\\' || Path.IsPathRooted c ->
                             Path.GetFullPath(Path.Combine(fileBase, c))
                         | Some c -> c
-                        | None -> "claude"
+                        | None -> DefaultCommand
                     Model = file.Ai.Model |> Option.defaultValue DefaultModel
                     Effort = file.Ai.Effort |> Option.defaultValue DefaultEffort
                     MaxCalls =

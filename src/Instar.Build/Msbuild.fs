@@ -243,6 +243,33 @@ let properties
     query workingDirectory globalProperties project names []
     |> Result.map _.Properties
 
+/// The items that hold an F# project's sources. The SDK declares `CompileFirst` and `CompileLast` too, but compiles neither:
+/// a file's place at either end is the `CompileOrder` of a `Compile` item.
+let sourceItems = [ "CompileBefore"; "Compile"; "CompileAfter" ]
+
+/// The items of `sourceItems` in the order that F#'s SDK compiles them (its target FSharpSourceCodeCompileOrder), each with
+/// whether it comes after the usual ones, those of `Compile` that name no order.
+let sources (evaluated: Evaluation) : (Map<string, string> * bool) list =
+    let ordered (order: string) =
+        evaluated.Items["Compile"]
+        |> List.filter (fun item ->
+            String.Equals(
+                metadata "CompileOrder" item |> Option.defaultValue "",
+                order,
+                StringComparison.OrdinalIgnoreCase
+            ))
+
+    [
+        for item in
+            ordered "CompileFirst"
+            @ evaluated.Items["CompileBefore"]
+            @ ordered "CompileBefore"
+            @ ordered "" do
+            item, false
+        for item in ordered "CompileAfter" @ evaluated.Items["CompileAfter"] @ ordered "CompileLast" do
+            item, true
+    ]
+
 /// The entries of a property that holds a list, such as `TargetFrameworks`: trimmed, without empty ones, each once, as
 /// MSBuild reads them.
 let entries (value: string) =

@@ -992,7 +992,7 @@ let private combined (settings: Settings) (reports: string list) =
     | problems -> Error problems
 
 /// The claude CLI's settings from instar.json's `ai` object.
-let private claudeSettings (settings: Settings) =
+let claudeSettings (settings: Settings) =
     { Claude.defaults settings.Ai.Model with
         Command = settings.Ai.Command
         Effort = settings.Ai.Effort

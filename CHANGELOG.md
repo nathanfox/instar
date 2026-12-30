@@ -27,6 +27,21 @@ Each of these was left as it is for v0.1, for the reason given.
   verdict, or fail the build: warnings listed by number in `OtherFlags` (`--warnaserror:25`), and `-warnaserror` in a
   `Directory.Build.rsp`. Instar undoes the properties and `--warnaserror+`, but has no clean way to undo these.
 
+**`instar doctor`**
+
+- **It can miss a problem that only a restore or a build shows.** It does neither, so it takes a project as its last
+  restore left it. If that restore failed, it only warns, as the cause may have been corrected since: the exit code is
+  0 even if the next one will fail too.
+- **A C# test project's own `Main` isn't looked for.** Beside the entry point that the test platform generates, it
+  doesn't compile (CS0017). An F# project's `[<EntryPoint>]` is found, unless it's in a block for a version of a
+  platform (`#if WINDOWS10_0_19041_0_OR_GREATER`).
+- **A restore can look current when it isn't, or the reverse,** in two rare cases: with Paket, while a repository
+  updates its `Paket.Restore.targets`; and where a target adds a package during the restore.
+- **Paket's version is the tool manifest's.** If the property `PaketExePath` names another Paket, it can say that
+  Paket is too old when it isn't.
+- **Parts of a `Directory.Build.rsp` can be misjudged:** a switch that MSBuild doesn't know isn't reported, and a
+  quote left open, or ended by a backslash, can be misread.
+
 **Windows**
 
 - **Asking for consent on a terminal isn't covered by an automated test.** `instar rank` and `instar run --rank` ask

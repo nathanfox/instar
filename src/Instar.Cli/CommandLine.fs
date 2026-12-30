@@ -413,7 +413,7 @@ let runWith
             else
                 Rank.rank host.Rank settings request.Options request.Reports interrupt out err)
     // Here a bad configuration is one more finding.
-    | Execute(Doctor cli) -> Doctor.run (version ()) workingDirectory (load cli) interrupt out err
+    | Execute(Doctor cli) -> Doctor.run host.Rank (version ()) workingDirectory (load cli) interrupt out err
 
 /// Runs the command line in `workingDirectory`, writing to `out` and `err`, and returns the exit code. `interrupt`
 /// (Ctrl+C) stops a run early.

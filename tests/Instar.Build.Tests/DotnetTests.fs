@@ -99,6 +99,8 @@ let ``only commands that read are taken for ones that read`` () =
             [ "--version" ]
             [ "--list-sdks" ]
             [ "sln"; "/r/S.slnx"; "list" ]
+            [ "tool"; "list" ]
+            [ "tool"; "list"; "--global" ]
             [
                 "msbuild"
                 "/r/L.fsproj"
@@ -116,6 +118,7 @@ let ``only commands that read are taken for ones that read`` () =
             [ "build" ]
             [ "sln"; "/r/S.slnx"; "add"; "L.fsproj" ]
             [ "tool"; "restore" ]
+            [ "tool"; "install"; "paket" ]
             [ "msbuild"; "/r/L.fsproj" ]
             [ "msbuild"; "/r/L.fsproj"; "-p:A=b" ]
             // With a target, it's run first.
@@ -260,3 +263,30 @@ let ``within reading, a query takes only the properties from a Directory.Build.r
                 match asked () with
                 | Error e -> Assert.Contains(code, e)
                 | Ok _ -> Assert.Fail $"{more} is accepted")
+
+[<Fact>]
+let ``the tools of a folder's manifests are listed, restored or not`` () =
+    withTempDir "instar-dotnet-" (fun dir ->
+        let manifest = Path.Combine(dir, "dotnet-tools.json")
+
+        File.WriteAllText(
+            manifest,
+            "{ \"version\": 1, \"isRoot\": true, \"tools\": { \"paket\": { \"version\": \"9.0.2\", \"commands\": [ \"paket\" ] }, \"dotnet-stryker\": { \"version\": \"5.2.0-beta1\", \"commands\": [ \"dotnet-stryker\" ] } } }"
+        )
+
+        Dotnet.reading (fun () ->
+            match Dotnet.tools dir false with
+            | Error e -> failwith e
+            | Ok tools ->
+                Assert.Equal<(string * string) list>(
+                    [ "dotnet-stryker", "5.2.0-beta1"; "paket", "9.0.2" ],
+                    List.sort tools
+                )
+
+            // Whatever this machine has.
+            Assert.True(Result.isOk (Dotnet.tools dir true)))
+
+        File.WriteAllText(manifest, "{ \"version\": 1, \"isRoot\": true, \"tools\": {} }")
+        Assert.Equal(Ok [], Dotnet.tools dir false)
+        File.WriteAllText(manifest, "{")
+        Assert.True(Result.isError (Dotnet.tools dir false)))
