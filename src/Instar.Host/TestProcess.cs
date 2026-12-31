@@ -41,8 +41,11 @@ public static class TestProcess
         // child process keeps open.
         var outText = new StringBuilder();
         var errText = new StringBuilder();
+        var threads = PipeThreads.Reserve();
         var output = Pump(process.StandardOutput, outText);
         var error = Pump(process.StandardError, errText);
+        // Until the reads end, which a child process holding the pipes open can put off past this run's.
+        _ = Task.WhenAll(output, error).ContinueWith(_ => threads.Dispose(), TaskScheduler.Default);
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancel);
         cts.CancelAfter(timeout);
         using var sampling = new CancellationTokenSource();
