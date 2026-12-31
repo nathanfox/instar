@@ -4,7 +4,8 @@
 // suite").
 //
 //   dotnet fsi acceptance/run.fsx <name> --instar <installed instar> [--from <clone or URL>] [--work <folder>]
-//                                        [--sdk <version>] [--sample-per-class <n> [--seed <seed>] [--sample-class <c,...>]]
+//                                        [--sdk <version>] [--sample <n> [--seed <seed>]]
+//                                        [--sample-per-class <n> [--seed <seed>] [--sample-class <c,...>]]
 //                                        [--fresh-tests auto|selected|all|both] [--stalls stop|ignore|check]
 //                                        [--change repo|<file>:<line>]
 //                                        [--parallel <n>] [--estimate first|only] [--budget <time>]
@@ -32,6 +33,11 @@
 //
 // Verdicts that can't be the same every time are listed in variable.tsv, if present: a verdict file whose last column
 // is the statuses allowed, comma-separated. Such a mutant must exist, with one of them.
+//
+// `--sample` runs that many random mutants (`--seed`, default 1, repeats the choice) and compares them (M5 decision D2:
+// the long repositories on Windows and macOS). Instar still generates and builds every mutant, so all the expected ones
+// must be there, and no others; the verdicts compared are those of the mutants in the sample, which the report tells
+// apart. A sample's report can be compared with `--report` too.
 //
 // `--sample-per-class` runs at most that many mutants of each cost class in each test project, for M2's cost profile
 // (`--seed`, default 1, repeats the choice; `--sample-class` keeps only the classes listed, comma-separated). Such a
@@ -92,6 +98,7 @@ let here = __SOURCE_DIRECTORY__
 
 let usage () =
     eprintfn "usage: dotnet fsi acceptance/run.fsx <name> --instar <path> [--from <clone or URL>] [--work <folder>] [--sdk <version>]"
+    eprintfn "                                       [--sample <n> [--seed <seed>]]"
     eprintfn "                                       [--sample-per-class <n> [--seed <seed>] [--sample-class <c,...>]]"
     eprintfn "                                       [--fresh-tests auto|selected|all|both] [--stalls stop|ignore|check] [--change repo|<file>:<line>]"
     eprintfn "                                       [--parallel <n>] [--estimate first|only] [--budget <time>] [--new-mutators <name,...>]"
@@ -126,6 +133,7 @@ for key in options.Keys do
                     "--work"
                     "--sdk"
                     "--report"
+                    "--sample"
                     "--sample-per-class"
                     "--seed"
                     "--sample-class"
@@ -165,14 +173,22 @@ let perClass =
         | true, n when n >= 1 -> n
         | _ -> usage ())
 
+/// `--sample`: a random sample of all the mutants, which is compared.
+let sample =
+    options.TryFind "--sample"
+    |> Option.map (fun v ->
+        match Int32.TryParse v with
+        | true, n when n >= 1 && perClass.IsNone -> n
+        | _ -> usage ())
+
 let seed =
-    match options.TryFind "--seed", perClass with
-    | Some _, None -> usage ()
-    | Some v, Some _ ->
+    match options.TryFind "--seed" with
+    | Some _ when perClass.IsNone && sample.IsNone -> usage ()
+    | Some v ->
         match Int32.TryParse v with
         | true, n -> n
         | _ -> usage ()
-    | None, _ -> 1
+    | None -> 1
 
 let sampleClasses =
     match options.TryFind "--sample-class", perClass with
@@ -254,6 +270,14 @@ let budget =
 
         text, seconds)
 
+// A sample is of a full run's mutants, and compared with the expected verdicts.
+if sample.IsSome then
+    if change.IsSome || estimate.IsSome || budget.IsSome || options.ContainsKey "--new-mutators" then
+        usage ()
+
+    if isNull repo["expected"] then
+        fail $"{name} has no expected verdicts yet to compare a sample's with"
+
 /// Mutators added since the references (M6 D4), whose mutants beyond the expected verdicts are listed apart, not failed.
 let newMutators =
     options.TryFind "--new-mutators"
@@ -295,7 +319,7 @@ if not (isNull repo["trialHostArguments"]) && not (strings repo["trialHostArgume
 
 if
     options.ContainsKey "--report"
-    && [ "--instar"; "--from"; "--work"; "--sdk"; "--sample-per-class"; "--seed"; "--sample-class"; "--fresh-tests"; "--stalls"; "--parallel"; "--estimate"; "--budget" ]
+    && [ "--instar"; "--from"; "--work"; "--sdk"; "--sample"; "--sample-per-class"; "--seed"; "--sample-class"; "--fresh-tests"; "--stalls"; "--parallel"; "--estimate"; "--budget" ]
        |> List.exists options.ContainsKey
 then
     usage ()
@@ -503,6 +527,13 @@ let reportPath, workFolder, minutes, sdk =
                     // report is looked for below.
                     "--output"
                     Path.Combine(clone, ".instar")
+                | None -> ()
+                match sample with
+                | Some n ->
+                    "--sample"
+                    string n
+                    "--seed"
+                    string seed
                 | None -> ()
                 match perClass with
                 | Some n ->
@@ -797,6 +828,43 @@ let actual = reported |> List.map (fun m -> Reports.key m, m.Status)
 if not (Reports.duplicates actual).IsEmpty then
     fail $"the report has two mutants with one key: {(Reports.duplicates actual).Head}"
 
+/// The sample the report is of (`instar run --sample <n> --seed <seed>`), as its settings say (the trial's have none).
+let sampleOf =
+    Reports.withReport reportPath (fun report ->
+        match report.TryGetProperty "config" with
+        | true, config ->
+            match config.TryGetProperty "sample", config.TryGetProperty "seed" with
+            | (true, n), (true, seed) -> Some(n.GetInt32(), seed.GetInt32())
+            | _ -> None
+        | _ -> None)
+
+// The new mutants are recorded with the verdicts of this very run, which a sample gives only some of them.
+if sampleOf.IsSome && newMutators.IsSome then
+    fail "--new-mutators needs a report of every mutant, and this one is of a sample"
+
+/// The mutants the sample left out: they're Ignored, for the reason that Instar's Run.sample gives them.
+let leftOut =
+    match sampleOf with
+    | None -> Set.empty
+    | Some(n, seed) ->
+        let reason = $"not in the sample (--sample {n} --seed {seed})"
+
+        reported
+        |> List.filter (fun m -> m.Status = "Ignored" && m.Reason = reason)
+        |> List.map Reports.key
+        |> Set.ofList
+
+// The rest must be the sample, or the comparison would pass over mutants that nothing ran. (The report merges the
+// mutants of a file that two projects compile, and the sample is then smaller than asked: no repository here has one.)
+match sampleOf with
+| None -> ()
+| Some(n, _) ->
+    let live = actual |> List.filter (fun (_, s) -> s <> "CompileError") |> List.length
+    let ran = live - leftOut.Count
+
+    if ran <> min n live then
+        fail $"the report is of a sample of {n} of {live} mutants, but it leaves out {leftOut.Count}, which makes the sample {ran}"
+
 /// Mutants whose verdict can't be the same every time (variable.tsv), with the statuses allowed.
 let variable =
     readOptional "variable.tsv"
@@ -1080,8 +1148,10 @@ let newOnes, extra =
 /// New mutants without a final verdict.
 let unsettledNew = newOnes |> List.filter (fun (_, s) -> s = "Ignored" || s = "Pending")
 
+/// The mutants whose verdicts are compared: those both have, but for the ones that a sample left out.
 let both =
     expected
+    |> List.filter (fun (k, _) -> not (leftOut.Contains k))
     |> List.choose (fun (k, e) -> actualMap |> Map.tryFind k |> Option.map (fun a -> k, e, a))
 
 // A variable verdict is right when it's one of those allowed, whatever the reference run's was.
@@ -1146,6 +1216,10 @@ let lines =
         | Some(file, line) ->
             $"- **Change:** `{file}:{line}`, committed on a branch; {actual.Length} mutants reported, {outsideChange.Length} outside the changed file"
         | None -> ()
+        match sampleOf with
+        | Some(n, seed) ->
+            $"- **Sample:** {n} random mutants, seed {seed}: the verdicts of {both.Length} expected mutants compared; all {expected.Length} must be there"
+        | None -> ()
         match freshTests with
         | Some mode -> $"- **Fresh tests:** {mode}"
         | None -> ()
@@ -1162,6 +1236,9 @@ let lines =
             $"| Expected: changed since (changes.tsv) | {changes.Length} | {counts changes} |"
         if not additions.IsEmpty then
             $"| Expected: added since (additions.tsv) | {additions.Length} | {counts additions} |"
+        if sampleOf.IsSome then
+            $"| Expected: the sample's | {both.Length} | {both |> List.map (fun (_, e, _) -> e) |> Reports.counts} |"
+            $"| Instar: the sample | {both.Length} | {both |> List.map (fun (_, _, a) -> a) |> Reports.counts} |"
         $"| Instar | {actual.Length} | {counts actual} |"
         ""
         $"- **Missing** (expected, not reported): {missing.Length}"

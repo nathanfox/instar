@@ -186,6 +186,11 @@ Windows 11 Enterprise, as developers use, at the Linux rate where a dev/test off
 benchmark there, so it serves T3 as well as D2. With it, B's Windows half costs at least about 4 hours of VM for the two
 long repositories (their Linux times; Windows, with Defender on, may be slower), about $3 or more with Windows 11. macOS would still be the laptop's 4 hours. Two sessions ran on 2026-12-25 ([The first Windows session](#the-first-windows-session-2026-12-25)). The owner kept A; the script serves T3 and T6's checks on Windows.
 
+*Settled with T6's plan (the owner, 2026-12-31):* a sample is 300 mutants chosen at random from all of them
+(`instar run --sample 300`), not a number for each cost class: `--sample-per-class` samples in each test project, so a
+mutant that another project reaches too often ends without a final verdict. And Argu's two mutants around
+`Console.WindowWidth` go in its `variable.tsv` with both statuses, on every system.
+
 ### D3. What `instar doctor` checks
 
 §6.4's list, made concrete.

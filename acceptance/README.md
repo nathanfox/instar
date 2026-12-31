@@ -11,7 +11,7 @@ Nothing here runs in CI yet, and M0 runs none of it. M1 and M2 add the runs (bel
 
 | Folder | Repository | Commit | Test framework | Local patch | Expected verdicts | Milestone |
 |---|---|---|---|---|---|---|
-| [`argu/`](argu/) | [fsprojects/Argu](https://github.com/fsprojects/Argu) | `8dcad5b` | xUnit v3 | none | 559 mutants | M1 |
+| [`argu/`](argu/) | [fsprojects/Argu](https://github.com/fsprojects/Argu) | `8dcad5b` | xUnit v3 | none | 559 mutants (2 can vary) | M1 |
 | [`fstoolkit/`](fstoolkit/) | [demystifyfp/FsToolkit.ErrorHandling](https://github.com/demystifyfp/FsToolkit.ErrorHandling) | `05df7b8` | Expecto | yes | 609 mutants (44 changed since) | M1 |
 | [`fsharpx/`](fsharpx/) | [fsprojects/FSharpx.Collections](https://github.com/fsprojects/FSharpx.Collections) | `679bf64` | Expecto + FsCheck, Paket | yes | 3602 mutants (2 can vary) | M2 |
 | [`fsharplint/`](fsharplint/) | [fsprojects/FSharpLint](https://github.com/fsprojects/FSharpLint) | `411401e7` | NUnit | yes | 2200 mutants | M2 |
@@ -32,8 +32,11 @@ Each folder holds:
 - **`changes.tsv`** (FsToolkit): trial verdicts that changed since for a recorded cause, in the same format, each
   replacing the trial's verdict for its key; `run.fsx` marks them in its lists. Each must be a trial mutant. FsToolkit's
   44 changed with the F# compiler (below).
-- **`variable.tsv`** (FSharpx.Collections): mutants whose verdict can't be the same every time, as the statuses allowed
-  for each, comma-separated in the last column. Each must exist, with one of those. FSharpx's two, in
+- **`variable.tsv`** (Argu and FSharpx.Collections): mutants whose verdict can't be the same every time, as the
+  statuses allowed for each, comma-separated in the last column. Each must exist, with one of those. Argu's two, in
+  `Utils.fs`, are in `try Console.WindowWidth - 1 with _ -> 80`: with a console the tests run the subtraction, and
+  without one, as in the first Windows session, the fallback, so one of the two survives and the other isn't covered.
+  FSharpx's two, in
   `PersistentHashMap.fs`, sit where iterating a map enters a nested node, which needs two keys whose hash codes share
   their low 5 bits. .NET gives strings new hash codes in each process, so about 9% of processes get there: usually no
   test reaches them (NoCoverage), and sometimes a test does once and then not again, so the verdict is withheld
@@ -125,6 +128,9 @@ dotnet fsi acceptance/run.fsx argu --report <mutation-report.json>   # compare a
 `global.json` for step 5, before the prepare commands, so that they run with it too: a local tool restored by SDK 10
 isn't found by SDK 11 (FSharpx's `dotnet paket`, M2 T12). A `config` object in `repo.json` (FSharpx's longer baseline
 limit) is written beside the clone as `instar.json` and passed with `--config`.
+`--sample <n>` (with `--seed`, default 1) runs n random mutants and compares them: every expected mutant must still be
+there and no other, as Instar generates and builds them all, and those in the sample need the expected verdict (M5
+decision D2: the long repositories on Windows and macOS). `--report` compares a sample's report too.
 `--sample-per-class <n>` (with `--seed`, default 1) runs at most n mutants
 of each cost class in each test project, for M2's cost profile: such a run isn't compared, works without expected
 verdicts, and writes `run.md`; [`tools/cost-profile/profile.fsx`](../tools/cost-profile/profile.fsx) turns its report
