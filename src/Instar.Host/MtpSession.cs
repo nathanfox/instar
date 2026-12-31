@@ -62,12 +62,14 @@ internal sealed class MtpSession
 {
     private readonly MtpServerProcess _process;
     private readonly MtpServerClient _client;
+    private readonly PipeThreads _threads;
     private int _requests = 1; // sent so far: the connection numbers them from 1, and the first initializes the client
 
-    private MtpSession(MtpServerProcess process, MtpServerClient client)
+    private MtpSession(MtpServerProcess process, MtpServerClient client, PipeThreads threads)
     {
         _process = process;
         _client = client;
+        _threads = threads;
     }
 
     /// <summary>
@@ -79,20 +81,29 @@ internal sealed class MtpSession
     {
         var options = new MtpServerClientOptions { ClientName = "instar", IsStateful = true };
         foreach (var (k, v) in environment) options.EnvironmentVariables[k] = v;
-        var process = await MtpServerProcess.StartAsync(testAssembly, options, cancel);
-        var client = new MtpServerClient(process.Connection, options);
+        var threads = PipeThreads.Reserve();
         try
         {
-            await client.InitializeAsync(cancel);
+            var process = await MtpServerProcess.StartAsync(testAssembly, options, cancel);
+            var client = new MtpServerClient(process.Connection, options);
+            try
+            {
+                await client.InitializeAsync(cancel);
+            }
+            catch
+            {
+                client.Dispose();
+                process.Dispose();
+                throw;
+            }
+
+            return new MtpSession(process, client, threads);
         }
         catch
         {
-            client.Dispose();
-            process.Dispose();
+            threads.Dispose();
             throw;
         }
-
-        return new MtpSession(process, client);
     }
 
     /// <summary>
@@ -444,7 +455,23 @@ internal sealed class MtpSession
     public Task StopAsync() =>
         Task.Run(() =>
         {
-            _client.Dispose();
-            _process.Dispose();
+            // Each whatever happens to the one before: nothing calls this again.
+            try
+            {
+                _client.Dispose();
+            }
+            finally
+            {
+                try
+                {
+                    _process.Dispose();
+                }
+                finally
+                {
+                    // The client doesn't say when its reads end. A process the tests started can keep them waiting
+                    // after a clean exit: then they hold their two threads without this reserve, as they did before it.
+                    _threads.Dispose();
+                }
+            }
         });
 }
