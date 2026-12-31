@@ -1158,7 +1158,7 @@ let ``VSTest's entry point beside the platform's, and none at all`` () =
         |> only Problem
 
     Assert.StartsWith("A/A.fsproj (net10.0) has GenerateProgramFile set to true", finding.Text)
-    Assert.StartsWith("Remove GenerateProgramFile", Assert.Single finding.Fix)
+    Assert.StartsWith("Set GenerateProgramFile to false", Assert.Single finding.Fix)
 
     // With the platform's off, the project's own is still one too many.
     let own =
@@ -1171,6 +1171,8 @@ let ``VSTest's entry point beside the platform's, and none at all`` () =
         |> only Problem
 
     Assert.Contains("and GenerateProgramFile set to true", own.Text)
+    // Removing it isn't enough: the package sets it.
+    Assert.StartsWith("Set GenerateProgramFile to false", Assert.Single own.Fix)
 
     // Without one of its own, VSTest's is the only one, and runs nothing.
     let empty =
@@ -1179,7 +1181,11 @@ let ``VSTest's entry point beside the platform's, and none at all`` () =
         |> only Problem
 
     Assert.Contains("which does nothing: a run can't start its tests", empty.Text)
-    Assert.StartsWith("Remove both properties", Assert.Single empty.Fix)
+
+    Assert.StartsWith(
+        "Remove GenerateTestingPlatformEntryPoint from the project, and set GenerateProgramFile to false",
+        Assert.Single empty.Fix
+    )
 
     // The same where nothing would generate another.
     let itself =
