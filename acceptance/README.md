@@ -5,7 +5,8 @@ the [real-world trial](../poc/real-world-trial/README.md), where the PoC generat
 benchmark in [`bench/`](../bench/) checks verdicts on synthetic code; this suite checks real builds, real test
 frameworks and real run times.
 
-Nothing here runs in CI yet, and M0 runs none of it. M1 and M2 add the runs (below).
+In CI the suite runs only when started by hand, and before each release: [below](#in-ci-on-three-systems). The complete
+runs of the two long repositories are on a VM.
 
 ## The repositories
 
@@ -205,6 +206,26 @@ scripts/vm-run-windows.sh --cleanup
 
 Results land in `.vm-runs/windows-<time>/`, as above, with `machine.txt` giving the Windows build and whether
 Defender's real-time protection was on (it's left on, as on a developer's machine).
+
+## In CI, on three systems
+
+The workflow [`acceptance.yml`](../.github/workflows/acceptance.yml) (M5 decision D2) runs the installed tool with
+`run.fsx` on GitHub's runners, in ten jobs:
+
+| Repository | Linux | Windows | macOS |
+|---|---|---|---|
+| Argu, FsToolkit | complete | complete | complete |
+| FSharpx.Collections, FSharpLint | not here: complete on the VM (above) | sample of 300 | sample of 300 |
+
+```sh
+gh workflow run acceptance.yml                                        # all ten
+gh workflow run acceptance.yml -f repository=argu -f os=windows-latest # one of them
+gh workflow run acceptance.yml -f repository=fsharplint -f seed=2     # another sample
+```
+
+A job fails if its comparison does. The run's page shows each `comparison.md`, and the artifacts also have the report,
+the console output and Instar's log. On Windows the clones keep their line endings (`core.autocrlf false`), as in the
+VM's session: Argu has no `.gitattributes`, and the text of a mutant over several lines would differ with CRLF.
 
 ## A first reference and its audit
 
