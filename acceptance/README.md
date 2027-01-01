@@ -33,16 +33,19 @@ Each folder holds:
 - **`changes.tsv`** (FsToolkit): trial verdicts that changed since for a recorded cause, in the same format, each
   replacing the trial's verdict for its key; `run.fsx` marks them in its lists. Each must be a trial mutant. FsToolkit's
   44 changed with the F# compiler (below).
-- **`variable.tsv`** (Argu and FSharpx.Collections): mutants whose verdict can't be the same every time, as the
-  statuses allowed for each, comma-separated in the last column. Each must exist, with one of those. Argu's two, in
-  `Utils.fs`, are in `try Console.WindowWidth - 1 with _ -> 80`: with a console the tests run the subtraction, and
-  without one, as in the first Windows session, the fallback, so one of the two survives and the other isn't covered.
-  FSharpx's two, in
-  `PersistentHashMap.fs`, sit where iterating a map enters a nested node, which needs two keys whose hash codes share
-  their low 5 bits. .NET gives strings new hash codes in each process, so about 9% of processes get there: usually no
-  test reaches them (NoCoverage), and sometimes a test does once and then not again, so the verdict is withheld
-  (Ignored). Rarely, perhaps in 2% of runs, a test does both times and there's a real verdict. A comparison then fails
-  on purpose: check the verdict by hand, and add its status to those allowed if it's right.
+- **`variable.tsv`** (Argu, FSharpx.Collections and FSharpLint): mutants whose verdict can't be the same every time
+  or on every system, as the statuses allowed for each, comma-separated in the last column. Each must exist, with one
+  of those. Argu's two, in `Utils.fs`, are in `try Console.WindowWidth - 1 with _ -> 80`: with a console the tests
+  run the subtraction, and without one, as in the first Windows session, the fallback, so one of the two survives and
+  the other isn't covered. FSharpx's two, in `PersistentHashMap.fs`, sit where iterating a map enters a nested node,
+  which needs two keys whose hash codes share their low 5 bits. .NET gives strings new hash codes in each process, so
+  about 9% of processes get there: usually no test reaches them (NoCoverage), and sometimes a test does once and then
+  not again, so the verdict is withheld (Ignored). Rarely, perhaps in 2% of runs, a test does both times and there's
+  a real verdict. A comparison then fails on purpose: check the verdict by hand, and add its status to those allowed
+  if it's right. FSharpLint's three, in `Lint.fs`, sit in the two branches of an `if` that asks whether the system is
+  Windows: Windows runs only the first, and the other systems only the second. Two of them are detected where they
+  run, so each status that counts as detected is listed. A sample's report has every mutant's coverage, so these are
+  known to be the only ones there that Windows covers differently (2027-01-01).
 - **`survivor-audit.md`** and **`probe*.fsx`** (FSharpx.Collections and FSharpLint): 20 random survivors of the reference
   run, each judged by hand, and the scripts that show the real gaps (below).
 
