@@ -1,0 +1,4 @@
+file	start	end	mutator	replacement	statuses
+src/FSharpLint.Core/Application/Lint.fs	523:33	523:44	Empty	""	NoCoverage,Killed,Timeout,RuntimeError
+src/FSharpLint.Core/Application/Lint.fs	525:53	525:57	String	""	Killed,Timeout,RuntimeError,NoCoverage
+src/FSharpLint.Core/Application/Lint.fs	525:59	525:62	String	""	Survived,NoCoverage
