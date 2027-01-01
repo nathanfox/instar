@@ -1,0 +1,133 @@
+name: Acceptance
+
+# M5 decision D2: the acceptance suite's part in CI, started by hand, and before each release. The installed tool runs
+# on four pinned open-source repositories (acceptance/README.md), and acceptance/run.fsx compares its verdicts with
+# the expected ones:
+#   - Argu and FsToolkit.ErrorHandling completely, on Linux, Windows and macOS;
+#   - FSharpx.Collections and FSharpLint as a random sample of their mutants, on Windows and macOS. Their complete runs
+#     are on the Linux VM (scripts/vm-run.sh).
+on:
+  workflow_dispatch:
+    inputs:
+      repository:
+        description: Which repository to run
+        type: choice
+        options: [all, argu, fstoolkit, fsharpx, fsharplint]
+        default: all
+      os:
+        description: On which system
+        type: choice
+        options: [all, ubuntu-latest, windows-latest, macos-latest]
+        default: all
+      sample:
+        description: Mutants in the long repositories' samples
+        type: number
+        default: 300
+      seed:
+        description: The samples' seed (the same one picks the same mutants)
+        type: number
+        default: 1
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      jobs: ${{ steps.plan.outputs.jobs }}
+    steps:
+      - id: plan
+        env:
+          REPOSITORY: ${{ inputs.repository }}
+          SYSTEM: ${{ inputs.os }}
+        run: |
+          jobs="$(jq -cn --arg repository "$REPOSITORY" --arg os "$SYSTEM" '
+            [ (("argu", "fstoolkit") as $r | ("ubuntu-latest", "windows-latest", "macos-latest") as $o
+                | { repository: $r, os: $o, sampled: false }),
+              (("fsharpx", "fsharplint") as $r | ("windows-latest", "macos-latest") as $o
+                | { repository: $r, os: $o, sampled: true }) ]
+            | map(select(($repository == "all" or .repository == $repository) and ($os == "all" or .os == $os)))')"
+          if [ "$jobs" = "[]" ]; then
+            echo "::error::Nothing to run: $REPOSITORY doesn't run on $SYSTEM here, but completely on the VM (scripts/vm-run.sh)."
+            exit 1
+          fi
+          echo "$jobs" | jq .
+          echo "jobs=$jobs" >> "$GITHUB_OUTPUT"
+
+  run:
+    name: ${{ matrix.repository }}${{ matrix.sampled && ' (sample)' || '' }} (${{ matrix.os }})
+    needs: plan
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.jobs) }}
+    runs-on: ${{ matrix.os }}
+    # On the 16 processors of the reference VM the complete ones took 2.4 and 5.1 minutes; the runners have 3 or 4.
+    timeout-minutes: ${{ matrix.sampled && 350 || 90 }}
+    env:
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # As in the Windows VM's session: Argu has no .gitattributes, and with CRLF line endings the text of a mutant over
+      # several lines isn't the expected one.
+      - name: Check files out as they are
+        if: runner.os == 'Windows'
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # MinVer counts commits since the last version tag
+          persist-credentials: false # the job runs other repositories' code: no token left in .git/config
+
+      # SDK 10 builds Instar and the repositories.
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Pack and install the tool
+        run: INSTAR_TOOLS="$RUNNER_TEMP/instar-tool" scripts/test-install.sh
+
+      - name: Run it and compare the verdicts
+        env:
+          REPOSITORY: ${{ matrix.repository }}
+          SAMPLED: ${{ matrix.sampled }}
+          SAMPLE: ${{ inputs.sample }}
+          SEED: ${{ inputs.seed }}
+        run: |
+          instar="$RUNNER_TEMP/instar-tool/instar"
+          if [ "$RUNNER_OS" = Windows ]; then
+            instar="$instar.exe"
+            # A bare `bash` can start System32's WSL launcher, which Windows searches before PATH.
+            export INSTAR_ACCEPTANCE_BASH='C:\Program Files\Git\bin\bash.exe'
+          fi
+          # The latest SDK 10, as Instar's global.json selects: the runners have several, of which some repositories'
+          # own global.json takes the oldest, and verdicts can depend on the compiler (acceptance/README.md).
+          options=(--sdk "$(dotnet --version)")
+          if [ "$SAMPLED" = true ]; then options+=(--sample "$SAMPLE" --seed "$SEED"); fi
+          dotnet fsi acceptance/run.fsx "$REPOSITORY" --instar "$instar" \
+            --work "$RUNNER_TEMP/acceptance" "${options[@]}"
+
+      - name: Show the comparison
+        if: ${{ !cancelled() }}
+        run: |
+          for file in "$RUNNER_TEMP"/acceptance/*/comparison.md; do
+            if [ -f "$file" ]; then cat "$file" >> "$GITHUB_STEP_SUMMARY"; else echo "The run ended before a comparison."; fi
+          done
+
+      # Kept for a cancelled or timed-out run too: its log says how far it got.
+      - name: Upload the comparison and the run's reports and log
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: acceptance-${{ matrix.repository }}-${{ matrix.os }}
+          path: |
+            ${{ runner.temp }}/acceptance/*/comparison.md
+            ${{ runner.temp }}/acceptance/*/console.txt
+            ${{ runner.temp }}/acceptance/*/repo/.instar/runs/
+          include-hidden-files: true # .instar
+          if-no-files-found: ignore
