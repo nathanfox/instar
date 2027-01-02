@@ -349,12 +349,11 @@ in one that has another status in the other.
 
 **Supported releases:** Instar reads reports of schema versions 1 (`"1.3"` included) and 2, which every Stryker.NET
 release has written, and refuses others, naming the report (exit 4). Tested on the C# benchmark:
-- 5.2.0 and 5.1.0, every test project;
+- 5.3.0, 5.2.0 and 5.1.0, every test project;
 - 4.9.0, the oldest release that runs on .NET 10 SDK projects, with the MSTest project. 4.0.0 to 4.8.1 crash reading
   them, so they're untested.
 
-Schema `"1"` (Stryker.NET 3.x) is tested on a hand-written report. A nightly CI job checks the latest release once CI
-runs again.
+Schema `"1"` (Stryker.NET 3.x) is tested on a hand-written report. A nightly CI job checks the latest release.
 
 ## License
 

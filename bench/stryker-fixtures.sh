@@ -78,7 +78,7 @@ for pair in "${PAIRS[@]}"; do
   name="$tests--$lib"
   if [ -n "$only" ] && [[ ",$only," != *",$name,"* ]]; then continue; fi
   if [ "$mode" = "sln" ]; then
-    dir="$SUITE"; target=(--solution EdgeCasesCSharp.slnx --project "$lib.csproj")
+    dir="$SUITE"; target=(--solution "$lib.slnx")
   else
     dir="$SUITE/tests/$tests"; target=(--project "$lib.csproj")
   fi

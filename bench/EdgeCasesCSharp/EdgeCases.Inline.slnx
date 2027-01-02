@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="src/EdgeCases.Inline/EdgeCases.Inline.csproj" />
+  <Project Path="tests/EdgeCases.Tests.MSTest/EdgeCases.Tests.MSTest.csproj" />
+</Solution>
