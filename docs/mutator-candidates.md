@@ -209,8 +209,14 @@ branch.
 
 ### `not` removal
 
-**What it changes.** `not x` becomes `x`, as Stryker's NotRemoval does. In a condition it adds nothing (Conditional's
-negation gives the same mutant), so only `not` in values (`let b = not x`, `List.filter (not << p)`).
+**What it changes.** `not x` becomes `x`, as Stryker's NotRemoval does. In a condition it would add nothing if
+Conditional negated every condition, so only `not` in values counts here (`let b = not x`, `List.filter (not << p)`).
+
+**A gap in Conditional, to fix first.** It doesn't negate every condition: it skips those that start with `not`, as if
+another mutator covered them (`isComparisonOrLogic` in `SyntaxContext.fs`). So `if not found then` and
+`if not (isValid x) then` get no mutant (found 2027-01-02, in M5 T7). The fix, after v0.1.0, is to skip one only when
+what's inside the `not` is a comparison or logic. It adds mutants, so the benchmark's markers and the four acceptance
+repositories' expected verdicts must be redone with it.
 
 **What it costs.** 15 to 61 a repository before the conditions are taken out. Later.
 
@@ -242,6 +248,7 @@ changes a literal bound (`0 .. 10`) but not `0 .. n`, the usual off-by-one site.
 
 ## Suggested order
 
+0. Conditional's gap with [`not`](#not-removal): a fix, not a new mutator.
 1. Statement removal with the ignore list, and exception handler removal: one milestone, as both test effects and
    errors and share the ignore list.
 2. Defaulting, core math and record update fields: small tables and one rendering each.
