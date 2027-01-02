@@ -43,6 +43,7 @@
     "parallel": {
       "type": "integer",
       "minimum": 1,
+      "maximum": 1024,
       "description": "The most test processes running tests at once, across test projects. Default: half the logical processors. The --parallel option replaces it."
     },
     "serialTests": {
