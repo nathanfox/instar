@@ -1,20 +1,32 @@
 # Instar
 
-An *instar* is each stage between an insect's moults: the same creature in a changed form. Here, each mutant is an instar of your code.
+Instar is a mutation testing tool for F#. It makes small changes to your code, such as `<` to `<=`, and runs your
+tests against each one. A change that no test notices is a *surviving mutant*: it shows code your tests run but don't
+check. For C#, use [Stryker.NET](https://stryker-mutator.io/docs/stryker-net/introduction/); Instar can [rank both
+tools' survivors](#ranking-survivors-with-ai) in one list.
 
-A side project exploring mechanisms for a mutation testing framework: F# first, ideally
-"universal" across .NET languages and possibly beyond.
+An *instar* is each stage between an insect's molts: the same creature in a changed form. Here, each mutant is an
+instar of your code.
 
-Status: building v0.1. M0, the foundations, M1, the F# engine as a product, M2, cost control, M6, new mutators, and M4,
-AI survivor ranking, are done; M5, hardening and the release, is next ([milestones](docs/milestones/)). The proofs of concept are in `poc/<name>/`, their synthesis in
-[docs/synthesis.md](docs/synthesis.md), and the product plan in [docs/product-plan.md](docs/product-plan.md). The
-original ideas are in [docs/brainstorm.md](docs/brainstorm.md).
+**Status:** v0.1.0 is being prepared, and nothing is published yet. [CHANGELOG.md](CHANGELOG.md) has what's in it and
+its known limits.
+
+**Documentation:** this page is the guide. The details are in:
+- [docs/configuration.md](docs/configuration.md): every setting of `instar.json`;
+- [docs/testing-platform.md](docs/testing-platform.md): moving test projects to Microsoft.Testing.Platform;
+- [docs/mutators.md](docs/mutators.md): every change Instar makes, and how that compares with other tools;
+- [docs/ranking-json.md](docs/ranking-json.md): the format of a ranking's `ranking.json`.
+
+How Instar is built and why is in the [product plan](docs/product-plan.md), its [milestones](docs/milestones/) and the
+[research](docs/synthesis.md) before them.
 
 ## Using it
 
 Instar isn't on NuGet yet. Build and install it from a clone (it needs the .NET 10 SDK):
 
 ```sh
+git clone https://github.com/nathanfox/instar.git
+cd instar
 dotnet pack Instar.slnx -c Release -o ./feed
 dotnet tool install --global Instar --add-source ./feed --prerelease
 ```
@@ -22,18 +34,28 @@ dotnet tool install --global Instar --add-source ./feed --prerelease
 Then, in the folder of a solution with F# projects and their tests:
 
 ```sh
-instar run
+instar run          # on a branch: the code you changed
+instar run --full   # everything, as on a first try
 ```
 
 If it can't run there, `instar doctor` says why, and what to do about it ([below](#checking-a-repository)).
 
 **What it needs:** one solution file (`.sln` or `.slnx`) in the folder; test projects on
-[Microsoft.Testing.Platform](https://learn.microsoft.com/dotnet/core/testing/microsoft-testing-platform-intro) (the
-default for new .NET 10 test projects); and tests that pass. Instar builds everything in its own folder, `.instar/`,
-and leaves your `bin/`, `obj/` and source files alone. So tests that look for a build output at its usual path
-(such as `bin/Debug/<framework>/`, for example to start a console app the solution builds) don't find it under Instar
-and fail with no mutant active; the error names the failing tests it can find in their output, and `instar.log` keeps the
-end of that output.
+[Microsoft.Testing.Platform](https://learn.microsoft.com/dotnet/core/testing/microsoft-testing-platform-intro) ([how
+to move them](docs/testing-platform.md)); and tests that pass. Instar builds everything in its own folder,
+`.instar/`, and leaves your `bin/`, `obj/` and source files alone. So tests that look for a build output at its usual
+path (such as `bin/Debug/<framework>/`, for example to start a console app the solution builds) don't find it under
+Instar and fail with no mutant active; the error names the failing tests it can find in their output, and
+`instar.log` keeps the end of that output.
+
+**Supported platforms:**
+- **Systems:** Linux, Windows and macOS. Every change to the code is tested on all three: Linux and Windows on x64, macOS on Apple
+  silicon.
+- **.NET SDK:** 10 or 11. The same changes are tested with SDK 10 on the three systems and with SDK 11 on Linux.
+- **Test frameworks,** all on Microsoft.Testing.Platform: xUnit v3; NUnit 4 or later, with NUnit3TestAdapter 6 or
+  later; MSTest; Expecto, with YoloDev.Expecto.TestSdk 0.16; and FsCheck through any of them. NUnit 3 is refused, as
+  its runner can't serve a warm process. Projects for VSTest only aren't supported: a run names those it leaves out,
+  and `instar doctor` gives the steps to move them.
 
 **What it mutates:** by default, the code you changed: every mutant whose top-level function, member or value overlaps
 a line changed since your branch left the base branch (`origin/HEAD`, else `main`, `master`, `origin/main` or
@@ -64,12 +86,29 @@ and writes `.instar/runs/<time>/` with `mutation-report.html` (opens offline), `
 [mutation-testing report schema](https://github.com/stryker-mutator/mutation-testing-elements), as Stryker writes)
 and `instar.log`.
 
+**Reading the report:** open `mutation-report.html`, pick a file, and each mutant is shown in the code, with the
+change, its status and the tests that reach it. The table's columns are the statuses:
+
+| Column | What it means | In the score |
+|---|---|---|
+| Killed | A test failed with the mutant in place, as it should | Detected |
+| Timeout | The tests hung with it, which also counts as noticing it | Detected |
+| Survived | Tests ran the mutant, and all passed | Not detected |
+| No cov. | No test reaches the code | Not detected |
+| Errors | The mutant didn't compile, or crashed the test process | Left out |
+| Ignored | No verdict that can be trusted; the report says why | Left out |
+
+The score is the detected mutants out of the detected and not detected. Start with the survivors: each is either a
+missing check, so add a test that fails with the change in place, or a change that makes no difference (an
+*equivalent* mutant), which no test can catch. So 100% is rarely the goal. `instar rank` [helps tell them
+apart](#ranking-survivors-with-ai). Mutants without coverage need a test that runs the code first.
+
 **How long will it take?** `instar estimate` says, for all the code, the code you changed and each project, and which
-functions would take most of the time. It builds the projects, maps which tests reach what, and runs mutants only until
-it can tell: usually half a minute to two minutes of them, and up to 5% of a long run's time. On a large suite most of its time is
-the mapping, which the run needs too. The figure comes with a
-range, as what decides a run's time is how many mutants hang. `instar run` makes the same estimate from its first mutants
-and then says how much time is left; its report lists where the time went.
+functions would take most of the time. It builds the projects, maps which tests reach what, and runs mutants only
+until it can tell: usually half a minute to two minutes of them, and up to 5% of a long run's time. On a large suite
+most of its time is the mapping, which the run needs too. The figure comes with a range, as what decides a run's time
+is how many mutants hang. `instar run` makes the same estimate from its first mutants and then says how much time is
+left; its report lists where the time went.
 
 ```text
 Estimate, with at most 8 test processes running tests at once:
@@ -78,10 +117,11 @@ Estimate, with at most 8 test processes running tests at once:
   --full --project src/FSharpLint.Core/FSharpLint.Core.fsproj        1 h 27 min (1 h 8 min to 1 h 46 min), 1920 mutants
 ```
 
-**A time budget:** `--budget 20m` ends a run on time, builds included. The changed code's mutants go first when all the
-code is mutated, then the cheapest, so most of the verdicts come early; what's left is mostly the mutants that need a
-process of their own or most of a suite's tests. They're reported as not run, never as survivors, and the score is said
-to be partial. The builds and the coverage run are finished whatever the budget, as nothing is known without them.
+**A time budget:** `--budget 20m` ends a run on time, builds included. The changed code's mutants go first when all
+the code is mutated, then the cheapest, so most of the verdicts come early; what's left is mostly the mutants that
+need a process of their own or most of a suite's tests. They're reported as not run, never as survivors, and the
+score is said to be partial. The builds and the coverage run are finished whatever the budget, as nothing is known
+without them.
 
 **Options** (`instar run --help` lists them): `--full` and `--since <ref>` set the scope (above); `--project <glob>`
 and `--tests <glob>` choose the projects to mutate and the test projects (repeatable); `--mutate <glob>` chooses
@@ -96,10 +136,10 @@ test process the kernel kills while others run, out of memory most likely, runs 
 `--sample <n>` and `--seed` run a random sample; `--output` moves `.instar`; `--config`
 names the configuration file; `--verbose` shows more.
 
-**Configuration:** `instar.json` in the folder, with the same settings plus mutators, thresholds, `exclude` (source
-files never to mutate, such as generated code; a path without wildcards names a file or a folder) and `serialTests`
-(test projects whose tests write the same files, ports or folders, so each runs in one test process at a time).
-Instar writes its JSON Schema to `.instar/instar.schema.json` for editors:
+**Configuration:** `instar.json` in the folder ([every setting](docs/configuration.md)), with the same settings plus
+mutators, thresholds, `exclude` (source files never to mutate, such as generated code; a path without wildcards names
+a file or a folder) and `serialTests` (test projects whose tests write the same files, ports or folders, so each runs
+in one test process at a time). Instar writes its JSON Schema to `.instar/instar.schema.json` for editors:
 
 ```json
 {
@@ -114,36 +154,36 @@ Instar writes its JSON Schema to `.instar/instar.schema.json` for editors:
 }
 ```
 
-**Mutators:** sixteen, all on by default; `"mutators": { "<name>": false }` switches one off, and the report names each
-mutant's (`mutatorName`). Arithmetic, Bitwise, Comparison and Equality change operators, also where an operator is passed
-as a value (`List.fold (+) 0 xs`, `List.filter ((<) 0)`); Boolean, Conditional and Logical change conditions;
-ModuleFunction swaps `List`, `Seq` and `Array` functions (`min` and `max`, `head` and `last`); Option and Result swap
-cases; String empties a string literal or fills an empty one. [docs/mutators.md](docs/mutators.md) has every change
-each mutator makes, and how they compare with other tools'. Added in M6:
+**Mutators:** sixteen, all on by default; `"mutators": { "<name>": false }` switches one off, and the report names
+each mutant's (`mutatorName`). Arithmetic, Bitwise, Comparison and Equality change operators, also where an operator
+is passed as a value (`List.fold (+) 0 xs`, `List.filter ((<) 0)`); Boolean, Conditional and Logical change
+conditions; ModuleFunction swaps `List`, `Seq` and `Array` functions (`min` and `max`, `head` and `last`); Option and
+Result swap cases; String empties a string literal or fills an empty one. [docs/mutators.md](docs/mutators.md) has
+every change each mutator makes, and how they compare with other tools'. Some details:
 
-- **Numeric:** a numeric literal where a value goes, increased by one (`0` to `1`, `1.5` to `2.5`, `1<m>` to `2<m>`), but
-  not an operand of an operator Arithmetic, Comparison or Bitwise already changes, nor a pattern, an attribute or a
-  `[<Literal>]`.
-- **Empty:** `string x` to `""`, and a list, array, sequence or string returned from a match arm or branch to the empty
-  value of its type.
+- **Numeric:** a numeric literal where a value goes, increased by one (`0` to `1`, `1.5` to `2.5`, `1<m>` to `2<m>`),
+  but not an operand of an operator Arithmetic, Comparison or Bitwise already changes, nor a pattern, an attribute or
+  a `[<Literal>]`.
+- **Empty:** `string x` to `""`, and a list, array, sequence or string returned from a match arm or branch to the
+  empty value of its type.
 - **List:** `a @ b` to `a` and to `b`, and `h :: t` to `t`.
-- **Format:** a format string's or an interpolated string's text removed, its placeholders kept in order (`"one: %d"` to
-  `"%d"`, `$"n: {x}"` to `$"{x}"`).
+- **Format:** a format string's or an interpolated string's text removed, its placeholders kept in order (`"one: %d"`
+  to `"%d"`, `$"n: {x}"` to `$"{x}"`).
 - **StringMethod:** `System.String` methods swapped (`ToUpper` and `ToLower`, `TrimStart` and `TrimEnd`, `StartsWith`
-  and `EndsWith`, `PadLeft` and `PadRight`, `IndexOf` and `LastIndexOf`) where the other has the same parameters, case
-  and trim calls removed (`s.Trim()` to `s`), and a String method's `StringComparison` and `StringSplitOptions` arguments
-  swapped. Of the new mutators it makes the most equivalent mutants (4 of 10 survivors audited on the acceptance
+  and `EndsWith`, `PadLeft` and `PadRight`, `IndexOf` and `LastIndexOf`) where the other has the same parameters,
+  case and trim calls removed (`s.Trim()` to `s`), and a String method's `StringComparison` and `StringSplitOptions`
+  arguments swapped. It makes more equivalent mutants than most (4 of 10 survivors audited in four open-source
   repositories): a trim of text with no spaces changes nothing.
 
 **Build configuration:** Debug by default, as for `dotnet test`. `--configuration Release` (or `"configuration"` in
 `instar.json`) mutates and tests what you ship instead. The compiler can turn the same source into different code in
 each, above all in libraries with much `inline` code, so a mutant can get another verdict. The report records the
-configuration and the SDK: compare verdicts only between runs that share both. Name the projects' configuration, not one
-your solution maps to it.
+configuration and the SDK: compare verdicts only between runs that share both. Name the projects' configuration, not
+one your solution maps to it.
 
-**Warnings as errors:** Instar first builds your code as your projects set it, then builds it with the mutants in place
-and warnings not treated as errors. A mutant that only causes a warning is therefore tested like any other, even where
-your own build would refuse it. Two settings still hold: warnings that `OtherFlags` lists by number
+**Warnings as errors:** Instar first builds your code as your projects set it, then builds it with the mutants in
+place and warnings not treated as errors. A mutant that only causes a warning is therefore tested like any other,
+even where your own build would refuse it. Two settings still hold: warnings that `OtherFlags` lists by number
 (`--warnaserror:25`), and `-warnaserror` in a `Directory.Build.rsp`.
 
 **Timeouts:** a mutant that makes the tests hang is a Timeout, which counts as detected. Its run is stopped at its
@@ -151,37 +191,34 @@ time limit (at most 3 times the expected time plus `extraSeconds`, and at least 
 s), or earlier, once no test has started or finished for 5 times the slowest test's time plus a third of
 `extraSeconds`. Raise `extraSeconds` if healthy mutants time out on a busy machine.
 
-**Stopping a run:** Ctrl+C stops the tests and writes the reports with the verdicts so far; a second one, a second or more
-later, exits at once without a report. Mutants that weren't run are listed as not run (`Pending` in the report) and left
-out of the score, which is then said to be partial. With several test projects a partial score leans high: one project
-can detect a mutant, but only all those that reach it together can call it a survivor. So for `thresholds.break`, the
-mutants that have survived so far count as survivors, and the console says what that makes the score.
+**Stopping a run:** Ctrl+C stops the tests and writes the reports with the verdicts so far; a second one, a second or
+more later, exits at once without a report. Mutants that weren't run are listed as not run (`Pending` in the report)
+and left out of the score, which is then said to be partial. With several test projects a partial score leans high:
+one project can detect a mutant, but only all those that reach it together can call it a survivor. So for
+`thresholds.break`, the mutants that have survived so far count as survivors, and the console says what that makes
+the score.
 
 **A test project that can't give verdicts** (its tests fail with no mutant active, say) doesn't stop the others. Their
 verdicts are reported, and the mutants it may reach count only if other tests detect them. The run exits with 4.
 
-**Tests that change files:** a test that's cut off, as when a mutant crashes it, can leave behind a file it would have
-deleted. If the tests then fail with no mutant active, Instar moves the files added since that test's run began into
-`.instar/runs/<time>/work/<test project>/left-by-tests/` and tries again. If they still fail, because an existing file
-was changed, say, that test project stops there and its other mutants are reported as not run. Instar never changes your
-existing files back.
+**Tests that change files:** a test that's cut off, as when a mutant crashes it, can leave behind a file it would
+have deleted. If the tests then fail with no mutant active, Instar moves the files added since that test's run began
+into `.instar/runs/<time>/work/<test project>/left-by-tests/` and tries again. If they still fail, because an
+existing file was changed, say, that test project stops there and its other mutants are reported as not run. Instar
+never changes your existing files back.
 
 **Exit codes:** 0 done (or nothing changed to mutate); 1 the score is below `thresholds.break` (in a partial report,
-mutants that have survived so far count as survivors); 2 the command line or configuration is invalid, or the run needs
-`--full` (no git repository, or no base branch to compare with); 4 the run can't produce verdicts (no solution, a build
-that fails even after rollback, tests failing without mutants, NUnit 3), or one of several test projects can't, with the
-reason and the log's path; 130 interrupted. `instar doctor` has [its own](#checking-a-repository).
-
-**Test frameworks:** xUnit v3, NUnit 4, MSTest, Expecto (YoloDev's adapter with MTP) and FsCheck through them, all on
-Microsoft.Testing.Platform. NUnit 3 is refused (its runner can't serve a warm process). Projects for VSTest only
-aren't supported yet: a run names those it leaves out, and `instar doctor` gives the steps to move them.
+mutants that have survived so far count as survivors); 2 the command line or configuration is invalid, or the run
+needs `--full` (no git repository, or no base branch to compare with); 4 the run can't produce verdicts (no solution,
+a build that fails even after rollback, tests failing without mutants, NUnit 3), or one of several test projects
+can't, with the reason and the log's path; 130 interrupted. `instar doctor` has [its own](#checking-a-repository).
 
 **Test projects aren't mutated:** a project marked as one (`IsTestProject`), such as a library of test helpers, is
 mutated only if `--project`, `--mutate` or `"mutate"` names it.
 
-**Not yet:** a full run of a large suite still takes one to two and a half hours on a 16-vCPU machine (FSharpLint's
-2,895 mutants 138 min, FSharpx.Collections' 4,396 93 min): `instar estimate` says beforehand, and `--budget` and Ctrl+C keep the verdicts
-so far.
+**Not yet:** a full run of a large suite still takes one and a half to three hours on a 16-vCPU machine
+(FSharpx.Collections' 4,396 mutants 83 min, FSharpLint's 2,895 168 min): `instar estimate` says beforehand, and
+`--budget` and Ctrl+C keep the verdicts so far.
 
 ## Checking a repository
 
@@ -233,6 +270,8 @@ so that no test could ever fail on it? You get one list, F# and C#, likely real 
 input that would tell the two apart. It's advice: no survivor is hidden, no status changes, and the reports are left
 as they are. It's off until you ask for it, and no code leaves your machine without your consent.
 
+It needs the `claude` command ([Claude Code](https://claude.com/claude-code)) on your PATH, signed in. Then:
+
 ```sh
 instar rank                     # the last run's report
 instar rank --dry-run           # what would be sent, sent nowhere
@@ -271,10 +310,10 @@ after, with no tools, MCP servers, settings files or saved session. The prompt g
 The CLI may also use its provider's other models for its own work, and what it sends them isn't shown. An answer that
 didn't come from the model asked for is refused.
 
-**The dry run** (`--dry-run`) sends nothing and asks nothing. It writes every prompt to `.instar/rank/<time>/prompts/`,
-as the exact bytes a call would send, beside `summary.txt`, `command-line.txt` and `schema.json`. It prints the
-command, the model, the calls and caps, the expected cost, the files whose code would go out, and the bytes. A real
-ranking prints and writes the same before anything is sent.
+**The dry run** (`--dry-run`) sends nothing and asks nothing. It writes every prompt to
+`.instar/rank/<time>/prompts/`, as the exact bytes a call would send, beside `summary.txt`, `command-line.txt` and
+`schema.json`. It prints the command, the model, the calls and caps, the expected cost, the files whose code would go
+out, and the bytes. A real ranking prints and writes the same before anything is sent.
 
 **Settings** go in `instar.json`'s `ai` object:
 - `command`: default `claude`. A path with a folder in it is relative to `instar.json`.
@@ -296,9 +335,9 @@ Survivors left over are listed as not ranked, with the reason.
 **What you get:** the console lists the survivors in order. Likely real gaps come first, by the probability of a gap,
 then likely equivalents, then those not ranked. Each shows its file and line, the mutator, the change, the verdict,
 the confidence and the distinguishing input. In `.instar/rank/<time>/` there are two more outputs:
-- `ranking.json`, a versioned format. For each survivor it has the report, file, location, change, verdict,
-  confidence, input, reason, model, prompt file and cost. For the ranking, the command, CLI version, combined counts,
-  calls, cost, and the survivors not ranked with their reasons.
+- `ranking.json`, a versioned format ([every field](docs/ranking-json.md)). For each survivor it has the report,
+  file, location, change, verdict, confidence, input, reason, model, prompt file and cost. For the ranking, the
+  command, CLI version, combined counts, calls, cost, and the survivors not ranked with their reasons.
 - `html/`, a copy of each report's page with each survivor's verdict and reason in its details.
 
 Mutants without coverage are listed as untested and never sent.
@@ -318,7 +357,7 @@ When every verdict is cached, nothing is started and no consent is needed.
 
 `run --rank` keeps the run's own exit code, whatever ranking does.
 
-**Which model:** the default, Claude Sonnet 5.5, was chosen by M4's evaluation
+**Which model:** the default, Claude Sonnet 5.5, was chosen by an evaluation
 ([results](docs/milestones/m4-ai-ranking.md#t8s-results)). It's the cheapest model that met both bars:
 - on the F# benchmark (AUC 0.95, and 0.9 precision on "equivalent"), Sonnet scored AUC 0.99, with "equivalent" right
   91% of the time;
