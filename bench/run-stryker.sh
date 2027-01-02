@@ -17,7 +17,10 @@ PAIRS=(
   "EdgeCases.Tests.MSTest:EdgeCases.Core"
   # Stryker can't mutate a library the test project reaches only through another project: run from the test
   # project, or from the library with --test-project, it fails with "Could not find an assembly reference to a
-  # mutable assembly ... No project found". Solution mode (":sln") works.
+  # mutable assembly ... No project found". Solution mode (":sln") works, on a solution of only the library and the
+  # test project (<library>.slnx): since 5.3.0 Stryker.NET refuses --project there, and would mutate every library of
+  # EdgeCasesCSharp.slnx. The solution has to be in the suite's folder: Stryker.NET 5.2.0 and 5.3.0 didn't find the
+  # test project's build from a subfolder.
   "EdgeCases.Tests.MSTest:EdgeCases.Inline:sln"
   "EdgeCases.Tests.MSTest:EdgeCases.Multi"
 )
@@ -28,7 +31,7 @@ for pair in "${PAIRS[@]}"; do
   IFS=: read -r tests lib mode <<< "$pair"; name="$tests--$lib"
   t0=$(date +%s)
   if [ "$mode" = "sln" ]; then
-    dir="$SUITE"; target=(--solution EdgeCasesCSharp.slnx --project "$lib.csproj")
+    dir="$SUITE"; target=(--solution "$lib.slnx")
   else
     dir="$SUITE/tests/$tests"; target=(--project "$lib.csproj")
   fi

@@ -101,7 +101,8 @@ What Stryker didn't do:
 - **Libraries reached only through another project.** Run from the test project, or from the library with
   `--test-project` (the documented route), Stryker fails with "Could not find an assembly reference to a mutable
   assembly ... No project found". Only solution mode (`--solution`) mutates `EdgeCases.Inline`. This is the same
-  gap the Stryker F# PR showed.
+  gap the Stryker F# PR showed. Since 5.3.0, Stryker.NET refuses `--project` in solution mode, so
+  `EdgeCases.Inline.slnx` holds only that library and the MSTest project that tests it.
 - **Missed sites:** `return 1;`/`return 2;`/`return 0;` in `Constants.Code` (Stryker has no numeric-literal
   mutator), and `(await reader.ReadToEndAsync()).Trim()` in `Async.cs` (no string-method mutant generated).
 - **Unexpected mutants:** it mutates `case "a":` labels, which must be constants; both mutants fail to compile
