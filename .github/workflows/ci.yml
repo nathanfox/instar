@@ -6,10 +6,17 @@ name: CI
 on:
   # Markdown and docs/ alone can't break the build, so a push of only those runs nothing here: except README.md and
   # THIRD-PARTY-NOTICES.md, which the package carries (the install check reads the README's links), and
-  # docs/configuration.md, which a test compares with the settings' schema. Later patterns override earlier ones.
+  # the pages that tests read: docs/configuration.md and docs/ranking-json.md. Later patterns override earlier ones.
   push:
     branches: [main]
-    paths: ["**", "!**.md", "!docs/**", "README.md", "THIRD-PARTY-NOTICES.md", "docs/configuration.md"]
+    paths:
+      - "**"
+      - "!**.md"
+      - "!docs/**"
+      - "README.md"
+      - "THIRD-PARTY-NOTICES.md"
+      - "docs/configuration.md"
+      - "docs/ranking-json.md"
   # Every pull request runs the workflow, so its required check ("CI result") always reports: the changes job finds
   # whether anything but Markdown and docs/ changed, and only then do the build and the benchmark run.
   pull_request:
@@ -54,11 +61,11 @@ jobs:
           else
             # The checkout is the pull request merged into main: its first parent is main. Without rename detection,
             # a file moved into docs/ also lists its old path. The diff on its own, so its failure stops the step.
-            # README.md and THIRD-PARTY-NOTICES.md go into the package, and a test reads docs/configuration.md, so
+            # README.md and THIRD-PARTY-NOTICES.md go into the package, and tests read the two pages of docs/, so
             # they count as code.
             changed="$(git diff --no-renames --name-only HEAD^1 HEAD)"
             code="$(printf '%s\n' "$changed" \
-              | awk 'NF && (/^(README|THIRD-PARTY-NOTICES|docs\/configuration)\.md$/ || !(/^docs\// || /\.md$/))')"
+              | awk 'NF && (/^(README|THIRD-PARTY-NOTICES|docs\/(configuration|ranking-json))\.md$/ || !(/^docs\// || /\.md$/))')"
             if [ -n "$code" ]; then build=true; else build=false; fi
             echo "Files changed besides Markdown and docs/:"
             echo "${code:-(none)}"
