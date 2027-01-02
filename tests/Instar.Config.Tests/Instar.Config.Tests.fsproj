@@ -10,6 +10,11 @@
     <Compile Include="GlobTests.fs" />
     <Compile Include="DiscoveryTests.fs" />
     <Compile Include="SchemaTests.fs" />
+    <Compile Include="ConfigurationPageTests.fs" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The settings page, which the tests check against the schema. -->
+    <EmbeddedResource Include="../../docs/configuration.md" LogicalName="configuration.md" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="xunit.v3" />
