@@ -32,13 +32,14 @@ A mutator left out of `mutators` stays on.
   two (`<` to `<=` and to `>=`), and so does `a @ b` (to `a` and to `b`).
 - **The compiler confirms the site.** Instar reads the typed tree as well as the syntax, so it changes only what it's
   sure of: an operator must be FSharp.Core's (a `+` you define, or one opened from another module, is left alone);
-  `Some`, `None`, `Ok`, `Error` and `::` must be FSharp.Core's cases, not your own of the same name; a literal must be a
-  constant the compiler sees.
+  `Some`, `None`, `Ok`, `Error` and `::` must be FSharp.Core's cases, not your own of the same name; a literal must
+  be a constant the compiler sees.
 - **Types filter some changes.** Arithmetic keeps a swap only where the operand types support the replacement (see
-  [Arithmetic's types](#arithmetics-types)); StringMethod keeps a swap only where the other method has an overload with
-  the same parameter types; Empty changes only the types it has an empty value for.
-- **One line.** A literal, a condition, a union case, a `::` or a module function name gets a mutant only when it fits
-  on one line.
+  [Arithmetic's types](#arithmetics-types)); StringMethod keeps a swap only where the other method has an overload
+  with the same parameter types; Empty changes only the types it has an empty value for.
+- **One line.** Most sites get a mutant only when they fit on one line: a literal, an interpolated string, a
+  condition, a union case, `h :: t`, `string x`, a module function's name, a String method's call, and the whole of
+  `a && b` or `a || b`. The other operators, `a @ b` included, are also mutated in an expression that spans lines.
 - **What doesn't compile is rolled back.** Instar compiles every mutant into one instrumented build. A mutant that
   breaks the build anyway (code in an `inline` function used from another assembly, say) is removed and reported as a
   compile error, and the rest build without it.
@@ -107,14 +108,17 @@ Under `open Checked`, the replacement is checked too: `a + b` to `a - b` still t
 
 Conditional leaves a condition alone when it's already a comparison, an equality or a logical expression
 (`if x < 0`, `if a && b`): Comparison, Equality and Logical mutate those, and negating the whole would test the same
-thing again.
+thing again. It also leaves `true`, `false` and a condition that starts with `not` alone. What's inside the `not` gets
+its own mutants, as in `if not (x < 0)`, but `if not found` or `if not (isValid x)` gets none: a [known
+limit](../CHANGELOG.md#known-limits).
 
 ## Literals
 
 ### Numeric
 
-A number in a value position goes up by one and keeps its type. Value positions are a binding's value, a branch's or
-match arm's result, a function or method argument, a record or union field and a collection element.
+A number in a value position goes up by one and keeps its type. Value positions are wherever an expression goes: a
+binding's value, a branch's or match arm's result, a function or method argument, a record or union field, a
+collection element, an index (`xs[2]`) and a range's ends (`[ 3 .. 8 ]`). Patterns and attributes aren't.
 
 | Type | Example | Mutant | No mutant when |
 |---|---|---|---|
@@ -163,7 +167,8 @@ loses its text and keeps its placeholders, in order. So does an interpolated str
 | `$"n: {x}!"` | `$"{x}"` |
 | `$"%d{n} items"` | `$"%d{n}"` |
 
-`%%` is text and goes with the rest. A string with nothing but placeholders gets no mutant.
+`%%` is text and goes with the rest. A string with nothing but placeholders gets no mutant. In a string that starts
+with `$$`, the holes stay but a placeholder before one goes (`$$"""n: %%d{{n}}"""` to `$$"""{{n}}"""`).
 
 ## Values
 
@@ -196,7 +201,8 @@ more than one dimension) get no mutant.
 | Result | `Ok x` | `Error(Unchecked.defaultof<_>)` |
 | Result | `Error e` | `Ok(Unchecked.defaultof<_>)` |
 
-`Unchecked.defaultof<_>` is the type's default value: `0`, `false`, or `null` for a reference type.
+`Unchecked.defaultof<_>` is the type's default value: `0`, `false`, or `null` for a reference type. Only the short
+names are mutated, not `Option.Some x`, and `ValueSome` and `ValueNone` aren't.
 
 ## Functions and methods
 

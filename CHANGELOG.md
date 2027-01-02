@@ -2,6 +2,29 @@
 
 ## 0.1.0 (not released yet)
 
+The first release: mutation testing for F#, as a .NET tool. The [README](README.md) is the guide.
+
+### What's in it
+
+- **`instar run`** mutates the code that changed since your branch left the main one, or everything with `--full`. It
+  builds the mutants in all at once, runs each with only the tests that reach it, in a test process kept warm, and
+  never touches your source files, `bin/` or `obj/`. The result is a summary, an HTML page that opens offline and a
+  JSON report in the format Stryker's tools use.
+- **Sixteen mutators,** each of which can be switched off. Besides operators, conditions and literals they change what
+  is F#'s own: `Option` and `Result` cases, lists, module functions, format strings and operators passed as values
+  ([every change](docs/mutators.md)).
+- **Time under control:** `instar estimate` says beforehand how long a run will take, `--budget` ends one on time, and
+  Ctrl+C stops one. The verdicts so far are kept and reported.
+- **`instar doctor`** says why Instar won't run in a repository, and what to do about it. It builds, restores and
+  sends nothing.
+- **`instar rank`** asks Claude, through the `claude` command, which survivors are likely real gaps and which are
+  equivalent to the original code. It sends nothing without your consent, has a cap on cost, and also reads
+  Stryker.NET's reports for C#.
+- **Settings** in `instar.json`, with a JSON Schema for editors ([every setting](docs/configuration.md)), and
+  `thresholds.break` to fail a CI run on a low score.
+- **Platforms:** Linux, Windows and macOS, with .NET SDK 10 or 11. Tests must be on Microsoft.Testing.Platform, with
+  xUnit v3, NUnit 4 or later, MSTest or Expecto ([how to move them there](docs/testing-platform.md)).
+
 ### Known limits
 
 Each of these was left as it is for v0.1, for the reason given.
@@ -26,6 +49,12 @@ Each of these was left as it is for v0.1, for the reason given.
 - **Two settings still make errors of warnings** in the instrumented build, where a warning can then cost a mutant its
   verdict, or fail the build: warnings listed by number in `OtherFlags` (`--warnaserror:25`), and `-warnaserror` in a
   `Directory.Build.rsp`. Instar undoes the properties and `--warnaserror+`, but has no clean way to undo these.
+
+**Mutators**
+
+- **A condition that starts with `not` isn't negated.** `if not found then` and `if not (isValid x) then` get no mutant
+  on the condition, so the report can't show whether your tests check it. `if found then` gets one, and so does what's
+  inside the `not` where another mutator changes it, as in `if not (x < 0) then`.
 
 **`instar doctor`**
 
