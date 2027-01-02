@@ -7,7 +7,9 @@ It has every survivor, ranked or not, with the model's verdict and what the rank
 - **Format version:** 1, in `formatVersion`. It changes whenever a field's meaning does. New fields may be added
   without a new version, so ignore those you don't know.
 - **Advice:** a verdict never changes a mutant's status, and the reports aren't touched.
-- **No file:** a dry run writes none.
+- **No file:** there's none when the reports have no survivors (exit code 0, "Nothing to send"), after a dry run, or
+  when the ranking couldn't start: no consent, the command not found, or a report that can't be read (exit code 4). So
+  a script should check that the file is there.
 
 For example, the likely gaps that the model is surest of, with [jq](https://jqlang.org):
 
@@ -46,11 +48,11 @@ provider reports them.
 | `calls` | number | Calls made to the provider |
 | `costUsd` | number | What they cost |
 | `unreportedUpToUsd` | number | What calls cut off while running may have cost besides, at most |
-| `stopped` | text or null | Why calls stopped before every survivor was asked about; null if they didn't |
+| `stopped` | text or null | Why the ranking gave up: the cost cap, or three failed calls in a row. Else null, also when `maxCalls` was reached or the ranking was interrupted |
 | `reports[].path` | text | A report that was ranked |
 | `reports[].html` | text | Its HTML copy, with the verdicts in it |
 | `order` | list | The survivors with a verdict, in order: likely gaps first, then likely equivalents |
-| `notRanked` | list | The survivors without one |
+| `notRanked` | list | The survivors without one, each with its `reason`. Empty only when every survivor was ranked |
 | `untested` | list | Mutants that no test reaches, which are never sent |
 
 ## Each survivor
